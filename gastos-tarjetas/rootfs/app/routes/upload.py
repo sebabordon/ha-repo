@@ -13,6 +13,7 @@ router = APIRouter()
 _USUARIO_FUENTE = {
     "bbva_mc": "Titular",
     "bbva_visa": "Titular",
+    "bbva_cuenta": "Titular",
     "mercadopago": "Titular",
 }
 
