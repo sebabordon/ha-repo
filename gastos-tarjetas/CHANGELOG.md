@@ -1,3 +1,9 @@
+## 0.2.8
+
+- Parser AMEX: detecta automáticamente los cargos de Persona Dos (secciones "Nuevos Cargos en PESOS/DOLARES para PERSONA DOS") y los asigna a usuario="Adicional".
+- Parser BBVA Visa: detecta la sección "Consumos Persona Dos" y asigna usuario="Adicional" a sus movimientos; cierra la sección en "TOTAL CONSUMOS DE PERSONA DOS".
+- Los movimientos de titulares no identificados (Titular) siguen asignándose por el default de fuente en upload.py.
+
 ## 0.2.7
 
 - Reglas: auto-guardado sin botón — se guarda 800ms después del último cambio (agregar/eliminar regla, agregar/eliminar palabra, salir de un campo de texto). Los botones "Guardar" fueron eliminados.
