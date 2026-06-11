@@ -3,7 +3,7 @@
   "appName": "Finance Me",
   "webDir": "www",
   "server": {
-    "url": "https://finance-me.TU-DOMINIO.com",
+    "url": "https://money.example.com",
     "cleartext": false,
     "iosScheme": "https"
   },
