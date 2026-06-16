@@ -1,6 +1,6 @@
 {
-  "appId": "ar.com.example.financeme",
-  "appName": "Finance Me",
+  "appId": "ar.com.example.snapbudget",
+  "appName": "SnapBudget",
   "webDir": "www",
   "server": {
     "url": "https://money.example.com",
