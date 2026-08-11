@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Limpieza de docs: los ejemplos usaban mi dominio personal real
+  (`example.com`) como ilustración — reemplazado por `example.com` en
+  README/DOCS/CHANGELOG/`run.sh` (mensajes de error). Sin cambios de
+  comportamiento.
+
 ## 0.2.0
 
 - Soporte multi-dominio para CSRF: nueva opción `additional_domains`
