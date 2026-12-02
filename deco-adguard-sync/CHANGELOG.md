@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.0
+- New optional Uptime Kuma sync (`uptime_kuma_url`, `uptime_kuma_user`, `uptime_kuma_pass`, `uptime_kuma_group`, `uptime_kuma_interval`, `uptime_kuma_exclude`): one ping monitor per synced device, grouped under `uptime_kuma_group` (default "Red local"). Renames/IP changes update the monitor; monitors created by the add-on are removed after `stale_days`; manual monitors are never touched and devices already monitored by hand are skipped. Works with Uptime Kuma 1.23 and 2.x
+
 ## 1.8.0
 - New `pihole_local_dns` + `pihole_dns_suffix`: every synced device is written to Pi-hole `dns.hosts` as `IP name.suffix` (e.g. `fausto-pc.sbsoft.com.ar`), giving Pi-hole device names and reverse DNS since the Deco does not answer PTR. One PATCH per sync; only records created by this add-on are managed (manual ones are never touched); renamed/re-IP'd devices are updated and absent ones removed after `stale_days`
 

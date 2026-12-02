@@ -1,7 +1,8 @@
 name: "Deco → AdGuard Sync"
 description: >
   Automatically syncs connected clients from your TP-Link Deco XE75 Pro
-  to AdGuard Home and/or Pi-hole (v6) using their APIs. Runs on startup and every 6 hours.
+  to AdGuard Home and/or Pi-hole (v6) using their APIs, and optionally creates
+  an Uptime Kuma ping monitor per device. Runs on startup and every 6 hours.
   Only devices with an IP >= min_ip_suffix are exported (e.g. 100 means
   only IPs like 10.x.x.100 and above). Deco takes precedence over AdGuard:
   existing clients (matched by fixed MAC or by name) get their IP updated
@@ -11,7 +12,7 @@ description: >
   for more than stale_days is removed from AdGuard. Devices listed in
   parental_exempt get Parental Control turned off on every sync, and
   devices in unfiltered_devices get every AdGuard block turned off.
-version: "1.8.0"
+version: "1.9.0"
 slug: "deco-adguard-sync"
 init: false
 arch:
@@ -70,6 +71,29 @@ options:
   # Sync to AdGuard Home. Turn off to sync only to Pi-hole.
   adguard_enabled: true
 
+  # Uptime Kuma URL, e.g. "http://10.0.2.232:3001". Leave empty to disable.
+  # Every synced device gets a ping monitor; renamed/re-IP'd devices are
+  # updated and monitors this add-on created are removed after stale_days.
+  # Monitors you created by hand are never touched (a device whose IP is
+  # already monitored by hand is skipped).
+  uptime_kuma_url: ""
+
+  # Uptime Kuma login (API keys only work for /metrics, not for managing
+  # monitors). 2FA must be off for this user.
+  uptime_kuma_user: ""
+  uptime_kuma_pass: ""
+
+  # Group monitor the device monitors are placed in (created if missing).
+  # Leave empty to put them at the top level.
+  uptime_kuma_group: "Red local"
+
+  # Seconds between pings for each monitor.
+  uptime_kuma_interval: 60
+
+  # Devices that should NOT get a monitor (phones, laptops...), one entry
+  # per line: device name as reported by Deco, or its fixed MAC.
+  uptime_kuma_exclude: []
+
   # Only export devices whose IP last octet is >= this value.
   # Example: 100 means only IPs ending in .100 or higher are exported.
   # Use this to exclude infrastructure devices (router, APs, switches)
@@ -122,6 +146,13 @@ schema:
   pihole_dns_suffix: str?
   pihole_unfiltered_group: str?
   adguard_enabled: bool?
+  uptime_kuma_url: str?
+  uptime_kuma_user: str?
+  uptime_kuma_pass: password?
+  uptime_kuma_group: str?
+  uptime_kuma_interval: int(20,86400)?
+  uptime_kuma_exclude:
+    - str
   agh_host: str?
   agh_user: str?
   agh_pass: password?

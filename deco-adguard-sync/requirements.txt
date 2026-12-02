@@ -1,3 +1,4 @@
 tplinkrouterc6u>=5.16.0
 pyyaml
 requests
+python-socketio[client]>=5.11

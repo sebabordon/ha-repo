@@ -17,6 +17,12 @@ PIHOLE_UNFILTERED_GROUP=$(bashio::config 'pihole_unfiltered_group')
 PIHOLE_LOCAL_DNS=$(bashio::config 'pihole_local_dns')
 PIHOLE_DNS_SUFFIX=$(bashio::config 'pihole_dns_suffix')
 ADGUARD_ENABLED=$(bashio::config 'adguard_enabled')
+KUMA_URL=$(bashio::config 'uptime_kuma_url')
+KUMA_USER=$(bashio::config 'uptime_kuma_user')
+KUMA_PASS=$(bashio::config 'uptime_kuma_pass')
+KUMA_GROUP=$(bashio::config 'uptime_kuma_group')
+KUMA_INTERVAL=$(bashio::config 'uptime_kuma_interval')
+KUMA_EXCLUDE_JSON=$(jq -c '.uptime_kuma_exclude // []' /data/options.json)
 # bashio::config imprime los valores de una lista uno por linea (no JSON), asi
 # que para pasarle un array real al script leemos /data/options.json directo.
 PARENTAL_EXEMPT_JSON=$(jq -c '.parental_exempt // []' /data/options.json)
@@ -36,6 +42,12 @@ run_sync() {
             [ "$PIHOLE_DNS_SUFFIX" != "null" ] && EXTRA_ARGS+=("--pihole-dns-suffix=$PIHOLE_DNS_SUFFIX")
         fi
         [ -n "$PIHOLE_UNFILTERED_GROUP" ] && [ "$PIHOLE_UNFILTERED_GROUP" != "null" ] && EXTRA_ARGS+=(--pihole-unfiltered-group "$PIHOLE_UNFILTERED_GROUP")
+    fi
+    if [ -n "$KUMA_URL" ] && [ "$KUMA_URL" != "null" ]; then
+        EXTRA_ARGS+=(--kuma-url "$KUMA_URL" "--kuma-user=$KUMA_USER" "--kuma-pass=$KUMA_PASS" \
+                     "--kuma-exclude-json=$KUMA_EXCLUDE_JSON")
+        [ "$KUMA_GROUP" != "null" ] && EXTRA_ARGS+=("--kuma-group=$KUMA_GROUP")
+        [ -n "$KUMA_INTERVAL" ] && [ "$KUMA_INTERVAL" != "null" ] && EXTRA_ARGS+=(--kuma-interval "$KUMA_INTERVAL")
     fi
     if [ "$ADGUARD_ENABLED" = "false" ]; then
         EXTRA_ARGS+=(--no-adguard)
