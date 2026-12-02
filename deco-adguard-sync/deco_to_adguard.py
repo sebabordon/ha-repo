@@ -38,6 +38,7 @@ import ipaddress
 import json
 import re
 import sys
+import threading
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -878,6 +879,293 @@ def _sync_pihole_clients(session, url, devices, state, stale_days, exclude_rando
     if dry_run:
         print("[Pi-hole] Modo dry-run: no se realizaron cambios reales.")
 
+# ---------------------------------------------------------------------------
+# Uptime Kuma (Socket.IO: no REST API para crear monitores; las API keys solo
+# sirven para /metrics). Cada dispositivo -> un monitor "ping". Los monitores
+# propios se marcan en la descripcion con KUMA_MARK:<clave>, asi nunca se tocan
+# los creados a mano.
+# ---------------------------------------------------------------------------
+KUMA_MARK = "deco-adguard-sync"
+KUMA_GROUP_KEY = "__group__"
+
+
+class KumaError(RuntimeError):
+    pass
+
+
+class KumaClient:
+    def __init__(self, url: str, timeout: int = 20):
+        import socketio  # import diferido: solo hace falta si Uptime Kuma esta configurado
+        self.url = url.rstrip("/")
+        self.timeout = timeout
+        self.monitors: dict[int, dict] = {}
+        self.version = ""
+        self._list_event = threading.Event()
+        self._info_event = threading.Event()
+        self.sio = socketio.Client(reconnection=False, ssl_verify=False)
+
+        @self.sio.on("monitorList")
+        def _on_list(data):
+            self.monitors = {int(k): v for k, v in (data or {}).items()}
+            self._list_event.set()
+
+        @self.sio.on("info")
+        def _on_info(data):
+            if (data or {}).get("version"):
+                self.version = data["version"]
+                self._info_event.set()
+
+    @property
+    def major(self) -> int:
+        try:
+            return int(self.version.split(".")[0])
+        except (ValueError, IndexError):
+            return 2
+
+    def call(self, event: str, *args):
+        try:
+            res = self.sio.call(event, args if len(args) != 1 else args[0], timeout=self.timeout)
+        except Exception as exc:
+            raise KumaError(f"{event}: {exc}") from exc
+        if not isinstance(res, dict) or not res.get("ok"):
+            raise KumaError(f"{event}: {(res or {}).get('msg') if isinstance(res, dict) else res}")
+        return res
+
+    def login(self, user: str, password: str) -> None:
+        self.sio.connect(self.url, transports=["websocket"], wait_timeout=self.timeout)
+        res = self.sio.call("login", {"username": user, "password": password, "token": ""},
+                            timeout=self.timeout)
+        if not res.get("ok"):
+            if res.get("tokenRequired"):
+                raise KumaError("el usuario tiene 2FA activado; no soportado")
+            raise KumaError(res.get("msg") or "login rechazado")
+        if not self._list_event.wait(self.timeout):
+            raise KumaError("no llego la lista de monitores")
+        self._info_event.wait(5)
+
+    def refresh(self) -> None:
+        """El server reenvia monitorList tras cada cambio; esperamos el proximo."""
+        self._list_event.clear()
+        self._list_event.wait(self.timeout)
+
+    def close(self) -> None:
+        try:
+            self.sio.disconnect()
+        except Exception:
+            pass
+
+    def new_monitor(self, mtype: str, name: str, key: str, hostname: str | None,
+                    parent: int | None, interval: int) -> dict:
+        m = {
+            "type": mtype, "name": name, "description": f"{KUMA_MARK}:{key}",
+            "parent": parent, "interval": interval, "retryInterval": interval,
+            "resendInterval": 0, "maxretries": 1, "upsideDown": False,
+            "notificationIDList": {}, "accepted_statuscodes": ["200-299"],
+            "kafkaProducerBrokers": [], "kafkaProducerSaslOptions": {"mechanism": "None"},
+        }
+        if hostname:
+            m["hostname"] = hostname
+        if mtype == "ping":
+            m["packetSize"] = 56
+            m["timeout"] = 10
+        if self.major >= 2:
+            m["conditions"] = []
+            m["rabbitmqNodes"] = []
+            if mtype == "ping":
+                m["ping_count"] = 1
+                m["ping_per_request_timeout"] = 2
+        return m
+
+
+def _kuma_key(desc: str | None) -> str | None:
+    prefix = f"{KUMA_MARK}:"
+    desc = (desc or "").strip()
+    return desc[len(prefix):] if desc.startswith(prefix) else None
+
+
+def sync_to_uptime_kuma(
+    devices: list[dict],
+    url: str,
+    user: str,
+    password: str,
+    state: dict,
+    stale_days: int = STALE_DAYS_DEFAULT,
+    exclude_random_mac: bool = True,
+    dry_run: bool = False,
+    exclude: list[str] | None = None,
+    group_name: str = "",
+    interval: int = 60,
+) -> None:
+    """Un monitor ping por dispositivo del Deco. Clave estable = MAC fija (o
+    nombre si la MAC es aleatoria). Se actualizan nombre/IP; los monitores de
+    este add-on que no se ven hace stale_days se borran. Los monitores hechos a
+    mano nunca se tocan, y si ya hay uno manual para esa IP no se crea otro."""
+    print(f"\n[Uptime Kuma] Conectando a {url} ...")
+    kuma = KumaClient(url)
+    try:
+        kuma.login(user, password)
+    except Exception as exc:
+        print(f"[ERROR] No se pudo autenticar en Uptime Kuma: {exc}")
+        kuma.close()
+        return
+    try:
+        _sync_kuma_monitors(kuma, devices, state, stale_days, exclude_random_mac, dry_run,
+                            exclude or [], group_name.strip(), interval)
+    finally:
+        kuma.close()
+
+
+def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_random_mac,
+                        dry_run, exclude, group_name, interval) -> None:
+    print(f"[Uptime Kuma] Version {kuma.version or 'desconocida'}, monitores existentes: {len(kuma.monitors)}")
+    k_state = state.setdefault("_uptime_kuma", {})
+    managed = {}          # clave -> monitor
+    manual_hosts = set()  # hostnames de monitores que no son de este add-on
+    for m in kuma.monitors.values():
+        key = _kuma_key(m.get("description"))
+        if key:
+            managed[key] = m
+        elif m.get("hostname"):
+            manual_hosts.add(m["hostname"].strip().lower())
+
+    parent_id = None
+    if group_name:
+        group = managed.get(KUMA_GROUP_KEY)
+        if group is None:
+            group = next((m for m in kuma.monitors.values()
+                          if m.get("type") == "group" and m.get("name") == group_name), None)
+        if group is not None:
+            parent_id = group["id"]
+            if group.get("name") != group_name and _kuma_key(group.get("description")) == KUMA_GROUP_KEY:
+                if not dry_run:
+                    kuma.call("editMonitor", {**group, "name": group_name})
+                print(f"  [*] Grupo renombrado: {group_name}")
+        elif dry_run:
+            print(f"  [~] Dry-run: se crearia el grupo '{group_name}'")
+        else:
+            res = kuma.call("add", kuma.new_monitor("group", group_name, KUMA_GROUP_KEY, None, None, interval))
+            parent_id = int(res["monitorID"])
+            print(f"  [+] Grupo creado: {group_name}")
+            kuma.refresh()
+
+    name_counts: dict[str, int] = {}
+    for dev in devices:
+        if dev["name"].strip():
+            n = sanitize_name(dev["name"])
+            name_counts[n] = name_counts.get(n, 0) + 1
+
+    added = updated = unchanged = skipped = deleted = failed = 0
+    seen: set[str] = set()
+    now = now_iso()
+
+    for dev in devices:
+        raw_name = dev["name"] or ""
+        ip = dev["ip"]
+        mac_norm = None
+        if dev["mac"]:
+            try:
+                mac_norm = normalize_mac(dev["mac"])
+            except ValueError:
+                mac_norm = None
+        is_random = bool(mac_norm) and is_locally_administered_mac(mac_norm)
+        usable_mac = mac_norm if (mac_norm and not is_random) else None
+        generic = is_generic_name(raw_name, name_counts)
+        if generic:
+            if not usable_mac:
+                skipped += 1
+                continue
+            base = sanitize_name(raw_name) if raw_name.strip() else "Dispositivo"
+            name = f"{base}-{usable_mac.replace(':', '')[-4:]}"
+        else:
+            name = sanitize_name(raw_name)
+        if not ip:
+            continue
+        if _ph_in_list(exclude, {name.lower(), raw_name.strip().lower()}, usable_mac):
+            skipped += 1
+            continue
+        key = usable_mac or f"name:{name.lower()}"
+        current = managed.get(key)
+
+        if current is None:
+            if is_random and exclude_random_mac:
+                skipped += 1
+                print(f"  [-] MAC aleatoria, no se crea monitor: '{name}' ({dev['mac']})")
+                continue
+            if ip.lower() in manual_hosts:
+                skipped += 1
+                print(f"  [=] {name} ({ip}) ya tiene un monitor manual, se deja como esta")
+                continue
+            seen.add(key)
+            if dry_run:
+                print(f"  [~] Dry-run add: {name} ({ip})")
+                added += 1
+                continue
+            try:
+                kuma.call("add", kuma.new_monitor("ping", name, key, ip, parent_id, interval))
+                print(f"  [+] Agregado: {name} ({ip})")
+                added += 1
+                k_state[key] = {"last_seen": now, "name": name}
+            except KumaError as exc:
+                print(f"  [!] Error agregando '{name}': {exc}")
+                failed += 1
+            continue
+
+        seen.add(key)
+        k_state[key] = {"last_seen": now, "name": name}
+        changes = {}
+        if current.get("name") != name:
+            changes["name"] = name
+        if (current.get("hostname") or "") != ip:
+            changes["hostname"] = ip
+        if current.get("parent") != parent_id and (group_name or current.get("parent") is not None):
+            changes["parent"] = parent_id
+        if not changes:
+            unchanged += 1
+            continue
+        if dry_run:
+            print(f"  [~] Dry-run update: {name} {changes}")
+            updated += 1
+            continue
+        try:
+            kuma.call("editMonitor", {**current, **changes})
+            print(f"  [*] Actualizado: {name} {changes}")
+            updated += 1
+        except KumaError as exc:
+            print(f"  [!] Error actualizando '{name}': {exc}")
+            failed += 1
+
+    # Monitores propios que ya no aparecen: periodo de gracia y despues se borran.
+    if stale_days > 0:
+        now_dt = datetime.now(timezone.utc)
+        for key, m in managed.items():
+            if key == KUMA_GROUP_KEY or key in seen:
+                continue
+            info = k_state.setdefault(key, {"last_seen": now, "name": m.get("name")})
+            age = now_dt - datetime.fromisoformat(info["last_seen"])
+            if age < timedelta(days=stale_days):
+                print(f"  [.] '{m.get('name')}' ausente, periodo de gracia ({stale_days - age.days}d restantes).")
+                continue
+            if dry_run:
+                print(f"  [~] Dry-run delete: {m.get('name')}")
+                continue
+            try:
+                kuma.call("deleteMonitor", m["id"])
+                print(f"  [x] Borrado: {m.get('name')} (sin verse hace {age.days}d)")
+                k_state.pop(key, None)
+                deleted += 1
+            except KumaError as exc:
+                print(f"  [!] Error borrando '{m.get('name')}': {exc}")
+                failed += 1
+    for key in list(k_state):
+        if key not in managed and key not in seen:
+            k_state.pop(key, None)  # monitor borrado a mano en Uptime Kuma
+
+    print(f"\n[Uptime Kuma] Resumen: {added} agregados, {updated} actualizados, {unchanged} sin cambios, "
+          f"{skipped} omitidos, {deleted} borrados (stale), {failed} errores.")
+    if dry_run:
+        print("[Uptime Kuma] Modo dry-run: no se realizaron cambios reales.")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Sincroniza clientes del Deco XE75 Pro -> AdGuard Home.",
@@ -902,6 +1190,16 @@ def parse_args() -> argparse.Namespace:
                         help="Grupo de Pi-hole (sin listas parentales) donde van los dispositivos de --parental-exempt-json")
     parser.add_argument("--pihole-unfiltered-group", default="Unfiltered",
                         help="Grupo (sin listas) donde van los dispositivos de --unfiltered-json")
+    parser.add_argument("--kuma-url", default="",
+                        help="URL de Uptime Kuma (si se omite, no se sincroniza)")
+    parser.add_argument("--kuma-user", default="")
+    parser.add_argument("--kuma-pass", default=None)
+    parser.add_argument("--kuma-group", default="Red local",
+                        help="Grupo de Uptime Kuma donde van los monitores (vacio = sin grupo)")
+    parser.add_argument("--kuma-interval", type=int, default=60,
+                        help="Segundos entre pings de cada monitor")
+    parser.add_argument("--kuma-exclude-json", default="[]",
+                        help="Lista JSON de nombres o MACs que no llevan monitor")
     parser.add_argument("--output",    default=OUTPUT_DEFAULT)
     parser.add_argument("--state-file", default=STATE_FILE_DEFAULT,
                         help="Archivo donde se guarda la ultima vez visto de cada dispositivo")
@@ -941,6 +1239,10 @@ def main() -> None:
     pihole_pass = None
     if use_ph:
         pihole_pass = args.pihole_pass or getpass.getpass("[?] Contrasena de Pi-hole: ")
+    use_kuma = not args.no_upload and bool(args.kuma_url)
+    kuma_pass = None
+    if use_kuma:
+        kuma_pass = args.kuma_pass or getpass.getpass("[?] Contrasena de Uptime Kuma: ")
     if use_agh:
         agh_pass = args.agh_pass or getpass.getpass("[?] Contrasena de AdGuard Home: ")
     devices = fetch_devices(args.deco_host, deco_pass)
@@ -960,7 +1262,7 @@ def main() -> None:
         parental_exempt = parse_json_list(args.parental_exempt_json, "--parental-exempt-json")
         unfiltered_devices = parse_json_list(args.unfiltered_json, "--unfiltered-json")
         state = load_state(args.state_file)
-        if not use_agh and not use_ph:
+        if not use_agh and not use_ph and not use_kuma:
             print("[WARN] Ningun destino configurado (AdGuard desactivado y sin pihole_host): nada que sincronizar.")
         # Cada destino es independiente: si uno falla o no responde, el otro igual se sincroniza.
         if use_ph:
@@ -995,6 +1297,20 @@ def main() -> None:
                 print("[ERROR] AdGuard Home no disponible; se continua sin el.")
             except Exception as exc:
                 print(f"[ERROR] Fallo la sincronizacion con AdGuard: {exc}")
+        if use_kuma:
+            try:
+                sync_to_uptime_kuma(
+                    devices, args.kuma_url, args.kuma_user, kuma_pass,
+                    state=state,
+                    stale_days=args.stale_days,
+                    exclude_random_mac=args.exclude_random_mac,
+                    dry_run=args.dry_run,
+                    exclude=parse_json_list(args.kuma_exclude_json, "--kuma-exclude-json"),
+                    group_name=args.kuma_group,
+                    interval=args.kuma_interval,
+                )
+            except Exception as exc:
+                print(f"[ERROR] Fallo la sincronizacion con Uptime Kuma: {exc}")
         if not args.dry_run:
             save_state(args.state_file, state)
 
