@@ -52,7 +52,8 @@ The sync runs once on startup, then automatically every 6 hours.
 | `uptime_kuma_url` | Uptime Kuma URL | `http://10.0.2.232:3001` |
 | `uptime_kuma_user` / `uptime_kuma_pass` | Uptime Kuma login (API keys can't manage monitors; 2FA must be off) | — |
 | `uptime_kuma_group` | Group monitor the device monitors go into (created if missing); empty = top level | `Red local` |
-| `uptime_kuma_interval` | Seconds between pings per monitor | `60` |
+| `uptime_kuma_interval` | Seconds between pings per monitor | `300` (5 min) |
+| `uptime_kuma_retries` | Retries (every 60 s) before a device is marked DOWN | `3` |
 | `uptime_kuma_exclude` | Devices that get no monitor (phones, laptops), one name or MAC per entry | `iPhone Seba`, `aa:bb:cc:dd:ee:ff` |
 | `min_ip_suffix` | Minimum last IP octet to export | `100` → exports from x.x.x.100 upward |
 | `run_on_start` | Run a sync immediately on startup | `true` |
