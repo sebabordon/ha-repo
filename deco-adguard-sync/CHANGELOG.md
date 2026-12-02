@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.2
+- Uptime Kuma monitors now ping every 5 minutes by default (`uptime_kuma_interval: 300`) with 3 retries (new `uptime_kuma_retries`), retrying every 60 s before marking a device DOWN
+- Interval and retry changes are applied to existing monitors on the next sync, not only to new ones
+
 ## 1.9.1
 - New `uptime_kuma_enabled` (default off) and `pihole_enabled` (default on) toggles, matching `adguard_enabled`
 - Options reordered by service (Deco, General, Filtering, AdGuard, Pi-hole, Uptime Kuma) and every field now has a readable name and description in the add-on configuration UI (`translations/en.yaml`). Option keys are unchanged, so existing configs keep working

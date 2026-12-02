@@ -73,7 +73,10 @@ configuration:
     description: "Group the device monitors go into (created if missing). Empty = top level."
   uptime_kuma_interval:
     name: "Uptime Kuma · Ping interval"
-    description: "Seconds between pings for each monitor (20-86400)."
+    description: "Seconds between pings for each monitor (20-86400). 300 = every 5 minutes."
+  uptime_kuma_retries:
+    name: "Uptime Kuma · Retries"
+    description: "Failed pings retried (every 60s) before the device is marked DOWN and you get notified."
   uptime_kuma_exclude:
     name: "Uptime Kuma · Exclude"
     description: "Devices (Deco name or fixed MAC) that get no monitor: phones, laptops..."

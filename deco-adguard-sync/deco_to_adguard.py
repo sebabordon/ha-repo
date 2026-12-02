@@ -955,11 +955,11 @@ class KumaClient:
             pass
 
     def new_monitor(self, mtype: str, name: str, key: str, hostname: str | None,
-                    parent: int | None, interval: int) -> dict:
+                    parent: int | None, interval: int, retries: int = 0) -> dict:
         m = {
             "type": mtype, "name": name, "description": f"{KUMA_MARK}:{key}",
-            "parent": parent, "interval": interval, "retryInterval": interval,
-            "resendInterval": 0, "maxretries": 1, "upsideDown": False,
+            "parent": parent, "interval": interval, "retryInterval": kuma_retry_interval(interval),
+            "resendInterval": 0, "maxretries": retries, "upsideDown": False,
             "notificationIDList": {}, "accepted_statuscodes": ["200-299"],
             "kafkaProducerBrokers": [], "kafkaProducerSaslOptions": {"mechanism": "None"},
         }
@@ -975,6 +975,12 @@ class KumaClient:
                 m["ping_count"] = 1
                 m["ping_per_request_timeout"] = 2
         return m
+
+
+def kuma_retry_interval(interval: int) -> int:
+    """Los reintentos van cada 60s (o el intervalo si es menor): con 300s y 3
+    reintentos, un equipo caido se marca DOWN en ~8 min en vez de 20."""
+    return min(60, interval)
 
 
 def _kuma_key(desc: str | None) -> str | None:
@@ -994,7 +1000,8 @@ def sync_to_uptime_kuma(
     dry_run: bool = False,
     exclude: list[str] | None = None,
     group_name: str = "",
-    interval: int = 60,
+    interval: int = 300,
+    retries: int = 3,
 ) -> None:
     """Un monitor ping por dispositivo del Deco. Clave estable = MAC fija (o
     nombre si la MAC es aleatoria). Se actualizan nombre/IP; los monitores de
@@ -1010,13 +1017,13 @@ def sync_to_uptime_kuma(
         return
     try:
         _sync_kuma_monitors(kuma, devices, state, stale_days, exclude_random_mac, dry_run,
-                            exclude or [], group_name.strip(), interval)
+                            exclude or [], group_name.strip(), interval, retries)
     finally:
         kuma.close()
 
 
 def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_random_mac,
-                        dry_run, exclude, group_name, interval) -> None:
+                        dry_run, exclude, group_name, interval, retries) -> None:
     print(f"[Uptime Kuma] Version {kuma.version or 'desconocida'}, monitores existentes: {len(kuma.monitors)}")
     k_state = state.setdefault("_uptime_kuma", {})
     managed = {}          # clave -> monitor
@@ -1101,7 +1108,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
                 added += 1
                 continue
             try:
-                kuma.call("add", kuma.new_monitor("ping", name, key, ip, parent_id, interval))
+                kuma.call("add", kuma.new_monitor("ping", name, key, ip, parent_id, interval, retries))
                 print(f"  [+] Agregado: {name} ({ip})")
                 added += 1
                 k_state[key] = {"last_seen": now, "name": name}
@@ -1117,6 +1124,12 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             changes["name"] = name
         if (current.get("hostname") or "") != ip:
             changes["hostname"] = ip
+        if current.get("interval") != interval:
+            changes["interval"] = interval
+        if current.get("retryInterval") != kuma_retry_interval(interval):
+            changes["retryInterval"] = kuma_retry_interval(interval)
+        if current.get("maxretries") != retries:
+            changes["maxretries"] = retries
         if current.get("parent") != parent_id and (group_name or current.get("parent") is not None):
             changes["parent"] = parent_id
         if not changes:
@@ -1196,8 +1209,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--kuma-pass", default=None)
     parser.add_argument("--kuma-group", default="Red local",
                         help="Grupo de Uptime Kuma donde van los monitores (vacio = sin grupo)")
-    parser.add_argument("--kuma-interval", type=int, default=60,
+    parser.add_argument("--kuma-interval", type=int, default=300,
                         help="Segundos entre pings de cada monitor")
+    parser.add_argument("--kuma-retries", type=int, default=3,
+                        help="Reintentos (cada 60s) antes de marcar un monitor como caido")
     parser.add_argument("--kuma-exclude-json", default="[]",
                         help="Lista JSON de nombres o MACs que no llevan monitor")
     parser.add_argument("--output",    default=OUTPUT_DEFAULT)
@@ -1308,6 +1323,7 @@ def main() -> None:
                     exclude=parse_json_list(args.kuma_exclude_json, "--kuma-exclude-json"),
                     group_name=args.kuma_group,
                     interval=args.kuma_interval,
+                    retries=args.kuma_retries,
                 )
             except Exception as exc:
                 print(f"[ERROR] Fallo la sincronizacion con Uptime Kuma: {exc}")

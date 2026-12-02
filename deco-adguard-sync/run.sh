@@ -24,6 +24,7 @@ KUMA_USER=$(bashio::config 'uptime_kuma_user')
 KUMA_PASS=$(bashio::config 'uptime_kuma_pass')
 KUMA_GROUP=$(bashio::config 'uptime_kuma_group')
 KUMA_INTERVAL=$(bashio::config 'uptime_kuma_interval')
+KUMA_RETRIES=$(bashio::config 'uptime_kuma_retries')
 KUMA_EXCLUDE_JSON=$(jq -c '.uptime_kuma_exclude // []' /data/options.json)
 # bashio::config imprime los valores de una lista uno por linea (no JSON), asi
 # que para pasarle un array real al script leemos /data/options.json directo.
@@ -50,6 +51,7 @@ run_sync() {
                      "--kuma-exclude-json=$KUMA_EXCLUDE_JSON")
         [ "$KUMA_GROUP" != "null" ] && EXTRA_ARGS+=("--kuma-group=$KUMA_GROUP")
         [ -n "$KUMA_INTERVAL" ] && [ "$KUMA_INTERVAL" != "null" ] && EXTRA_ARGS+=(--kuma-interval "$KUMA_INTERVAL")
+        [ -n "$KUMA_RETRIES" ] && [ "$KUMA_RETRIES" != "null" ] && EXTRA_ARGS+=(--kuma-retries "$KUMA_RETRIES")
     fi
     if [ "$ADGUARD_ENABLED" = "false" ]; then
         EXTRA_ARGS+=(--no-adguard)
