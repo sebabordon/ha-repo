@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1
+- New `uptime_kuma_enabled` (default off) and `pihole_enabled` (default on) toggles, matching `adguard_enabled`
+- Options reordered by service (Deco, General, Filtering, AdGuard, Pi-hole, Uptime Kuma) and every field now has a readable name and description in the add-on configuration UI (`translations/en.yaml`). Option keys are unchanged, so existing configs keep working
+
 ## 1.9.0
 - New optional Uptime Kuma sync (`uptime_kuma_url`, `uptime_kuma_user`, `uptime_kuma_pass`, `uptime_kuma_group`, `uptime_kuma_interval`, `uptime_kuma_exclude`): one ping monitor per synced device, grouped under `uptime_kuma_group` (default "Red local"). Renames/IP changes update the monitor; monitors created by the add-on are removed after `stale_days`; manual monitors are never touched and devices already monitored by hand are skipped. Works with Uptime Kuma 1.23 and 2.x
 
