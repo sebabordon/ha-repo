@@ -1,0 +1,79 @@
+configuration:
+  deco_host:
+    name: "Deco · Host"
+    description: "URL of your main Deco node (the one you log into), e.g. https://10.0.2.1"
+  deco_pass:
+    name: "Deco · Password"
+    description: "Local admin password, set in the Deco app under More → Local Management"
+  run_on_start:
+    name: "General · Run on start"
+    description: "Sync as soon as the add-on starts. After that it syncs every 6 hours."
+  min_ip_suffix:
+    name: "General · Minimum IP suffix"
+    description: "Only devices whose last IP octet is >= this value are synced (keeps router, APs and servers out). 100 = .100 and up."
+  network_cidr:
+    name: "General · Managed network"
+    description: "CIDR this sync manages. AdGuard stale cleanup never touches clients outside it."
+  stale_days:
+    name: "General · Stale days"
+    description: "Days a device can go unseen on the Deco before its AdGuard/Pi-hole client and Uptime Kuma monitor are removed. 0 disables cleanup."
+  exclude_random_mac:
+    name: "General · Skip randomized MACs"
+    description: "Don't create new clients/monitors for devices with a randomized privacy MAC (iOS/Android)."
+  parental_exempt:
+    name: "Filtering · Parental exempt"
+    description: "Devices (Deco name or fixed MAC) with parental control off. Ad-blocking stays on. AdGuard: parental off; Pi-hole: moved to the exempt group."
+  unfiltered_devices:
+    name: "Filtering · Unfiltered devices"
+    description: "Devices (Deco name or fixed MAC) with every block off: IoT/media that break when their own domains are blocked."
+  adguard_enabled:
+    name: "AdGuard · Enabled"
+    description: "Sync devices to AdGuard Home as clients."
+  agh_host:
+    name: "AdGuard · Host"
+    description: "AdGuard Home URL including port, e.g. https://10.0.2.232:3002"
+  agh_user:
+    name: "AdGuard · User"
+  agh_pass:
+    name: "AdGuard · Password"
+  pihole_enabled:
+    name: "Pi-hole · Enabled"
+    description: "Sync devices to Pi-hole v6 as clients (also needs the host)."
+  pihole_host:
+    name: "Pi-hole · Host"
+    description: "Pi-hole v6 hostname, IP or URL, e.g. 10.0.2.5 or http://10.0.2.5:8080"
+  pihole_pass:
+    name: "Pi-hole · Password"
+    description: "Pi-hole web/API password"
+  pihole_exempt_group:
+    name: "Pi-hole · Exempt group"
+    description: "Group for parental-exempt devices: attach normal ad lists, not the adult ones. Created if missing."
+  pihole_unfiltered_group:
+    name: "Pi-hole · Unfiltered group"
+    description: "Group for unfiltered devices; keep it without lists. Created if missing."
+  pihole_local_dns:
+    name: "Pi-hole · Local DNS records"
+    description: "Write every device to Pi-hole local DNS (names + reverse DNS). Manual records are never touched."
+  pihole_dns_suffix:
+    name: "Pi-hole · DNS suffix"
+    description: "Domain suffix for those records, e.g. sbsoft.com.ar → fausto-pc.sbsoft.com.ar. Empty = bare names."
+  uptime_kuma_enabled:
+    name: "Uptime Kuma · Enabled"
+    description: "Create a ping monitor per device in Uptime Kuma. Monitors you made by hand are never touched."
+  uptime_kuma_url:
+    name: "Uptime Kuma · URL"
+    description: "e.g. http://10.0.2.232:3001"
+  uptime_kuma_user:
+    name: "Uptime Kuma · User"
+    description: "Login user (API keys can't manage monitors). 2FA must be off."
+  uptime_kuma_pass:
+    name: "Uptime Kuma · Password"
+  uptime_kuma_group:
+    name: "Uptime Kuma · Group"
+    description: "Group the device monitors go into (created if missing). Empty = top level."
+  uptime_kuma_interval:
+    name: "Uptime Kuma · Ping interval"
+    description: "Seconds between pings for each monitor (20-86400)."
+  uptime_kuma_exclude:
+    name: "Uptime Kuma · Exclude"
+    description: "Devices (Deco name or fixed MAC) that get no monitor: phones, laptops..."

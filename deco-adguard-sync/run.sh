@@ -10,6 +10,7 @@ RUN_ON_START=$(bashio::config 'run_on_start')
 STALE_DAYS=$(bashio::config 'stale_days')
 EXCLUDE_RANDOM_MAC=$(bashio::config 'exclude_random_mac')
 NETWORK_CIDR=$(bashio::config 'network_cidr')
+PIHOLE_ENABLED=$(bashio::config 'pihole_enabled')
 PIHOLE_HOST=$(bashio::config 'pihole_host')
 PIHOLE_PASS=$(bashio::config 'pihole_pass')
 PIHOLE_EXEMPT_GROUP=$(bashio::config 'pihole_exempt_group')
@@ -17,6 +18,7 @@ PIHOLE_UNFILTERED_GROUP=$(bashio::config 'pihole_unfiltered_group')
 PIHOLE_LOCAL_DNS=$(bashio::config 'pihole_local_dns')
 PIHOLE_DNS_SUFFIX=$(bashio::config 'pihole_dns_suffix')
 ADGUARD_ENABLED=$(bashio::config 'adguard_enabled')
+KUMA_ENABLED=$(bashio::config 'uptime_kuma_enabled')
 KUMA_URL=$(bashio::config 'uptime_kuma_url')
 KUMA_USER=$(bashio::config 'uptime_kuma_user')
 KUMA_PASS=$(bashio::config 'uptime_kuma_pass')
@@ -34,7 +36,7 @@ run_sync() {
     if ! bashio::var.true "$EXCLUDE_RANDOM_MAC"; then
         EXTRA_ARGS+=(--no-exclude-random-mac)
     fi
-    if [ -n "$PIHOLE_HOST" ] && [ "$PIHOLE_HOST" != "null" ]; then
+    if [ "$PIHOLE_ENABLED" != "false" ] && [ -n "$PIHOLE_HOST" ] && [ "$PIHOLE_HOST" != "null" ]; then
         EXTRA_ARGS+=(--pihole-host "$PIHOLE_HOST" "--pihole-pass=$PIHOLE_PASS")
         [ -n "$PIHOLE_EXEMPT_GROUP" ] && [ "$PIHOLE_EXEMPT_GROUP" != "null" ] && EXTRA_ARGS+=(--pihole-exempt-group "$PIHOLE_EXEMPT_GROUP")
         if bashio::var.true "$PIHOLE_LOCAL_DNS"; then
@@ -43,7 +45,7 @@ run_sync() {
         fi
         [ -n "$PIHOLE_UNFILTERED_GROUP" ] && [ "$PIHOLE_UNFILTERED_GROUP" != "null" ] && EXTRA_ARGS+=(--pihole-unfiltered-group "$PIHOLE_UNFILTERED_GROUP")
     fi
-    if [ -n "$KUMA_URL" ] && [ "$KUMA_URL" != "null" ]; then
+    if bashio::var.true "$KUMA_ENABLED" && [ -n "$KUMA_URL" ] && [ "$KUMA_URL" != "null" ]; then
         EXTRA_ARGS+=(--kuma-url "$KUMA_URL" "--kuma-user=$KUMA_USER" "--kuma-pass=$KUMA_PASS" \
                      "--kuma-exclude-json=$KUMA_EXCLUDE_JSON")
         [ "$KUMA_GROUP" != "null" ] && EXTRA_ARGS+=("--kuma-group=$KUMA_GROUP")

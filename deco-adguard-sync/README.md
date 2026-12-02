@@ -40,6 +40,7 @@ The sync runs once on startup, then automatically every 6 hours.
 | `agh_host` | AdGuard Home URL with port | `https://10.0.2.232:3002` |
 | `agh_user` | AdGuard Home username | `admin` |
 | `agh_pass` | AdGuard Home password | — |
+| `pihole_enabled` | Sync to Pi-hole (also needs `pihole_host`) | `true` |
 | `pihole_host` | Pi-hole v6 hostname, IP or URL; empty disables Pi-hole sync | `10.0.2.5` or `http://10.0.2.5:8080` |
 | `pihole_pass` | Pi-hole web/API password | — |
 | `pihole_exempt_group` | Pi-hole group for `parental_exempt` devices (no parental lists) | `Adultos` |
@@ -47,7 +48,8 @@ The sync runs once on startup, then automatically every 6 hours.
 | `pihole_local_dns` | Write each device to Pi-hole `dns.hosts` (names + reverse DNS) | `true` |
 | `pihole_dns_suffix` | Domain suffix for those records | `sbsoft.com.ar` |
 | `adguard_enabled` | Sync to AdGuard Home (turn off for Pi-hole only) | `true` |
-| `uptime_kuma_url` | Uptime Kuma URL; empty disables the monitor sync | `http://10.0.2.232:3001` |
+| `uptime_kuma_enabled` | Create Uptime Kuma ping monitors (also needs `uptime_kuma_url`) | `false` |
+| `uptime_kuma_url` | Uptime Kuma URL | `http://10.0.2.232:3001` |
 | `uptime_kuma_user` / `uptime_kuma_pass` | Uptime Kuma login (API keys can't manage monitors; 2FA must be off) | — |
 | `uptime_kuma_group` | Group monitor the device monitors go into (created if missing); empty = top level | `Red local` |
 | `uptime_kuma_interval` | Seconds between pings per monitor | `60` |
@@ -72,7 +74,7 @@ When `pihole_host` is set, devices are also pushed to Pi-hole **v6** (REST API) 
 
 ## Uptime Kuma sync
 
-When `uptime_kuma_url` is set, every synced device gets a **ping** monitor in Uptime Kuma (1.23 or 2.x), inside the `uptime_kuma_group` group. Uptime Kuma has no REST API for monitors, so the add-on logs in over Socket.IO like the web UI does. Monitors it owns are tagged in their description as `deco-adguard-sync:<MAC>`; renamed or re-IP'd devices update their monitor, and monitors of devices unseen for `stale_days` are deleted. Monitors you created by hand are never modified, and a device whose IP already has a manual monitor is skipped. Randomized-MAC devices and anything in `uptime_kuma_exclude` get no monitor. Notifications are not attached automatically: set a default notification in Uptime Kuma, or add one to the group.
+When `uptime_kuma_enabled` is on and `uptime_kuma_url` is set, every synced device gets a **ping** monitor in Uptime Kuma (1.23 or 2.x), inside the `uptime_kuma_group` group. Uptime Kuma has no REST API for monitors, so the add-on logs in over Socket.IO like the web UI does. Monitors it owns are tagged in their description as `deco-adguard-sync:<MAC>`; renamed or re-IP'd devices update their monitor, and monitors of devices unseen for `stale_days` are deleted. Monitors you created by hand are never modified, and a device whose IP already has a manual monitor is skipped. Randomized-MAC devices and anything in `uptime_kuma_exclude` get no monitor. Notifications are not attached automatically: set a default notification in Uptime Kuma, or add one to the group.
 
 ## Notes
 

@@ -12,7 +12,7 @@ description: >
   for more than stale_days is removed from AdGuard. Devices listed in
   parental_exempt get Parental Control turned off on every sync, and
   devices in unfiltered_devices get every AdGuard block turned off.
-version: "1.9.0"
+version: "1.9.1"
 slug: "deco-adguard-sync"
 init: false
 arch:
@@ -23,145 +23,68 @@ homeassistant_api: false
 hassio_api: false
 
 options:
-  # URL of your main Deco node (the one you log into)
+  # --- Deco (source of devices) ---
   deco_host: "https://10.0.2.1"
-
-  # Local admin password for the Deco (set in the Deco app under More → Local Management)
   deco_pass: ""
-
-  # URL of your AdGuard Home instance, including port.
-  # Not needed if adguard_enabled is false.
-  agh_host: "https://10.0.2.232:3002"
-
-  # AdGuard Home username
-  agh_user: "admin"
-
-  # AdGuard Home password
-  agh_pass: ""
-
-  # Pi-hole (v6) host or URL, e.g. "10.0.2.5" or "http://10.0.2.5:8080".
-  # Leave empty to disable Pi-hole sync. Clients are created by fixed MAC
-  # (or IP) with the device name stored as the client comment.
-  pihole_host: ""
-
-  # Pi-hole web/API password (Settings → Web interface / API)
-  pihole_pass: ""
-
-  # Pi-hole group for parental_exempt devices (adults). They are moved to
-  # ONLY this group (not Default), so attach your normal ad lists to it but
-  # NOT the parental/adult lists, which go on Default. Created automatically
-  # when parental_exempt is non-empty.
-  pihole_exempt_group: "Adultos"
-
-  # Pi-hole group for unfiltered_devices: they are moved to ONLY this group
-  # (not Default), so keep it without any lists/rules attached. Created
-  # automatically when unfiltered_devices is non-empty.
-  pihole_unfiltered_group: "Unfiltered"
-
-  # Load every synced device into Pi-hole local DNS (dns.hosts) as
-  # "IP name.suffix", so Pi-hole shows device names and answers reverse DNS
-  # (the Deco does not serve PTR for its clients). Only records created by
-  # this add-on are touched; manual ones are never modified.
-  pihole_local_dns: true
-
-  # Domain suffix for those records, e.g. "sbsoft.com.ar" -> fausto-pc.sbsoft.com.ar.
-  # Leave empty for bare names.
-  pihole_dns_suffix: "sbsoft.com.ar"
-
-  # Sync to AdGuard Home. Turn off to sync only to Pi-hole.
+  # --- General ---
+  run_on_start: true
+  min_ip_suffix: 100
+  network_cidr: "10.0.2.0/23"
+  stale_days: 7
+  exclude_random_mac: true
+  # --- Filtering exceptions (AdGuard + Pi-hole) ---
+  parental_exempt: []
+  unfiltered_devices: []
+  # --- AdGuard Home ---
   adguard_enabled: true
-
-  # Uptime Kuma URL, e.g. "http://10.0.2.232:3001". Leave empty to disable.
-  # Every synced device gets a ping monitor; renamed/re-IP'd devices are
-  # updated and monitors this add-on created are removed after stale_days.
-  # Monitors you created by hand are never touched (a device whose IP is
-  # already monitored by hand is skipped).
+  agh_host: "https://10.0.2.232:3002"
+  agh_user: "admin"
+  agh_pass: ""
+  # --- Pi-hole v6 ---
+  pihole_enabled: true
+  pihole_host: ""
+  pihole_pass: ""
+  pihole_exempt_group: "Adultos"
+  pihole_unfiltered_group: "Unfiltered"
+  pihole_local_dns: true
+  pihole_dns_suffix: "sbsoft.com.ar"
+  # --- Uptime Kuma ---
+  uptime_kuma_enabled: false
   uptime_kuma_url: ""
-
-  # Uptime Kuma login (API keys only work for /metrics, not for managing
-  # monitors). 2FA must be off for this user.
   uptime_kuma_user: ""
   uptime_kuma_pass: ""
-
-  # Group monitor the device monitors are placed in (created if missing).
-  # Leave empty to put them at the top level.
   uptime_kuma_group: "Red local"
-
-  # Seconds between pings for each monitor.
   uptime_kuma_interval: 60
-
-  # Devices that should NOT get a monitor (phones, laptops...), one entry
-  # per line: device name as reported by Deco, or its fixed MAC.
   uptime_kuma_exclude: []
-
-  # Only export devices whose IP last octet is >= this value.
-  # Example: 100 means only IPs ending in .100 or higher are exported.
-  # Use this to exclude infrastructure devices (router, APs, switches)
-  # which typically have low IPs like .1, .2, etc.
-  min_ip_suffix: 100
-
-  # Run a sync immediately when the add-on starts.
-  # After that, syncs automatically every 6 hours.
-  run_on_start: true
-
-  # Days a client can go unseen on the Deco before it's removed from
-  # AdGuard Home. Applies to ANY AdGuard client whose IP/CIDR falls
-  # inside network_cidr, not just the ones this add-on created — set
-  # to 0 to disable automatic cleanup.
-  stale_days: 7
-
-  # Network managed by this sync, in CIDR notation. Only AdGuard clients
-  # identified by an IP/CIDR inside this range are candidates for the
-  # stale cleanup above; anything outside it (or identified only by MAC
-  # or ClientID) is never touched.
-  network_cidr: "10.0.2.0/23"
-
-  # Skip creating new AdGuard clients for devices whose MAC looks like a
-  # randomized privacy address (common on iOS/Android per-network MAC
-  # randomization), since they cause false positives. Existing clients
-  # matched by name are still updated normally.
-  exclude_random_mac: true
-
-  # Devices exempt from AdGuard's Parental Control, one entry per line —
-  # either the device name as reported by Deco, or its fixed MAC address.
-  # Ad-blocking and safe browsing stay ON for these devices; only the
-  # parental/content filter is turned off. Re-applied on every sync, so it
-  # survives IP/renames as long as the device is still identifiable.
-  parental_exempt: []
-
-  # Devices with EVERY AdGuard block turned off (parental, ad/tracker
-  # filtering, and safe browsing) — one entry per line, name or fixed MAC.
-  # Meant for IoT/media devices (smart speakers, cameras, smart plugs,
-  # streaming boxes) that break when their own telemetry/API domains get
-  # blocked. Re-applied on every sync like parental_exempt.
-  unfiltered_devices: []
 
 schema:
   deco_host: str
   deco_pass: password
+  run_on_start: bool
+  min_ip_suffix: int
+  network_cidr: str
+  stale_days: int
+  exclude_random_mac: bool
+  parental_exempt:
+    - str
+  unfiltered_devices:
+    - str
+  adguard_enabled: bool?
+  agh_host: str?
+  agh_user: str?
+  agh_pass: password?
+  pihole_enabled: bool?
   pihole_host: str?
   pihole_pass: password?
   pihole_exempt_group: str?
+  pihole_unfiltered_group: str?
   pihole_local_dns: bool?
   pihole_dns_suffix: str?
-  pihole_unfiltered_group: str?
-  adguard_enabled: bool?
+  uptime_kuma_enabled: bool?
   uptime_kuma_url: str?
   uptime_kuma_user: str?
   uptime_kuma_pass: password?
   uptime_kuma_group: str?
   uptime_kuma_interval: int(20,86400)?
   uptime_kuma_exclude:
-    - str
-  agh_host: str?
-  agh_user: str?
-  agh_pass: password?
-  min_ip_suffix: int
-  run_on_start: bool
-  stale_days: int
-  exclude_random_mac: bool
-  network_cidr: str
-  parental_exempt:
-    - str
-  unfiltered_devices:
     - str
