@@ -77,6 +77,9 @@ configuration:
   uptime_kuma_retries:
     name: "Uptime Kuma · Retries"
     description: "Failed pings retried (every 60s) before the device is marked DOWN and you get notified."
+  uptime_kuma_pause_offline:
+    name: "Uptime Kuma · Pause when offline"
+    description: "Pause the monitor of a device that isn't connected to the Deco (grey, no DOWN events) and resume it when it's back. Monitors you paused by hand are never resumed."
   uptime_kuma_exclude:
     name: "Uptime Kuma · Exclude"
     description: "Devices (Deco name or fixed MAC) that get no monitor: phones, laptops..."

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.3
+- New `uptime_kuma_pause_offline` (default on): monitors of devices not connected to the Deco are paused (no DOWN noise in Uptime Kuma) and resumed when the device reconnects. Only monitors paused by the add-on are resumed; manual pauses are respected
+
 ## 1.9.2
 - Uptime Kuma monitors now ping every 5 minutes by default (`uptime_kuma_interval: 300`) with 3 retries (new `uptime_kuma_retries`), retrying every 60 s before marking a device DOWN
 - Interval and retry changes are applied to existing monitors on the next sync, not only to new ones

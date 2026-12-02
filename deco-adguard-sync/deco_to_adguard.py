@@ -1002,6 +1002,7 @@ def sync_to_uptime_kuma(
     group_name: str = "",
     interval: int = 300,
     retries: int = 3,
+    pause_offline: bool = True,
 ) -> None:
     """Un monitor ping por dispositivo del Deco. Clave estable = MAC fija (o
     nombre si la MAC es aleatoria). Se actualizan nombre/IP; los monitores de
@@ -1017,13 +1018,13 @@ def sync_to_uptime_kuma(
         return
     try:
         _sync_kuma_monitors(kuma, devices, state, stale_days, exclude_random_mac, dry_run,
-                            exclude or [], group_name.strip(), interval, retries)
+                            exclude or [], group_name.strip(), interval, retries, pause_offline)
     finally:
         kuma.close()
 
 
 def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_random_mac,
-                        dry_run, exclude, group_name, interval, retries) -> None:
+                        dry_run, exclude, group_name, interval, retries, pause_offline) -> None:
     print(f"[Uptime Kuma] Version {kuma.version or 'desconocida'}, monitores existentes: {len(kuma.monitors)}")
     k_state = state.setdefault("_uptime_kuma", {})
     managed = {}          # clave -> monitor
@@ -1061,7 +1062,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             n = sanitize_name(dev["name"])
             name_counts[n] = name_counts.get(n, 0) + 1
 
-    added = updated = unchanged = skipped = deleted = failed = 0
+    added = updated = unchanged = skipped = deleted = failed = paused = resumed = 0
     seen: set[str] = set()
     now = now_iso()
 
@@ -1118,7 +1119,21 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             continue
 
         seen.add(key)
+        paused_by_sync = bool(k_state.get(key, {}).get("paused_by_sync"))
         k_state[key] = {"last_seen": now, "name": name}
+        if paused_by_sync and not current.get("active"):
+            # Volvio a conectarse al Deco: se reactiva (solo si lo pausamos nosotros).
+            if dry_run:
+                print(f"  [~] Dry-run resume: {name}")
+            else:
+                try:
+                    kuma.call("resumeMonitor", current["id"])
+                    print(f"  [>] Reactivado: {name} (conectado otra vez)")
+                    resumed += 1
+                except KumaError as exc:
+                    print(f"  [!] Error reactivando '{name}': {exc}")
+                    k_state[key]["paused_by_sync"] = True
+                    failed += 1
         changes = {}
         if current.get("name") != name:
             changes["name"] = name
@@ -1147,6 +1162,26 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             print(f"  [!] Error actualizando '{name}': {exc}")
             failed += 1
 
+    # Monitores propios cuyo dispositivo no esta conectado al Deco: se pausan
+    # (gris, sin eventos) para no hacer ruido, y se reactivan cuando vuelve.
+    # Un monitor pausado a mano nunca se reactiva (solo los que pausamos aca).
+    if pause_offline:
+        for key, m in managed.items():
+            if key == KUMA_GROUP_KEY or key in seen or not m.get("active"):
+                continue
+            info = k_state.setdefault(key, {"last_seen": now, "name": m.get("name")})
+            if dry_run:
+                print(f"  [~] Dry-run pause: {m.get('name')}")
+                continue
+            try:
+                kuma.call("pauseMonitor", m["id"])
+                info["paused_by_sync"] = True
+                print(f"  [||] Pausado: {m.get('name')} (no conectado al Deco)")
+                paused += 1
+            except KumaError as exc:
+                print(f"  [!] Error pausando '{m.get('name')}': {exc}")
+                failed += 1
+
     # Monitores propios que ya no aparecen: periodo de gracia y despues se borran.
     if stale_days > 0:
         now_dt = datetime.now(timezone.utc)
@@ -1174,7 +1209,8 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             k_state.pop(key, None)  # monitor borrado a mano en Uptime Kuma
 
     print(f"\n[Uptime Kuma] Resumen: {added} agregados, {updated} actualizados, {unchanged} sin cambios, "
-          f"{skipped} omitidos, {deleted} borrados (stale), {failed} errores.")
+          f"{paused} pausados, {resumed} reactivados, {skipped} omitidos, {deleted} borrados (stale), "
+          f"{failed} errores.")
     if dry_run:
         print("[Uptime Kuma] Modo dry-run: no se realizaron cambios reales.")
 
@@ -1213,6 +1249,8 @@ def parse_args() -> argparse.Namespace:
                         help="Segundos entre pings de cada monitor")
     parser.add_argument("--kuma-retries", type=int, default=3,
                         help="Reintentos (cada 60s) antes de marcar un monitor como caido")
+    parser.add_argument("--kuma-no-pause-offline", dest="kuma_pause_offline", action="store_false",
+                        help="No pausar los monitores de dispositivos que no estan conectados al Deco")
     parser.add_argument("--kuma-exclude-json", default="[]",
                         help="Lista JSON de nombres o MACs que no llevan monitor")
     parser.add_argument("--output",    default=OUTPUT_DEFAULT)
@@ -1237,7 +1275,7 @@ def parse_args() -> argparse.Namespace:
                         help="Muestra que se haria sin hacer cambios reales")
     parser.add_argument("--print",     dest="print_yaml", action="store_true",
                         help="Imprime el YAML en consola")
-    parser.set_defaults(exclude_random_mac=True)
+    parser.set_defaults(exclude_random_mac=True, kuma_pause_offline=True)
     return parser.parse_args()
 
 def main() -> None:
@@ -1324,6 +1362,7 @@ def main() -> None:
                     group_name=args.kuma_group,
                     interval=args.kuma_interval,
                     retries=args.kuma_retries,
+                    pause_offline=args.kuma_pause_offline,
                 )
             except Exception as exc:
                 print(f"[ERROR] Fallo la sincronizacion con Uptime Kuma: {exc}")
