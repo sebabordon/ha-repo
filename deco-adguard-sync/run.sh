@@ -7,6 +7,8 @@ AGH_USER=$(bashio::config 'agh_user')
 AGH_PASS=$(bashio::config 'agh_pass')
 MIN_IP=$(bashio::config 'min_ip_suffix')
 RUN_ON_START=$(bashio::config 'run_on_start')
+SYNC_MINUTES=$(bashio::config 'sync_interval_minutes')
+if [ -z "$SYNC_MINUTES" ] || [ "$SYNC_MINUTES" = "null" ]; then SYNC_MINUTES=30; fi
 STALE_DAYS=$(bashio::config 'stale_days')
 EXCLUDE_RANDOM_MAC=$(bashio::config 'exclude_random_mac')
 NETWORK_CIDR=$(bashio::config 'network_cidr')
@@ -80,9 +82,9 @@ if bashio::var.true "$RUN_ON_START"; then
     run_sync
 fi
 
-# Loop: correr cada 6 horas
-bashio::log.info "Programando sync cada 6 horas..."
+# Loop: correr cada sync_interval_minutes
+bashio::log.info "Programando sync cada ${SYNC_MINUTES} minutos..."
 while true; do
-    sleep 21600
+    sleep $((SYNC_MINUTES * 60))
     run_sync
 done

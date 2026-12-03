@@ -2,7 +2,7 @@ name: "Deco → AdGuard Sync"
 description: >
   Automatically syncs connected clients from your TP-Link Deco XE75 Pro
   to AdGuard Home and/or Pi-hole (v6) using their APIs, and optionally creates
-  an Uptime Kuma ping monitor per device. Runs on startup and every 6 hours.
+  an Uptime Kuma ping monitor per device. Runs on startup and every sync_interval_minutes.
   Only devices with an IP >= min_ip_suffix are exported (e.g. 100 means
   only IPs like 10.x.x.100 and above). Deco takes precedence over AdGuard:
   existing clients (matched by fixed MAC or by name) get their IP updated
@@ -12,7 +12,7 @@ description: >
   for more than stale_days is removed from AdGuard. Devices listed in
   parental_exempt get Parental Control turned off on every sync, and
   devices in unfiltered_devices get every AdGuard block turned off.
-version: "1.9.3"
+version: "1.9.4"
 slug: "deco-adguard-sync"
 init: false
 arch:
@@ -28,6 +28,7 @@ options:
   deco_pass: ""
   # --- General ---
   run_on_start: true
+  sync_interval_minutes: 30
   min_ip_suffix: 100
   network_cidr: "10.0.2.0/23"
   stale_days: 7
@@ -63,6 +64,7 @@ schema:
   deco_host: str
   deco_pass: password
   run_on_start: bool
+  sync_interval_minutes: int(5,1440)?
   min_ip_suffix: int
   network_cidr: str
   stale_days: int

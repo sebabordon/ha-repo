@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.4
+- New `sync_interval_minutes` (default 30, was a fixed 6 hours): how often the sync runs, which is also how quickly Uptime Kuma monitors get paused/resumed when a device disconnects/reconnects. Pi-hole local DNS is only written when something changed, so frequent syncs are cheap
+
 ## 1.9.3
 - New `uptime_kuma_pause_offline` (default on): monitors of devices not connected to the Deco are paused (no DOWN noise in Uptime Kuma) and resumed when the device reconnects. Only monitors paused by the add-on are resumed; manual pauses are respected
 

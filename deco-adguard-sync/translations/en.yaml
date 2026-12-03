@@ -7,7 +7,10 @@ configuration:
     description: "Local admin password, set in the Deco app under More → Local Management"
   run_on_start:
     name: "General · Run on start"
-    description: "Sync as soon as the add-on starts. After that it syncs every 6 hours."
+    description: "Sync as soon as the add-on starts."
+  sync_interval_minutes:
+    name: "General · Sync every (minutes)"
+    description: "How often devices are re-synced (5-1440). Also how fast Uptime Kuma monitors get paused/resumed when a device disconnects/reconnects."
   min_ip_suffix:
     name: "General · Minimum IP suffix"
     description: "Only devices whose last IP octet is >= this value are synced (keeps router, APs and servers out). 100 = .100 and up."
