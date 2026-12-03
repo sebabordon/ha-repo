@@ -19,7 +19,7 @@ Automatically syncs connected devices from your **TP-Link Deco XE75 Pro** into *
 6. Every device listed in `parental_exempt` (by name or MAC) has Parental Control turned off on that client — ad-blocking and safe browsing stay on. Re-applied every sync, so it keeps working across IP/name changes as long as the device is still identifiable.
 7. Every device listed in `unfiltered_devices` gets **everything** turned off (parental, filtering, safe browsing) — meant for IoT/media devices that break when their telemetry or API domains get blocked. Same matching and re-apply behavior as `parental_exempt`.
 
-The sync runs once on startup, then automatically every 6 hours.
+The sync runs once on startup, then automatically every `sync_interval_minutes` (default 30).
 
 ## Installation
 
@@ -58,6 +58,7 @@ The sync runs once on startup, then automatically every 6 hours.
 | `uptime_kuma_exclude` | Devices that get no monitor (phones, laptops), one name or MAC per entry | `iPhone Seba`, `aa:bb:cc:dd:ee:ff` |
 | `min_ip_suffix` | Minimum last IP octet to export | `100` → exports from x.x.x.100 upward |
 | `run_on_start` | Run a sync immediately on startup | `true` |
+| `sync_interval_minutes` | Minutes between syncs (5-1440) | `30` |
 | `stale_days` | Days a client can go unseen before it's removed from AdGuard | `7`, `0` disables cleanup |
 | `exclude_random_mac` | Skip creating new AdGuard clients for devices with a randomized MAC | `true` |
 | `network_cidr` | Network this sync manages; stale cleanup only ever touches clients inside it | `10.0.2.0/23` |
@@ -76,7 +77,7 @@ When `pihole_host` is set, devices are also pushed to Pi-hole **v6** (REST API) 
 
 ## Uptime Kuma sync
 
-When `uptime_kuma_enabled` is on and `uptime_kuma_url` is set, every synced device gets a **ping** monitor in Uptime Kuma (1.23 or 2.x), inside the `uptime_kuma_group` group. Uptime Kuma has no REST API for monitors, so the add-on logs in over Socket.IO like the web UI does. Monitors it owns are tagged in their description as `deco-adguard-sync:<MAC>`; renamed or re-IP'd devices update their monitor, and monitors of devices unseen for `stale_days` are deleted. Monitors you created by hand are never modified, and a device whose IP already has a manual monitor is skipped. Randomized-MAC devices and anything in `uptime_kuma_exclude` get no monitor. With `uptime_kuma_pause_offline` (default on), a device that isn't connected to the Deco at sync time gets its monitor paused instead of showing DOWN, and resumed when it reconnects; since the sync runs every 6 hours, there's up to 6 h of lag either way. Monitors you paused by hand stay paused. Notifications are not attached automatically: set a default notification in Uptime Kuma, or add one to the group.
+When `uptime_kuma_enabled` is on and `uptime_kuma_url` is set, every synced device gets a **ping** monitor in Uptime Kuma (1.23 or 2.x), inside the `uptime_kuma_group` group. Uptime Kuma has no REST API for monitors, so the add-on logs in over Socket.IO like the web UI does. Monitors it owns are tagged in their description as `deco-adguard-sync:<MAC>`; renamed or re-IP'd devices update their monitor, and monitors of devices unseen for `stale_days` are deleted. Monitors you created by hand are never modified, and a device whose IP already has a manual monitor is skipped. Randomized-MAC devices and anything in `uptime_kuma_exclude` get no monitor. With `uptime_kuma_pause_offline` (default on), a device that isn't connected to the Deco at sync time gets its monitor paused instead of showing DOWN, and resumed when it reconnects; the lag either way is at most `sync_interval_minutes`. Monitors you paused by hand stay paused. Notifications are not attached automatically: set a default notification in Uptime Kuma, or add one to the group.
 
 ## Notes
 
@@ -86,7 +87,7 @@ When `uptime_kuma_enabled` is on and `uptime_kuma_url` is set, every synced devi
 - SSL certificate verification is disabled for both the Deco and AdGuard Home connections, since both typically use self-signed certificates on local networks
 - "Last seen" state for the stale cleanup is stored in `/data/deco_adguard_state.json`, which persists across add-on restarts/updates
 - A device is considered to have a "randomized MAC" when the locally-administered bit of its first octet is set — the standard signal for iOS/Android per-network privacy MACs
-- To force an immediate sync without waiting 6 hours, simply restart the add-on
+- To force an immediate sync without waiting for the next run, simply restart the add-on
 
 ## Requirements
 
