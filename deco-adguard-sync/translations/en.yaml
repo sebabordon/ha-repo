@@ -83,6 +83,12 @@ configuration:
   uptime_kuma_pause_offline:
     name: "Uptime Kuma · Pause when offline"
     description: "Pause the monitor of a device that isn't connected to the Deco (grey, no DOWN events) and resume it when it's back. Monitors you paused by hand are never resumed."
+  uptime_kuma_categories:
+    name: "Uptime Kuma · Categories"
+    description: "Subgroups inside the main group, one per entry as 'Group: keyword, keyword'. A device goes to the group whose longest keyword appears in its name (case and separators ignored; keywords of 3 letters or less, like 'pi' or 'air', must be a whole word). Empty list = no subgroups."
+  uptime_kuma_default_category:
+    name: "Uptime Kuma · Default category"
+    description: "Subgroup for devices that match no category (e.g. Other). Empty = they stay directly in the main group."
   uptime_kuma_exclude:
     name: "Uptime Kuma · Exclude"
     description: "Devices (Deco name or fixed MAC) that get no monitor: phones, laptops..."
