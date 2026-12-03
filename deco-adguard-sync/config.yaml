@@ -12,7 +12,7 @@ description: >
   for more than stale_days is removed from AdGuard. Devices listed in
   parental_exempt get Parental Control turned off on every sync, and
   devices in unfiltered_devices get every AdGuard block turned off.
-version: "1.9.4"
+version: "1.10.0"
 slug: "deco-adguard-sync"
 init: false
 arch:
@@ -58,6 +58,13 @@ options:
   uptime_kuma_interval: 300
   uptime_kuma_retries: 3
   uptime_kuma_pause_offline: true
+  uptime_kuma_categories:
+    - "Home automation: blink, camara, camera, amazon, echo, home assistant, hue, sonoff, wlan"
+    - "Personal Devices: iphone, android, ipad, galaxy, pixel"
+    - "Computers: pi, raspberry, dot, mini, airm4, air, thinkbook"
+    - "Network: airport, time capsule"
+    - "Other: printer, impresora, epson, brother"
+  uptime_kuma_default_category: "Other"
   uptime_kuma_exclude: []
 
 schema:
@@ -92,5 +99,8 @@ schema:
   uptime_kuma_interval: int(20,86400)?
   uptime_kuma_retries: int(0,20)?
   uptime_kuma_pause_offline: bool?
+  uptime_kuma_categories:
+    - str
+  uptime_kuma_default_category: str?
   uptime_kuma_exclude:
     - str

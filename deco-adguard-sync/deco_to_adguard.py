@@ -983,6 +983,57 @@ def kuma_retry_interval(interval: int) -> int:
     return min(60, interval)
 
 
+def _kuma_is_group_key(key: str) -> bool:
+    return key.startswith("__")
+
+
+def _kuma_cat_key(name: str) -> str:
+    return f"__cat__:{name.strip().lower()}"
+
+
+def _kuma_norm(text: str) -> str:
+    return re.sub(r"[^0-9a-z]+", " ", text.lower()).strip()
+
+
+def parse_kuma_categories(entries: list[str]) -> list[tuple[str, list[str]]]:
+    """'Grupo: kw1, kw2' -> [(grupo, [kw...])]. Entradas sin ':' son un grupo sin
+    palabras clave (util como destino por defecto)."""
+    cats = []
+    for raw in entries or []:
+        name, _, kws = (raw or "").partition(":")
+        name = name.strip()
+        if not name:
+            continue
+        words = [_kuma_norm(k) for k in kws.split(",")]
+        cats.append((name, [w for w in words if w]))
+    return cats
+
+
+def kuma_category_for(names: list[str], categories: list[tuple[str, list[str]]]) -> str | None:
+    """Categoria cuyo keyword mas largo aparece en el nombre (gana el mas largo:
+    'airport' le gana a 'air'; 'echo' a 'dot'). Keywords de hasta 3 letras
+    ('pi', 'air', 'hue', 'dot') tienen que ser una palabra entera del nombre;
+    los mas largos alcanza con que esten contenidos ('iphone' en 'iPhone15').
+    Separadores ignorados: 'home assistant' matchea 'Home-Assistant' y
+    'homeassistant'. Empate -> la categoria que esta primero en la lista."""
+    best, best_len = None, 0
+    for raw in names:
+        norm = _kuma_norm(raw)
+        if not norm:
+            continue
+        tokens = set(norm.split())
+        joined = norm.replace(" ", "")
+        for cat, kws in categories:
+            for kw in kws:
+                if len(kw.replace(" ", "")) <= 3:
+                    hit = kw in tokens or f" {kw} " in f" {norm} "
+                else:
+                    hit = kw in norm or kw.replace(" ", "") in joined
+                if hit and len(kw) > best_len:
+                    best, best_len = cat, len(kw)
+    return best
+
+
 def _kuma_key(desc: str | None) -> str | None:
     prefix = f"{KUMA_MARK}:"
     desc = (desc or "").strip()
@@ -1003,6 +1054,8 @@ def sync_to_uptime_kuma(
     interval: int = 300,
     retries: int = 3,
     pause_offline: bool = True,
+    categories: list[str] | None = None,
+    default_category: str = "",
 ) -> None:
     """Un monitor ping por dispositivo del Deco. Clave estable = MAC fija (o
     nombre si la MAC es aleatoria). Se actualizan nombre/IP; los monitores de
@@ -1018,13 +1071,15 @@ def sync_to_uptime_kuma(
         return
     try:
         _sync_kuma_monitors(kuma, devices, state, stale_days, exclude_random_mac, dry_run,
-                            exclude or [], group_name.strip(), interval, retries, pause_offline)
+                            exclude or [], group_name.strip(), interval, retries, pause_offline,
+                            parse_kuma_categories(categories or []), (default_category or "").strip())
     finally:
         kuma.close()
 
 
 def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_random_mac,
-                        dry_run, exclude, group_name, interval, retries, pause_offline) -> None:
+                        dry_run, exclude, group_name, interval, retries, pause_offline,
+                        categories=(), default_category="") -> None:
     print(f"[Uptime Kuma] Version {kuma.version or 'desconocida'}, monitores existentes: {len(kuma.monitors)}")
     k_state = state.setdefault("_uptime_kuma", {})
     managed = {}          # clave -> monitor
@@ -1036,25 +1091,56 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
         elif m.get("hostname"):
             manual_hosts.add(m["hostname"].strip().lower())
 
-    parent_id = None
-    if group_name:
-        group = managed.get(KUMA_GROUP_KEY)
+    dry_counter = [0]
+    parents = {m["id"]: m.get("parent") for m in kuma.monitors.values()}  # id -> parent tras los cambios
+
+    def ensure_group(key: str, name: str, parent: int | None, lookup_parent: bool) -> int | None:
+        """Devuelve el id del grupo (lo crea si falta). En dry-run devuelve un id
+        negativo ficticio para que el resto del flujo funcione."""
+        group = managed.get(key)
         if group is None:
             group = next((m for m in kuma.monitors.values()
-                          if m.get("type") == "group" and m.get("name") == group_name), None)
+                          if m.get("type") == "group" and m.get("name") == name
+                          and (not lookup_parent or m.get("parent") == parent)), None)
         if group is not None:
-            parent_id = group["id"]
-            if group.get("name") != group_name and _kuma_key(group.get("description")) == KUMA_GROUP_KEY:
+            changes = {}
+            if _kuma_key(group.get("description")) == key:
+                if group.get("name") != name:
+                    changes["name"] = name
+                if group.get("parent") != parent:
+                    changes["parent"] = parent
+            if changes:
                 if not dry_run:
-                    kuma.call("editMonitor", {**group, "name": group_name})
-                print(f"  [*] Grupo renombrado: {group_name}")
-        elif dry_run:
-            print(f"  [~] Dry-run: se crearia el grupo '{group_name}'")
-        else:
-            res = kuma.call("add", kuma.new_monitor("group", group_name, KUMA_GROUP_KEY, None, None, interval))
-            parent_id = int(res["monitorID"])
-            print(f"  [+] Grupo creado: {group_name}")
-            kuma.refresh()
+                    kuma.call("editMonitor", {**group, **changes})
+                group.update(changes)
+                parents[group["id"]] = group.get("parent")
+                print(f"  [*] Grupo actualizado: {name} {changes}")
+            return group["id"]
+        if dry_run:
+            print(f"  [~] Dry-run: se crearia el grupo '{name}'")
+            dry_counter[0] -= 1
+            managed[key] = {"id": dry_counter[0], "name": name, "type": "group", "parent": parent,
+                            "description": f"{KUMA_MARK}:{key}", "active": True}
+            return dry_counter[0]
+        res = kuma.call("add", kuma.new_monitor("group", name, key, None, parent, interval))
+        gid = int(res["monitorID"])
+        managed[key] = {"id": gid, "name": name, "type": "group", "parent": parent,
+                        "description": f"{KUMA_MARK}:{key}", "active": True}
+        print(f"  [+] Grupo creado: {name}")
+        return gid
+
+    root_id = ensure_group(KUMA_GROUP_KEY, group_name, None, False) if group_name else None
+    cat_ids: dict[str, int | None] = {}
+
+    def parent_for(names: list[str]) -> int | None:
+        if not categories:
+            return root_id
+        cat = kuma_category_for(names, categories) or default_category
+        if not cat:
+            return root_id
+        if cat not in cat_ids:
+            cat_ids[cat] = ensure_group(_kuma_cat_key(cat), cat, root_id, True)
+        return cat_ids[cat]
 
     name_counts: dict[str, int] = {}
     for dev in devices:
@@ -1093,6 +1179,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             continue
         key = usable_mac or f"name:{name.lower()}"
         current = managed.get(key)
+        parent_id = parent_for([name, raw_name])
 
         if current is None:
             if is_random and exclude_random_mac:
@@ -1145,7 +1232,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             changes["retryInterval"] = kuma_retry_interval(interval)
         if current.get("maxretries") != retries:
             changes["maxretries"] = retries
-        if current.get("parent") != parent_id and (group_name or current.get("parent") is not None):
+        if current.get("parent") != parent_id:
             changes["parent"] = parent_id
         if not changes:
             unchanged += 1
@@ -1156,10 +1243,32 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             continue
         try:
             kuma.call("editMonitor", {**current, **changes})
+            parents[current["id"]] = changes.get("parent", current.get("parent"))
             print(f"  [*] Actualizado: {name} {changes}")
             updated += 1
         except KumaError as exc:
             print(f"  [!] Error actualizando '{name}': {exc}")
+            failed += 1
+
+    # Los monitores de dispositivos que no se vieron en este sync tambien se
+    # reubican (por su nombre) si cambiaron las categorias o el grupo.
+    for key, m in managed.items():
+        if _kuma_is_group_key(key) or key in seen:
+            continue
+        want = parent_for([m.get("name") or ""])
+        if m.get("parent") == want:
+            continue
+        if dry_run:
+            print(f"  [~] Dry-run move: {m.get('name')} -> parent {want}")
+            continue
+        try:
+            kuma.call("editMonitor", {**m, "parent": want})
+            parents[m["id"]] = want
+            m["parent"] = want
+            print(f"  [*] Movido de grupo: {m.get('name')}")
+            updated += 1
+        except KumaError as exc:
+            print(f"  [!] Error moviendo '{m.get('name')}': {exc}")
             failed += 1
 
     # Monitores propios cuyo dispositivo no esta conectado al Deco: se pausan
@@ -1167,7 +1276,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
     # Un monitor pausado a mano nunca se reactiva (solo los que pausamos aca).
     if pause_offline:
         for key, m in managed.items():
-            if key == KUMA_GROUP_KEY or key in seen or not m.get("active"):
+            if _kuma_is_group_key(key) or key in seen or not m.get("active"):
                 continue
             info = k_state.setdefault(key, {"last_seen": now, "name": m.get("name")})
             if dry_run:
@@ -1186,7 +1295,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
     if stale_days > 0:
         now_dt = datetime.now(timezone.utc)
         for key, m in managed.items():
-            if key == KUMA_GROUP_KEY or key in seen:
+            if _kuma_is_group_key(key) or key in seen:
                 continue
             info = k_state.setdefault(key, {"last_seen": now, "name": m.get("name")})
             age = now_dt - datetime.fromisoformat(info["last_seen"])
@@ -1204,6 +1313,21 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             except KumaError as exc:
                 print(f"  [!] Error borrando '{m.get('name')}': {exc}")
                 failed += 1
+    # Grupos de categoria que este add-on creo y ya no se usan: se borran si
+    # quedaron vacios (nunca se borra un grupo con monitores adentro).
+    used_groups = {KUMA_GROUP_KEY} | {_kuma_cat_key(c) for c in cat_ids}
+    obsolete = [(k, m) for k, m in managed.items()
+                if _kuma_is_group_key(k) and k not in used_groups and m.get("id", 0) > 0]
+    if obsolete and not dry_run:
+        for key, m in obsolete:
+            if any(p == m["id"] for mid, p in parents.items() if mid != m["id"]):
+                print(f"  [.] Grupo '{m.get('name')}' ya no esta en la config pero tiene monitores; se deja.")
+                continue
+            try:
+                kuma.call("deleteMonitor", m["id"])
+                print(f"  [x] Grupo borrado: {m.get('name')} (vacio, ya no esta en la config)")
+            except KumaError as exc:
+                print(f"  [!] Error borrando grupo '{m.get('name')}': {exc}")
     for key in list(k_state):
         if key not in managed and key not in seen:
             k_state.pop(key, None)  # monitor borrado a mano en Uptime Kuma
@@ -1251,6 +1375,10 @@ def parse_args() -> argparse.Namespace:
                         help="Reintentos (cada 60s) antes de marcar un monitor como caido")
     parser.add_argument("--kuma-no-pause-offline", dest="kuma_pause_offline", action="store_false",
                         help="No pausar los monitores de dispositivos que no estan conectados al Deco")
+    parser.add_argument("--kuma-categories-json", default="[]",
+                        help='JSON: ["Grupo: kw1, kw2", ...] subgrupos por palabra clave en el nombre')
+    parser.add_argument("--kuma-default-category", default="",
+                        help="Subgrupo para dispositivos que no matchean ninguna categoria")
     parser.add_argument("--kuma-exclude-json", default="[]",
                         help="Lista JSON de nombres o MACs que no llevan monitor")
     parser.add_argument("--output",    default=OUTPUT_DEFAULT)
@@ -1363,6 +1491,8 @@ def main() -> None:
                     interval=args.kuma_interval,
                     retries=args.kuma_retries,
                     pause_offline=args.kuma_pause_offline,
+                    categories=parse_json_list(args.kuma_categories_json, "--kuma-categories-json"),
+                    default_category=args.kuma_default_category,
                 )
             except Exception as exc:
                 print(f"[ERROR] Fallo la sincronizacion con Uptime Kuma: {exc}")

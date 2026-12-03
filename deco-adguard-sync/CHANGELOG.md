@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.0
+- Uptime Kuma subgroups: new `uptime_kuma_categories` (`Group: keyword, keyword` per entry) and `uptime_kuma_default_category` (default `Other`). Monitors are placed in a subgroup of `uptime_kuma_group` by the longest keyword found in the device name (keywords of 3 letters or less must be a whole word, so `air` doesn't catch `Airport`). Defaults: Home automation, Personal Devices, Computers, Network, Other. Existing monitors (including paused ones) are moved on the next sync; empty subgroups created by the add-on that are no longer configured are deleted
+
 ## 1.9.4
 - New `sync_interval_minutes` (default 30, was a fixed 6 hours): how often the sync runs, which is also how quickly Uptime Kuma monitors get paused/resumed when a device disconnects/reconnects. Pi-hole local DNS is only written when something changed, so frequent syncs are cheap
 

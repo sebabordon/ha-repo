@@ -29,6 +29,8 @@ KUMA_INTERVAL=$(bashio::config 'uptime_kuma_interval')
 KUMA_RETRIES=$(bashio::config 'uptime_kuma_retries')
 KUMA_PAUSE_OFFLINE=$(bashio::config 'uptime_kuma_pause_offline')
 KUMA_EXCLUDE_JSON=$(jq -c '.uptime_kuma_exclude // []' /data/options.json)
+KUMA_CATEGORIES_JSON=$(jq -c '.uptime_kuma_categories // []' /data/options.json)
+KUMA_DEFAULT_CATEGORY=$(bashio::config 'uptime_kuma_default_category')
 # bashio::config imprime los valores de una lista uno por linea (no JSON), asi
 # que para pasarle un array real al script leemos /data/options.json directo.
 PARENTAL_EXEMPT_JSON=$(jq -c '.parental_exempt // []' /data/options.json)
@@ -51,7 +53,8 @@ run_sync() {
     fi
     if bashio::var.true "$KUMA_ENABLED" && [ -n "$KUMA_URL" ] && [ "$KUMA_URL" != "null" ]; then
         EXTRA_ARGS+=(--kuma-url "$KUMA_URL" "--kuma-user=$KUMA_USER" "--kuma-pass=$KUMA_PASS" \
-                     "--kuma-exclude-json=$KUMA_EXCLUDE_JSON")
+                     "--kuma-exclude-json=$KUMA_EXCLUDE_JSON" "--kuma-categories-json=$KUMA_CATEGORIES_JSON")
+        [ "$KUMA_DEFAULT_CATEGORY" != "null" ] && EXTRA_ARGS+=("--kuma-default-category=$KUMA_DEFAULT_CATEGORY")
         [ "$KUMA_GROUP" != "null" ] && EXTRA_ARGS+=("--kuma-group=$KUMA_GROUP")
         [ -n "$KUMA_INTERVAL" ] && [ "$KUMA_INTERVAL" != "null" ] && EXTRA_ARGS+=(--kuma-interval "$KUMA_INTERVAL")
         [ -n "$KUMA_RETRIES" ] && [ "$KUMA_RETRIES" != "null" ] && EXTRA_ARGS+=(--kuma-retries "$KUMA_RETRIES")
