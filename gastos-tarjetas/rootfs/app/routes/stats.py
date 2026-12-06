@@ -4,7 +4,7 @@ from auth import require_auth
 from db import (
     stats_by_category, stats_by_fuente, stats_by_usuario,
     stats_top_descriptions, stats_monthly_by_category, stats_forecast,
-    stats_forecast_v2, list_vencimientos,
+    stats_forecast_v2, list_vencimientos, stats_dia,
 )
 
 router = APIRouter()
@@ -56,3 +56,17 @@ def get_forecast(
     if modo == "presupuesto":
         return stats_forecast_v2(meses_futuro=meses, meses_historico=historico, exclude_income_cats=excl)
     return stats_forecast(meses_futuro=meses, meses_historico=historico, exclude_income_cats=excl)
+
+
+@router.get("/stats/dia")
+def get_stats_dia(request: Request, fecha: Optional[str] = Query(None)):
+    """Resumen de un día (default: ayer, hora Argentina)."""
+    require_auth(request)
+    from datetime import datetime, timedelta, timezone
+    import re
+    art = timezone(timedelta(hours=-3))
+    if not fecha or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fecha):
+        fecha = (datetime.now(art) - timedelta(days=1)).strftime("%Y-%m-%d")
+    out = stats_dia(fecha)
+    out["hoy"] = datetime.now(art).strftime("%Y-%m-%d")
+    return out

@@ -2505,6 +2505,39 @@ def stats_by_category(fuente=None, usuario=None, mes=None, meses=6, moneda='ARS'
     return [{"categoria": r["cat"], "total": float(r["total"]), "count": r["cnt"]} for r in rows]
 
 
+def stats_dia(fecha: str, moneda: str = 'ARS', excluir_especiales: bool = True) -> dict:
+    """Resumen de un día: total, por categoría, movimientos y comparación con el
+    promedio diario de los 30 días previos (solo egresos, mismas exclusiones que
+    el resto de las stats)."""
+    where, params = _base_where(moneda=moneda, excluir_especiales=excluir_especiales,
+                                extra="substr(fecha,1,10) = ? AND CAST(monto AS REAL) > 0")
+    params = params + [fecha]
+    with _conn() as conn:
+        cats = conn.execute(
+            f"""SELECT COALESCE(NULLIF(categoria,''),'Sin categoría') AS cat,
+                       ROUND(SUM({_EGRESO_EXPR}),2) AS total, COUNT(*) AS cnt
+                FROM gastos {where} GROUP BY cat ORDER BY total DESC""", params).fetchall()
+        movs = conn.execute(
+            f"""SELECT id, descripcion, COALESCE(NULLIF(categoria,''),'Sin categoría') AS categoria,
+                       fuente, CAST(monto AS REAL) AS monto
+                FROM gastos {where} ORDER BY monto DESC LIMIT 15""", params).fetchall()
+        w2, p2 = _base_where(moneda=moneda, excluir_especiales=excluir_especiales,
+                             extra="substr(fecha,1,10) < ? AND substr(fecha,1,10) >= date(?, '-30 days') "
+                                   "AND CAST(monto AS REAL) > 0")
+        prev = conn.execute(
+            f"SELECT COALESCE(SUM({_EGRESO_EXPR}),0) AS t FROM gastos {w2}",
+            p2 + [fecha, fecha]).fetchone()
+    total = round(sum(float(c["total"]) for c in cats), 2)
+    return {
+        "fecha": fecha,
+        "total": total,
+        "count": sum(c["cnt"] for c in cats),
+        "promedio_30d": round(float(prev["t"]) / 30, 2),
+        "by_category": [{"categoria": c["cat"], "total": float(c["total"]), "count": c["cnt"]} for c in cats],
+        "movimientos": [dict(m) for m in movs],
+    }
+
+
 def stats_by_fuente(usuario=None, mes=None, meses=6, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(None, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT fuente,
@@ -2732,7 +2765,7 @@ def apply_rules_to_all(categorize_fn) -> int:
     """
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT id, descripcion, monto, fuente FROM gastos "
+            "SELECT id, descripcion, monto, fuente, categoria_fuente FROM gastos "
             "WHERE categoria_fuente IS NULL OR categoria_fuente NOT IN ('manual', 'auto')"
         ).fetchall()
 
@@ -2740,6 +2773,8 @@ def apply_rules_to_all(categorize_fn) -> int:
     matched = 0
     for row in rows:
         cat = categorize_fn(row["descripcion"], monto=float(row["monto"] or 0), fuente=row["fuente"] or "")
+        if not cat and row["categoria_fuente"] in ("ia", "historial"):
+            continue   # categoría de IA/historial: no la borra que ninguna regla matchee
         updates.append((cat, "regla" if cat else None, row["id"]))
         if cat:
             matched += 1

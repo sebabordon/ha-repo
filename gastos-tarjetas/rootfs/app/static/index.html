@@ -58,6 +58,22 @@
 
       <!-- Budget + Monthly fixed charts (reordenables) -->
       <div id="top-charts-wrap" style="display:flex;flex-direction:column;gap:1.25rem;margin-bottom:1.25rem">
+        <div class="chart-card" id="ayer-chart-card" style="order:-1">
+          <div class="chart-title">
+            <span id="ayer-title">Ayer</span>
+            <div style="display:flex;align-items:center;gap:.25rem;margin-left:auto">
+              <button class="chart-ctrl-btn" onclick="ayerShift(-1)" title="Día anterior">←</button>
+              <button class="chart-ctrl-btn" id="ayer-next" onclick="ayerShift(1)" title="Día siguiente" disabled>→</button>
+            </div>
+          </div>
+          <div id="ayer-kpis" style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:.6rem"></div>
+          <canvas id="ayer-chart"></canvas>
+          <div id="ayer-list" style="margin-top:.6rem;font-size:.85rem"></div>
+          <div id="ayer-empty" style="display:none;text-align:center;padding:1.5rem 0;color:#aaa;font-size:.88rem">
+            Sin gastos ese día.
+          </div>
+        </div>
+
         <div class="chart-card" id="bud-chart-card">
           <div class="chart-title">
             <span id="bud-chart-title-text">Presupuesto vs real</span>
@@ -1141,6 +1157,26 @@
             <textarea id="cat-prompt" rows="10" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
             <p class="hint" id="cat-prompt-default" style="margin-top:.3rem"></p>
           </div>
+        </div>
+        <h3 style="margin-top:1.25rem">Automatización con Gemini</h3>
+        <p class="hint" style="margin-bottom:.6rem">
+          Gemini recibe tus categorías reales y ejemplos de lo que categorizaste a mano,
+          y resuelve en lote los gastos que ninguna regla matcheó. Corre después de cada
+          importación de scrapers y una vez por hora.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:.45rem">
+          <label><input type="checkbox" id="ia-auto"> Categorizar automáticamente los gastos sin categoría</label>
+          <label><input type="checkbox" id="ia-historial"> Reusar la categoría manual de la misma descripción (sin gastar IA)</label>
+          <label><input type="checkbox" id="ia-aprender"> Crear una regla (keyword) con cada categoría que resuelve la IA</label>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
+            <label>Modelo <input type="text" id="ia-modelo" style="width:12rem"></label>
+            <label>Lote <input type="number" id="ia-lote" min="1" max="100" style="width:4.5rem"></label>
+            <label>Ejemplos <input type="number" id="ia-ejemplos" min="0" max="200" style="width:4.5rem"></label>
+          </div>
+        </div>
+        <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="ia-run-btn" onclick="runAiCategorize()">🤖 Categorizar pendientes ahora</button>
+          <span id="ia-run-msg" style="font-size:.85em"></span>
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveCategorizacionConfig()">💾 Guardar</button>

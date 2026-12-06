@@ -77,6 +77,13 @@ _DEFAULT_CONFIG: dict = {
         "Gasto: {desc}\n"
         "Responde solo con la categoría, sin explicación."
     ),
+    # ── Automatización IA (Gemini) — Config → Procesamiento → Categorización ──
+    "ia_auto": True,                    # categorizar solos los gastos sin categoría
+    "ia_gemini_modelo": "gemini-2.5-flash",
+    "ia_lote": 30,                      # movimientos por request a Gemini
+    "ia_ejemplos": 40,                  # ejemplos manuales que se le muestran
+    "ia_usar_historial": True,          # reusar categoría manual de la misma descripción
+    "ia_aprender_reglas": False,        # crear regla (keyword) con lo que resuelve la IA
     # ── Categorías especiales fijas (excluidas de totales/gráficos) ──────────
     # Antes hardcodeadas en db.py (_BUILTIN_SPECIALS). Editables desde la UI;
     # se mergean con las marcadas "Especial" en la tabla categorias y rules.yaml.

@@ -242,7 +242,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
-    if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
+    if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); loadAyerChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencimientosMes(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
     if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
@@ -501,6 +501,10 @@ async function loadCategorizacionConfig() {
     if (cEl) cEl.value = (d.categorizer_categorias || []).join("\n");
     if (pEl) pEl.value = d.categorizer_prompt || "";
     if (dEl && d.default_prompt) dEl.textContent = "Default: " + d.default_prompt;
+    const setC = (id, v) => { const e = document.getElementById(id); if (e) e.checked = !!v; };
+    const setV = (id, v) => { const e = document.getElementById(id); if (e && v != null) e.value = v; };
+    setC("ia-auto", d.ia_auto); setC("ia-historial", d.ia_usar_historial); setC("ia-aprender", d.ia_aprender_reglas);
+    setV("ia-modelo", d.ia_gemini_modelo); setV("ia-lote", d.ia_lote); setV("ia-ejemplos", d.ia_ejemplos);
   } catch (e) { console.warn("loadCategorizacionConfig:", e); }
 }
 
@@ -513,7 +517,15 @@ async function saveCategorizacionConfig() {
     const r = await fetch(`${BASE}/api/config/categorizacion`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ categorizer_categorias: cats, categorizer_prompt: prompt }),
+      body: JSON.stringify({
+        categorizer_categorias: cats, categorizer_prompt: prompt,
+        ia_auto: !!document.getElementById("ia-auto")?.checked,
+        ia_usar_historial: !!document.getElementById("ia-historial")?.checked,
+        ia_aprender_reglas: !!document.getElementById("ia-aprender")?.checked,
+        ia_gemini_modelo: document.getElementById("ia-modelo")?.value || "",
+        ia_lote: document.getElementById("ia-lote")?.value || 30,
+        ia_ejemplos: document.getElementById("ia-ejemplos")?.value || 40,
+      }),
     });
     if (r.ok) {
       if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -522,6 +534,25 @@ async function saveCategorizacionConfig() {
       if (msgEl) { msgEl.style.color = "#dc2626"; msgEl.textContent = e.detail || "Error al guardar"; }
     }
   } catch (e) { console.warn("saveCategorizacionConfig:", e); }
+}
+
+async function runAiCategorize() {
+  const btn = document.getElementById("ia-run-btn");
+  const msg = document.getElementById("ia-run-msg");
+  if (btn) btn.disabled = true;
+  if (msg) { msg.style.color = "#555"; msg.textContent = "Categorizando…"; }
+  try {
+    const r = await fetch(`${BASE}/api/rules/ai-categorize`, { method: "POST" });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) {
+      if (msg) { msg.style.color = "#16a34a";
+        msg.textContent = `${d.categorizados || 0} categorizados · ${d.sin_resolver || 0} sin resolver` +
+          (d.reglas_aprendidas ? ` · ${d.reglas_aprendidas} reglas nuevas` : ""); }
+      if ((d.categorizados || 0) > 0) { try { await loadGastos(); } catch (_) {} }
+    } else if (msg) { msg.style.color = "#dc2626"; msg.textContent = d.detail || "Error"; }
+  } catch (e) {
+    if (msg) { msg.style.color = "#dc2626"; msg.textContent = "Error de red"; }
+  } finally { if (btn) btn.disabled = false; }
 }
 
 // ── Categorías especiales fijas ──────────────────────────────────────────────
@@ -1458,7 +1489,6 @@ function _populateMonthFilter(meses) {
   // Budget chart month selector: use saved pref on first load, else preserve current
   const budSel = document.getElementById("bud-mes");
   if (budSel) {
-    const savedBudMes = (_getBudPrefs().mes) || "";
     const currentBud  = budSel.value;
     while (budSel.options.length > 1) budSel.remove(1);
     meses.forEach(m => {
@@ -1466,9 +1496,15 @@ function _populateMonthFilter(meses) {
       opt.value = m; opt.textContent = _fmtMes(m);
       budSel.appendChild(opt);
     });
-    if (_monthFilterReady)                               budSel.value = currentBud;
-    else if (savedBudMes && meses.includes(savedBudMes)) budSel.value = savedBudMes;
-    else                                                 budSel.value = defaultClosed;
+    // Siempre arranca en el período en curso (no se persiste la elección: antes
+    // el mes guardado en localStorage hacía que apareciera otro mes al azar).
+    if (!meses.includes(_periodoActual)) {
+      const opt = document.createElement("option");
+      opt.value = _periodoActual; opt.textContent = _fmtMes(_periodoActual);
+      budSel.appendChild(opt);
+    }
+    if (_monthFilterReady && currentBud) budSel.value = currentBud;
+    else                                 budSel.value = _periodoActual;
   }
 
   // Trigger initial loads now that the month filters are set
@@ -1488,6 +1524,7 @@ function _checkInitialChartLoad() {
   if (_layoutReady && _filtersReadyForCharts) loadCharts();
 }
 
+loadAyerChart();
 loadMonthlyChart(); // triggers _populateMonthFilter → loadGastos + sets _filtersReadyForCharts
 loadChartLayout();  // fetches layout, rebuilds grid, sets _layoutReady
 
@@ -7877,11 +7914,78 @@ function _saveBudPrefs(patch) {
   localStorage.setItem("bud_prefs", JSON.stringify({ ..._getBudPrefs(), ...patch }));
 }
 
+// ── Chart "Ayer" (día navegable, arranca en ayer) ─────────────────────────────
+let _ayerFecha = null;   // null = ayer (server)
+function ayerShift(d) {
+  const base = new Date((_ayerFecha || _ayerDefault()) + "T12:00:00");
+  base.setDate(base.getDate() + d);
+  _ayerFecha = base.toISOString().slice(0, 10);
+  loadAyerChart();
+}
+function _ayerDefault() {
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+async function loadAyerChart() {
+  let d;
+  try {
+    const r = await fetch(`${BASE}/api/stats/dia` + (_ayerFecha ? `?fecha=${_ayerFecha}` : ""));
+    if (!r.ok) return;
+    d = await r.json();
+  } catch (e) { console.warn("loadAyerChart:", e); return; }
+  _ayerFecha = d.fecha;
+  const dt = new Date(d.fecha + "T12:00:00");
+  const esAyer = d.fecha === _ayerDefault();
+  const label = dt.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "short" });
+  document.getElementById("ayer-title").textContent = (esAyer ? "Ayer — " : "") + label;
+  document.getElementById("ayer-next").disabled = d.fecha >= _ayerDefault();
+  const kp = document.getElementById("ayer-kpis");
+  const empty = document.getElementById("ayer-empty");
+  const canvas = document.getElementById("ayer-chart");
+  const list = document.getElementById("ayer-list");
+  kp.innerHTML = ""; list.innerHTML = "";
+  if (_charts.ayer) { _charts.ayer.destroy(); _charts.ayer = null; }
+  if (!d.count) { empty.style.display = ""; canvas.style.display = "none"; return; }
+  empty.style.display = "none"; canvas.style.display = "";
+  const diff = d.promedio_30d > 0 ? Math.round((d.total / d.promedio_30d - 1) * 100) : null;
+  const mk = (txt, big, color) => {
+    const el = document.createElement("div");
+    const b = document.createElement("div");
+    b.style.cssText = `font-size:1.35rem;font-weight:700;${color ? "color:" + color : ""}`;
+    b.textContent = big;
+    const t = document.createElement("div");
+    t.style.cssText = "font-size:.75rem;color:#888";
+    t.textContent = txt;
+    el.append(b, t); kp.appendChild(el);
+  };
+  mk("gastado", "$" + _fmtNum2(d.total));
+  mk("movimientos", String(d.count));
+  if (diff !== null) mk("vs promedio diario 30d ($" + _fmtNum2(d.promedio_30d) + ")",
+                        (diff >= 0 ? "+" : "") + diff + "%", diff > 25 ? "#dc2626" : diff < -25 ? "#16a34a" : "");
+  _charts.ayer = new Chart(canvas, {
+    type: "bar",
+    data: { labels: d.by_category.map(c => c.categoria),
+            datasets: [{ data: d.by_category.map(c => c.total),
+                         backgroundColor: d.by_category.map((_, i) => PALETTE[i % PALETTE.length]) }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } } }
+  });
+  d.movimientos.slice(0, 8).forEach(m => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;gap:.75rem;padding:.15rem 0;border-top:1px solid #eee";
+    const l = document.createElement("span");
+    l.textContent = `${m.descripcion} · ${m.categoria}`;
+    l.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    const r = document.createElement("span");
+    r.textContent = "$" + _fmtNum2(m.monto);
+    row.append(l, r); list.appendChild(row);
+  });
+}
+
 async function loadBudgetChart() {
   const sel = document.getElementById("bud-mes");
   const mes = sel ? sel.value : "";
   if (!mes) return;
-  _saveBudPrefs({ mes });
 
   let data;
   try {

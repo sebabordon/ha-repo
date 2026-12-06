@@ -181,6 +181,21 @@ async def categorize(descripcion: str, monto: float = 0.0, fuente: str = "") -> 
     cat = categorize_by_rules(descripcion, monto=monto, fuente=fuente)
     if cat:
         return cat, "regla"
+    # Gemini con contexto (categorías reales + ejemplos del usuario + historial).
+    if GEMINI_API_KEY:
+        try:
+            import asyncio
+            from ai_categorizer import categorize_batch, _historial
+            hist = await asyncio.to_thread(_historial, [descripcion])
+            if descripcion in hist:
+                return hist[descripcion], "historial"
+            res = await asyncio.to_thread(
+                categorize_batch,
+                [{"i": 0, "desc": descripcion, "monto": monto, "fuente": fuente}])
+            if res.get(0):
+                return res[0], "ia"
+        except Exception:
+            pass
     # Camino IA: construimos el prompt (desde config) una sola vez.
     prompt = _build_prompt(descripcion)
     if GROQ_API_KEY:
