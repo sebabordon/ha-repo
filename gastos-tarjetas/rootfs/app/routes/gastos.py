@@ -21,7 +21,8 @@ from db import (list_gastos, list_categorias, monthly_summary, periodo_actual,
                 find_duplicate_gastos, ignore_duplicate_group,
                 unignore_duplicate_group, get_ignored_duplicate_groups,
                 list_importaciones, rename_categoria_in_gastos,
-                find_pdf_scraper_pairs, merge_pdf_scraper_pair)
+                find_pdf_scraper_pairs, merge_pdf_scraper_pair,
+                find_provisional_pairs, merge_provisional_pair)
 
 router = APIRouter()
 
@@ -194,6 +195,25 @@ def post_merge_pdf_scraper(body: dict, request: Request):
     for pr in body.get("pairs", []):
         try:
             if merge_pdf_scraper_pair(int(pr["scraper_id"]), int(pr["pdf_id"])):
+                merged += 1
+        except (KeyError, TypeError, ValueError):
+            continue
+    return {"ok": True, "fusionados": merged}
+
+
+@router.get("/gastos/duplicates/provisional")
+def get_provisional_pairs(request: Request):
+    require_auth(request)
+    return {"pairs": find_provisional_pairs()}
+
+
+@router.post("/gastos/duplicates/provisional/merge")
+def post_merge_provisional(body: dict, request: Request):
+    require_auth(request)
+    merged = 0
+    for pr in body.get("pairs", []):
+        try:
+            if merge_provisional_pair(int(pr["provisorio_id"]), int(pr["liquidado_id"])):
                 merged += 1
         except (KeyError, TypeError, ValueError):
             continue

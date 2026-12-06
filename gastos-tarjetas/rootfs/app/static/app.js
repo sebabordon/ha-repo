@@ -3582,6 +3582,7 @@ async function loadDuplicates() {
   renderDuplicates();
   renderDupIgnored();
   loadPdfScraperPairs();
+  loadProvisionalPairs();
 }
 
 // Pares PDF ↔ scraper con descripción distinta (no los ve el detector exacto).
@@ -3648,6 +3649,70 @@ async function mergePdfScraper(pairs) {
 function mergeAllPdfScraper() {
   showConfirm(`¿Fusionar los ${_duppsData.length} pares? Queda el gasto del resumen y se borra el del scraper.`,
               () => mergePdfScraper(_duppsData));
+}
+
+// Pares provisorio ↔ liquidado (mismo scraper, descripción genérica vs específica).
+let _dupprovData = [];
+async function loadProvisionalPairs() {
+  const res = await fetch(`${BASE}/api/gastos/duplicates/provisional`);
+  if (!res.ok) { showToast("Error al buscar provisorios", "err"); return; }
+  _dupprovData = (await res.json()).pairs || [];
+  renderProvisionalPairs();
+}
+
+function renderProvisionalPairs() {
+  const list = document.getElementById("dupprov-list");
+  list.innerHTML = "";
+  document.getElementById("dupprov-count").textContent = _dupprovData.length ? `(${_dupprovData.length})` : "";
+  document.getElementById("dupprov-all").style.display = _dupprovData.length ? "" : "none";
+  if (!_dupprovData.length) {
+    const e = document.createElement("div");
+    e.className = "tw-pair-row"; e.textContent = "Sin provisorios duplicados 🎉";
+    list.appendChild(e); return;
+  }
+  _dupprovData.forEach(pr => {
+    const row = document.createElement("div");
+    row.className = "tw-pair-row";
+    row.style.flexWrap = "wrap";
+    const line = (icon, g) =>
+      `<div class="tw-item-desc">${icon} #${g.id} ${escHtml(g.descripcion || "")}` +
+      `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
+    const a = pr.provisorio, b = pr.liquidado;
+    const info = document.createElement("div");
+    info.style.flex = "1";
+    info.innerHTML = `${_fuenteBadge(a.fuente)}<span class="tw-item-date">${a.fecha}</span> · ` +
+      `<b>${_fmtNum2(Math.abs(parseFloat(a.monto)))}</b> ${escHtml(a.moneda)}` +
+      line("⏳", a) + line("✅", b);
+    row.appendChild(info);
+    const bm = document.createElement("button");
+    bm.className = "btn btn-sm btn-primary";
+    bm.textContent = "🔄 Fusionar";
+    bm.title = "Queda el liquidado; se borra el provisorio y se conserva la categoría manual";
+    bm.onclick = () => mergeProvisional([pr]);
+    const bi = document.createElement("button");
+    bi.className = "btn btn-sm";
+    bi.textContent = "No es duplicado";
+    bi.onclick = () => dupIgnoreGroup(a);
+    row.append(bm, bi);
+    list.appendChild(row);
+  });
+}
+
+async function mergeProvisional(pairs) {
+  const res = await fetch(`${BASE}/api/gastos/duplicates/provisional/merge`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pairs: pairs.map(p => ({ provisorio_id: p.provisorio.id, liquidado_id: p.liquidado.id })) }),
+  });
+  if (!res.ok) { showToast("Error al fusionar", "err"); return; }
+  const j = await res.json();
+  showToast(`${j.fusionados} fusionado(s)`, "ok");
+  await loadDuplicates();
+  refreshAfterDataChange();
+}
+
+function mergeAllProvisional() {
+  showConfirm(`¿Fusionar los ${_dupprovData.length} pares? Queda el gasto liquidado y se borra el provisorio.`,
+              () => mergeProvisional(_dupprovData));
 }
 
 function _dupGroupRow(g) {

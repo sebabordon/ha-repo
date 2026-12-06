@@ -2214,6 +2214,63 @@ def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
     return True
 
 
+def find_provisional_pairs() -> list[dict]:
+    """
+    Pares "provisorio ↔ liquidado" del scraper: mismo fuente + fecha + monto + moneda,
+    uno con descripción genérica/temporal (ej. BBVA 'CONSUMO EN PESOS', configurable
+    en Config → Importación) y otro con descripción específica. Son la misma compra
+    vista en dos momentos; `find_duplicate_gastos` no los ve (descripción distinta) y
+    la unificación automática del scraper solo actúa si el monto es único ese día.
+    Solo gastos del scraper (el PDF es la ley: nunca se tocan). Es solo lectura:
+    el usuario confirma cada fusión. Se empareja uno-a-uno; respeta duplicate_ignores.
+    """
+    from scrapers_db import _is_generic, _load_dedup_config
+    descs, prefixes = _load_dedup_config()
+    with _conn() as conn:
+        rows = conn.execute(
+            """SELECT g.* FROM gastos g
+               LEFT JOIN duplicate_ignores di
+                 ON di.fuente=g.fuente AND di.fecha=g.fecha AND di.monto=g.monto
+                AND di.moneda=g.moneda AND di.descripcion=g.descripcion
+               WHERE g.archivo_origen='scraper' AND di.fuente IS NULL
+               ORDER BY g.fecha DESC, g.id"""
+        ).fetchall()
+    groups: dict[tuple, dict] = {}
+    for r in rows:
+        d = dict(r)
+        k = (d["fuente"], d["fecha"], d["monto"], d["moneda"])
+        bucket = groups.setdefault(k, {"gen": [], "esp": []})
+        bucket["gen" if _is_generic(d["descripcion"] or "", descs, prefixes) else "esp"].append(d)
+    out = []
+    for b in groups.values():
+        for gen, esp in zip(b["gen"], b["esp"]):
+            out.append({"provisorio": gen, "liquidado": esp})
+    return out
+
+
+def merge_provisional_pair(provisorio_id: int, liquidado_id: int) -> bool:
+    """Fusiona un par confirmado: queda el liquidado (hereda la categoría manual del
+    provisorio si corresponde), los raws del provisorio pasan a 'matched' al liquidado
+    y se borra el gasto provisorio. Solo gastos del scraper."""
+    with _conn() as conn:
+        a = conn.execute("SELECT * FROM gastos WHERE id=? AND archivo_origen='scraper'",
+                         (provisorio_id,)).fetchone()
+        b = conn.execute("SELECT * FROM gastos WHERE id=? AND archivo_origen='scraper'",
+                         (liquidado_id,)).fetchone()
+        if not a or not b or a["id"] == b["id"]:
+            return False
+        if a["categoria"] and (
+            (a["categoria_fuente"] == "manual" and b["categoria_fuente"] != "manual")
+            or not b["categoria"]
+        ):
+            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
+                         (a["categoria"], a["categoria_fuente"], liquidado_id))
+        conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
+                     (liquidado_id, provisorio_id))
+        conn.execute("DELETE FROM gastos WHERE id=?", (provisorio_id,))
+    return True
+
+
 def ignore_duplicate_group(fuente: str, fecha: str, monto: str, moneda: str,
                             descripcion: str) -> None:
     """Persist a user-dismissed duplicate group so it never reappears."""
