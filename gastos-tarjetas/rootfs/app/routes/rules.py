@@ -48,6 +48,15 @@ def post_apply_rules(request: Request):
     return {"ok": True, "categorizados": matched}
 
 
+@router.post("/rules/ai-categorize")
+async def post_ai_categorize(request: Request):
+    """Categoriza con IA (historial + Gemini) todos los gastos sin categoría."""
+    require_auth(request)
+    import asyncio
+    from ai_categorizer import categorize_pending
+    return await asyncio.to_thread(categorize_pending, 1000, True)
+
+
 # ── Match / netting rules ────────────────────────────────────────────────────
 
 def _load_match_rules() -> list[dict]:

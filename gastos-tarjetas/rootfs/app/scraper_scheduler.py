@@ -376,6 +376,13 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
             if imported:
                 logger.info("[scheduler] %s: %d movimientos auto-importados a gastos.",
                             f, imported)
+                # IA (Gemini): categoriza los que las reglas no resolvieron.
+                try:
+                    import asyncio
+                    from ai_categorizer import categorize_pending
+                    await asyncio.to_thread(categorize_pending)
+                except Exception as exc:
+                    logger.warning("[scheduler] categorización IA falló: %s", exc)
 
         # Para fuentes sin saldo de API: calcular delta neto y ajustar saldo.
         # Usar solo los movimientos efectivamente insertados en DB (inserted_dicts),
@@ -537,6 +544,20 @@ def start_scheduler() -> None:
         logger.info("[scheduler] Notifier de vencimientos programado (horario, :05).")
     except Exception as exc:
         logger.warning("[scheduler] No pude programar el notifier de vencimientos: %s", exc)
+
+    # Categorización IA de pendientes (red de seguridad): cada hora a :20.
+    try:
+        from ai_categorizer import categorize_pending_all_users
+        _scheduler.add_job(
+            categorize_pending_all_users,
+            trigger=CronTrigger(minute=20),
+            id="ia_categorizer",
+            name="Categorización IA de pendientes",
+            replace_existing=True,
+            misfire_grace_time=3600,
+        )
+    except Exception as exc:
+        logger.warning("[scheduler] No pude programar la categorización IA: %s", exc)
 
     if jobs_added == 0:
         logger.info(
