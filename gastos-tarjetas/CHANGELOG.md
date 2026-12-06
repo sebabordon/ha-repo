@@ -1,3 +1,7 @@
+## 1.2.101
+
+- **Semáforo en el Resumen de la home** (`static/index.html`, `style.css`, `app.js`): junto al título "Resumen" (que ya se colapsa y recuerda abierto/cerrado en localStorage) aparece un punto verde si todas las cuentas con scraper están al día, o rojo si alguna está atrasada (más de 2 intervalos sin run OK) o con el último run fallido; el tooltip lista cuáles. Se actualiza con cada `loadSaldos()`, así que se ve también con el resumen colapsado. Cuentas manuales/sin scraper y scrapes en curso no cuentan.
+
 ## 1.2.100
 
 - **Combo de mes de la solapa Gastos: el más reciente arriba** (`static/app.js`, `_populateMonthFilter`): las opciones de `filter-mes` ahora se listan del mes más nuevo al más viejo, justo debajo de "Todos los meses". Los combos de Flujo de caja y Presupuesto conservan su orden.
