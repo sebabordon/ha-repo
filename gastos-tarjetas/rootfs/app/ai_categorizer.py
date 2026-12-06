@@ -110,9 +110,53 @@ def _prompt_lote(items: list[dict], cats: list[str], ejemplos: list[tuple[str, s
     )
 
 
-def _gemini_json(prompt: str, modelo: str) -> Optional[list]:
+_modelo_descubierto: Optional[str] = None   # modelo de reemplazo si el configurado da 404
+
+
+def _descubrir_modelo() -> Optional[str]:
+    """
+    Si el modelo configurado no existe (404), consulta ListModels con la misma key
+    y elige el flash estable más nuevo que soporte generateContent. Se cachea en
+    memoria; el cambio permanente se hace en Config → Categorización → Modelo.
+    """
+    global _modelo_descubierto
+    if _modelo_descubierto:
+        return _modelo_descubierto
+    try:
+        with httpx.Client(timeout=20.0) as client:
+            r = client.get("https://generativelanguage.googleapis.com/v1beta/models",
+                           headers={"x-goog-api-key": GEMINI_API_KEY},
+                           params={"pageSize": 1000})
+            r.raise_for_status()
+            models = r.json().get("models", [])
+    except Exception as exc:
+        logger.warning("[ia-cat] no pude listar modelos de Gemini: %s", exc)
+        return None
+    best, best_ver = None, (-1.0, -1)
+    for m in models:
+        name = str(m.get("name", "")).removeprefix("models/")
+        if "generateContent" not in (m.get("supportedGenerationMethods") or []):
+            continue
+        mt = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)-flash", name)   # estable: sin lite/preview/exp
+        if not mt:
+            continue
+        ver = (float(mt.group(1)), 0)
+        if ver > best_ver:
+            best, best_ver = name, ver
+    if best:
+        _modelo_descubierto = best
+        logger.warning("[ia-cat] el modelo configurado no está disponible; usando '%s'. "
+                       "Fijalo en Config → Categorización → Modelo.", best)
+    else:
+        logger.warning("[ia-cat] ListModels no devolvió ningún gemini-*-flash utilizable (%d modelos).",
+                       len(models))
+    return best
+
+
+def _gemini_json(prompt: str, modelo: str, _retry: bool = True) -> Optional[list]:
     if not GEMINI_API_KEY:
         return None
+    modelo = _modelo_descubierto or modelo
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
     try:
         with httpx.Client(timeout=45.0) as client:
@@ -125,33 +169,41 @@ def _gemini_json(prompt: str, modelo: str) -> Optional[list]:
                                          "responseMimeType": "application/json"},
                 },
             )
+            if resp.status_code == 404 and _retry:
+                alt = _descubrir_modelo()
+                if alt and alt != modelo:
+                    return _gemini_json(prompt, alt, _retry=False)
             resp.raise_for_status()
             text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
         text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
         data = json.loads(text)
         return data if isinstance(data, list) else None
     except Exception as exc:
-        logger.warning("[ia-cat] Gemini (%s) falló: %s", modelo, exc)
+        body = ""
+        resp_ = getattr(exc, "response", None)
+        if resp_ is not None:
+            body = " | " + (resp_.text or "")[:200].replace("\n", " ")
+        logger.warning("[ia-cat] Gemini (%s) falló: %s%s", modelo, exc, body)
         return None
 
 
-def categorize_batch(items: list[dict]) -> dict[int, str]:
-    """
-    items: [{"i": int, "desc": str, "monto": float, "fuente": str}]
-    Devuelve {i: categoria} sólo para los que Gemini resolvió con una categoría válida.
-    """
+def _categorize_batch(items: list[dict]) -> tuple[dict[int, str], set[int]]:
+    """Devuelve ({i: categoria}, {i que Gemini SÍ respondió}). Si la llamada falla,
+    esos i no figuran en el segundo conjunto (no se consideran 'sin resolver')."""
     if not items or not GEMINI_API_KEY:
-        return {}
+        return {}, set()
     c = _cfg()
     cats = _categorias_disponibles()
     canon = {x.casefold(): x for x in cats}
     ejemplos = _ejemplos(c["ejemplos"])
     out: dict[int, str] = {}
+    answered: set[int] = set()
     for k in range(0, len(items), c["lote"]):
         chunk = items[k:k + c["lote"]]
         data = _gemini_json(_prompt_lote(chunk, cats, ejemplos), c["modelo"])
         if not data:
             continue
+        answered.update(it["i"] for it in chunk)
         for row in data:
             try:
                 i = int(row.get("i"))
@@ -160,7 +212,12 @@ def categorize_batch(items: list[dict]) -> dict[int, str]:
                 continue
             if isinstance(cat, str) and cat.strip().casefold() in canon:
                 out[i] = canon[cat.strip().casefold()]
-    return out
+    return out, answered
+
+
+def categorize_batch(items: list[dict]) -> dict[int, str]:
+    """items: [{"i", "desc", "monto", "fuente"}] → {i: categoria} (solo válidas)."""
+    return _categorize_batch(items)[0]
 
 
 def _historial(descs: list[str]) -> dict[str, str]:
@@ -222,12 +279,12 @@ def categorize_pending(limit: int = 300, force: bool = False) -> dict:
         r0 = by_desc[d][0]
         items.append({"i": i, "desc": d, "monto": float(r0["monto"] or 0),
                       "fuente": r0["fuente"] or ""})
-    ia = categorize_batch(items)
+    ia, answered = _categorize_batch(items)
     for i, d in idx.items():
         if i in ia:
             resolved[d] = (ia[i], "ia")
-        else:
-            _unresolved.add(d)
+        elif i in answered:
+            _unresolved.add(d)   # Gemini respondió null: no reintentar; un fallo de red sí se reintenta
 
     updates = [(cat, src, r["id"])
                for d, (cat, src) in resolved.items() for r in by_desc[d]]

@@ -1521,7 +1521,12 @@ class BbvaScraper(BaseScraper):
 
         _RESUMEN_PARSERS = frozenset({"amex", "bbva_mc", "bbva_visa", "bbva_cuenta"})
         if parser_key in _RESUMEN_PARSERS:
-            deduped = consolidate_scraper_duplicates(fuente_target, records)
+            try:
+                deduped = consolidate_scraper_duplicates(fuente_target, records)
+            except Exception as exc:   # no abortar el import: la fusión automática lo reintenta
+                deduped = 0
+                logger.exception("[bbva-pdf] consolidación PDF↔scraper falló: %s", exc)
+                log_fn(f"  [import] ERROR consolidando duplicados: {exc}")
             if deduped:
                 log_fn(f"  [import] {filename}: {deduped} duplicado(s) de scraper consolidados")
 

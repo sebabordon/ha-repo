@@ -1665,7 +1665,12 @@ class AmexScraper(BaseScraper):
         count = insert_gastos(records, import_info=import_info)
         log_fn(f"  [amex-pdf] {filename}: {count} gastos insertados (mes={mes_resumen})")
 
-        deduped = consolidate_scraper_duplicates(fuente_target, records)
+        try:
+            deduped = consolidate_scraper_duplicates(fuente_target, records)
+        except Exception as exc:   # no abortar el import: la fusión automática lo reintenta
+            deduped = 0
+            logger.exception("[amex-pdf] consolidación PDF↔scraper falló: %s", exc)
+            log_fn(f"  [amex-pdf] ERROR consolidando duplicados: {exc}")
         if deduped:
             log_fn(f"  [amex-pdf] {filename}: {deduped} duplicado(s) de scraper consolidados")
 
