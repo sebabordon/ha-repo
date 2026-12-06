@@ -1,8 +1,10 @@
 """
 Scraper Cocos Capital — API REST.
 
-No usa Selenium. Autenticación JWT (Supabase GoTrue) con 2FA TOTP y refresh automático.
-Usa cloudscraper para bypass del WAF Cloudflare que protege api.cocos.capital.
+REST puro (sin UI). Autenticación JWT (Supabase GoTrue) con 2FA TOTP y refresh automático.
+Camino 1: cloudscraper. Camino 2 (si Cloudflare da 403 y hay WebDriver remoto configurado):
+las mismas llamadas se ejecutan con fetch() dentro de un Chrome real en app.cocos.capital
+(`_BrowserHttp`), como hace la propia app. No resuelve captchas.
 
 Cómo obtener el TOTP secret:
   1. En la app/web de Cocos, ir a Seguridad → Autenticación de dos factores
@@ -83,11 +85,24 @@ class CocosScraper(BaseScraper):
             upsert_scraper_status(self.fuente, estado="error", error_msg=err)
             return ScraperResult(fuente=self.fuente, error=err)
 
+        # WebDriver remoto opcional (fallback si Cloudflare bloquea el REST directo)
+        self._remote_url      = (config.get("webdriver_remote_url") or "").strip()
+        self._remote_profile  = (config.get("webdriver_profile_dir") or "").strip()
+        # Siempre headful: probado en la grid, en headless Cloudflare bloquea los fetch a
+        # auth/api.cocos.capital ("Failed to fetch"); con ventana (fuera de pantalla) responde normal.
+        self._remote_headless = False
+
         result = await asyncio.to_thread(self._run_sync, config, now_iso)
         return result
 
     def _run_sync(self, config: dict, now_iso: str) -> ScraperResult:
-        """Lógica completa en sync usando cloudscraper (necesario para bypass Cloudflare)."""
+        """
+        Camino 1 (rápido): REST directo con cloudscraper.
+        Camino 2 (fallback): si Cloudflare responde 403/"Just a moment" y hay WebDriver
+        remoto configurado, las MISMAS llamadas REST se ejecutan con fetch() desde
+        dentro de un Chrome real que cargó app.cocos.capital (así las hace la propia
+        app). No se evade ningún desafío: si Cloudflare muestra un captcha, falla.
+        """
         log: list[str] = []
 
         def _l(msg: str) -> None:
@@ -101,42 +116,23 @@ class CocosScraper(BaseScraper):
         })
 
         try:
-            token, account_id = self._ensure_token_sync(session, config, _l)
+            try:
+                return self._do_run(session, config, now_iso, log, _l)
+            except Exception as exc:
+                if not (self._remote_url and _is_cloudflare_block(str(exc))):
+                    raise
+                _l("Cloudflare bloqueó el REST directo — reintento desde Chrome real (WebDriver remoto)…")
 
-            api_hdrs = {
-                "Authorization": f"Bearer {token}",
-                "x-account-id":  account_id,
-                "Content-Type":  "application/json",
-            }
-
-            dias            = int(config.get("dias") or _DIAS_DEFAULT)
-            debug_log       = bool(config.get("debug_log"))
-            default_usuario = (config.get("usuario") or "").strip()
-
-            today_art  = datetime.now(_ART).date()
-            since_date = today_art - timedelta(days=dias - 1)
-
-            movimientos, saldo_ars = self._fetch_movements_sync(
-                session, api_hdrs, since_date, today_art, default_usuario, _l, debug_log
-            )
-            saldos = {"cocos": {"saldo_ars": saldo_ars, "saldo_usd": None}}
-
-            upsert_scraper_status(
-                self.fuente,
-                estado             = "ok",
-                ultimo_ok          = now_iso,
-                error_msg          = None,
-                movimientos_nuevos = len(movimientos),
-                saldo_ars          = saldo_ars,
-                last_log           = "\n".join(log),
-            )
-            return ScraperResult(
-                fuente      = self.fuente,
-                movimientos = movimientos,
-                saldos      = saldos,
-                log_lines   = log,
-            )
-
+            driver = self._create_driver()
+            try:
+                http = _BrowserHttp(driver)
+                http.open_app(self.login_origin, _l)
+                return self._do_run(http, config, now_iso, log, _l)
+            finally:
+                try:
+                    driver.quit()
+                except Exception:
+                    pass
         except Exception as exc:
             err = str(exc)
             _l(f"ERROR: {err}")
@@ -144,6 +140,43 @@ class CocosScraper(BaseScraper):
                 self.fuente, estado="error", error_msg=err, last_log="\n".join(log)
             )
             return ScraperResult(fuente=self.fuente, error=err, log_lines=log)
+
+    def _do_run(self, session, config: dict, now_iso: str, log: list, _l) -> ScraperResult:
+        token, account_id = self._ensure_token_sync(session, config, _l)
+
+        api_hdrs = {
+            "Authorization": f"Bearer {token}",
+            "x-account-id":  account_id,
+            "Content-Type":  "application/json",
+        }
+
+        dias            = int(config.get("dias") or _DIAS_DEFAULT)
+        debug_log       = bool(config.get("debug_log"))
+        default_usuario = (config.get("usuario") or "").strip()
+
+        today_art  = datetime.now(_ART).date()
+        since_date = today_art - timedelta(days=dias - 1)
+
+        movimientos, saldo_ars = self._fetch_movements_sync(
+            session, api_hdrs, since_date, today_art, default_usuario, _l, debug_log
+        )
+        saldos = {"cocos": {"saldo_ars": saldo_ars, "saldo_usd": None}}
+
+        upsert_scraper_status(
+            self.fuente,
+            estado             = "ok",
+            ultimo_ok          = now_iso,
+            error_msg          = None,
+            movimientos_nuevos = len(movimientos),
+            saldo_ars          = saldo_ars,
+            last_log           = "\n".join(log),
+        )
+        return ScraperResult(
+            fuente      = self.fuente,
+            movimientos = movimientos,
+            saldos      = saldos,
+            log_lines   = log,
+        )
 
     # ── Token management ──────────────────────────────────────────────────────
 
@@ -345,6 +378,8 @@ class CocosScraper(BaseScraper):
             if resp.status_code == 401:
                 self.clear_session()
                 raise ValueError("Sesión Cocos inválida (401) — sesión eliminada, el próximo run re-autenticará.")
+            if resp.status_code == 403:
+                raise ValueError(f"Movimientos Cocos bloqueados — HTTP 403: {resp.text[:120]}")
             if resp.status_code != 200:
                 log_fn(f"  [!] Movimientos — HTTP {resp.status_code}: {resp.text[:300]}")
                 return [], saldo_ars
@@ -493,3 +528,63 @@ def _anon_headers() -> dict:
         "x-client-info":           "supabase-js-web/2.49.9",
         "x-platform":             "web",
     }
+
+
+def _is_cloudflare_block(msg: str) -> bool:
+    m = msg.lower()
+    return "http 403" in m or "just a moment" in m or "cloudflare" in m
+
+
+class _BrowserResp:
+    def __init__(self, status: int, text: str):
+        self.status_code = status
+        self.text = text
+
+    def json(self):
+        return _json.loads(self.text)
+
+
+class _BrowserHttp:
+    """Mismo contrato mínimo que requests.Session (get/post), pero ejecutando
+    fetch() dentro de un Chrome real ya posicionado en app.cocos.capital."""
+
+    _JS = """
+    const [url, method, headers, body, done] = arguments;
+    fetch(url, {method, headers, body: body, credentials: 'omit'})
+      .then(async r => done({status: r.status, text: await r.text()}))
+      .catch(e => done({status: 0, text: String(e)}));
+    """
+
+    def __init__(self, driver):
+        self.driver = driver
+        self.driver.set_script_timeout(60)
+
+    def open_app(self, origin: str, log_fn) -> None:
+        import time
+        self.driver.get(origin)
+        for _ in range(30):                      # hasta ~30 s a que Cloudflare libere la página
+            title = (self.driver.title or "").lower()
+            if "just a moment" not in title and "un momento" not in title:
+                break
+            time.sleep(1)
+        else:
+            raise ValueError(
+                "Cloudflare muestra un desafío en el navegador (HTTP 403 / Just a moment). "
+                "No se resuelve automáticamente: entrá una vez a mano desde ese Chrome "
+                "(perfil persistente) o pausá el scraper."
+            )
+        log_fn(f"Chrome real en {origin} (título: {self.driver.title!r})")
+
+    def _req(self, method: str, url: str, params=None, json=None, headers=None, timeout=None):
+        from urllib.parse import urlencode
+        if params:
+            url = f"{url}?{urlencode(params)}"
+        body = _json.dumps(json) if json is not None else None
+        r = self.driver.execute_async_script(self._JS, url, method, headers or {}, body)
+        return _BrowserResp(int(r.get("status") or 0), r.get("text") or "")
+
+    def get(self, url, **kw):
+        return self._req("GET", url, **kw)
+
+    def post(self, url, **kw):
+        return self._req("POST", url, **kw)
