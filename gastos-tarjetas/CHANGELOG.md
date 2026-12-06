@@ -1,3 +1,7 @@
+## 1.2.89
+
+- **Al guardar reglas se categorizan solos los gastos sin categoría** (`db.py` `apply_rules_to_uncategorized`, `routes/rules.py`, `static/app.js`): al guardar el listado de reglas (`PUT /api/rules`) o agregar un keyword (`POST /api/rules/learn`) se reaplican las reglas únicamente a los gastos sin categoría y no manuales. Es barato (~0,15 s para 500 gastos × 200 reglas, contra ~6 s de recorrer todos con "Aplicar reglas"), no usa IA y nunca pisa algo ya categorizado. El toast informa cuántos se actualizaron y la grilla de gastos se recarga.
+
 ## 1.2.88
 
 - **Categorización con Gemini, contextual y automática** (nuevo `ai_categorizer.py`, `categorizer.py`, `scraper_scheduler.py`): antes la IA solo corría al subir PDFs y con un prompt de una línea; los movimientos de scrapers (el flujo principal) solo usaban reglas y quedaban sin categoría. Ahora Gemini recibe en lote tus categorías reales, ejemplos de lo que categorizaste a mano y el signo/monto/fuente, y solo puede elegir categorías existentes (si ninguna encaja devuelve null en vez de inventar). Antes de gastar IA se reusa la categoría manual de la misma descripción (`categoria_fuente='historial'`). Corre sola después de cada auto-importación de scrapers y como job horario (:20) para todos los usuarios; los gastos quedan con `categoria_fuente='ia'` y `apply_rules_to_all` ya no los borra si ninguna regla matchea. Opcional: crear una regla con cada resolución de la IA.

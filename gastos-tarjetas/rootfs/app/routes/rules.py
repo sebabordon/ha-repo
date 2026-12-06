@@ -4,7 +4,7 @@ from fastapi.responses import Response
 from auth import require_auth
 from categorizer import categorize_by_rules, auto_add_keyword_to_rule, _invalidate_rules_cache
 from userctx import get_rules_file, get_match_rules_file
-from db import apply_rules_to_all, apply_match_rules, get_special_categorias, preview_rule_matches, apply_categoria_to_ids
+from db import apply_rules_to_all, apply_rules_to_uncategorized, apply_match_rules, get_special_categorias, preview_rule_matches, apply_categoria_to_ids
 from models import ReglasCategorias, ReglasEmparejado
 
 router = APIRouter()
@@ -37,7 +37,8 @@ def put_rules(body: ReglasCategorias, request: Request):
         _invalidate_rules_cache()
     except Exception as e:
         raise HTTPException(500, f"Error al guardar reglas: {e}")
-    return {"ok": True}
+    # Reaplicar a los gastos sin categoría (barato; no toca los ya categorizados).
+    return {"ok": True, "categorizados": apply_rules_to_uncategorized(categorize_by_rules)}
 
 
 @router.post("/rules/apply")
@@ -113,7 +114,8 @@ def post_rules_learn(body: dict, request: Request):
     if not keyword or not categoria:
         return {"ok": False}
     added = auto_add_keyword_to_rule(keyword, categoria)
-    return {"ok": True, "agregado": added}
+    nuevos = apply_rules_to_uncategorized(categorize_by_rules) if added else 0
+    return {"ok": True, "agregado": added, "categorizados": nuevos}
 
 
 @router.get("/rules/suggest")

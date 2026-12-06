@@ -2763,12 +2763,16 @@ async function saveCategoria(id, btn) {
         );
       } else {
         showLearnPrompt(kw, data.categoria, async kw2 => {
-          await fetch(`${BASE}/api/rules/learn`, {
+          const lr = await fetch(`${BASE}/api/rules/learn`, {
             method: "POST", headers: {"Content-Type": "application/json"},
             body: JSON.stringify({keyword: kw2, categoria: data.categoria}),
           });
-          showToast(`✓ "${kw2}" agregado a ${data.categoria}`, "ok", 2500);
+          const ld = await lr.json().catch(() => ({}));
+          const n = ld.categorizados || 0;
+          showToast(`✓ "${kw2}" agregado a ${data.categoria}` +
+                    (n ? ` · ${n} gastos sin categoría actualizados` : ""), "ok", 3000);
           _fetchRules();
+          if (n) { try { loadGastos(); } catch (_) {} }
         });
       }
     }
@@ -3945,7 +3949,11 @@ async function _doSaveRules() {
     method: "PUT", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({reglas}),
   });
-  showToast(res.ok ? "✓ Reglas guardadas" : "❌ Error al guardar reglas", res.ok ? "ok" : "err", res.ok ? 2000 : 0);
+  let n = 0;
+  if (res.ok) { try { n = (await res.json()).categorizados || 0; } catch (_) {} }
+  showToast(res.ok ? "✓ Reglas guardadas" + (n ? ` · ${n} gastos sin categoría actualizados` : "") : "❌ Error al guardar reglas",
+            res.ok ? "ok" : "err", res.ok ? 2500 : 0);
+  if (n) { try { loadGastos(); } catch (_) {} }
 }
 function _scheduleSaveRules() {
   clearTimeout(_saveRulesTimer);

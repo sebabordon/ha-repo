@@ -2788,6 +2788,30 @@ def apply_rules_to_all(categorize_fn) -> int:
     return matched
 
 
+def apply_rules_to_uncategorized(categorize_fn) -> int:
+    """
+    Aplica las reglas SOLO a los gastos sin categoría (y no manuales). Barato
+    (~0,15s por 500 gastos x 200 reglas vs ~6s de recorrer todo), así que se
+    puede correr en cada guardado de reglas. No toca nada ya categorizado.
+    """
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, descripcion, monto, fuente FROM gastos "
+            "WHERE (categoria IS NULL OR categoria='') "
+            "AND (categoria_fuente IS NULL OR categoria_fuente != 'manual')"
+        ).fetchall()
+    updates = []
+    for row in rows:
+        cat = categorize_fn(row["descripcion"] or "", monto=float(row["monto"] or 0),
+                            fuente=row["fuente"] or "")
+        if cat:
+            updates.append((cat, "regla", row["id"]))
+    if updates:
+        with _conn() as conn:
+            conn.executemany("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?", updates)
+    return len(updates)
+
+
 def preview_rule_matches(
     regla: dict,
     fecha_desde: str,
