@@ -2049,12 +2049,21 @@ def find_duplicate_gastos() -> list[dict]:
         d = dict(r)
         key = (d["fuente"], d["fecha"], d["monto"], d["moneda"], d["descripcion"])
         groups.setdefault(key, []).append(d)
+    def _same_pdf(items: list[dict]) -> bool:
+        """True si TODAS las filas vienen del mismo resumen PDF (import_id)."""
+        ids = {it.get("import_id") for it in items}
+        return (len(ids) == 1 and None not in ids
+                and all(it.get("archivo_origen") not in (None, "scraper", "manual")
+                        for it in items))
+
+    # El PDF es la ley: dos consumos idénticos del MISMO resumen son compras
+    # legítimas repetidas, no duplicados → no se ofrecen para borrar.
     return [
         {
             "fuente": k[0], "fecha": k[1], "monto": k[2], "moneda": k[3],
             "descripcion": k[4], "items": v,
         }
-        for k, v in groups.items()
+        for k, v in groups.items() if not _same_pdf(v)
     ]
 
 

@@ -1,3 +1,7 @@
+## 1.2.94
+
+- **El resumen PDF es la fuente de verdad: dos consumos idénticos del mismo PDF ya no se ofrecen como duplicados** (`db.py` `find_duplicate_gastos`): el detector de duplicados exactos agrupaba filas con misma fecha/monto/descripción aunque vinieran del mismo resumen, y esas son compras legítimas repetidas (ej. dos cargos iguales de Apple el mismo día). Ahora un grupo cuyas filas son todas del mismo `import_id` de PDF se omite. La fusión PDF↔scraper (1.2.91/1.2.92) ya solo borraba el gasto del scraper, nunca uno del PDF; verificado: dos filas idénticas del mismo PDF no generan pares ni se fusionan.
+
 ## 1.2.93
 
 - **Fix: importar a mano un movimiento pendiente podía duplicar un consumo ya cargado desde el resumen PDF** (`routes/scrapers.py`): `POST /api/scrapers/pendientes/{id}/importar` creaba el gasto sin chequear si el PDF ya lo tenía (el guard `find_pdf_gasto_for` existía solo en la auto-importación). Ahora, en amex/bbva_mc/bbva_visa, si el resumen ya cubre ese consumo el movimiento queda `matched` con el gasto del PDF y no se crea uno nuevo.
