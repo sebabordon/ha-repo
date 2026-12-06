@@ -1,3 +1,7 @@
+## 1.2.90
+
+- **Fix: el chart "Ayer" no cargaba al abrir la app** (`static/app.js`): se invocaba al inicio del script, antes de que se inicialice `_ayerFecha` (declarada con `let` más abajo), así que fallaba en silencio por la zona muerta temporal y solo aparecía al cambiar de tab. Ahora se carga junto con el resto de los charts, cuando los filtros de mes ya están listos.
+
 ## 1.2.89
 
 - **Al guardar reglas se categorizan solos los gastos sin categoría** (`db.py` `apply_rules_to_uncategorized`, `routes/rules.py`, `static/app.js`): al guardar el listado de reglas (`PUT /api/rules`) o agregar un keyword (`POST /api/rules/learn`) se reaplican las reglas únicamente a los gastos sin categoría y no manuales. Es barato (~0,15 s para 500 gastos × 200 reglas, contra ~6 s de recorrer todos con "Aplicar reglas"), no usa IA y nunca pisa algo ya categorizado. El toast informa cuántos se actualizaron y la grilla de gastos se recarga.

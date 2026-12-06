@@ -1514,6 +1514,7 @@ function _populateMonthFilter(meses) {
     _filtersReadyForCharts = true;
     _checkInitialChartLoad();
     loadBudgetChart();
+    loadAyerChart();   // acá (no al top-level): _ayerFecha se declara más abajo (TDZ)
   }
 }
 
@@ -1524,7 +1525,6 @@ function _checkInitialChartLoad() {
   if (_layoutReady && _filtersReadyForCharts) loadCharts();
 }
 
-loadAyerChart();
 loadMonthlyChart(); // triggers _populateMonthFilter → loadGastos + sets _filtersReadyForCharts
 loadChartLayout();  // fetches layout, rebuilds grid, sets _layoutReady
 
