@@ -1208,6 +1208,10 @@ tbody tr:hover { background: #fafbff; }
 .home-summary-toggle:hover { color: #555; }
 .home-summary-toggle .hs-arrow { font-size: .65rem; }
 .home-summary-body { margin-top: .55rem; }
+/* Semáforo del Resumen: verde = todas las cuentas al día, rojo = alguna desactualizada/fallando. */
+.hs-dot { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; }
+.hs-dot.ok  { background: #22c55e; }
+.hs-dot.bad { background: #dc2626; }
 
 /* Ancho uniforme (columnas iguales) pero alto según contenido: la grilla no
    estira las celdas, así los chips simples quedan compactos y solo los que

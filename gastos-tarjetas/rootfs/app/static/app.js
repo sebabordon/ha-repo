@@ -4355,6 +4355,7 @@ async function loadSaldos() {
   // Reuse the same fetch to keep fuente dropdowns up-to-date
   _cuentasData = _widgetCuentas;
   _populateFuenteSelects();
+  _updateHomeSummaryDot();
   // Las tarjetas de crédito tienen su propio widget (abajo, con vencimiento y
   // badge de pagado) — no las repetimos acá o quedan duplicadas.
   renderSaldos(_widgetCuentas.filter(c => c.activa && c.cuenta_tipo !== "credit_card"));
@@ -4362,6 +4363,22 @@ async function loadSaldos() {
   // widget de tarjetas. Se llama siempre, aunque no haya vencimientos PDF: cada
   // tarjeta muestra su consumo scrappeado del período abierto.
   renderVencimientos(_vencData);
+}
+
+// Semáforo del Resumen colapsable: rojo si alguna cuenta con scraper está
+// desactualizada (atrasada) o con el último run fallido; verde si todas al día.
+// Cuentas sin scraper o en curso ("run") no cuentan. Sin cuentas con scraper → oculto.
+function _updateHomeSummaryDot() {
+  const dot = document.getElementById("home-summary-dot");
+  if (!dot) return;
+  const conEstado = (_widgetCuentas || []).filter(c => c.activa && _scraperStatusColor(c));
+  if (!conEstado.length) { dot.style.display = "none"; return; }
+  const malas = conEstado.filter(c => ["warn", "err"].includes(_scraperStatusColor(c)));
+  dot.style.display = "";
+  dot.className = "hs-dot " + (malas.length ? "bad" : "ok");
+  dot.title = malas.length
+    ? "Desactualizadas: " + malas.map(c => c.nombre || c.fuente).join(", ")
+    : "Todas las cuentas están al día";
 }
 
 function _saldoChipMonto(saldo, moneda) {
