@@ -373,6 +373,16 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
             conc = run_conciliation(fuente=f)
             logger.info("[scheduler] Conciliación %s: %s", f, conc)
             imported = auto_import_unmatched(f)
+            # Fusión automática de duplicados PDF↔scraper (config en UI). Corre
+            # siempre: el PDF puede haberse importado en este mismo run.
+            try:
+                import asyncio
+                from db import auto_merge_pdf_scraper_exact
+                fus = await asyncio.to_thread(auto_merge_pdf_scraper_exact)
+                if fus:
+                    logger.info("[scheduler] %s: %d duplicado(s) PDF↔scraper fusionados.", f, fus)
+            except Exception as exc:
+                logger.warning("[scheduler] fusión automática PDF↔scraper falló: %s", exc)
             if imported:
                 logger.info("[scheduler] %s: %d movimientos auto-importados a gastos.",
                             f, imported)

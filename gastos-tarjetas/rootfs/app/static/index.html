@@ -1262,6 +1262,21 @@
           </p>
         </div>
 
+        <div style="margin-top:1.25rem">
+          <label class="field-label">Fusión automática PDF ↔ scraper</label>
+          <label><input type="checkbox" id="dedup-pdf-auto"> Fusionar solos los duplicados entre el resumen PDF y el scraper</label>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:.4rem">
+            <label>Ventana (días) <input type="number" id="dedup-pdf-dias" min="0" max="31" style="width:4rem"></label>
+            <label>Tolerancia monto ($) <input type="number" id="dedup-pdf-tol" min="0" step="0.01" style="width:5rem"></label>
+          </div>
+          <p class="hint">
+            Después de cada corrida de scrapers y de cada PDF subido, busca el mismo consumo cargado
+            dos veces (resumen + scraper) con esa ventana/tolerancia, empareja uno-a-uno y deja el
+            gasto del resumen. Con 0 días y 0,02 de tolerancia solo fusiona coincidencias exactas.
+            Lo dudoso se revisa a mano en Gastos → Duplicados.
+          </p>
+        </div>
+
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveDedupConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadDedupConfig()">↩ Restablecer</button>

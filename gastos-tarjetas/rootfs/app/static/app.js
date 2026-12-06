@@ -330,6 +330,9 @@ async function loadDedupConfig() {
     if (pEl) pEl.value = (d.dedup_prefijos || []).join("\n");
     if (eEl) eEl.value = (d.dedup_exactos  || []).join("\n");
     if (cEl) cEl.value = (d.tarjeta_consumo_pago_patrones || []).join("\n");
+    const a = document.getElementById("dedup-pdf-auto");   if (a) a.checked = !!d.dedup_pdf_scraper_auto;
+    const di = document.getElementById("dedup-pdf-dias");  if (di && d.dedup_pdf_scraper_dias != null) di.value = d.dedup_pdf_scraper_dias;
+    const t = document.getElementById("dedup-pdf-tol");    if (t && d.dedup_pdf_scraper_tol != null) t.value = d.dedup_pdf_scraper_tol;
   } catch(e) { console.warn("loadDedupConfig:", e); }
 }
 
@@ -346,7 +349,10 @@ async function saveDedupConfig() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dedup_prefijos: prefijos, dedup_exactos: exactos,
-                             tarjeta_consumo_pago_patrones: patrones }),
+                             tarjeta_consumo_pago_patrones: patrones,
+                             dedup_pdf_scraper_auto: !!document.getElementById("dedup-pdf-auto")?.checked,
+                             dedup_pdf_scraper_dias: document.getElementById("dedup-pdf-dias")?.value || 0,
+                             dedup_pdf_scraper_tol: document.getElementById("dedup-pdf-tol")?.value || 0.02 }),
     });
     if (r.ok) {
       if (msgEl) { msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -3610,7 +3616,8 @@ function renderPdfScraperPairs() {
     const info = document.createElement("div");
     info.style.flex = "1";
     info.innerHTML = `${_fuenteBadge(pr.pdf.fuente)}` + line("📄", pr.pdf) + line("🤖", pr.scraper) +
-      `<div class="hint">Δ monto ${pr.dmonto} · Δ ${pr.ddias} día(s) · similitud ${Math.round(pr.similitud * 100)}%</div>`;
+      `<div class="hint">Δ monto ${pr.dmonto} · Δ ${pr.ddias} día(s) · similitud ${Math.round(pr.similitud * 100)}% · ` +
+      `raws 🤖 ${escHtml((pr.scraper_raws || []).join(", ") || "—")} · 📄 ${escHtml((pr.pdf_raws || []).join(", ") || "—")}</div>`;
     row.appendChild(info);
     const bm = document.createElement("button");
     bm.className = "btn btn-sm btn-primary";

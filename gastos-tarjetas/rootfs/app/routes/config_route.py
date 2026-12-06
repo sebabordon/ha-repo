@@ -151,6 +151,7 @@ async def import_user_rules(request: Request, file: UploadFile = File(...)):
 @router.get("/config/dedup")
 def get_dedup_config(request: Request):
     require_auth(request)
+    from user_config import config_default
     from scrapers_db import _GENERIC_DESCS, _GENERIC_PREFIXES
     cfg = read_user_config()
     _pago_def = ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"]
@@ -158,6 +159,8 @@ def get_dedup_config(request: Request):
         "dedup_prefijos": list(cfg.get("dedup_prefijos", list(_GENERIC_PREFIXES))),
         "dedup_exactos":  list(cfg.get("dedup_exactos",  sorted(_GENERIC_DESCS))),
         "tarjeta_consumo_pago_patrones": list(cfg.get("tarjeta_consumo_pago_patrones", _pago_def)),
+        **{k: (cfg.get(k) if cfg.get(k) is not None else config_default(k))
+           for k in ("dedup_pdf_scraper_auto", "dedup_pdf_scraper_dias", "dedup_pdf_scraper_tol")},
     }
 
 
@@ -173,6 +176,15 @@ def put_dedup_config(body: dict, request: Request):
         cfg["tarjeta_consumo_pago_patrones"] = [
             s.strip() for s in body["tarjeta_consumo_pago_patrones"] if str(s).strip()
         ]
+    if "dedup_pdf_scraper_auto" in body:
+        cfg["dedup_pdf_scraper_auto"] = bool(body["dedup_pdf_scraper_auto"])
+    try:
+        if "dedup_pdf_scraper_dias" in body:
+            cfg["dedup_pdf_scraper_dias"] = max(0, min(31, int(body["dedup_pdf_scraper_dias"])))
+        if "dedup_pdf_scraper_tol" in body:
+            cfg["dedup_pdf_scraper_tol"] = max(0.0, float(body["dedup_pdf_scraper_tol"]))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ventana (días) y tolerancia deben ser números.")
     write_user_config(cfg)
     return {"ok": True}
 
