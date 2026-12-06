@@ -1478,7 +1478,8 @@ function _populateMonthFilter(meses) {
     if (!sel) return;
     const current = sel.value;
     while (sel.options.length > 1) sel.remove(1);
-    meses.forEach(m => {
+    // Solapa Gastos: el mes más reciente arriba (justo debajo de "Todos").
+    (id === "filter-mes" ? [...meses].reverse() : meses).forEach(m => {
       const opt = document.createElement("option");
       opt.value = m; opt.textContent = _fmtMes(m);
       sel.appendChild(opt);
