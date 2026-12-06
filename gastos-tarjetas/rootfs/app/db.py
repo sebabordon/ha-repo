@@ -2058,6 +2058,103 @@ def find_duplicate_gastos() -> list[dict]:
     ]
 
 
+def find_pdf_scraper_pairs(dias: int = 5, tol: float = 1.0) -> list[dict]:
+    """
+    Pares sospechosos "gasto del resumen PDF" ↔ "gasto del scraper" que son el
+    mismo consumo con descripción distinta (ej. PDF 'TIENDASOFICIA 01/12' vs
+    scraper 'TIENDASOFICIA'), por lo que `find_duplicate_gastos` (descripción
+    exacta) no los ve. Cubre TODOS los gastos, categorizados o no.
+
+    A diferencia de `find_pdf_gasto_for` (que corre solo al importar), acá:
+      - la tolerancia de monto y la ventana de días son parámetros (UI);
+      - NO se descarta un gasto-PDF ya conciliado con otro raw: justamente ese es
+        un caso en que el automático deja pasar el duplicado;
+      - es solo lectura: el usuario confirma cada fusión.
+    Emparejamiento uno-a-uno, greedy por (|Δmonto|, |Δdías|, similitud).
+    Respeta duplicate_ignores (clave del gasto del scraper).
+    """
+    import difflib
+    from datetime import datetime
+    cuota_re = re.compile(r"\b(\d{1,2}/\d{1,3})\b")
+    dias = max(0, min(31, int(dias)))
+    tol = max(0.0, float(tol))
+    ph = ",".join("?" * len(_PDF_SCRAPER_FUENTES))
+    with _conn() as conn:
+        scr = conn.execute(
+            f"""SELECT g.* FROM gastos g
+                LEFT JOIN duplicate_ignores di
+                  ON di.fuente=g.fuente AND di.fecha=g.fecha AND di.monto=g.monto
+                 AND di.moneda=g.moneda AND di.descripcion=g.descripcion
+                WHERE g.archivo_origen='scraper' AND g.fuente IN ({ph}) AND di.fuente IS NULL""",
+            _PDF_SCRAPER_FUENTES).fetchall()
+        pdf = conn.execute(
+            f"""SELECT * FROM gastos WHERE archivo_origen IS NOT NULL
+                AND archivo_origen NOT IN ('scraper','manual') AND fuente IN ({ph})""",
+            _PDF_SCRAPER_FUENTES).fetchall()
+    by_key: dict[tuple, list] = {}
+    for p in pdf:
+        by_key.setdefault((p["fuente"], p["moneda"]), []).append(p)
+
+    def _d(x):
+        try:
+            return datetime.fromisoformat(str(x)[:10])
+        except ValueError:
+            return None
+
+    cands = []
+    for sg in scr:
+        sd, sm = _d(sg["fecha"]), float(sg["monto"] or 0)
+        if sd is None:
+            continue
+        cs = cuota_re.search(str(sg["descripcion"] or "").lower())
+        for pg in by_key.get((sg["fuente"], sg["moneda"]), []):
+            pd_, pm = _d(pg["fecha"]), float(pg["monto"] or 0)
+            if pd_ is None or abs(pm - sm) > tol or abs((pd_ - sd).days) > dias:
+                continue
+            cp = cuota_re.search(str(pg["descripcion"] or "").lower())
+            if cs and cp and cs.group(1) != cp.group(1):
+                continue
+            ratio = difflib.SequenceMatcher(
+                None, str(sg["descripcion"] or "").lower(), str(pg["descripcion"] or "").lower()).ratio()
+            cands.append((abs(pm - sm), abs((pd_ - sd).days), -ratio, sg["id"], pg["id"], sg, pg))
+    cands.sort(key=lambda c: c[:5])
+    used_s: set[int] = set()
+    used_p: set[int] = set()
+    out = []
+    for dm, dd, nr, sid, pid, sg, pg in cands:
+        if sid in used_s or pid in used_p:
+            continue
+        used_s.add(sid); used_p.add(pid)
+        out.append({"scraper": dict(sg), "pdf": dict(pg),
+                    "dmonto": round(dm, 2), "ddias": dd, "similitud": round(-nr, 2)})
+    out.sort(key=lambda x: x["pdf"]["fecha"], reverse=True)
+    return out
+
+
+def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
+    """Fusiona un par confirmado: gana el gasto del PDF (hereda categoría manual
+    del scraper si corresponde), el raw del scraper queda 'matched' al PDF y se
+    borra el gasto del scraper. Misma semántica que reconcile_scraper_vs_pdf."""
+    with _conn() as conn:
+        s = conn.execute("SELECT * FROM gastos WHERE id=? AND archivo_origen='scraper'",
+                         (scraper_id,)).fetchone()
+        p = conn.execute(
+            "SELECT * FROM gastos WHERE id=? AND archivo_origen IS NOT NULL "
+            "AND archivo_origen NOT IN ('scraper','manual')", (pdf_id,)).fetchone()
+        if not s or not p:
+            return False
+        if s["categoria"] and (
+            (s["categoria_fuente"] == "manual" and p["categoria_fuente"] != "manual")
+            or (s["categoria_fuente"] != "manual" and not p["categoria"])
+        ):
+            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
+                         (s["categoria"], s["categoria_fuente"], pdf_id))
+        conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
+                     (pdf_id, scraper_id))
+        conn.execute("DELETE FROM gastos WHERE id=?", (scraper_id,))
+    return True
+
+
 def ignore_duplicate_group(fuente: str, fecha: str, monto: str, moneda: str,
                             descripcion: str) -> None:
     """Persist a user-dismissed duplicate group so it never reappears."""

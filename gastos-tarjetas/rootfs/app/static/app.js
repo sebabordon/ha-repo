@@ -3575,6 +3575,72 @@ async function loadDuplicates() {
   _dupData = await res.json();
   renderDuplicates();
   renderDupIgnored();
+  loadPdfScraperPairs();
+}
+
+// Pares PDF ↔ scraper con descripción distinta (no los ve el detector exacto).
+let _duppsData = [];
+async function loadPdfScraperPairs() {
+  const dias = document.getElementById("dupps-dias")?.value || 5;
+  const tol  = document.getElementById("dupps-tol")?.value || 1;
+  const res = await fetch(`${BASE}/api/gastos/duplicates/pdf-scraper?dias=${dias}&tol=${tol}`);
+  if (!res.ok) { showToast("Error al buscar pares PDF↔scraper", "err"); return; }
+  _duppsData = (await res.json()).pairs || [];
+  renderPdfScraperPairs();
+}
+
+function renderPdfScraperPairs() {
+  const list = document.getElementById("dupps-list");
+  list.innerHTML = "";
+  document.getElementById("dupps-count").textContent = _duppsData.length ? `(${_duppsData.length})` : "";
+  document.getElementById("dupps-all").style.display = _duppsData.length ? "" : "none";
+  if (!_duppsData.length) {
+    const e = document.createElement("div");
+    e.className = "tw-pair-row"; e.textContent = "Sin pares sospechosos 🎉";
+    list.appendChild(e); return;
+  }
+  _duppsData.forEach(pr => {
+    const row = document.createElement("div");
+    row.className = "tw-pair-row";
+    row.style.flexWrap = "wrap";
+    const line = (icon, g) =>
+      `<div class="tw-item-desc">${icon} <span class="tw-item-date">${g.fecha}</span> ` +
+      `${escHtml(g.descripcion || "")} · <b>${_fmtNum2(Math.abs(parseFloat(g.monto)))}</b> ${escHtml(g.moneda)}` +
+      `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
+    const info = document.createElement("div");
+    info.style.flex = "1";
+    info.innerHTML = `${_fuenteBadge(pr.pdf.fuente)}` + line("📄", pr.pdf) + line("🤖", pr.scraper) +
+      `<div class="hint">Δ monto ${pr.dmonto} · Δ ${pr.ddias} día(s) · similitud ${Math.round(pr.similitud * 100)}%</div>`;
+    row.appendChild(info);
+    const bm = document.createElement("button");
+    bm.className = "btn btn-sm btn-primary";
+    bm.textContent = "🔄 Fusionar";
+    bm.title = "Queda el gasto del resumen (PDF); se borra el del scraper y se conserva la categoría";
+    bm.onclick = () => mergePdfScraper([pr]);
+    const bi = document.createElement("button");
+    bi.className = "btn btn-sm";
+    bi.textContent = "No es duplicado";
+    bi.onclick = () => dupIgnoreGroup(pr.scraper);
+    row.append(bm, bi);
+    list.appendChild(row);
+  });
+}
+
+async function mergePdfScraper(pairs) {
+  const res = await fetch(`${BASE}/api/gastos/duplicates/pdf-scraper/merge`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pairs: pairs.map(p => ({ scraper_id: p.scraper.id, pdf_id: p.pdf.id })) }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { showToast("Error al fusionar", "err"); return; }
+  showToast(`✓ ${d.fusionados || 0} par(es) fusionados`, "ok", 2500);
+  await loadPdfScraperPairs();
+  refreshAfterDataChange();
+}
+
+function mergeAllPdfScraper() {
+  showConfirm(`¿Fusionar los ${_duppsData.length} pares? Queda el gasto del resumen y se borra el del scraper.`,
+              () => mergePdfScraper(_duppsData));
 }
 
 function _dupGroupRow(g) {

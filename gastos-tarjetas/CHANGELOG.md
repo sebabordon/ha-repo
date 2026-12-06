@@ -1,3 +1,7 @@
+## 1.2.91
+
+- **Detector de duplicados PDF ↔ scraper con descripción distinta** (`db.py` `find_pdf_scraper_pairs` / `merge_pdf_scraper_pair`, `routes/gastos.py`, `static/app.js`, `static/index.html`): el detector de Gastos → Duplicados solo agrupaba filas con descripción idéntica, así que no veía el mismo consumo cargado dos veces desde el resumen PDF (`MERPAGO*TIENDASOFICIA 01/12`) y desde el scraper (`MERPAGO*TIENDASOFICIA`). La nueva sección "PDF ↔ scraper" busca en TODOS los gastos de amex/bbva_mc/bbva_visa (categorizados o no) pares con misma fuente y moneda, monto dentro de una tolerancia y fecha dentro de una ventana (ambas editables en la UI: 1 $ y 5 días por defecto), compatibles en número de cuota. A diferencia de la conciliación automática, no descarta un gasto-PDF ya conciliado con otro movimiento. Muestra ambos registros con el Δ de monto/días y la similitud; `🔄 Fusionar` (o `Fusionar todos`) deja el gasto del resumen, hereda la categoría manual del scraper y deja el raw como `matched` para que no vuelva a importarse; `No es duplicado` lo oculta (reusa `duplicate_ignores`).
+
 ## 1.2.90
 
 - **Fix: el chart "Ayer" no cargaba al abrir la app** (`static/app.js`): se invocaba al inicio del script, antes de que se inicialice `_ayerFecha` (declarada con `let` más abajo), así que fallaba en silencio por la zona muerta temporal y solo aparecía al cambiar de tab. Ahora se carga junto con el resto de los charts, cuando los filtros de mes ya están listos.
