@@ -182,7 +182,7 @@ def get_duplicates(request: Request):
 
 
 @router.get("/gastos/duplicates/pdf-scraper")
-def get_pdf_scraper_pairs(request: Request, dias: int = Query(5), tol: float = Query(1.0)):
+def get_pdf_scraper_pairs(request: Request, dias: int = Query(5), tol: float = Query(0.0)):
     require_auth(request)
     return {"pairs": find_pdf_scraper_pairs(dias=dias, tol=tol)}
 

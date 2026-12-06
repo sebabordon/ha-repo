@@ -352,7 +352,7 @@ async function saveDedupConfig() {
                              tarjeta_consumo_pago_patrones: patrones,
                              dedup_pdf_scraper_auto: !!document.getElementById("dedup-pdf-auto")?.checked,
                              dedup_pdf_scraper_dias: document.getElementById("dedup-pdf-dias")?.value || 0,
-                             dedup_pdf_scraper_tol: document.getElementById("dedup-pdf-tol")?.value || 0.02 }),
+                             dedup_pdf_scraper_tol: document.getElementById("dedup-pdf-tol")?.value || 0 }),
     });
     if (r.ok) {
       if (msgEl) { msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -3588,7 +3588,7 @@ async function loadDuplicates() {
 let _duppsData = [];
 async function loadPdfScraperPairs() {
   const dias = document.getElementById("dupps-dias")?.value || 5;
-  const tol  = document.getElementById("dupps-tol")?.value || 1;
+  const tol  = document.getElementById("dupps-tol")?.value || 0;
   const res = await fetch(`${BASE}/api/gastos/duplicates/pdf-scraper?dias=${dias}&tol=${tol}`);
   if (!res.ok) { showToast("Error al buscar pares PDF↔scraper", "err"); return; }
   _duppsData = (await res.json()).pairs || [];
