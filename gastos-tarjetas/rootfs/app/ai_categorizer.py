@@ -110,18 +110,16 @@ def _prompt_lote(items: list[dict], cats: list[str], ejemplos: list[tuple[str, s
     )
 
 
-_modelo_descubierto: Optional[str] = None   # modelo de reemplazo si el configurado da 404
+_modelo_descubierto: Optional[str] = None   # modelo de reemplazo que SÍ respondió
+_candidatos: Optional[list] = None          # flash estables, del más nuevo al más viejo
 
 
-def _descubrir_modelo() -> Optional[str]:
-    """
-    Si el modelo configurado no existe (404), consulta ListModels con la misma key
-    y elige el flash estable más nuevo que soporte generateContent. Se cachea en
-    memoria; el cambio permanente se hace en Config → Categorización → Modelo.
-    """
-    global _modelo_descubierto
-    if _modelo_descubierto:
-        return _modelo_descubierto
+def _listar_candidatos() -> list:
+    """ListModels con la misma key: gemini-*-flash estables (sin lite/preview/exp)
+    con generateContent, ordenados de la versión más nueva a la más vieja."""
+    global _candidatos
+    if _candidatos is not None:
+        return _candidatos
     try:
         with httpx.Client(timeout=20.0) as client:
             r = client.get("https://generativelanguage.googleapis.com/v1beta/models",
@@ -131,48 +129,59 @@ def _descubrir_modelo() -> Optional[str]:
             models = r.json().get("models", [])
     except Exception as exc:
         logger.warning("[ia-cat] no pude listar modelos de Gemini: %s", exc)
-        return None
-    best, best_ver = None, (-1.0, -1)
+        return []
+    found = []
     for m in models:
         name = str(m.get("name", "")).removeprefix("models/")
         if "generateContent" not in (m.get("supportedGenerationMethods") or []):
             continue
-        mt = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)-flash", name)   # estable: sin lite/preview/exp
-        if not mt:
-            continue
-        ver = (float(mt.group(1)), 0)
-        if ver > best_ver:
-            best, best_ver = name, ver
-    if best:
-        _modelo_descubierto = best
-        logger.warning("[ia-cat] el modelo configurado no está disponible; usando '%s'. "
-                       "Fijalo en Config → Categorización → Modelo.", best)
-    else:
+        mt = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)-flash", name)
+        if mt:
+            found.append((float(mt.group(1)), name))
+    _candidatos = [n for _, n in sorted(found, reverse=True)]
+    if not _candidatos:
         logger.warning("[ia-cat] ListModels no devolvió ningún gemini-*-flash utilizable (%d modelos).",
                        len(models))
-    return best
+    return _candidatos
 
 
-def _gemini_json(prompt: str, modelo: str, _retry: bool = True) -> Optional[list]:
+def _llamar_gemini(client, modelo: str, prompt: str):
+    return client.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
+        headers={"x-goog-api-key": GEMINI_API_KEY},
+        json={"contents": [{"parts": [{"text": prompt}]}],
+              "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
+    )
+
+
+def _gemini_json(prompt: str, modelo: str) -> Optional[list]:
+    """Prueba el modelo configurado (o el último que funcionó); si da 404/429/5xx
+    recorre los candidatos de ListModels hasta que uno responda y lo cachea."""
+    global _modelo_descubierto
     if not GEMINI_API_KEY:
         return None
-    modelo = _modelo_descubierto or modelo
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
+    primero = _modelo_descubierto or modelo
+    probar = [primero]
+    resp = None
+    usado = primero
     try:
         with httpx.Client(timeout=45.0) as client:
-            resp = client.post(
-                url,
-                headers={"x-goog-api-key": GEMINI_API_KEY},
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"temperature": 0,
-                                         "responseMimeType": "application/json"},
-                },
-            )
-            if resp.status_code == 404 and _retry:
-                alt = _descubrir_modelo()
-                if alt and alt != modelo:
-                    return _gemini_json(prompt, alt, _retry=False)
+            resp = _llamar_gemini(client, primero, prompt)
+            if resp.status_code in (404, 429) or resp.status_code >= 500:
+                for alt in _listar_candidatos():
+                    if alt in probar:
+                        continue
+                    probar.append(alt)
+                    r2 = _llamar_gemini(client, alt, prompt)
+                    if r2.status_code < 400:
+                        resp, usado = r2, alt
+                        if alt != _modelo_descubierto:
+                            _modelo_descubierto = alt
+                            logger.warning("[ia-cat] '%s' no disponible; usando '%s'. "
+                                           "Fijalo en Config → Categorización → Modelo.", primero, alt)
+                        break
+                    resp = r2
+                    logger.info("[ia-cat] modelo %s respondió %s", alt, r2.status_code)
             resp.raise_for_status()
             text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
         text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
@@ -183,7 +192,7 @@ def _gemini_json(prompt: str, modelo: str, _retry: bool = True) -> Optional[list
         resp_ = getattr(exc, "response", None)
         if resp_ is not None:
             body = " | " + (resp_.text or "")[:200].replace("\n", " ")
-        logger.warning("[ia-cat] Gemini (%s) falló: %s%s", modelo, exc, body)
+        logger.warning("[ia-cat] Gemini (%s) falló: %s%s", ",".join(probar), exc, body)
         return None
 
 

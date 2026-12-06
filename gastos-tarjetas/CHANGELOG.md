@@ -1,3 +1,7 @@
+## 1.2.97
+
+- **Fix: Gemini caía en un modelo inexistente/saturado** (`ai_categorizer.py`): el descubrimiento de 1.2.96 elegía el `gemini-N-flash` de versión más alta, que devolvía 503 (`gemini-3.8-flash`) y no se probaba ningún otro. Ahora `ListModels` arma la lista ordenada de candidatos estables y, ante 404/429/5xx del modelo configurado, los prueba uno por uno hasta que alguno responda; ese queda cacheado en memoria y se loguea con WARNING para fijarlo en Config → Categorización → Modelo.
+
 ## 1.2.96
 
 - **Fix: la categorización con Gemini devolvía 404** (`ai_categorizer.py`): el modelo por defecto `gemini-2.5-flash` no existe para esta API key (visto en el log: `404 Not Found … models/gemini-2.5-flash:generateContent`), así que la IA no categorizó nada (solo el historial funcionaba). Ahora, si el modelo configurado da 404, consulta `ListModels` con la misma key, elige el `gemini-N-flash` estable más nuevo que soporte `generateContent` (sin lite/preview/exp), lo usa y deja un WARNING con el nombre elegido para fijarlo en Config → Categorización → Modelo. Los errores de la API ahora incluyen el cuerpo de la respuesta en el log.
