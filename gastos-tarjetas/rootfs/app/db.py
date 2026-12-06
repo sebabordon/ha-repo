@@ -2067,7 +2067,7 @@ def find_duplicate_gastos() -> list[dict]:
     ]
 
 
-def find_pdf_scraper_pairs(dias: int = 5, tol: float = 1.0) -> list[dict]:
+def find_pdf_scraper_pairs(dias: int = 5, tol: float = 0.0) -> list[dict]:
     """
     Pares sospechosos "gasto del resumen PDF" ↔ "gasto del scraper" que son el
     mismo consumo con descripción distinta (ej. PDF 'TIENDASOFICIA 01/12' vs
@@ -2086,7 +2086,7 @@ def find_pdf_scraper_pairs(dias: int = 5, tol: float = 1.0) -> list[dict]:
     from datetime import datetime
     cuota_re = re.compile(r"\b(\d{1,2}/\d{1,3})\b")
     dias = max(0, min(31, int(dias)))
-    tol = max(0.0, float(tol))
+    tol = max(0.0, float(tol))   # 0 = mismo monto al centavo (+0,005 de ruido de float)
     ph = ",".join("?" * len(_PDF_SCRAPER_FUENTES))
     with _conn() as conn:
         scr = conn.execute(
@@ -2118,7 +2118,7 @@ def find_pdf_scraper_pairs(dias: int = 5, tol: float = 1.0) -> list[dict]:
         cs = cuota_re.search(str(sg["descripcion"] or "").lower())
         for pg in by_key.get((sg["fuente"], sg["moneda"]), []):
             pd_, pm = _d(pg["fecha"]), float(pg["monto"] or 0)
-            if pd_ is None or abs(pm - sm) > tol or abs((pd_ - sd).days) > dias:
+            if pd_ is None or abs(pm - sm) > tol + 0.005 or abs((pd_ - sd).days) > dias:
                 continue
             cp = cuota_re.search(str(pg["descripcion"] or "").lower())
             if cs and cp and cs.group(1) != cp.group(1):

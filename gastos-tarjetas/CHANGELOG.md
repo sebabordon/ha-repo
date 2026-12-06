@@ -1,3 +1,7 @@
+## 1.2.95
+
+- **Tolerancia de monto en 0 por defecto en los duplicados PDF↔scraper** (`db.py`, `routes/gastos.py`, `user_config.py`, `static/`): el buscador de Gastos → Duplicados arrancaba con 1 $ de tolerancia y la fusión automática con 0,02, lo que sumaba pares que no coinciden al centavo (41 contra 38 exactos). Ahora ambos arrancan en 0 (mismo monto al centavo; internamente se tolera 0,005 solo por ruido de float). Sigue editable en la UI.
+
 ## 1.2.94
 
 - **El resumen PDF es la fuente de verdad: dos consumos idénticos del mismo PDF ya no se ofrecen como duplicados** (`db.py` `find_duplicate_gastos`): el detector de duplicados exactos agrupaba filas con misma fecha/monto/descripción aunque vinieran del mismo resumen, y esas son compras legítimas repetidas (ej. dos cargos iguales de Apple el mismo día). Ahora un grupo cuyas filas son todas del mismo `import_id` de PDF se omite. La fusión PDF↔scraper (1.2.91/1.2.92) ya solo borraba el gasto del scraper, nunca uno del PDF; verificado: dos filas idénticas del mismo PDF no generan pares ni se fusionan.
