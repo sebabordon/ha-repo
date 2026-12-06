@@ -1,3 +1,9 @@
+## 1.2.96
+
+- **Fix: la categorización con Gemini devolvía 404** (`ai_categorizer.py`): el modelo por defecto `gemini-2.5-flash` no existe para esta API key (visto en el log: `404 Not Found … models/gemini-2.5-flash:generateContent`), así que la IA no categorizó nada (solo el historial funcionaba). Ahora, si el modelo configurado da 404, consulta `ListModels` con la misma key, elige el `gemini-N-flash` estable más nuevo que soporte `generateContent` (sin lite/preview/exp), lo usa y deja un WARNING con el nombre elegido para fijarlo en Config → Categorización → Modelo. Los errores de la API ahora incluyen el cuerpo de la respuesta en el log.
+- **Fix: un fallo de red/API marcaba los gastos como "sin resolver" para siempre** (`ai_categorizer.py`): la caché de no-resueltos se llenaba también cuando la llamada fallaba, así que esos gastos no se reintentaban hasta reiniciar el add-on. Ahora solo se cachea lo que Gemini respondió explícitamente como `null`.
+- **La consolidación PDF↔scraper ya no puede fallar en silencio** (`scrapers/amex.py`, `scrapers/bbva.py`): si `consolidate_scraper_duplicates` lanza una excepción durante la importación automática del resumen, se registra (log + run log) en vez de abortar la importación; la fusión automática de 1.2.92 lo reintenta en la siguiente corrida.
+
 ## 1.2.95
 
 - **Tolerancia de monto en 0 por defecto en los duplicados PDF↔scraper** (`db.py`, `routes/gastos.py`, `user_config.py`, `static/`): el buscador de Gastos → Duplicados arrancaba con 1 $ de tolerancia y la fusión automática con 0,02, lo que sumaba pares que no coinciden al centavo (41 contra 38 exactos). Ahora ambos arrancan en 0 (mismo monto al centavo; internamente se tolera 0,005 solo por ruido de float). Sigue editable en la UI.
