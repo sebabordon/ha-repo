@@ -330,6 +330,7 @@ BANKS: dict[str, dict] = {
                 "required": False,
                 "hint":     "Loguea la estructura del primer movimiento recibido. Útil para verificar la integración en el primer run.",
             },
+            *[f for f in _WEBDRIVER_REMOTO_CAMPOS if f["key"] != "webdriver_headless"],
         ],
     },
 }

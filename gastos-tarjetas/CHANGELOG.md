@@ -1,3 +1,7 @@
+## 1.2.98
+
+- **Cocos: fallback con Chrome real cuando Cloudflare bloquea el REST** (`scrapers/cocos.py`, `scraper_credentials.py`): el login con `cloudscraper` (código anterior, se mantiene como primer intento) recibe 403 "Just a moment…". Si además hay un WebDriver remoto configurado, el scraper abre `app.cocos.capital` en el Chrome real de la Mac y ejecuta las MISMAS llamadas REST (login, 2FA TOTP, refresh, movimientos) con `fetch()` desde la página (`_BrowserHttp`), igual que hace la propia app. No resuelve captchas: si Cloudflare muestra un desafío, falla con un mensaje claro. Corre siempre con ventana (fuera de pantalla), porque probado en la grid el headless sí es bloqueado. Nuevos campos en la config de Cocos: URL del WebDriver remoto y perfil Chrome. Un 403 en la consulta de movimientos ahora es error (antes devolvía 0 movimientos como si fuera OK).
+
 ## 1.2.97
 
 - **Fix: Gemini caía en un modelo inexistente/saturado** (`ai_categorizer.py`): el descubrimiento de 1.2.96 elegía el `gemini-N-flash` de versión más alta, que devolvía 503 (`gemini-3.8-flash`) y no se probaba ningún otro. Ahora `ListModels` arma la lista ordenada de candidatos estables y, ante 404/429/5xx del modelo configurado, los prueba uno por uno hasta que alguno responda; ese queda cacheado en memoria y se loguea con WARNING para fijarlo en Config → Categorización → Modelo.
