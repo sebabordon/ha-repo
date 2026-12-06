@@ -1,3 +1,7 @@
+## 1.2.100
+
+- **Combo de mes de la solapa Gastos: el más reciente arriba** (`static/app.js`, `_populateMonthFilter`): las opciones de `filter-mes` ahora se listan del mes más nuevo al más viejo, justo debajo de "Todos los meses". Los combos de Flujo de caja y Presupuesto conservan su orden.
+
 ## 1.2.99
 
 - **Duplicados: nueva sección "Provisorio ↔ liquidado"** (`db.py`, `routes/gastos.py`, `static/`): BBVA informa una compra primero como provisoria (`CONSUMO EN PESOS`, AUTHORIZED) y luego liquidada (`PERSONAL PERSFLOW…`). La unificación automática del scraper solo actúa si el monto es único ese día, así que cuando ya había dos raws del mismo monto el provisorio entraba como gasto nuevo y quedaban 3 filas de la misma compra (caso 30/11 Mastercard, $215.621,59), que la detección exacta tampoco ofrecía porque las descripciones difieren. Ahora Gastos → Duplicados lista los pares (mismo scraper + fuente + fecha + monto + moneda, uno con descripción genérica —las de Config → Importación— y otro específico) con "Fusionar" / "Fusionar todos" / "No es duplicado". Queda el liquidado, se borra el provisorio y se conserva la categoría manual. Solo gastos del scraper (el PDF no se toca) y requiere confirmación del usuario.
