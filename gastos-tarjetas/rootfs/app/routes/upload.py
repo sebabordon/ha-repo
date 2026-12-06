@@ -165,6 +165,11 @@ async def upload_file(
         if deduped:
             logger.info("[upload] %s: %d duplicado(s) de scraper consolidados.",
                         effective_fuente, deduped)
+        try:
+            from db import auto_merge_pdf_scraper_exact
+            deduped += auto_merge_pdf_scraper_exact()
+        except Exception as exc:
+            logger.warning("[upload] fusión automática PDF↔scraper falló: %s", exc)
 
     # NOTA: el saldo NO se actualiza al subir un PDF manualmente. Un resumen
     # (sobre todo un histórico) trae un saldo viejo que pisaría el actual sin

@@ -2128,7 +2128,57 @@ def find_pdf_scraper_pairs(dias: int = 5, tol: float = 1.0) -> list[dict]:
         out.append({"scraper": dict(sg), "pdf": dict(pg),
                     "dmonto": round(dm, 2), "ddias": dd, "similitud": round(-nr, 2)})
     out.sort(key=lambda x: x["pdf"]["fecha"], reverse=True)
+    # Diagnóstico: estado de los movimientos raw de cada lado (explica por qué la
+    # conciliación automática no los fusionó) + archivo del resumen.
+    with _conn() as conn:
+        for pr in out:
+            pr["scraper_raws"] = [
+                f'#{r["id"]}:{r["estado"]}' for r in conn.execute(
+                    "SELECT id, estado FROM movimientos_raw WHERE gasto_id=?",
+                    (pr["scraper"]["id"],)).fetchall()]
+            pr["pdf_raws"] = [
+                f'#{r["id"]}:{r["estado"]}' for r in conn.execute(
+                    "SELECT id, estado FROM movimientos_raw WHERE gasto_id=?",
+                    (pr["pdf"]["id"],)).fetchall()]
     return out
+
+
+def auto_merge_pdf_scraper_exact() -> int:
+    """
+    Fusión automática ESTRICTA de duplicados PDF↔scraper, según la config del
+    usuario (Config → Importación): `dedup_pdf_scraper_auto` (on/off),
+    `dedup_pdf_scraper_dias` (ventana) y `dedup_pdf_scraper_tol` (monto).
+    Pensada con defaults exactos (mismo día, mismo monto): el pareo es uno-a-uno,
+    así que una compra legítima extra sin contraparte en el PDF no se toca.
+    Devuelve cuántos pares fusionó.
+    """
+    from user_config import read_user_config, config_default
+    try:
+        cfg = read_user_config()
+    except Exception:
+        cfg = {}
+
+    def g(k):
+        v = cfg.get(k)
+        return config_default(k) if v is None else v
+
+    if not g("dedup_pdf_scraper_auto"):
+        return 0
+    try:
+        pairs = find_pdf_scraper_pairs(dias=int(g("dedup_pdf_scraper_dias")),
+                                       tol=float(g("dedup_pdf_scraper_tol")))
+    except Exception as exc:
+        logger.warning("[dedup-auto] no pude buscar pares PDF↔scraper: %s", exc)
+        return 0
+    merged = 0
+    for pr in pairs:
+        if merge_pdf_scraper_pair(pr["scraper"]["id"], pr["pdf"]["id"]):
+            merged += 1
+            logger.info("[dedup-auto] %s %s %s: scraper id=%d (%s) fusionado en PDF id=%d (%s)",
+                        pr["pdf"]["fuente"], pr["pdf"]["fecha"], pr["pdf"]["monto"],
+                        pr["scraper"]["id"], (pr["scraper"]["descripcion"] or "")[:30],
+                        pr["pdf"]["id"], (pr["pdf"]["descripcion"] or "")[:30])
+    return merged
 
 
 def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:

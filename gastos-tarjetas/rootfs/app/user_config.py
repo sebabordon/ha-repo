@@ -77,6 +77,10 @@ _DEFAULT_CONFIG: dict = {
         "Gasto: {desc}\n"
         "Responde solo con la categoría, sin explicación."
     ),
+    # ── Fusión automática de duplicados PDF↔scraper (Config → Importación) ───
+    "dedup_pdf_scraper_auto": True,
+    "dedup_pdf_scraper_dias": 0,        # ventana ±días (0 = misma fecha)
+    "dedup_pdf_scraper_tol": 0.02,      # tolerancia de monto
     # ── Automatización IA (Gemini) — Config → Procesamiento → Categorización ──
     "ia_auto": True,                    # categorizar solos los gastos sin categoría
     "ia_gemini_modelo": "gemini-2.5-flash",
