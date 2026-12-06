@@ -1,3 +1,7 @@
+## 1.2.93
+
+- **Fix: importar a mano un movimiento pendiente podía duplicar un consumo ya cargado desde el resumen PDF** (`routes/scrapers.py`): `POST /api/scrapers/pendientes/{id}/importar` creaba el gasto sin chequear si el PDF ya lo tenía (el guard `find_pdf_gasto_for` existía solo en la auto-importación). Ahora, en amex/bbva_mc/bbva_visa, si el resumen ya cubre ese consumo el movimiento queda `matched` con el gasto del PDF y no se crea uno nuevo.
+
 ## 1.2.92
 
 - **Fusión automática de duplicados PDF↔scraper** (`db.py` `auto_merge_pdf_scraper_exact`, `scraper_scheduler.py`, `routes/upload.py`, Config → Procesamiento → Importación): el buscador de 1.2.91 encontró 41 pares (amex y bbva_visa de noviembre) con mismo día y mismo monto exactos y descripciones idénticas o casi, o sea que ni la tolerancia de monto ni el texto explicaban que la conciliación automática los dejara pasar. Ahora, después de cada corrida de scrapers y de cada PDF subido, se fusionan solos los pares que cumplan la ventana y tolerancia configuradas (por defecto 0 días y 0,02 de monto: solo coincidencias exactas). El pareo es uno-a-uno, así que una compra legítima extra sin contraparte en el PDF no se toca, y lo dudoso sigue revisándose a mano. Activar/desactivar, ventana y tolerancia se editan en la UI.

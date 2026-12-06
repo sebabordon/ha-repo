@@ -239,6 +239,19 @@ def importar_pendiente(raw_id: int, body: ImportarRequest, request: Request):
     if raw["estado"] not in ("unmatched", "new"):
         raise HTTPException(409, f"El movimiento está en estado '{raw['estado']}', no se puede importar")
 
+    # Tarjetas con resumen PDF: si el PDF ya cargó este consumo, no crear un
+    # segundo gasto (mismo guard que auto_import_unmatched): el raw queda
+    # 'matched' con el gasto del resumen.
+    from db import _PDF_SCRAPER_FUENTES, find_pdf_gasto_for, _conn as _dbconn
+    if raw["fuente"] in _PDF_SCRAPER_FUENTES:
+        with _dbconn() as conn:
+            pdf = find_pdf_gasto_for(conn, raw["fuente"], raw["moneda"], raw["monto"],
+                                     raw["fecha"], raw["descripcion"])
+            if pdf:
+                conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE id=?",
+                             (pdf["id"], raw_id))
+                return {"ok": True, "gasto_id": pdf["id"], "fusionado": True}
+
     new_id = importar_a_gastos(raw_id, categoria=body.categoria)
     if new_id is None:
         raise HTTPException(409, "No se pudo importar (ya procesado o no encontrado)")
