@@ -1,3 +1,9 @@
+## 1.2.124
+
+- **Pagos en celular, alta**: el formulario pasa a dos columnas alineadas; descripción, categoría, la casilla y el botón ocupan todo el ancho. "Hasta" solo aparece si el pago es recurrente.
+- **Pagos en celular, pendientes**: estado y botones comparten línea; ya no queda una fila aparte solo con botones.
+- **Monto = último pagado**: la casilla de cada fila pasa al menú ⋯; las filas que lo tienen activo muestran 🔄 junto al monto.
+
 ## 1.2.123
 
 - **Dos patrones para mostrar datos** (`static/app.js`, `index.html`, `style.css`): *tabla* para Movimientos, Vencimientos del mes, Pagos, Cuotas, Previsión y Presupuesto; *lista* para Ayer y Próximos vencimientos. Mismo orden de columnas, montos a la derecha, un solo encabezado y una sola versión para celular (Cuotas dejó de desplazarse de costado).

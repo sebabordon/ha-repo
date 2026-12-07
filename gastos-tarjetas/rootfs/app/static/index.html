@@ -572,17 +572,21 @@
         (mensual/bimestral/trimestral) generan solos el período siguiente: al marcarse pagados o, si te olvidás, apenas vence el actual (queda como vencido hasta que lo pagues).
       </p>
       <div class="pago-form">
-        <label class="pago-field">
+        <label class="pago-field pf-full">
           <span>Descripción</span>
-          <input id="pago-desc" type="text" placeholder="Alquiler" style="width:160px">
+          <input id="pago-desc" type="text" placeholder="Alquiler">
         </label>
         <label class="pago-field">
           <span>Monto</span>
-          <input id="pago-monto" type="number" step="0.01" style="width:100px">
+          <input id="pago-monto" type="number" step="0.01">
         </label>
         <label class="pago-field">
           <span>Moneda</span>
           <select id="pago-moneda"><option>ARS</option><option>USD</option></select>
+        </label>
+        <label class="pago-field pf-full">
+          <span>Categoría</span>
+          <input id="pago-cat" type="text" placeholder="Auto" autocomplete="off">
         </label>
         <label class="pago-field">
           <span>Vence</span>
@@ -592,19 +596,15 @@
           <span>Recurrencia</span>
           <select id="pago-recur"><option value="unico">Único</option><option value="mensual">Mensual</option><option value="bimestral">Bimestral</option><option value="trimestral">Trimestral</option></select>
         </label>
-        <label class="pago-field">
-          <span>Hasta (recurrente)</span>
+        <label class="pago-field" id="pago-fin-field" hidden>
+          <span>Hasta (opcional)</span>
           <input id="pago-fin" type="date">
         </label>
-        <label class="pago-field">
-          <span>Categoría</span>
-          <input id="pago-cat" type="text" placeholder="Auto" autocomplete="off" style="width:150px">
-        </label>
-        <label class="pago-field pago-field-chk" title="Cuando el pago se detecta o se marca pagado, el monto se actualiza con el del último gasto que matchea (y el mes siguiente arranca con ese importe)">
-          <span>🔄 Monto = último pagado</span>
+        <label class="pago-field pago-field-chk pf-full" title="Cuando el pago se detecta o se marca pagado, el monto se actualiza con el del último gasto que matchea (y el mes siguiente arranca con ese importe)">
           <input id="pago-auto" type="checkbox">
+          <span>🔄 Monto = último pagado</span>
         </label>
-        <div class="pago-field pago-field-btns">
+        <div class="pago-field pago-field-btns pf-full">
           <button id="btn-add-pago" class="btn btn-primary">➕ Agregar</button>
           <button id="btn-cancel-pago" class="btn" style="display:none">❌ Cancelar</button>
         </div>
