@@ -1,3 +1,7 @@
+## 1.2.120
+
+- **Colores en Cuentas colapsado** (`static/app.js`, `style.css`): los totales del encabezado usan los mismos colores de pesos y dólares que con el bloque abierto.
+
 ## 1.2.119
 
 - **Totales de Cuentas del mismo tamaño** (`static/style.css`, `app.js`): el total en dólares se veía más chico que el de pesos al quedar lado a lado.
