@@ -683,7 +683,7 @@ function _appendIconRow(fuente, st) {
   del.className = "btn btn-sm"; del.textContent = "✕"; del.title = "Quitar";
   del.onclick = () => row.remove();
 
-  row.append(fIn, bgIn, fgIn, l1, l2, del);
+  row.append(fIn, bgIn, _hexField(bgIn), fgIn, _hexField(fgIn), l1, l2, del);
   wrap.appendChild(row);
 }
 
@@ -756,16 +756,47 @@ function renderUiSettings() {
 function syncColorHex(key) {
   const picker = document.getElementById(`ui-col-${key}`);
   const hex    = document.getElementById(`ui-hex-${key}`);
-  if (hex && picker) hex.value = picker.value;
+  if (hex && picker && document.activeElement !== hex) hex.value = picker.value;
   _updateUiPreview();
 }
 
-function syncColorPicker(key) {
-  const picker = document.getElementById(`ui-col-${key}`);
-  const hex    = document.getElementById(`ui-hex-${key}`);
-  if (hex && picker && /^#[0-9a-fA-F]{6}$/.test(hex.value)) picker.value = hex.value;
-  _updateUiPreview();
+// Todo selector de color es el par <input type="color"> + <input class="hex-input">
+// (en ese orden). Un solo comportamiento para todos: DESIGN.md → Selector de color.
+function _normHex(v) {
+  let h = String(v || "").trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(h)) h = h.replace(/./g, "$&$&");
+  return /^[0-9a-fA-F]{6}$/.test(h) ? "#" + h.toLowerCase() : null;
 }
+function _hexField(picker, value) {
+  const t = document.createElement("input");
+  t.type = "text"; t.className = "hex-input"; t.value = value ?? picker.value;
+  t.setAttribute("aria-label", "Código hex" + (picker.title ? ": " + picker.title : ""));
+  t.autocomplete = "off"; t.spellcheck = false;
+  return t;
+}
+document.addEventListener("focusin", e => {
+  if (e.target.matches(".hex-input")) setTimeout(() => e.target.select(), 0);
+});
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.matches('input[type="color"]') && el.nextElementSibling?.matches(".hex-input")) {
+    if (document.activeElement !== el.nextElementSibling) el.nextElementSibling.value = el.value;
+  } else if (el.matches(".hex-input") && /^#?[0-9a-fA-F]{6}$/.test(el.value.trim())) {
+    el.previousElementSibling.value = _normHex(el.value);
+    el.previousElementSibling.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
+// Al salir del campo: completa "#", expande #abc y descarta lo que no sea un color
+document.addEventListener("focusout", e => {
+  const el = e.target;
+  if (!el.matches(".hex-input") || !el.value.trim()) return;
+  const h = _normHex(el.value);
+  el.value = h || el.previousElementSibling.value;
+  if (h && el.previousElementSibling.value !== h) {
+    el.previousElementSibling.value = h;
+    el.previousElementSibling.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
 
 function syncFontSize() {
   const el  = document.getElementById("ui-font-size");
@@ -779,7 +810,7 @@ function syncFontSize() {
 function _getUiColorInputs() {
   const get = k => {
     const h = document.getElementById(`ui-hex-${k}`);
-    return (h && /^#[0-9a-fA-F]{6}$/.test(h.value)) ? h.value : UI_COLOR_DEFAULTS[k];
+    return (h && _normHex(h.value)) || UI_COLOR_DEFAULTS[k];
   };
   return { ars: get("ars"), usd: get("usd"), rg: get("rg"), tog: get("tog"), accent: get("accent"),
            cat_parent: get("cat_parent"), cat_child: get("cat_child"),
@@ -6206,13 +6237,11 @@ function _renderCuentaCard(c, idx = 0) {
       ${editSaldoRow}
       <div class="cuenta-display-row">
         <label class="cuenta-display-label">🎨 Color badge</label>
-        <input type="color" id="cd-col-${c.fuente}" value="${c.color || '#64748b'}"
-               oninput="document.getElementById('cd-hex-${c.fuente}').value=this.value">
-        <input type="text" id="cd-hex-${c.fuente}" class="ui-hex-input" maxlength="7"
-               value="${c.color || ''}" placeholder="#64748b"
-               oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById('cd-col-${c.fuente}').value=this.value">
+        <input type="color" id="cd-col-${c.fuente}" value="${c.color || '#64748b'}" aria-label="Color badge">
+        <input type="text" id="cd-hex-${c.fuente}" class="hex-input" aria-label="Código hex"
+               value="${c.color || ''}" placeholder="#64748b" autocomplete="off" spellcheck="false">
         <label class="cuenta-display-label" style="margin-left:.5rem">📛 Nombre corto</label>
-        <input type="text" id="cd-sn-${c.fuente}" class="ui-hex-input" maxlength="12"
+        <input type="text" id="cd-sn-${c.fuente}" class="sn-input" maxlength="12"
                value="${escHtml(c.short_name||'')}" placeholder="${escHtml(c.nombre||c.fuente)}">
         <button class="btn btn-sm btn-primary" onclick="saveCuentaDisplay('${c.fuente}')">✓</button>
       </div>
