@@ -1,3 +1,9 @@
+## 1.2.117
+
+- **Resumen es una solapa nueva y la de inicio** (`static/index.html`, `app.js`, `style.css`): avisos, Ayer, Cuentas, Tarjetas y Próximos vencimientos, uno debajo del otro en una columna centrada (también en escritorio). Ayer y Próximos vencimientos salieron de Gráficos; el bloque fijo que estaba sobre las solapas ya no existe.
+- **Cuentas y Tarjetas se colapsan por separado**: colapsado, el encabezado muestra el total en pesos y dólares, o cuántas tarjetas quedan por pagar. El estado se recuerda en el dispositivo.
+- **Solapas**: "Pagos/Cuotas" pasa a llamarse "Pagos". En celular son 6 columnas y "Presupuesto" se abrevia a "Presup".
+
 ## 1.2.116
 
 - **Resumen nuevo** (`static/index.html`, `app.js`, `style.css`): arriba, avisos de lo que vence en los próximos N días (N = "días pronto" de Config → Interfaz) con el total, y de pagos manuales vencidos sin marcar, cada uno con acceso directo. Debajo, dos bloques: **Cuentas** con total en pesos y dólares, una fila por cuenta (saldo negativo en rojo) y las cuentas en cero colapsadas; y **Tarjetas** con las impagas primero y destacadas (monto a pagar, fecha y consumo del período abierto) y las pagadas en una línea. Se mantienen actualizar ↺, editar saldo, ver el resumen de la tarjeta y la barra de estado del scraper.

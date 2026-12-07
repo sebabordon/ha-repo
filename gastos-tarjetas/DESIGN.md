@@ -238,9 +238,11 @@ para esto, aunque el motor no esté todavía:
 - Fechas visibles: `_fmtDMY` (dd/mm/aaaa). Montos: `_fmtNum2`; con símbolo `_fmtMoney` (`$` / `U$S`). No mostrar ISO ni usar `toFixed`.
 - Estados vacíos: `_setEmpty` / `_setEmptyRow` con mensaje y, si hay un paso siguiente, una acción.
 
-## Resumen (home)
-- Orden: avisos (`#hs-alerts`) → bloques `.hs-card` Cuentas y Tarjetas. Lo impago va primero y destacado; lo pagado, en una línea.
-- Cuentas en cero se colapsan. Gráficos sin animación por defecto (`ui_prefs.chart_anim`).
+## Resumen (solapa de inicio)
+- Una columna (`.hs-stack`, máx. 760px): avisos (`#hs-alerts`) → Ayer → Cuentas → Tarjetas → Próximos vencimientos.
+- Cada `.hs-card[data-hs]` se colapsa por separado y colapsada muestra su dato clave en el encabezado.
+- Lo impago va primero y destacado; lo pagado, en una línea. Cuentas en cero colapsadas.
+- Gráficos sin animación por defecto (`ui_prefs.chart_anim`).
 
 ## Pendientes / roadmap de UI
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /

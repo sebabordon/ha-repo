@@ -37,47 +37,22 @@
   <main class="container">
     <h1 class="sr-only">SnapBudget — gastos, tarjetas y vencimientos</h1>
 
-    <!-- Resumen home: saldos + tarjetas (colapsable, siempre arriba) -->
-    <div id="home-summary" class="home-summary">
-      <button id="home-summary-toggle" class="home-summary-toggle" onclick="toggleHomeSummary()" aria-expanded="true">
-        <span class="hs-arrow">▾</span> Resumen
-        <span id="home-summary-dot" class="hs-dot" style="display:none"></span>
-      </button>
-      <div id="home-summary-body" class="home-summary-body">
-        <!-- Avisos: lo que vence pronto y lo vencido sin marcar -->
-        <div id="hs-alerts"></div>
-        <div class="hs-cols">
-          <section class="hs-card" aria-label="Cuentas">
-            <h2 class="hs-card-title">Cuentas</h2>
-            <div id="hs-totals" class="hs-totals"></div>
-            <div id="saldos-widget" class="saldos-widget"></div>
-          </section>
-          <section class="hs-card" aria-label="Tarjetas">
-            <h2 class="hs-card-title">Tarjetas</h2>
-            <div id="vencimientos-widget" class="vencimientos-widget" style="display:none"></div>
-          </section>
-        </div>
-      </div>
-    </div>
-
     <!-- Tabs -->
     <div class="tabs">
-      <button class="tab active" data-tab="graficos"><span class="tab-icon">📊</span><span class="tab-text"> Gráficos</span></button>
+      <button class="tab active" data-tab="resumen"><span class="tab-icon">🏠</span><span class="tab-text"> Resumen</span></button>
+      <button class="tab" data-tab="graficos"><span class="tab-icon">📊</span><span class="tab-text"> Gráficos</span></button>
       <button class="tab" data-tab="gastos"><span class="tab-icon">🧾</span><span class="tab-text"> Gastos</span></button>
-      <button class="tab" data-tab="cuotas"><span class="tab-icon">📅</span><span class="tab-text"> Pagos<span class="tab-extra">/Cuotas</span></span></button>
-      <button class="tab" data-tab="presupuesto"><span class="tab-icon">🎯</span><span class="tab-text"> Presupuesto</span></button>
+      <button class="tab" data-tab="cuotas"><span class="tab-icon">📅</span><span class="tab-text"> Pagos</span></button>
+      <button class="tab" data-tab="presupuesto"><span class="tab-icon">🎯</span><span class="tab-text"> Presup<span class="tab-extra">uesto</span></span></button>
       <button class="tab" data-tab="config"><span class="tab-icon">⚙</span><span class="tab-text"> Config</span></button>
     </div>
 
-    <!-- ── Tab: Gráficos ──────────────────────────────────────────────── -->
-    <section id="tab-graficos" class="tab-content active">
+    <section id="tab-resumen" class="tab-content active">
+      <div class="hs-stack">
+        <!-- Avisos: lo que vence pronto y lo vencido sin marcar -->
+        <div id="hs-alerts"></div>
 
-      <!-- Próximos vencimientos (tarjetas + pagos manuales), antes del gráfico de ayer -->
-      <div id="venc-proximos-list" class="vp-list" style="display:none"></div>
-
-      <!-- Budget + Monthly fixed charts (reordenables) -->
-      <div id="top-charts-wrap" style="display:flex;flex-direction:column;gap:1.25rem;margin-bottom:1.25rem">
-        <div class="chart-card" id="ayer-chart-card" style="order:-1">
+        <div class="chart-card" id="ayer-chart-card">
           <div class="chart-title">
             <span id="ayer-title">Ayer</span>
             <div class="u-ctrl-group">
@@ -93,6 +68,42 @@
           </div>
         </div>
 
+        <section class="hs-card" data-hs="cuentas" aria-label="Cuentas">
+          <h2 class="hs-card-title">
+            <button type="button" class="hs-collapse" aria-expanded="true" aria-controls="hs-body-cuentas">
+              <span class="hs-arrow" aria-hidden="true">▾</span> Cuentas
+              <span id="home-summary-dot" class="hs-dot" style="display:none"></span>
+              <span class="hs-head-info" id="hs-info-cuentas"></span>
+            </button>
+          </h2>
+          <div class="hs-card-body" id="hs-body-cuentas">
+            <div id="hs-totals" class="hs-totals"></div>
+            <div id="saldos-widget" class="saldos-widget"></div>
+          </div>
+        </section>
+
+        <section class="hs-card" data-hs="tarjetas" aria-label="Tarjetas">
+          <h2 class="hs-card-title">
+            <button type="button" class="hs-collapse" aria-expanded="true" aria-controls="hs-body-tarjetas">
+              <span class="hs-arrow" aria-hidden="true">▾</span> Tarjetas
+              <span class="hs-head-info" id="hs-info-tarjetas"></span>
+            </button>
+          </h2>
+          <div class="hs-card-body" id="hs-body-tarjetas">
+            <div id="vencimientos-widget" class="vencimientos-widget" style="display:none"></div>
+          </div>
+        </section>
+
+        <!-- Próximos vencimientos (tarjetas + pagos manuales) -->
+        <div id="venc-proximos-list" class="vp-list" style="display:none"></div>
+      </div>
+    </section>
+
+    <!-- ── Tab: Gráficos ──────────────────────────────────────────────── -->
+    <section id="tab-graficos" class="tab-content">
+
+      <!-- Budget + Monthly fixed charts (reordenables) -->
+      <div id="top-charts-wrap" style="display:flex;flex-direction:column;gap:1.25rem;margin-bottom:1.25rem">
         <div class="chart-card" id="bud-chart-card">
           <div class="chart-title">
             <span id="bud-chart-title-text">Presupuesto vs real</span>

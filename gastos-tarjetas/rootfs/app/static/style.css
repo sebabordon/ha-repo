@@ -2869,14 +2869,13 @@ body.pago-btns-icons .btn.pago-action {
    Sub-solapas (Config, Gastos): siguen scrolleando, con sombras en los bordes
    que indican que hay más contenido. */
 @media (max-width: 640px) {
-  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
+  .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: visible; }
   .tabs .tab {
     flex-direction: column; justify-content: center; gap: .2rem;
     padding: .45rem .15rem; min-width: 0; text-align: center;
     font-size: var(--fs-xs); border-radius: var(--r-sm) var(--r-sm) 0 0;
   }
   .tabs .tab-icon { font-size: 1.25rem; }
-  .tabs .tab-extra { display: none; }   /* “Pagos/Cuotas” → “Pagos” */
   .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cfg-tabs, .gtabs {
     background:
@@ -3042,3 +3041,16 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hs-zero { display: flex; flex-direction: column; }
 .hs-zero[hidden] { display: none; }
 .hs-card .saldo-chip-monto .neg { color: var(--c-danger-text); }
+
+/* ── Solapa Resumen: una columna, un bloque debajo del otro ──────────────── */
+.hs-stack { display: flex; flex-direction: column; gap: .75rem; max-width: 760px; margin: 0 auto; }
+.hs-stack > * { margin: 0; min-width: 0; }
+.hs-card-title { margin: 0; }
+.hs-collapse { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; width: 100%; min-height: var(--tap); background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--text-muted); text-align: left; cursor: pointer; }
+.hs-head-info { margin-left: auto; font-weight: 600; color: var(--c-text); font-variant-numeric: tabular-nums; display: none; }
+.hs-card.collapsed .hs-head-info { display: inline; }
+.hs-card { padding-top: .25rem; padding-bottom: .5rem; }
+@media (max-width: 640px) {
+  .tabs .tab { padding-left: .1rem; padding-right: .1rem; font-size: var(--fs-xs); overflow: hidden; }
+}
+@media (max-width: 640px) { .tabs .tab-extra { display: none; } }   /* “Presupuesto” → “Presup” */

@@ -281,7 +281,8 @@ document.querySelectorAll(".tab").forEach(tab => {
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
-    if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); loadAyerChart(); _monthlyChart?.resize(); }
+    if (tab.dataset.tab === "resumen")     { loadAyerChart(); loadSaldos(); loadVencimientos(); }
+    if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencimientosMes(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
     if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
@@ -338,22 +339,24 @@ function _restoreCfgSections() {
   });
 }
 
-// ── Resumen home (saldos + tarjetas) colapsable ───────────────────────────────
-function _setHomeSummary(collapsed) {
-  const body = document.getElementById("home-summary-body");
-  const btn  = document.getElementById("home-summary-toggle");
-  if (!body || !btn) return;
-  body.style.display = collapsed ? "none" : "";
-  btn.setAttribute("aria-expanded", String(!collapsed));
-  const arr = btn.querySelector(".hs-arrow");
-  if (arr) arr.textContent = collapsed ? "▸" : "▾";
-}
-function toggleHomeSummary() {
-  const collapsed = document.getElementById("home-summary-body")?.style.display !== "none";
-  _setHomeSummary(collapsed);
-  localStorage.setItem("home-summary-collapsed", collapsed ? "1" : "0");
-}
-_setHomeSummary(localStorage.getItem("home-summary-collapsed") === "1");
+// ── Solapa Resumen: cada bloque (Cuentas, Tarjetas) se colapsa por separado ──
+document.querySelectorAll(".hs-card[data-hs]").forEach(card => {
+  const key = `hs-collapsed-${card.dataset.hs}`;
+  const btn = card.querySelector(".hs-collapse");
+  const body = card.querySelector(".hs-card-body");
+  const apply = collapsed => {
+    body.hidden = collapsed;
+    card.classList.toggle("collapsed", collapsed);
+    btn.setAttribute("aria-expanded", String(!collapsed));
+    btn.querySelector(".hs-arrow").textContent = collapsed ? "▸" : "▾";
+  };
+  btn.addEventListener("click", () => {
+    const collapsed = !body.hidden;
+    apply(collapsed);
+    localStorage.setItem(key, collapsed ? "1" : "0");
+  });
+  apply(localStorage.getItem(key) === "1");
+});
 
 // ── UI settings (Interfaz tab) ────────────────────────────────────────────────
 // ── Dedup config (Config → Importación) ──────────────────────────────────────
@@ -4734,6 +4737,8 @@ function renderSaldos(cuentas) {
   });
   totals.innerHTML = `<div class="hs-total-main">${_saldoChipMonto(totArs, "ARS")}</div>`
     + (totUsd ? `<div class="hs-total-sub">${_saldoChipMonto(totUsd, "USD")}</div>` : "");
+  document.getElementById("hs-info-cuentas").textContent =
+    _fmtMoney(totArs, "ARS") + (totUsd ? ` · ${_fmtMoney(totUsd, "USD")}` : "");
   const esCero = c => {
     const m = c.moneda || "ARS";
     const a = m !== "USD" ? Math.abs(c.saldo || 0) : 0;
@@ -5102,6 +5107,9 @@ function renderVencimientos(items) {
   widget.closest(".hs-card").style.display = order.length ? "" : "none";
   if (!order.length) { widget.style.display = "none"; return; }
   widget.style.display = "";
+  const impagas = order.filter(f => vencByFuente[f] && !vencByFuente[f].pagada).length;
+  document.getElementById("hs-info-tarjetas").textContent =
+    impagas ? `${impagas} por pagar` : "Al día";
   // Primero las impagas (por urgencia), después las pagadas / sin resumen
   const _rank = f => { const x = vencByFuente[f]; return !x || x.pagada ? 9 : ({ vencido: 0, urgente: 1, pronto: 2, ok: 3 })[x.cls]; };
   order.sort((a, b) => _rank(a) - _rank(b));
@@ -5257,7 +5265,7 @@ function _renderHomeAlerts(items, dias, horizonte) {
     const usd = prox.reduce((a, i) => a + (i.monto_usd || 0), 0);
     const montos = [ars ? _fmtMoney(ars, "ARS") : "", usd ? _fmtMoney(usd, "USD") : ""].filter(Boolean).join(" · ");
     add("warn", `📅 ${prox.length} vence${prox.length === 1 ? "" : "n"} en los próximos ${dias} días${montos ? " · " + montos : ""}`,
-        "Ver vencimientos", horizonte > 0 ? ir("graficos", "venc-proximos-list") : ir("cuotas", "venc-mes-table"));
+        "Ver vencimientos", horizonte > 0 ? ir("resumen", "venc-proximos-list") : ir("cuotas", "venc-mes-table"));
   }
   const venc = items.filter(i => i.dias < 0 && i.tipo !== "tarjeta").length;
   if (venc) add("danger", `⚠ ${venc} pago${venc === 1 ? "" : "s"} manual${venc === 1 ? "" : "es"} vencido${venc === 1 ? "" : "s"} sin marcar`,
