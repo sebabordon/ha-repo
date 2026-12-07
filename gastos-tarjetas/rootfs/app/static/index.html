@@ -42,6 +42,8 @@
         <div id="saldos-widget" class="saldos-widget"></div>
         <!-- Credit-card due dates widget -->
         <div id="vencimientos-widget" class="vencimientos-widget" style="display:none"></div>
+        <!-- Próximos vencimientos (tarjetas + pagos manuales) -->
+        <div id="venc-proximos-list" class="vp-list" style="display:none"></div>
       </div>
     </div>
 
@@ -69,7 +71,7 @@
           </div>
           <div id="ayer-kpis" style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:.6rem"></div>
           <canvas id="ayer-chart"></canvas>
-          <div id="ayer-list" style="margin-top:.6rem;font-size:var(--fs-base)"></div>
+          <div id="ayer-list" style="margin-top:.6rem;font-size:var(--fs-sm)"></div>
           <div id="ayer-empty" style="display:none;text-align:center;padding:1.5rem 0;color:#aaa;font-size:var(--fs-md)">
             Sin gastos ese día.
           </div>
@@ -196,13 +198,13 @@
             </label>
           </div>
           <details>
-            <summary style="cursor:pointer;font-size:var(--fs-base);color:#666;user-select:none">Filtros fijos (opcional — si vacío usa los globales)</summary>
+            <summary style="cursor:pointer;font-size:var(--fs-sm);color:#666;user-select:none">Filtros fijos (opcional — si vacío usa los globales)</summary>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem">
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-sm)">
                 Mes
                 <select id="cm-mes"><option value="">Global</option></select>
               </label>
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-sm)">
                 Fuente
                 <select id="cm-fuente">
                   <option value="">Global</option>
@@ -214,13 +216,13 @@
                   <option value="mercadopago">MercadoPago</option>
                 </select>
               </label>
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-sm)">
                 Persona
                 <select id="cm-usuario"><option value="">Global</option></select>
               </label>
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-sm)">
                 Categoría
-                <input id="cm-categoria" type="text" list="cat-datalist" placeholder="Todas" style="padding:.35rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-base)">
+                <input id="cm-categoria" type="text" list="cat-datalist" placeholder="Todas" style="padding:.35rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-sm)">
               </label>
             </div>
           </details>
@@ -562,6 +564,10 @@
           <span>Categoría</span>
           <input id="pago-cat" type="text" placeholder="Auto" autocomplete="off" style="width:150px">
         </label>
+        <label class="pago-field pago-field-chk" title="Cuando el pago se detecta o se marca pagado, el monto se actualiza con el del último gasto que matchea (y el mes siguiente arranca con ese importe)">
+          <span>🔄 Monto = último pagado</span>
+          <input id="pago-auto" type="checkbox">
+        </label>
         <div class="pago-field pago-field-btns">
           <button id="btn-add-pago" class="btn btn-primary">➕ Agregar</button>
           <button id="btn-cancel-pago" class="btn" style="display:none">❌ Cancelar</button>
@@ -715,11 +721,11 @@
               La <strong>persona por defecto</strong> se asigna automáticamente al importar según la fuente.
               Hacé click en <strong>+</strong> al final de la lista para agregar una nueva.
             </p>
-            <h3 style="font-size:var(--fs-lg);margin:.5rem 0 .6rem">Personas configuradas</h3>
+            <h3 style="font-size:var(--fs-md);margin:.5rem 0 .6rem">Personas configuradas</h3>
             <div id="usuarios-list" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.75rem"></div>
-            <h3 style="font-size:var(--fs-lg);margin:0 0 .6rem">Persona por defecto según fuente</h3>
+            <h3 style="font-size:var(--fs-md);margin:0 0 .6rem">Persona por defecto según fuente</h3>
             <div id="fuente-usuario-map"></div>
-            <h3 style="font-size:var(--fs-lg);margin:1.75rem 0 .6rem">Titular de tarjeta → persona</h3>
+            <h3 style="font-size:var(--fs-md);margin:1.75rem 0 .6rem">Titular de tarjeta → persona</h3>
             <p class="rules-hint" style="margin-top:0">
               Para tarjetas con varios titulares (ej. adicionales de AMEX), asigná
               cada titular a una persona. Tiene prioridad sobre la persona por
@@ -913,7 +919,7 @@
             </div>
             <div class="ui-pref-controls">
               <input type="range" id="ui-font-size" min="12" max="17" step="1" oninput="syncFontSize()">
-              <span id="ui-font-size-val" class="ui-font-size-val">14px</span>
+              <span id="ui-font-size-val" class="ui-font-size-val">15px</span>
             </div>
           </div>
 
@@ -1045,6 +1051,16 @@
           </div>
 
           <div class="ui-pref-row">
+            <div class="ui-color-label">
+              <span class="ui-color-name">Próximos vencimientos en la home</span>
+              <span class="ui-color-desc">lista de tarjetas y pagos pendientes a vencer en los próximos N días (0 = ocultar)</span>
+            </div>
+            <div class="ui-pref-controls">
+              <input type="number" id="ui-venc-proximos-dias" min="0" max="120" step="1">
+            </div>
+          </div>
+
+          <div class="ui-pref-row">
             <label class="ui-check-row">
               <input type="checkbox" id="ui-venc-show-proximos">
               Mostrar próximo cierre / próximo vencimiento
@@ -1132,7 +1148,7 @@
               <button class="btn" onclick="addIconRow()">+ Fuente</button>
               <button class="btn btn-primary" onclick="saveIconosConfig()">💾 Guardar</button>
               <button class="btn" onclick="loadIconosConfig()">↩ Restablecer</button>
-              <span id="iconos-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
+              <span id="iconos-save-msg" style="color:#16a34a;font-size:var(--fs-sm)"></span>
             </div>
           </div>
           <div class="pwa-col">
@@ -1175,11 +1191,11 @@
         <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
           <div style="flex:1;min-width:260px">
             <label class="field-label">Categorías sugeridas <span class="hint">(una por línea)</span></label>
-            <textarea id="cat-categorias" rows="10" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
+            <textarea id="cat-categorias" rows="10" style="width:100%;font-family:monospace;font-size:var(--fs-sm)"></textarea>
           </div>
           <div style="flex:1;min-width:260px">
             <label class="field-label">Prompt <span class="hint">placeholders: <code>{categorias}</code> <code>{desc}</code></span></label>
-            <textarea id="cat-prompt" rows="10" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
+            <textarea id="cat-prompt" rows="10" style="width:100%;font-family:monospace;font-size:var(--fs-sm)"></textarea>
             <p class="hint" id="cat-prompt-default" style="margin-top:.3rem"></p>
           </div>
         </div>
@@ -1201,12 +1217,12 @@
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
           <button class="btn" id="ia-run-btn" onclick="runAiCategorize()">🤖 Categorizar pendientes ahora</button>
-          <span id="ia-run-msg" style="font-size:var(--fs-base)"></span>
+          <span id="ia-run-msg" style="font-size:var(--fs-sm)"></span>
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveCategorizacionConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadCategorizacionConfig()">↩ Restablecer</button>
-          <span id="cat-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
+          <span id="cat-save-msg" style="color:#16a34a;font-size:var(--fs-sm)"></span>
         </div>
 
         <h2 style="margin-top:2rem">Categorías especiales fijas</h2>
@@ -1216,12 +1232,12 @@
           Categorías. Una por línea.
         </p>
         <div style="max-width:420px">
-          <textarea id="especiales-builtin" rows="5" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
+          <textarea id="especiales-builtin" rows="5" style="width:100%;font-family:monospace;font-size:var(--fs-sm)"></textarea>
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveEspecialesConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadEspecialesConfig()">↩ Restablecer</button>
-          <span id="especiales-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
+          <span id="especiales-save-msg" style="color:#16a34a;font-size:var(--fs-sm)"></span>
         </div>
           </div>
         </div>
@@ -1249,12 +1265,12 @@
         <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
           <div style="flex:1;min-width:260px">
             <label class="field-label">Prefijos genéricos <span class="hint">(startsWith, uno por línea)</span></label>
-            <textarea id="dedup-prefijos" rows="8" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
+            <textarea id="dedup-prefijos" rows="8" style="width:100%;font-family:monospace;font-size:var(--fs-sm)"></textarea>
             <p class="hint">Ej: <code>BANELCO Nro:</code> · <code>PAGO SERVICIOS Nro:</code> · <code>DB TRF</code></p>
           </div>
           <div style="flex:1;min-width:260px">
             <label class="field-label">Exactos genéricos <span class="hint">(coincidencia exacta, uno por línea)</span></label>
-            <textarea id="dedup-exactos" rows="8" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
+            <textarea id="dedup-exactos" rows="8" style="width:100%;font-family:monospace;font-size:var(--fs-sm)"></textarea>
             <p class="hint">Ej: <code>TRANSFERENCIA</code> · <code>Transferencia inmediata</code></p>
           </div>
         </div>
@@ -1262,7 +1278,7 @@
         <div style="margin-top:1.25rem">
           <label class="field-label">Patrones de pago/crédito que NO son consumo
             <span class="hint">(substring, case-insensitive, uno por línea)</span></label>
-          <textarea id="tarjeta-consumo-patrones" rows="5" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
+          <textarea id="tarjeta-consumo-patrones" rows="5" style="width:100%;font-family:monospace;font-size:var(--fs-sm)"></textarea>
           <p class="hint">
             Usado por el widget de tarjetas para que el consumo del período matchee el total
             de "Cargos" del banco. Se aplica sólo a los créditos (monto negativo): si la
@@ -1290,7 +1306,7 @@
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveDedupConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadDedupConfig()">↩ Restablecer</button>
-          <span id="dedup-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
+          <span id="dedup-save-msg" style="color:#16a34a;font-size:var(--fs-sm)"></span>
         </div>
           </div>
         </div>
@@ -1345,7 +1361,7 @@
               va <code>2025-11</code>, el mes del sueldo — no <code>2025-12</code>.
             </p>
             <textarea id="periodo-overrides" rows="5"
-                      style="width:100%;font-family:monospace;font-size:var(--fs-base)"
+                      style="width:100%;font-family:monospace;font-size:var(--fs-sm)"
                       placeholder="2025-11 = 5"></textarea>
           </div>
         </div>
@@ -1353,7 +1369,7 @@
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="savePeriodoConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadPeriodoConfig()">↩ Restablecer</button>
-          <span id="periodo-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
+          <span id="periodo-save-msg" style="color:#16a34a;font-size:var(--fs-sm)"></span>
         </div>
           </div>
         </div>
@@ -1408,6 +1424,14 @@
           </div>
 
           <div style="margin-bottom:1rem">
+            <label class="field-label">Tolerancia % (pagos con "monto = último pagado")
+              <span class="hint">(diferencia máx. como % del monto cargado; se usa si es mayor que la tolerancia fija)</span>
+            </label>
+            <input type="number" id="venc-match-auto-pct" min="0" max="500" step="5" value="30"
+                   style="width:120px;font:inherit;padding:.4rem;border:1px solid #ccc;border-radius:4px">
+          </div>
+
+          <div style="margin-bottom:1rem">
             <label class="field-label">Categorías que cuentan como pago
               <span class="hint">(una por línea; un pago a veces queda como transferencia)</span>
             </label>
@@ -1417,7 +1441,7 @@
               (ej. <code>Transferencia Intercuentas</code>) si quedan en otra categoría.
             </p>
             <textarea id="venc-match-categorias" rows="4"
-                      style="width:100%;font-family:monospace;font-size:var(--fs-base)"
+                      style="width:100%;font-family:monospace;font-size:var(--fs-sm)"
                       placeholder="Pago de Tarjeta"></textarea>
           </div>
         </div>
@@ -1425,7 +1449,7 @@
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveVencMatchConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadVencMatchConfig()">↩ Restablecer</button>
-          <span id="venc-match-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
+          <span id="venc-match-save-msg" style="color:#16a34a;font-size:var(--fs-sm)"></span>
         </div>
           </div>
         </div>
@@ -1514,7 +1538,7 @@
             <option value="ERROR">ERROR</option>
           </select>
           <button class="btn btn-sm" onclick="loadLogs()">↺ Actualizar</button>
-          <label style="display:flex;align-items:center;gap:.3rem;cursor:pointer;font-size:var(--fs-base)">
+          <label style="display:flex;align-items:center;gap:.3rem;cursor:pointer;font-size:var(--fs-sm)">
             <input type="checkbox" id="log-autorefresh" onchange="toggleLogAutorefresh()"> Auto (30s)
           </label>
           <button class="btn btn-danger btn-sm" style="margin-left:auto" onclick="clearLogs()">🗑 Borrar todo</button>

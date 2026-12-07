@@ -1,6 +1,6 @@
 import os
 
-APP_VERSION = "1.2.102"
+APP_VERSION = "1.2.103"
 
 CLAUDE_API_KEY  = os.environ.get("CLAUDE_API_KEY",  "").strip()
 GROQ_API_KEY    = os.environ.get("GROQ_API_KEY",    "").strip()
