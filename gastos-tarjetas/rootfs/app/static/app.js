@@ -262,7 +262,7 @@ function showSelectPrompt(msg, options, onConfirm) {
   const el = document.getElementById("toast");
   const opts = options.map(o => `<option value="${o.value}">${escHtml(o.label)}</option>`).join("");
   el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <select id="t-sel" style="padding:.25rem .4rem;border:1px solid #93c5fd;border-radius:var(--r-sm);font-size:var(--fs-md)">${opts}</select>
+    <select id="t-sel">${opts}</select>
     <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
     <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
   el.className = "toast toast-info show";
@@ -1033,8 +1033,8 @@ async function loadVencimientosMes() {
       statsEl.innerHTML = "";
     } else {
       let inner = `<div class="cq-stat-label">Total pendiente (${pend.length})</div><div class="cq-stat-val">`;
-      if (totalArs) inner += `<span class="cq-ars">ARS ${_fmtNum2(totalArs)}</span>`;
-      if (totalUsd) inner += `<span class="cq-usd">USD ${_fmtNum2(totalUsd)}</span>`;
+      if (totalArs) inner += `<span class="cq-ars">${_fmtMoney(totalArs, "ARS")}</span>`;
+      if (totalUsd) inner += `<span class="cq-usd">${_fmtMoney(totalUsd, "USD")}</span>`;
       inner += `</div>`;
       statsEl.innerHTML = `<div class="cq-stat-cards"><div class="cq-stat-card">${inner}</div></div>`;
     }
@@ -1047,34 +1047,38 @@ async function loadVencimientosMes() {
   }
   for (const it of items) {
     const tr = document.createElement("tr");
-    if (it.pagado) tr.style.opacity = ".5";
+    if (it.pagado) tr.className = "row-paid";
 
     const tdFecha = document.createElement("td");
     tdFecha.textContent = _fmtDMY(it.fecha);
     tr.appendChild(tdFecha);
 
+    const tdDesc = document.createElement("td");
+    tdDesc.className = "col-title";
+    tdDesc.textContent = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : it.descripcion;
+    tr.appendChild(tdDesc);
+
     const tdTipo = document.createElement("td");
     tdTipo.textContent = it.tipo === "tarjeta" ? "💳 Tarjeta" : "💰 Pago";
     tr.appendChild(tdTipo);
 
-    const tdDesc = document.createElement("td");
-    tdDesc.textContent = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : it.descripcion;
-    tr.appendChild(tdDesc);
-
     const tdMonto = document.createElement("td");
-    const arsStr = it.monto_ars ? `<span class="venc-ars">$ ${_fmtNum2(it.monto_ars)}</span>` : "";
-    const usdStr = it.monto_usd ? `<span class="venc-usd"> · U$S ${_fmtNum2(it.monto_usd)}</span>` : "";
-    tdMonto.innerHTML = arsStr + usdStr;
+    tdMonto.className = "col-num col-amount";
+    tdMonto.textContent = [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""].filter(Boolean).join(" · ");
     tr.appendChild(tdMonto);
 
     const tdEstado = document.createElement("td");
     if (it.pagado) {
+      const probable = it.tipo === "tarjeta" && !it.pago_confirmado;
       const chip = document.createElement("span");
-      chip.className = (it.tipo === "tarjeta" && !it.pago_confirmado) ? "venc-pago-probable" : "venc-pago-ok";
-      chip.textContent = "✓";
+      chip.className = `estado-chip ${probable ? "estado-detectado" : "estado-ok"}`;
+      chip.textContent = probable ? "✓ Probable" : "✓ Pagado";
       tdEstado.appendChild(chip);
     } else {
-      tdEstado.textContent = "Pendiente";
+      const chip = document.createElement("span");
+      chip.className = "estado-chip estado-pend";
+      chip.textContent = "Pendiente";
+      tdEstado.appendChild(chip);
     }
     tr.appendChild(tdEstado);
 
@@ -1089,6 +1093,16 @@ let _editingPagoId = null;
 // Monto con símbolo: "$ 1.234" / "U$S 1.234" (decimales según Config → Interfaz)
 function _fmtMoney(n, moneda) {
   return `${moneda === "USD" ? "U$S" : "$"} ${_fmtNum2(n)}`;
+}
+// Fila de lista (DESIGN.md → Tablas y listas): título + detalle, monto a la derecha
+function _listRow(title, detail, amount) {
+  const row = document.createElement("div"); row.className = "list-row";
+  const main = document.createElement("div"); main.className = "li-main";
+  const t = document.createElement("div"); t.className = "li-title"; t.textContent = title; t.title = title;
+  const s = document.createElement("div"); s.className = "li-sub"; s.append(...detail.filter(Boolean));
+  const a = document.createElement("div"); a.className = "li-amount"; a.textContent = amount || "—";
+  main.append(t, s); row.append(main, a);
+  return row;
 }
 function _fmtPagoMonto(p) {
   if (p.monto == null || p.monto === "") return "";
@@ -1232,10 +1246,23 @@ async function loadPagos() {
     tr.appendChild(tdF);
     // Descripción
     const tdD = document.createElement("td");
-    tdD.textContent = p.descripcion; tr.appendChild(tdD);
+    tdD.className = "col-title"; tdD.textContent = p.descripcion; tr.appendChild(tdD);
+    // Tipo
+    const tdT = document.createElement("td");
+    const _TIPO_LABEL = { mensual: "Mensual", bimestral: "Bimestral", trimestral: "Trimestral" };
+    if (_TIPO_LABEL[p.recurrencia]) {
+      let t = _TIPO_LABEL[p.recurrencia];
+      if (p.fecha_fin) t += ` · hasta ${_fmtDMY(p.fecha_fin, true)}`;
+      tdT.appendChild(chip("estado-tipo", t, p.fecha_fin ? `Hasta ${_fmtDMY(p.fecha_fin)}` : "Recurrente sin fecha de fin"));
+    } else {
+      tdT.appendChild(chip("estado-tipo", "Único"));
+    }
+    tr.appendChild(tdT);
+    // Categoría
+    const tdC = document.createElement("td"); tdC.textContent = p.categoria || ""; tr.appendChild(tdC);
     // Monto (+ tilde 🔄)
     const tdM = document.createElement("td");
-    tdM.className = "pago-col-monto";
+    tdM.className = "pago-col-monto col-num col-amount";
     const mTxt = document.createElement("span"); mTxt.textContent = _fmtPagoMonto(p);
     tdM.appendChild(mTxt);
     if (!isPaid) {
@@ -1259,19 +1286,6 @@ async function loadPagos() {
       tdM.appendChild(lbl);
     }
     tr.appendChild(tdM);
-    // Tipo
-    const tdT = document.createElement("td");
-    const _TIPO_LABEL = { mensual: "Mensual", bimestral: "Bimestral", trimestral: "Trimestral" };
-    if (_TIPO_LABEL[p.recurrencia]) {
-      let t = _TIPO_LABEL[p.recurrencia];
-      if (p.fecha_fin) t += ` · hasta ${_fmtDMY(p.fecha_fin, true)}`;
-      tdT.appendChild(chip("estado-tipo", t, p.fecha_fin ? `Hasta ${_fmtDMY(p.fecha_fin)}` : "Recurrente sin fecha de fin"));
-    } else {
-      tdT.appendChild(chip("estado-tipo", "Único"));
-    }
-    tr.appendChild(tdT);
-    // Categoría
-    const tdC = document.createElement("td"); tdC.textContent = p.categoria || ""; tr.appendChild(tdC);
     // Estado
     const tdE = document.createElement("td");
     if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
@@ -1282,7 +1296,7 @@ async function loadPagos() {
 
     // Acciones: primaria + menú ⋯
     const tdA = document.createElement("td");
-    tdA.className = "pago-col-acc";
+    tdA.className = "pago-col-acc col-act";
     const wrap = document.createElement("div"); wrap.className = "pago-acc";
 
     let trDet = null;
@@ -1910,7 +1924,7 @@ function _buildChartBox(cid, idx, total) {
         <div id="forecast-exclude-wrap" style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap">
           <span>Excluir de ingresos:</span>
           <span id="forecast-exclude-chips" style="display:inline-flex;flex-wrap:wrap;gap:.25rem"></span>
-          <button id="btn-forecast-exclude-add" class="btn btn-sm" style="padding:.15rem .5rem;font-size:var(--fs-sm)">+</button>
+          <button id="btn-forecast-exclude-add" class="btn btn-sm">+</button>
         </div>
       </div>
       <canvas id="chart-forecast"></canvas>`;
@@ -2700,8 +2714,8 @@ function _renderGastos() {
   tbody.innerHTML = "";
 
   if (!gastos.length) {
-    if (_gastosFiltrados()) _setEmptyRow(tbody, 8, "Ningún movimiento coincide con los filtros.", { label: "✕ Limpiar filtros", onClick: clearGastosFilters });
-    else _setEmptyRow(tbody, 8, "Todavía no hay movimientos.", { label: "+ Movimiento", onClick: () => document.getElementById("btn-new-mov").click() });
+    if (_gastosFiltrados()) _setEmptyRow(tbody, 7, "Ningún movimiento coincide con los filtros.", { label: "✕ Limpiar filtros", onClick: clearGastosFilters });
+    else _setEmptyRow(tbody, 7, "Todavía no hay movimientos.", { label: "+ Movimiento", onClick: () => document.getElementById("btn-new-mov").click() });
     document.getElementById("gastos-summary").textContent = "";
     return;
   }
@@ -2715,10 +2729,10 @@ function _renderGastos() {
     else if (g.moneda === "USD") { if (eg) egUSD += abs; else inUSD += abs; }
   });
   let summary = `${gastos.length} movimientos`;
-  if (egARS)  summary += ` — Egresos ARS ${_fmtNum2(egARS)}`;
-  if (inARS)  summary += ` · Ingresos ARS +${_fmtNum2(inARS)}`;
-  if (egUSD)  summary += ` — Egresos USD ${_fmtNum2(egUSD)}`;
-  if (inUSD)  summary += ` · Ingresos USD +${_fmtNum2(inUSD)}`;
+  if (egARS)  summary += ` — Egresos ${_fmtMoney(egARS, "ARS")}`;
+  if (inARS)  summary += ` · Ingresos +${_fmtMoney(inARS, "ARS")}`;
+  if (egUSD)  summary += ` — Egresos ${_fmtMoney(egUSD, "USD")}`;
+  if (inUSD)  summary += ` · Ingresos +${_fmtMoney(inUSD, "USD")}`;
   document.getElementById("gastos-summary").textContent = summary;
 
   // Render por tandas: con miles de movimientos, dibujar todas las filas de una
@@ -2753,7 +2767,7 @@ function _renderMoreGastos() {
     const tr = document.createElement("tr");
     tr.id = "gastos-more";
     const td = document.createElement("td");
-    td.colSpan = 8; td.style.textAlign = "center";
+    td.colSpan = 7; td.style.textAlign = "center";
     const btn = document.createElement("button");
     btn.className = "btn";
     btn.textContent = `⬇ Mostrar ${Math.min(GASTOS_PAGE, resto)} más (${resto} restantes)`;
@@ -2774,14 +2788,11 @@ function _gastoRow(g) {
     const u = g.usuario || "";
     const egreso = _isEgreso(g.monto);
     const displayMonto = Math.abs(parseFloat(g.monto));
-    const displayStr   = egreso ? _fmtNum2(displayMonto) : `+${_fmtNum2(displayMonto)}`;
-    tr.innerHTML = `
-      <td class="col-fecha"><input class="fecha-input" aria-label="Fecha" data-id="${g.id}" type="date" value="${g.fecha}"></td>
-      <td class="desc-cell" data-id="${g.id}" data-original="${escHtml(g.descripcion)}" data-edited="${escHtml(g.descripcion_editada||"")}">
+        tr.innerHTML = `
+      <td class="col-fecha col-date"><input class="fecha-input" aria-label="Fecha" data-id="${g.id}" type="date" value="${g.fecha}"></td>
+      <td class="desc-cell col-title" data-id="${g.id}" data-original="${escHtml(g.descripcion)}" data-edited="${escHtml(g.descripcion_editada||"")}">
         <span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):"Click para editar descripción"}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${g.descripcion_editada?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':''}
       </td>
-      <td class="monto ${g.moneda==="USD"?"usd":""} ${egreso?"egreso":"ingreso"}">${displayStr}</td>
-      <td class="col-moneda">${g.moneda}</td>
       <td class="col-fuente">${_fuenteBadge(g.fuente)}${_origenBadge(g.archivo_origen)}</td>
       <td class="col-persona">
         <select class="usuario-select" onchange="saveUsuario(${g.id},this)">
@@ -2795,6 +2806,7 @@ function _gastoRow(g) {
           placeholder="Categoría"
           autocomplete="off" spellcheck="false" />
       </td>
+      <td class="monto col-amount ${egreso?"egreso":"ingreso"}">${egreso?"":"+"}${_fmtMoney(displayMonto, g.moneda)}</td>
       <td class="col-act" style="white-space:nowrap">
         <button class="btn btn-sm btn-action" onclick="saveCategoria(${g.id},this)">✓</button>
         <button class="btn btn-sm btn-action" title="Eliminar este gasto" style="opacity:.28" onmouseover="this.style.opacity=1;this.style.color='#b91c1c'" onmouseout="this.style.opacity=.28;this.style.color=''" onclick="deleteGasto(${g.id})">✕</button>
@@ -5221,26 +5233,15 @@ async function _loadVencProximos() {
   for (const it of items) {
     const cls = it.dias < 0 ? "vencido" : it.dias <= tUrg ? "urgente" : it.dias <= tPro ? "pronto" : "ok";
     const cuando = it.dias < 0 ? `−${-it.dias}d` : it.dias === 0 ? "hoy" : `${it.dias}d`;
-    const row = document.createElement("div");
-    row.className = `vp-row ${cls}`;
-
     const badge = document.createElement("span");
     badge.className = "vp-badge";
     badge.textContent = cuando;
     badge.title = it.dias < 0 ? `Venció hace ${-it.dias} día${-it.dias === 1 ? "" : "s"}` : it.dias === 0 ? "Vence hoy" : `Vence en ${it.dias} día${it.dias === 1 ? "" : "s"}`;
-    const nombre = document.createElement("span");
-    nombre.className = "vp-name";
-    nombre.textContent = (it.tipo === "tarjeta" ? "💳 " + _cuentaNombre(it.fuente) : "💰 " + (it.descripcion || ""));
-    const fecha = document.createElement("span");
-    fecha.className = "vp-date";
-    const [y, m, d] = it.fecha.split("-");
-    fecha.textContent = `${d}/${m}`;
-    const monto = document.createElement("span");
-    monto.className = "vp-monto";
-    const ars = it.monto_ars ? `<span class="venc-ars">$ ${_fmtNum(it.monto_ars)}</span>` : "";
-    const usd = it.monto_usd ? `<span class="venc-usd">${ars ? " · " : ""}U$S ${_fmtNum2(it.monto_usd)}</span>` : "";
-    monto.innerHTML = ars + usd || "—";
-    row.append(badge, nombre, fecha, monto);
+    const row = _listRow(
+      it.tipo === "tarjeta" ? "💳 " + _cuentaNombre(it.fuente) : "💰 " + (it.descripcion || ""),
+      [badge, _fmtDMY(it.fecha)],
+      [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""].filter(Boolean).join(" · "));
+    row.classList.add("vp-row", cls);
     box.appendChild(row);
   }
 }
@@ -6092,16 +6093,16 @@ function _renderCuentaCard(c, idx = 0) {
     const usd = c.saldo_usd || 0;
     const aC  = "ars" + (ars < 0 ? " negativo" : "");
     const uC  = "usd" + (usd < 0 ? " negativo" : "");
-    saldoDisplay = `<span class="cuenta-saldo ${aC}">${_fmtSaldo(ars)} ARS</span>
-                    <span class="cuenta-saldo ${uC}" style="margin-left:.4rem">${_fmtSaldo(usd)} USD</span>`;
+    saldoDisplay = `<span class="cuenta-saldo ${aC}">$ ${_fmtSaldo(ars)}</span>
+                    <span class="cuenta-saldo ${uC}" style="margin-left:.4rem">U$S ${_fmtSaldo(usd)}</span>`;
   } else if (isUsd) {
     const usd = c.saldo_usd || 0;
     const cls = "usd" + (usd < 0 ? " negativo" : "");
-    saldoDisplay = `<span class="cuenta-saldo ${cls}">${_fmtSaldo(usd)} USD</span>`;
+    saldoDisplay = `<span class="cuenta-saldo ${cls}">U$S ${_fmtSaldo(usd)}</span>`;
   } else {
     const ars = c.saldo || 0;
     const cls = "ars" + (ars < 0 ? " negativo" : "");
-    saldoDisplay = `<span class="cuenta-saldo ${cls}">${_fmtSaldo(ars)} ARS</span>`;
+    saldoDisplay = `<span class="cuenta-saldo ${cls}">$ ${_fmtSaldo(ars)}</span>`;
   }
 
   // Moneda selector (manual: ARS|USD; auto: ARS|USD|MULTI)
@@ -7127,7 +7128,7 @@ async function loadMovimientos(fuente) {
           <td>${escHtml(m.descripcion)}</td>
           <td class="${cls}">${sign}${_fmtNum2(Math.abs(v))} ${escHtml(m.moneda)}</td>
           <td>${escHtml(m.categoria||"")}</td>
-          <td><button class="btn btn-sm btn-danger" style="padding:.15rem .4rem"
+          <td><button class="btn btn-sm btn-danger"
               onclick="deleteMovimiento('${fuente}',${m.id})">✕</button></td>
         </tr>`;
       }).join("")}
@@ -7477,7 +7478,7 @@ function startAddUsuario() {
   chip.onclick = null;
   chip.innerHTML = `
     <input id="nuevo-usuario-input" type="text" placeholder="Nombre…"
-           style="border:none;background:transparent;outline:none;font-size:var(--fs-sm);width:110px"
+           style="border:none;background:transparent;outline:none;width:110px"
            onkeydown="handleAddUsuarioKey(event)">
     <button class="tag-x" type="button" onclick="saveNewUsuario()">✓</button>
     <button class="tag-x" type="button" onclick="renderUsuarios()">×</button>`;
@@ -7511,7 +7512,7 @@ function startRenameUsuario(i) {
   const old = _usuariosConfig.usuarios[i] || "";
   span.outerHTML = `
     <input id="ru-inp-${i}" type="text" value="${escHtml(old)}"
-           style="border:none;background:transparent;outline:none;font-size:var(--fs-sm);width:110px;color:inherit"
+           style="border:none;background:transparent;outline:none;width:110px;color:inherit"
            onkeydown="handleRenameUsuarioKey(event,${i})">
     <button class="tag-x" type="button" onclick="saveRenameUsuario(${i})">✓</button>
     <button class="tag-x" type="button" onclick="renderUsuarios()">×</button>`;
@@ -8370,13 +8371,13 @@ function _renderPwaShortcutsList() {
   const opts = _allFuenteOptions();
   container.innerHTML = _pwaShortcuts.map((sc, idx) => `
     <div style="display:flex;align-items:center;gap:.5rem">
-      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid var(--c-border-strong);border-radius:var(--r-sm)">
+      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1">
         ${opts.map(o => `<option value="${escHtml(o.fuente)}" ${o.fuente===sc.fuente?"selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
       <input type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
         oninput="_pwaShortcutChange(${idx},'label',this.value)"
-        style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid var(--c-border-strong);border-radius:var(--r-sm)">
-      <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})" style="padding:.3rem .6rem">✕</button>
+        style="flex:1">
+      <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})">✕</button>
     </div>
   `).join("");
   _renderIosGuide();
@@ -8533,14 +8534,7 @@ async function loadAyerChart() {
                scales: { y: { ticks: { autoSkip: false } } } }
   });
   d.movimientos.slice(0, 8).forEach(m => {
-    const row = document.createElement("div");
-    row.style.cssText = "display:flex;justify-content:space-between;gap:.75rem;padding:.15rem 0;border-top:1px solid var(--c-border-soft)";
-    const l = document.createElement("span");
-    l.textContent = `${m.descripcion} · ${m.categoria}`;
-    l.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-    const r = document.createElement("span");
-    r.textContent = "$" + _fmtNum2(m.monto);
-    row.append(l, r); list.appendChild(row);
+    list.appendChild(_listRow(m.descripcion, [m.categoria], _fmtMoney(m.monto, "ARS")));
   });
 }
 
@@ -8888,7 +8882,7 @@ function renderCategoriasManaged() {
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
             ${chips || '<span style="color:var(--c-border-strong);font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
             <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
-                   placeholder="Agregar…" style="min-width:140px;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);padding:.2rem .5rem;font-size:var(--fs-sm)">
+                   placeholder="Agregar…" style="min-width:140px">
           </div>
           <div style="margin-top:.4rem;display:flex;align-items:center;gap:1rem">
             <label style="font-size:var(--fs-sm);color:var(--c-text-3);display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
@@ -9129,8 +9123,8 @@ function _renderCuotas(data) {
   let sh = `<div class="cq-stat-cards">`;
   const _statCard = (label, arsVal, usdVal) => {
     let inner = `<div class="cq-stat-label">${label}</div><div class="cq-stat-val">`;
-    if (arsVal) inner += `<span class="cq-ars">ARS ${_fmtNum2(arsVal)}</span>`;
-    if (usdVal) inner += `<span class="cq-usd">USD ${_fmtNum2(usdVal)}</span>`;
+    if (arsVal) inner += `<span class="cq-ars">${_fmtMoney(arsVal, "ARS")}</span>`;
+    if (usdVal) inner += `<span class="cq-usd">${_fmtMoney(usdVal, "USD")}</span>`;
     if (!arsVal && !usdVal) inner += `<span>—</span>`;
     inner += `</div>`;
     return `<div class="cq-stat-card">${inner}</div>`;
@@ -9151,10 +9145,10 @@ function _renderCuotas(data) {
     const hasUsd    = data.por_mes.some(m => m.total_usd > 0);
 
     let th = `<tr><th>Mes</th>`;
-    fuentes.forEach(f => { th += `<th>${f.replace(/_/g, " ")}</th>`; });
-    if (hasPagMan) th += `<th style="border-left:2px solid var(--c-border)">otros pagos</th>`;
-    th += `<th>Total ARS</th>`;
-    if (hasUsd) th += `<th>Total USD</th>`;
+    fuentes.forEach(f => { th += `<th class="col-num">${escHtml(_cuentaNombre(f))}</th>`; });
+    if (hasPagMan) th += `<th class="col-num" style="border-left:2px solid var(--c-border)">Otros pagos</th>`;
+    th += `<th class="col-num">Total $</th>`;
+    if (hasUsd) th += `<th class="col-num">Total U$S</th>`;
     th += `</tr>`;
 
     const today_ym = new Date().toISOString().slice(0, 7);
@@ -9205,7 +9199,7 @@ function _renderCuotasDetalle() {
   });
   if (!all.length) {
     const filtrado = ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].some(id => document.getElementById(id).value);
-    _setEmptyRow(tbody, 9, filtrado ? "No hay cuotas con estos filtros." : "No se detectaron compras en cuotas en tus movimientos.",
+    _setEmptyRow(tbody, 8, filtrado ? "No hay cuotas con estos filtros." : "No se detectaron compras en cuotas en tus movimientos.",
       filtrado ? { label: "✕ Limpiar filtros", onClick: () => { ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].forEach(id => document.getElementById(id).value = ""); loadCuotas(); } } : null);
     return;
   }
@@ -9219,30 +9213,28 @@ function _renderCuotasDetalle() {
   const activas = all.filter(c => !c.terminada).sort(cmp);
   const hechas  = all.filter(c => c.terminada).sort(cmp);
   const mkRow = c => {
-    const usdCls = c.moneda === "USD" ? " usd" : "";
     const tr = document.createElement("tr");
-    if (c.terminada) tr.className = "cq-past";
+    if (c.terminada) tr.className = "row-paid";
     tr.innerHTML = `
-      <td title="${escHtml(c.descripcion_original)}">${escHtml(c.descripcion)}</td>
+      <td class="col-title" title="${escHtml(c.descripcion_original)}">${escHtml(c.descripcion)}</td>
       <td>${_fuenteBadge(c.fuente)}</td>
-      <td>${escHtml(c.usuario || "—")}</td>
-      <td class="cq-progress">${c.cuota_actual}/${c.total_cuotas}</td>
-      <td class="col-moneda">${c.moneda}</td>
-      <td class="monto${usdCls}">${_fmtNum2(c.monto_cuota)}</td>
-      <td>${c.restantes}</td>
-      <td class="monto${usdCls}">${_fmtNum2(c.total_adeudado)}</td>
-      <td>${escHtml(c.categoria || "")}</td>`;
+      <td>${escHtml(c.usuario || "")}</td>
+      <td>${escHtml(c.categoria || "")}</td>
+      <td class="col-num" data-lbl="Cuota">${c.cuota_actual}/${c.total_cuotas}</td>
+      <td class="col-num" data-lbl="Restan">${c.restantes}</td>
+      <td class="col-num col-amount">${_fmtMoney(c.monto_cuota, c.moneda)}</td>
+      <td class="col-num" data-lbl="Adeudado">${_fmtMoney(c.total_adeudado, c.moneda)}</td>`;
     return tr;
   };
   activas.forEach(c => tbody.appendChild(mkRow(c)));
   if (!activas.length) {
     const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 9; td.className = "empty"; td.textContent = "No hay cuotas en curso.";
+    td.colSpan = 8; td.className = "empty"; td.textContent = "No hay cuotas en curso.";
     tr.appendChild(td); tbody.appendChild(tr);
   }
   if (hechas.length) {
     const trH = document.createElement("tr"); trH.className = "pago-paid-head";
-    const tdH = document.createElement("td"); tdH.colSpan = 9;
+    const tdH = document.createElement("td"); tdH.colSpan = 8;
     const tg = document.createElement("button"); tg.className = "btn btn-sm pago-paid-toggle";
     const rows = hechas.map(mkRow);
     const apply = () => {

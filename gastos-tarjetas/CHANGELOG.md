@@ -1,3 +1,11 @@
+## 1.2.123
+
+- **Dos patrones para mostrar datos** (`static/app.js`, `index.html`, `style.css`): *tabla* para Movimientos, Vencimientos del mes, Pagos, Cuotas, Previsión y Presupuesto; *lista* para Ayer y Próximos vencimientos. Mismo orden de columnas, montos a la derecha, un solo encabezado y una sola versión para celular (Cuotas dejó de desplazarse de costado).
+- La columna "Mon." desaparece: la moneda va en el monto (`$` / `U$S`). Los totales dejan de decir "ARS"/"USD".
+- En tablas y listas los montos van en el color del texto, salvo ingreso/egreso en Movimientos. Lo pagado se atenúa con color en vez de opacidad y Vencimientos del mes usa los mismos chips de estado que Pagos.
+- **Controles unificados** (`style.css`): una sola escala de espaciado, dos tamaños de botón y de campo, un relleno de tarjeta y tres niveles de título. Se quitaron las métricas sueltas de reglas y de `style=""`, y los selectores que salían sin estilo ahora lo tienen.
+- **`DESIGN.md`**: secciones nuevas "Espaciado y componentes" y "Tablas y listas".
+
 ## 1.2.122
 
 - **Dólares a pagar en Tarjetas** (`static/app.js`): una tarjeta impaga muestra el saldo en pesos y también el saldo en dólares del resumen; antes los dólares solo se veían al abrir el detalle.

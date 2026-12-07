@@ -110,7 +110,7 @@
             <div class="u-ctrl-group">
               <button class="chart-ctrl-btn" id="bud-ctrl-up" onclick="_swapTopCharts()" title="Mover arriba" disabled>←</button>
               <button class="chart-ctrl-btn" id="bud-ctrl-dn" onclick="_swapTopCharts()" title="Mover abajo">→</button>
-              <select id="bud-mes" style="font-size:var(--fs-sm);padding:.15rem .4rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);color:var(--c-text-3);margin-left:.25rem">
+              <select id="bud-mes" style="color:var(--c-text-3);margin-left:.25rem">
                 <option value="">— mes —</option>
               </select>
               <button class="chart-toggle-btn" id="bud-chart-toggle" onclick="toggleBudChartMode()" title="Alternar tamaño del gráfico"></button>
@@ -130,7 +130,7 @@
           <div class="chart-title">
             Movimientos ARS — mes a mes
             <div class="u-ctrl-group">
-              <select id="monthly-meses" title="Meses a mostrar" style="font-size:var(--fs-sm);padding:.15rem .4rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);color:var(--c-text-3);margin-right:.25rem">
+              <select id="monthly-meses" title="Meses a mostrar" style="color:var(--c-text-3);margin-right:.25rem">
                 <option value="3">3 meses</option>
                 <option value="6">6 meses</option>
                 <option value="9">9 meses</option>
@@ -195,7 +195,7 @@
         <div style="display:flex;flex-direction:column;gap:.75rem;margin-top:.75rem">
           <label class="u-field-col">
             Nombre
-            <input id="cm-nombre" type="text" placeholder="Ej: Supermercado por mes" style="padding:.4rem .6rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm)">
+            <input id="cm-nombre" type="text" placeholder="Ej: Supermercado por mes">
           </label>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
             <label class="u-field-col">
@@ -249,7 +249,7 @@
               </label>
               <label class="u-field-col u-field-col-sm">
                 Categoría
-                <input id="cm-categoria" type="text" list="cat-datalist" placeholder="Todas" style="padding:.35rem .5rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);font-size:var(--fs-sm)">
+                <input id="cm-categoria" type="text" list="cat-datalist" placeholder="Todas">
               </label>
             </div>
           </details>
@@ -370,16 +370,15 @@
         </div>
 
         <div class="table-wrap">
-          <table id="gastos-table">
+          <table id="gastos-table" class="stack">
             <thead>
               <tr>
                 <th class="th-sort" onclick="sortGastos('fecha')">Fecha<span class="sort-ind" id="gsort-fecha"></span></th>
                 <th class="th-sort" onclick="sortGastos('descripcion')">Descripción<span class="sort-ind" id="gsort-descripcion"></span></th>
-                <th class="th-sort" onclick="sortGastos('monto')">Monto<span class="sort-ind" id="gsort-monto"></span></th>
-                <th class="col-moneda">Mon.</th>
                 <th class="col-fuente">Fuente</th>
                 <th class="th-sort col-persona" onclick="sortGastos('usuario')">Persona<span class="sort-ind" id="gsort-usuario"></span></th>
                 <th class="th-sort" onclick="sortGastos('categoria')">Categoría<span class="sort-ind" id="gsort-categoria"></span></th>
+                <th class="th-sort col-num" onclick="sortGastos('monto')">Monto<span class="sort-ind" id="gsort-monto"></span></th>
                 <th></th>
               </tr>
             </thead>
@@ -404,7 +403,7 @@
         <div id="tw-card-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Pagos de tarjeta detectados <span class="tw-col-count" id="tw-card-count"></span>
-            <button id="btn-tw-card-all" class="btn btn-sm btn-primary" style="margin-left:auto;font-size:var(--fs-xs);padding:.15rem .55rem">➕ Agregar todas a cola</button>
+            <button id="btn-tw-card-all" class="btn btn-sm btn-primary" style="margin-left:auto">➕ Agregar todas a cola</button>
           </div>
           <div id="tw-card-list"></div>
         </div>
@@ -413,7 +412,7 @@
         <div id="tw-sug-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Sugerencias automáticas <span class="tw-col-count" id="tw-sug-count"></span>
-            <button id="btn-tw-pair-all" class="btn btn-sm btn-primary" style="margin-left:auto;font-size:var(--fs-xs);padding:.15rem .55rem">➕ Agregar todas a cola</button>
+            <button id="btn-tw-pair-all" class="btn btn-sm btn-primary" style="margin-left:auto">➕ Agregar todas a cola</button>
           </div>
           <div id="tw-sug-list"></div>
         </div>
@@ -546,8 +545,8 @@
       </p>
       <div id="venc-mes-stats"></div>
       <div class="table-wrap">
-        <table id="venc-mes-table">
-          <thead><tr><th>Vence</th><th>Tipo</th><th>Descripción</th><th>Monto</th><th>Estado</th></tr></thead>
+        <table id="venc-mes-table" class="stack">
+          <thead><tr><th>Vence</th><th>Descripción</th><th>Tipo</th><th class="col-num">Monto</th><th>Estado</th></tr></thead>
           <tbody id="venc-mes-tbody"></tbody>
         </table>
       </div>
@@ -611,8 +610,8 @@
         </div>
       </div>
       <div class="table-wrap">
-        <table id="pagos-table">
-          <thead><tr><th>Vence</th><th>Descripción</th><th>Monto</th><th>Tipo</th><th>Categoría</th><th>Estado</th><th></th></tr></thead>
+        <table id="pagos-table" class="stack">
+          <thead><tr><th>Vence</th><th>Descripción</th><th>Tipo</th><th>Categoría</th><th class="col-num">Monto</th><th>Estado</th><th></th></tr></thead>
           <tbody id="pagos-tbody"></tbody>
         </table>
       </div>
@@ -667,18 +666,17 @@
           </span>
         </div>
       <div class="table-wrap">
-        <table id="cuotas-table">
+        <table id="cuotas-table" class="stack">
           <thead>
             <tr>
               <th data-sort="descripcion">Descripción</th>
               <th data-sort="fuente">Fuente</th>
               <th data-sort="usuario">Persona</th>
-              <th data-sort="restantes">Cuota</th>
-              <th class="col-moneda" data-sort="moneda">Mon.</th>
-              <th data-sort="monto_cuota">Monto/cuota</th>
-              <th data-sort="restantes">Restantes</th>
-              <th data-sort="total_adeudado">Total adeudado</th>
               <th data-sort="categoria">Categoría</th>
+              <th class="col-num" data-sort="restantes">Cuota</th>
+              <th class="col-num" data-sort="restantes">Restantes</th>
+              <th class="col-num" data-sort="monto_cuota">Monto/cuota</th>
+              <th class="col-num" data-sort="total_adeudado">Total adeudado</th>
             </tr>
           </thead>
           <tbody id="cuotas-body"></tbody>
@@ -783,11 +781,11 @@
               La <strong>persona por defecto</strong> se asigna automáticamente al importar según la fuente.
               Hacé click en <strong>+</strong> al final de la lista para agregar una nueva.
             </p>
-            <h3 style="font-size:var(--fs-md);margin:.5rem 0 .6rem">Personas configuradas</h3>
+            <h3>Personas configuradas</h3>
             <div id="usuarios-list" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.75rem"></div>
-            <h3 style="font-size:var(--fs-md);margin:0 0 .6rem">Persona por defecto según fuente</h3>
+            <h3>Persona por defecto según fuente</h3>
             <div id="fuente-usuario-map"></div>
-            <h3 style="font-size:var(--fs-md);margin:1.75rem 0 .6rem">Titular de tarjeta → persona</h3>
+            <h3>Titular de tarjeta → persona</h3>
             <p class="rules-hint" style="margin-top:0">
               Para tarjetas con varios titulares (ej. adicionales de AMEX), asigná
               cada titular a una persona. Tiene prioridad sobre la persona por
@@ -1421,7 +1419,7 @@
               <span class="hint">(cuántos días antes de fin de mes cobrás)</span>
             </label>
             <input type="number" id="periodo-delta" min="0" max="28" value="2"
-                   style="width:90px;font:inherit;padding:.4rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm)"
+                   style="width:90px;font:inherit"
                    oninput="renderPeriodoPreview()">
             <p class="hint" id="periodo-preview" style="margin-top:.4rem"></p>
           </div>
@@ -1487,7 +1485,7 @@
               <span class="hint">(± días alrededor de la fecha de vencimiento)</span>
             </label>
             <input type="number" id="venc-match-dias" min="0" max="60" value="8"
-                   style="width:90px;font:inherit;padding:.4rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm)">
+                   style="width:90px;font:inherit">
           </div>
 
           <div class="u-mb-1">
