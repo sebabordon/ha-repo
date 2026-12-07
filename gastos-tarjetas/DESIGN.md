@@ -143,6 +143,32 @@ texto. En pantallas táctiles los inputs se fuerzan a 16px (iOS).
   44px. Controles nuevos: reusar `.btn`/`.btn-sm` o respetar `min-height: var(--tap)`
   en ese media query.
 
+## Color, radios y foco
+Todo color y radio sale de los tokens de `:root` (`style.css`): se usa el **rol**,
+no el hex. Antes había 113 hex distintos; hoy ~59 (casi todos son las propias
+definiciones de los tokens y colores de gráficos/categorías).
+
+| Rol | Tokens |
+|---|---|
+| Bordes | `--c-border` (separadores), `--c-border-strong` (inputs/controles), `--c-border-soft` |
+| Superficies | `--c-surface-2` (fondos sutiles), `--c-surface-3` (hover/apoyo); blanco = `#fff` |
+| Texto | `--c-text-2`, `--c-text-3`, `--text-muted` (atenuado), `--text-ok` |
+| Peligro / error | `--c-danger` (sólido), `--c-danger-text`, `--c-danger-dark`, `--c-danger-bg`, `--c-danger-border` |
+| Éxito | `--c-ok` (sólido/borde), `--c-ok-strong`, `--c-ok-bg`, `--text-ok` (texto) |
+| Atención | `--c-warn`, `--c-warn-strong`, `--c-warn-text`, `--c-warn-bg` |
+| Info | `--c-info`, `--c-info-strong`, `--c-info-bg` |
+| Radios | `--r-sm` 4px (controles), `--r-md` 8px (tarjetas), `--r-pill` 999px (chips/badges) |
+
+Reglas: no escribir hex nuevos en CSS/HTML/JS si hay un rol que sirva (los
+colores de gráficos Chart.js, que no admiten `var()`, son la excepción); un
+color sólido (`--c-ok`, `--c-danger`) no se usa como color de texto chico: para
+eso están `--text-ok`, `--c-danger-text`, `--c-warn-text`.
+
+**Foco de teclado:** una regla global `:focus-visible` dibuja un anillo de 2px
+(`--c-focus`, #1d4ed8; blanco con halo sobre la navbar y botones primarios).
+No agregar `outline: none` en controles nuevos. También se respeta
+`prefers-reduced-motion` (animaciones casi nulas).
+
 ## Tablas en celular
 Las tablas de Vencimientos del mes y Pagos manuales no scrollean
 horizontalmente en ≤640px: cada fila pasa a bloque (descripción + monto arriba,
