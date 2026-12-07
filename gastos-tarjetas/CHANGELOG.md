@@ -1,3 +1,9 @@
+## 1.2.112
+
+- **Celular: barra de solapas principal sin scroll** (`static/style.css`, `index.html`): en ≤640px las 5 solapas ocupan columnas iguales con el ícono arriba y el texto abajo ("Pagos/Cuotas" se abrevia a "Pagos"), así todas las secciones se ven siempre. Las sub-solapas de Config y Gastos siguen scrolleando pero con sombras en los bordes que indican que hay más contenido.
+- **Config: buscador de ajustes** (`static/app.js`, `index.html`, `style.css`): una caja arriba de Config busca (sin acentos y por varias palabras) en todos los ajustes de todas las sub-solapas, muestra solapa › sección y descripción, y al elegir uno cambia de sub-solapa, abre el bloque colapsado, lo desplaza a la vista y lo resalta. Funciona con teclado (Enter, ↑/↓, Esc).
+- **Menos estilos inline** (`static/index.html`, `style.css`): 68 estilos inline repetidos de `index.html` pasaron a clases utilitarias `u-*` (márgenes, área de código, mensaje OK, fila de acciones, etc.).
+
 ## 1.2.111
 
 - **Gastos: render por tandas** (`static/app.js`): la tabla dibujaba todos los movimientos filtrados de una vez (con tu backup, 2.406 filas ≈ 46.000 nodos, ~0,8 s de bloqueo y el DOM completo de la app subía a ~52.000 elementos, lo que encarecía todo lo demás). Ahora se muestran 100 filas y la siguiente tanda se agrega sola al acercarse al final (IntersectionObserver) o con el botón "⬇ Mostrar N más"; el resumen, los filtros y el orden siguen calculándose sobre todos los movimientos. Resultado: ~5.600 nodos y ~50 ms al abrir la solapa. Se extrajo `_gastoRow()` y las opciones de persona se arman una sola vez por render.

@@ -2857,3 +2857,58 @@ body.pago-btns-icons .btn.pago-action {
 .confirm-box { max-width: 440px; }
 .confirm-msg { white-space: pre-line; color: var(--c-text-2); font-size: var(--fs-md); line-height: 1.45; }
 .cfg-section-header[role="button"] { cursor: pointer; }
+
+/* ── Celular: barras de solapas ──────────────────────────────────────────────
+   Principal: 5 columnas iguales con ícono arriba y texto abajo (patrón de barra
+   de navegación de iOS/Material): todas las secciones visibles, sin scroll.
+   Sub-solapas (Config, Gastos): siguen scrolleando, con sombras en los bordes
+   que indican que hay más contenido. */
+@media (max-width: 640px) {
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
+  .tabs .tab {
+    flex-direction: column; justify-content: center; gap: .2rem;
+    padding: .45rem .15rem; min-width: 0; text-align: center;
+    font-size: var(--fs-xs); border-radius: var(--r-sm) var(--r-sm) 0 0;
+  }
+  .tabs .tab-icon { font-size: 1.25rem; }
+  .tabs .tab-extra { display: none; }   /* “Pagos/Cuotas” → “Pagos” */
+  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cfg-tabs, .gtabs {
+    background:
+      linear-gradient(90deg, var(--c-surface-2) 30%, transparent) left center / 28px 100% no-repeat local,
+      linear-gradient(270deg, var(--c-surface-2) 30%, transparent) right center / 28px 100% no-repeat local,
+      linear-gradient(90deg, rgba(0,0,0,.18), transparent) left center / 10px 100% no-repeat scroll,
+      linear-gradient(270deg, rgba(0,0,0,.18), transparent) right center / 10px 100% no-repeat scroll,
+      var(--c-surface-2);
+  }
+}
+
+/* ── Utilidades (reemplazan estilos inline repetidos en index.html) ─────────── */
+.u-mb-1 { margin-bottom: 1rem; }
+.u-mb-075 { margin-bottom: .75rem; }
+.u-mt-2 { margin-top: 2rem; }
+.u-mt-15 { margin-top: 1.5rem; }
+.u-mt-125 { margin-top: 1.25rem; }
+.u-pointer { cursor: pointer; }
+.u-code-area { width: 100%; font-family: monospace; font-size: var(--fs-sm); }
+.u-msg-ok { color: var(--text-ok); font-size: var(--fs-sm); }
+.u-row-actions { margin-top: 1rem; display: flex; gap: .5rem; align-items: center; }
+.u-field-col { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-md); }
+.u-field-col.u-field-col-sm { gap: .2rem; font-size: var(--fs-sm); }
+.u-flex-260 { flex: 1; min-width: 260px; }
+.u-ctrl-group { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
+.u-input-120 { width: 120px; font: inherit; padding: .4rem; border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); }
+.u-hr { margin: 1.6rem 0; border: none; border-top: 1px solid var(--c-border-soft); }
+
+/* ── Buscador de ajustes (Config) ────────────────────────────────────────── */
+.cfg-search { position: relative; padding: .65rem 1.1rem 0; background: var(--c-surface-2); border-radius: 0 var(--r-sm) 0 0; }
+.cfg-search input[type="search"] { width: 100%; font: inherit; font-size: var(--fs-md); padding: .5rem .7rem; border: 1px solid var(--c-border-strong); border-radius: var(--r-md); background: #fff; }
+.cfg-search-results { position: absolute; left: 1.1rem; right: 1.1rem; top: calc(100% - .1rem); z-index: 60; max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+.cfg-search-item { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; text-align: left; padding: .55rem .8rem; border: none; border-bottom: 1px solid var(--c-border-soft); background: #fff; cursor: pointer; font: inherit; }
+.cfg-search-item:hover, .cfg-search-item:focus-visible { background: var(--c-surface-3); }
+.cfg-search-title { font-size: var(--fs-md); font-weight: 600; color: #1a1a2e; }
+.cfg-search-meta { font-size: var(--fs-xs); color: var(--text-muted); }
+.cfg-search-empty { padding: .8rem; color: var(--text-muted); font-size: var(--fs-sm); }
+.cfg-flash { animation: cfgflash 2.2s ease-out; }
+@keyframes cfgflash { 0%, 40% { background: var(--c-warn-bg); box-shadow: 0 0 0 4px var(--c-warn-bg); } 100% { background: transparent; box-shadow: none; } }
+@media (max-width: 640px) { .cfg-search { padding: .5rem .6rem 0; } .cfg-search-results { left: .6rem; right: .6rem; } }

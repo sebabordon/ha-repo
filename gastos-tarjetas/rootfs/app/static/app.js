@@ -9046,3 +9046,91 @@ function escHtml(s) {
   return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 function showResult(el, msg, ok) { el.textContent = msg; el.className = ok?"ok":"err"; }
+
+
+// ── Buscador de ajustes de Config ────────────────────────────────────────────
+// Indexa (al vuelo) los ajustes visibles en todas las sub-solapas y navega hasta
+// el elegido: cambia de sub-solapa, abre el bloque colapsado y lo resalta.
+(function setupCfgSearch() {
+  const input = document.getElementById("cfg-search");
+  const box   = document.getElementById("cfg-search-results");
+  if (!input || !box) return;
+  const norm = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const ITEM = ".ui-pref-row, .ui-color-row, .cfg-section-header, .field-label, .ui-check-row, .ui-pref-section, .cfg-tab-content h2, .cfg-tab-content h3";
+
+  function buildIndex() {
+    const idx = [], seen = new Set();
+    document.querySelectorAll(".cfg-tab-content").forEach(panel => {
+      const tabId = panel.id.replace("cfg-tab-", "");
+      const tabName = document.querySelector(`.cfg-tab[data-cfgtab="${tabId}"] .tab-text`)?.textContent.trim() || tabId;
+      panel.querySelectorAll(ITEM).forEach(el => {
+        const nameEl = el.querySelector(".ui-color-name");
+        let title = (nameEl ? nameEl.textContent : el.childNodes.length ? [...el.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches(".hint, .cfg-arr, .ui-color-desc, input, select, textarea"))).map(n => n.textContent).join(" ") : el.textContent).replace(/\s+/g, " ").trim().replace(/^[+−]\s*/, "");
+        if (!title) return;
+        const desc = el.querySelector(".ui-color-desc, .hint")?.textContent.replace(/\s+/g, " ").trim() || "";
+        const key = tabId + "|" + norm(title);
+        if (seen.has(key)) return;
+        seen.add(key);
+        // contexto: sección (acordeón o título de grupo) más cercana hacia arriba
+        const body = el.closest(".cfg-section-body");
+        const sect = body ? document.querySelector(`.cfg-section-header[onclick*="'${body.id.replace("cfg-body-", "")}'"]`)?.textContent.replace(/[+−]/, "").replace(/\s+/g, " ").trim() : "";
+        idx.push({ el, tabId, tabName, title, desc, sect, hay: norm(title + " " + desc + " " + sect + " " + tabName) });
+      });
+    });
+    return idx;
+  }
+
+  function goTo(item) {
+    document.querySelector(`.cfg-tab[data-cfgtab="${item.tabId}"]`)?.click();
+    setTimeout(() => {
+      const body = item.el.closest(".cfg-section-body");
+      if (body && body.style.display === "none") toggleCfgSection(body.id.replace("cfg-body-", ""));
+      if (item.el.matches(".cfg-section-header")) {
+        const b = document.getElementById(item.el.getAttribute("onclick").match(/'([^']+)'/)?.[1] ? "cfg-body-" + item.el.getAttribute("onclick").match(/'([^']+)'/)[1] : "");
+        if (b && b.style.display === "none") toggleCfgSection(b.id.replace("cfg-body-", ""));
+      }
+      item.el.scrollIntoView({ block: "center", behavior: "smooth" });
+      item.el.classList.remove("cfg-flash"); void item.el.offsetWidth; item.el.classList.add("cfg-flash");
+      setTimeout(() => item.el.classList.remove("cfg-flash"), 2200);
+    }, 80);
+    box.style.display = "none";
+  }
+
+  let timer = null;
+  function run() {
+    const q = norm(input.value);
+    box.replaceChildren();
+    if (q.length < 2) { box.style.display = "none"; return; }
+    const words = q.split(" ");
+    const hits = buildIndex().filter(it => words.every(w => it.hay.includes(w))).slice(0, 12);
+    box.style.display = "";
+    if (!hits.length) {
+      const d = document.createElement("div");
+      d.className = "cfg-search-empty"; d.textContent = "Sin resultados";
+      box.appendChild(d); return;
+    }
+    hits.forEach(it => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "cfg-search-item";
+      const t = document.createElement("span"); t.className = "cfg-search-title"; t.textContent = it.title;
+      const m = document.createElement("span"); m.className = "cfg-search-meta";
+      m.textContent = [it.tabName, it.sect].filter(Boolean).join(" › ") + (it.desc ? " — " + it.desc.slice(0, 70) : "");
+      b.append(t, m);
+      b.onclick = () => goTo(it);
+      box.appendChild(b);
+    });
+    box._first = hits[0];
+  }
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 120); });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); run(); const f = box.querySelector(".cfg-search-item"); if (f) f.click(); }
+    else if (e.key === "Escape") { input.value = ""; box.style.display = "none"; }
+    else if (e.key === "ArrowDown") { box.querySelector(".cfg-search-item")?.focus(); }
+  });
+  box.addEventListener("keydown", e => {
+    const items = [...box.querySelectorAll(".cfg-search-item")], i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(i + 1, items.length - 1)]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); (i <= 0 ? input : items[i - 1]).focus(); }
+    else if (e.key === "Escape") { input.focus(); box.style.display = "none"; }
+  });
+})();
