@@ -1,3 +1,9 @@
+## 1.2.115
+
+- **Formato único de fechas y montos** (`static/app.js`): transferencias, duplicados, conciliación, vista previa de reglas, movimientos de cuentas, registros del scraper, saldos y Vencimientos del mes muestran dd/mm/aaaa (antes ISO) vía `_fmtDMY`; los montos usan tus decimales y el dólar se escribe siempre `U$S` (`_fmtMoney`).
+- **Estados vacíos con acción** (`app.js`, `style.css`): Gastos ("Limpiar filtros" o "+ Movimiento"), Vencimientos del mes y pagos manuales ("Cargar un pago"), cuotas, presupuesto por categoría/persona y cuentas explican qué pasa y ofrecen el paso siguiente.
+- **Gastos: barra de filtros fija** (`index.html`, `app.js`, `style.css`): el resumen y los filtros quedan pegados arriba al scrollear; el botón muestra cuántos filtros hay activos ("Filtros (2)") y aparece "✕ Limpiar filtros" (incluye las categorías elegidas). En celular el panel abierto no pasa del 45% de la pantalla.
+
 ## 1.2.114
 
 - **Pagos/vencimientos manuales rediseñado** (`static/app.js`, `style.css`): fechas dd/mm/aaaa (como el resto de la app), montos alineados a la derecha con tus decimales, Tipo y Estado como chips (Pendiente / Vencido / Detectado / Pagado; lo vencido resalta con borde rojo), el tilde 🔄 queda junto al monto sin partirse. Los pendientes van primero por fecha; los pagados quedan colapsados bajo "▸ Pagados (N)" (más nuevos primero) y ya no se atenúan con opacidad. Cada fila tiene un botón principal ("Pagado" / "Reabrir") y un menú ⋯ con Editar, Finalizar serie y Borrar; el chip "Detectado" abre el movimiento encontrado. En el formulario "Hasta" se deshabilita con recurrencia Único.

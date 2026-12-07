@@ -1032,17 +1032,15 @@ async function loadVencimientosMes() {
 
   tb.replaceChildren();
   if (!items.length) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 5; td.className = "empty"; td.textContent = "Nada vence este mes.";
-    tr.appendChild(td); tb.appendChild(tr); return;
+    _setEmptyRow(tb, 5, "Nada vence este mes.", { label: "➕ Cargar un pago", onClick: _focusPagoForm });
+    return;
   }
   for (const it of items) {
     const tr = document.createElement("tr");
     if (it.pagado) tr.style.opacity = ".5";
 
     const tdFecha = document.createElement("td");
-    tdFecha.textContent = String(it.fecha || "").slice(0, 10);
+    tdFecha.textContent = _fmtDMY(it.fecha);
     tr.appendChild(tdFecha);
 
     const tdTipo = document.createElement("td");
@@ -1078,10 +1076,13 @@ document.getElementById("btn-reload-venc-mes")?.addEventListener("click", loadVe
 // ── Pagos / vencimientos manuales (b2) ───────────────────────────────────────
 let _editingPagoId = null;
 
+// Monto con símbolo: "$ 1.234" / "U$S 1.234" (decimales según Config → Interfaz)
+function _fmtMoney(n, moneda) {
+  return `${moneda === "USD" ? "U$S" : "$"} ${_fmtNum2(n)}`;
+}
 function _fmtPagoMonto(p) {
   if (p.monto == null || p.monto === "") return "";
-  const sym = p.moneda === "USD" ? "US$" : "$";
-  return `${sym} ${_fmtNum2(p.monto)}`;
+  return _fmtMoney(p.monto, p.moneda);
 }
 // dd/mm/aaaa (formato único de fechas en las tablas); "mm/aa" si short
 function _fmtDMY(iso, short) {
@@ -1094,6 +1095,30 @@ function _todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 let _pagosShowPaid = false;
+
+// Estado vacío: mensaje + acción sugerida opcional ({label, onClick})
+function _emptyState(msg, action) {
+  const box = document.createElement("div");
+  box.className = "empty-state";
+  const p = document.createElement("p"); p.textContent = msg; box.appendChild(p);
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-sm"; b.textContent = action.label;
+    b.onclick = action.onClick; box.appendChild(b);
+  }
+  return box;
+}
+function _setEmpty(el, msg, action) { el.replaceChildren(_emptyState(msg, action)); }
+function _setEmptyRow(tbody, cols, msg, action) {
+  const tr = document.createElement("tr"), td = document.createElement("td");
+  td.colSpan = cols; td.className = "empty";
+  td.appendChild(_emptyState(msg, action));
+  tr.appendChild(td); tbody.appendChild(tr);
+}
+function _focusPagoForm() {
+  const el = document.getElementById("pago-desc");
+  el.scrollIntoView({ block: "center" }); el.focus();
+}
 
 function _pagoForm() {
   return {
@@ -1150,10 +1175,8 @@ async function loadPagos() {
   catch (_) {}
   tb.replaceChildren();
   if (!pagos.length) {
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 7; td.className = "empty"; td.textContent = "Sin pagos cargados.";
-    tr.appendChild(td); tb.appendChild(tr); return;
+    _setEmptyRow(tb, 7, "Todavía no cargaste pagos manuales (alquiler, expensas, servicios…).", { label: "➕ Cargar el primero", onClick: _focusPagoForm });
+    return;
   }
   const mkAction = (icon, label, cls, fn, title) => {
     const b = document.createElement("button");
@@ -1266,9 +1289,8 @@ async function loadPagos() {
       for (const m of matches) {
         const item = document.createElement("div"); item.className = "pago-match-item";
         const info = document.createElement("span"); info.className = "pago-match-info";
-        const sym = m.moneda === "USD" ? "US$" : "$";
         const cat = m.categoria ? `  ·  ${m.categoria}` : "";
-        info.textContent = `${_fmtDMY(m.fecha)}  ·  ${m.descripcion}  ·  ${sym} ${_fmtNum2(m.monto)}${cat}  [${m.fuente}]`;
+        info.textContent = `${_fmtDMY(m.fecha)}  ·  ${m.descripcion}  ·  ${_fmtMoney(m.monto, m.moneda)}${cat}  [${m.fuente}]`;
         item.appendChild(info);
         const btnConf = document.createElement("button");
         btnConf.className = "btn btn-pagado btn-sm u-nowrap";
@@ -1387,7 +1409,7 @@ async function markPagoPaid(id) {
     if (!r.ok) throw new Error();
     const { siguiente } = await r.json();
     showToast(siguiente
-      ? `Pagado — próximo: ${siguiente.fecha_vencimiento}`
+      ? `Pagado — próximo: ${_fmtDMY(siguiente.fecha_vencimiento)}`
       : "Marcado como pagado");
     loadPagos(); loadVencimientosMes();
   } catch (_) { showToast("Error", "err"); }
@@ -2511,8 +2533,8 @@ function _setGastosFilters(open) {
   const panel = document.getElementById("filter-panel");
   const btn   = document.getElementById("btn-toggle-filters");
   panel.style.display = open ? "" : "none";
-  btn.textContent = open ? "Filtros −" : "Filtros +";
   btn.setAttribute("aria-expanded", String(open));
+  _updateFiltersBtn();
   // Al cerrar, también ocultar la sub-fila de filtro por importación
   if (!open) {
     const importRow = document.getElementById("import-filter-row");
@@ -2521,6 +2543,28 @@ function _setGastosFilters(open) {
     if (importBtn) { importBtn.textContent = "+"; importBtn.setAttribute("aria-expanded", "false"); }
   }
 }
+
+const _GASTOS_FILTER_IDS = ["filter-fuente", "filter-usuario", "filter-mes", "filter-desc", "filter-moneda", "filter-tipo", "filter-import"];
+function _gastosFiltrosActivos() {
+  return _GASTOS_FILTER_IDS.filter(id => document.getElementById(id)?.value).length;
+}
+function _gastosFiltrados() {
+  return _gastosFiltrosActivos() > 0 || _sinCat || _selectedCats.size > 0;
+}
+function _updateFiltersBtn() {
+  const btn = document.getElementById("btn-toggle-filters");
+  const open = btn.getAttribute("aria-expanded") === "true";
+  const n = _gastosFiltrosActivos();
+  btn.textContent = `Filtros${n ? ` (${n})` : ""} ${open ? "−" : "+"}`;
+  let any = n > 0;
+  try { any = _gastosFiltrados(); } catch (_) {}   // _selectedCats aún no inicializado al cargar
+  document.getElementById("btn-clear-filters").style.display = any ? "" : "none";
+}
+function clearGastosFilters() {
+  _GASTOS_FILTER_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+  toggleAllCats();   // limpia categorías y recarga
+}
+document.getElementById("btn-clear-filters").addEventListener("click", clearGastosFilters);
 
 document.getElementById("btn-toggle-filters").addEventListener("click", function () {
   const open = document.getElementById("filter-panel").style.display === "none";
@@ -2600,12 +2644,14 @@ function refreshAfterDataChange() {
 }
 
 async function loadGastos() {
+  _updateFiltersBtn();
   const res  = await fetch(`${BASE}/api/gastos?${_gastosParams()}`);
   _gastosData = await res.json();
   _renderGastos();
 }
 
 function _renderGastos() {
+  _updateFiltersBtn();
   let gastos = _gastosData;
 
   // Filter by tipo (ingreso/egreso) client-side
@@ -2644,7 +2690,8 @@ function _renderGastos() {
   tbody.innerHTML = "";
 
   if (!gastos.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:2rem">Sin movimientos</td></tr>`;
+    if (_gastosFiltrados()) _setEmptyRow(tbody, 8, "Ningún movimiento coincide con los filtros.", { label: "✕ Limpiar filtros", onClick: clearGastosFilters });
+    else _setEmptyRow(tbody, 8, "Todavía no hay movimientos.", { label: "+ Movimiento", onClick: () => document.getElementById("btn-new-mov").click() });
     document.getElementById("gastos-summary").textContent = "";
     return;
   }
@@ -3215,7 +3262,7 @@ function _twFuenteLabel(f) {
 function _twSugPairSide(g, amtSign, amtCls) {
   const amt = _fmtNum2(Math.abs(parseFloat(g.monto)));
   return `<div class="tw-pair-side">` +
-    `<span class="tw-item-date">${g.fecha}</span>` +
+    `<span class="tw-item-date">${_fmtDMY(g.fecha)}</span>` +
     `${_fuenteBadge(g.fuente)}` +
     `<span class="tw-item-desc">${escHtml((g.descripcion || "").slice(0, 28))}</span>` +
     `<span class="tw-item-amount ${amtCls}">${amtSign}${amt}</span>` +
@@ -3432,7 +3479,7 @@ function _twMakeItem(g, side) {
   const sign = side === "egreso" ? "−" : "+";
   const cls  = side === "egreso" ? "tw-amt-egreso" : "tw-amt-ingreso";
   div.innerHTML =
-    `<span class="tw-item-date">${g.fecha}</span>` +
+    `<span class="tw-item-date">${_fmtDMY(g.fecha)}</span>` +
     `${_fuenteBadge(g.fuente)}` +
     `<span class="tw-item-desc">${escHtml(g.descripcion || "")}</span>` +
     `<span class="tw-item-amount ${cls}">${sign}${_fmtNum2(amt)}</span>`;
@@ -3561,14 +3608,14 @@ function renderTwQueue() {
     const amtIn  = _fmtNum2(Math.abs(parseFloat(pair.in.monto)));
     row.innerHTML =
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${pair.out.fecha}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(pair.out.fecha)}</span>` +
         `${_fuenteBadge(pair.out.fuente)}` +
         `<span class="tw-item-desc">${escHtml((pair.out.descripcion||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount tw-amt-egreso">−${amtOut}</span>` +
       `</div>` +
       `<span class="tw-pair-arrow">⇄</span>` +
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${pair.in.fecha}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(pair.in.fecha)}</span>` +
         `${_fuenteBadge(pair.in.fuente)}` +
         `<span class="tw-item-desc">${escHtml((pair.in.descripcion||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount tw-amt-ingreso">+${amtIn}</span>` +
@@ -3648,14 +3695,14 @@ function renderTwExisting() {
       : "";
     row.innerHTML =
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${pair.out.fecha}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(pair.out.fecha)}</span>` +
         `${_fuenteBadge(pair.out.fuente)}` +
         `<span class="tw-item-desc">${escHtml((pair.out.descripcion||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount tw-amt-egreso">−${amtOut}</span>` +
       `</div>` +
       `<span class="tw-pair-arrow">${arrow}</span>` +
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${pair.in.fecha}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(pair.in.fecha)}</span>` +
         `${_fuenteBadge(pair.in.fuente)}` +
         `<span class="tw-item-desc">${escHtml((pair.in.descripcion||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount tw-amt-ingreso">+${amtIn}</span>` +
@@ -3675,7 +3722,7 @@ function renderTwExisting() {
     const cls  = parseFloat(g.monto) > 0 ? "tw-amt-egreso" : "tw-amt-ingreso";
     row.innerHTML =
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${g.fecha}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(g.fecha)}</span>` +
         `${_fuenteBadge(g.fuente)}` +
         `<span class="tw-item-desc">${escHtml((g.descripcion||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount ${cls}">${sign}${amt}</span>` +
@@ -3714,14 +3761,14 @@ function renderTwIgnored() {
     const amtIn  = _fmtNum2(Math.abs(parseFloat(p.monto_in)));
     row.innerHTML =
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${p.fecha_out}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(p.fecha_out)}</span>` +
         `${_fuenteBadge(p.fuente_out)}` +
         `<span class="tw-item-desc">${escHtml((p.desc_out||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount tw-amt-egreso">−${amtOut}</span>` +
       `</div>` +
       `<span class="tw-pair-arrow">⇄</span>` +
       `<div class="tw-pair-side">` +
-        `<span class="tw-item-date">${p.fecha_in}</span>` +
+        `<span class="tw-item-date">${_fmtDMY(p.fecha_in)}</span>` +
         `${_fuenteBadge(p.fuente_in)}` +
         `<span class="tw-item-desc">${escHtml((p.desc_in||"").slice(0,28))}</span>` +
         `<span class="tw-item-amount tw-amt-ingreso">+${amtIn}</span>` +
@@ -3809,7 +3856,7 @@ function renderPdfScraperPairs() {
     row.className = "tw-pair-row";
     row.style.flexWrap = "wrap";
     const line = (icon, g) =>
-      `<div class="tw-item-desc">${icon} <span class="tw-item-date">${g.fecha}</span> ` +
+      `<div class="tw-item-desc">${icon} <span class="tw-item-date">${_fmtDMY(g.fecha)}</span> ` +
       `${escHtml(g.descripcion || "")} · <b>${_fmtNum2(Math.abs(parseFloat(g.monto)))}</b> ${escHtml(g.moneda)}` +
       `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
     const info = document.createElement("div");
@@ -3878,7 +3925,7 @@ function renderProvisionalPairs() {
     const a = pr.provisorio, b = pr.liquidado;
     const info = document.createElement("div");
     info.style.flex = "1";
-    info.innerHTML = `${_fuenteBadge(a.fuente)}<span class="tw-item-date">${a.fecha}</span> · ` +
+    info.innerHTML = `${_fuenteBadge(a.fuente)}<span class="tw-item-date">${_fmtDMY(a.fecha)}</span> · ` +
       `<b>${_fmtNum2(Math.abs(parseFloat(a.monto)))}</b> ${escHtml(a.moneda)}` +
       line("⏳", a) + line("✅", b);
     row.appendChild(info);
@@ -3921,7 +3968,7 @@ function _dupGroupRow(g) {
   const title = document.createElement("div");
   title.className = "tw-zone-title";
   title.innerHTML =
-    `<span class="tw-item-date">${g.fecha}</span>` +
+    `<span class="tw-item-date">${_fmtDMY(g.fecha)}</span>` +
     `${_fuenteBadge(g.fuente)}` +
     `<span class="tw-item-desc">${escHtml(g.descripcion || "")}</span>` +
     `<span class="tw-item-amount">${sign}${amt} ${escHtml(g.moneda)}</span>` +
@@ -4002,7 +4049,7 @@ function renderDupIgnored() {
     const row = document.createElement("div");
     row.className = "tw-pair-row tw-existing-row";
     row.innerHTML =
-      `<span class="tw-item-date">${g.fecha}</span>` +
+      `<span class="tw-item-date">${_fmtDMY(g.fecha)}</span>` +
       `${_fuenteBadge(g.fuente)}` +
       `<span class="tw-item-desc">${escHtml((g.descripcion || "").slice(0, 28))}</span>` +
       `<span class="tw-item-amount">${sign}${amt}</span>` +
@@ -4380,9 +4427,9 @@ async function runRulePreview() {
       <tbody>${gastos.map(g => `
         <tr data-id="${g.id}">
           <td><input type="checkbox" class="rp-chk" checked onchange="updateRpCount()"></td>
-          <td>${escHtml(g.fecha)}</td>
+          <td>${escHtml(_fmtDMY(g.fecha))}</td>
           <td class="rp-desc">${escHtml(g.descripcion)}</td>
-          <td class="rp-monto ${g.monto > 0 ? "monto-egreso" : "monto-ingreso"}">${g.monto > 0 ? "" : "+"}${Math.abs(g.monto).toFixed(2)}</td>
+          <td class="rp-monto ${g.monto > 0 ? "monto-egreso" : "monto-ingreso"}">${g.monto > 0 ? "" : "+"}${_fmtNum2(Math.abs(g.monto))}</td>
           <td class="rp-cat-actual">${escHtml(g.categoria_actual || "—")}</td>
           <td class="rp-cat-new">${escHtml(g.categoria_nueva)}</td>
         </tr>`).join("")}
@@ -4696,7 +4743,7 @@ function renderSaldos(cuentas) {
       <input type="text" inputmode="decimal" id="saldo-input-${c.fuente}" value="${_fmtNum2(isUsd ? sUsd : sArs)}"
              onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')" style="width:90px">`;
 
-    const fechaTitle = c.fecha_actualizacion ? `Actualizado ${c.fecha_actualizacion}` : "Sin datos";
+    const fechaTitle = c.fecha_actualizacion ? `Actualizado ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos";
     const scrape     = _scraperStatusColor(c);
     const scrapeCls  = scrape ? ` scrape-${scrape}` : "";
     const scrapeTtl  = scrape ? ` · ${_scraperStatusTitle(c)}` : "";
@@ -5231,7 +5278,7 @@ function renderPresupuesto() {
   const vsActual = _presupVsActual;
   const wrap = document.getElementById("presup-table-wrap");
   if (!vsActual.length && !_presupItems.length) {
-    wrap.innerHTML = `<p style="color:var(--text-muted);padding:1rem 0">No hay categorías con gastos ni presupuesto definido. Importá movimientos primero.</p>`;
+    _setEmpty(wrap, "No hay categorías con gastos ni presupuesto en este mes.", { label: "+ Categoría", onClick: () => document.getElementById("btn-add-presup-row").click() });
     return;
   }
 
@@ -5617,7 +5664,7 @@ function renderPresupuestoUsuario() {
   const vsActual = _presupUVsActual;
   const wrap = document.getElementById("presup-u-table-wrap");
   if (!vsActual.length && !_presupUItems.length) {
-    wrap.innerHTML = `<p style="color:var(--text-muted);padding:1rem 0">No hay personas con gastos ni presupuesto definido.</p>`;
+    _setEmpty(wrap, "No hay personas con gastos ni presupuesto en este mes.", { label: "+ Persona", onClick: () => document.getElementById("btn-add-presup-u-row").click() });
     return;
   }
 
@@ -5928,7 +5975,7 @@ function _getInstanceById(id) {
 function renderCuentas() {
   const list = document.getElementById("cuentas-list");
   if (!_cuentasData.length) {
-    list.innerHTML = `<p style="color:var(--text-muted);padding:1rem 0">Sin cuentas.</p>`;
+    _setEmpty(list, "Todavía no hay cuentas.", { label: "+ Crear cuenta", onClick: () => document.getElementById("btn-add-cuenta").click() });
     return;
   }
   list.innerHTML = _cuentasData.map((c, i) => _renderCuentaCard(c, i)).join("");
@@ -6062,7 +6109,7 @@ function _renderCuentaCard(c, idx = 0) {
     </div>
     <div class="cuenta-body" id="cuenta-body-${c.fuente}" style="display:${expanded ? 'block' : 'none'}">
       <div class="cuenta-meta">
-        ${c.fecha_actualizacion ? `Actualizado: ${c.fecha_actualizacion}` : "Sin datos"}${!isManual ? ` · <code style="font-size:var(--fs-xs)">${c.fuente}</code>` : ""}
+        ${c.fecha_actualizacion ? `Actualizado: ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos"}${!isManual ? ` · <code style="font-size:var(--fs-xs)">${c.fuente}</code>` : ""}
       </div>
       <div class="cuenta-actions">${actions}</div>
       ${editSaldoRow}
@@ -6260,7 +6307,7 @@ function _rcnBuildModal(data) {
 
   const rowHigh = r => `
     <div class="rcn-row">
-      <span class="rcn-col-date">${r.fecha}</span>
+      <span class="rcn-col-date">${_fmtDMY(r.fecha)}</span>
       <span class="rcn-col-desc">${escHtml(r.descripcion)}</span>
       <span class="rcn-col-amt">${_rcnFmtAmt(r.monto, r.moneda)}</span>
       <span class="rcn-col-conf">${Math.round((r.match_raw?.confianza||0)*100)}%</span>
@@ -6270,7 +6317,7 @@ function _rcnBuildModal(data) {
     <div class="rcn-pair">
       <div class="rcn-row rcn-row-src">
         <span class="rcn-tag rcn-tag-pdf">PDF</span>
-        <span class="rcn-col-date">${r.fecha}</span>
+        <span class="rcn-col-date">${_fmtDMY(r.fecha)}</span>
         <span class="rcn-col-desc">${escHtml(r.descripcion)}</span>
         <span class="rcn-col-amt">${_rcnFmtAmt(r.monto, r.moneda)}</span>
       </div>
@@ -6285,14 +6332,14 @@ function _rcnBuildModal(data) {
 
   const rowNew = r => `
     <div class="rcn-row">
-      <span class="rcn-col-date">${r.fecha}</span>
+      <span class="rcn-col-date">${_fmtDMY(r.fecha)}</span>
       <span class="rcn-col-desc">${escHtml(r.descripcion)}</span>
       <span class="rcn-col-amt">${_rcnFmtAmt(r.monto, r.moneda)}</span>
     </div>`;
 
   const rowImported = r => `
     <div class="rcn-row">
-      <span class="rcn-col-date">${r.fecha}</span>
+      <span class="rcn-col-date">${_fmtDMY(r.fecha)}</span>
       <span class="rcn-col-desc">${escHtml(r.descripcion)}</span>
       <span class="rcn-col-amt">${_rcnFmtAmt(r.monto, r.moneda)}</span>
       <span class="rcn-col-conf" style="color:var(--c-danger)">dup</span>
@@ -6301,7 +6348,7 @@ function _rcnBuildModal(data) {
   const rowOrphan = g => `
     <div class="rcn-row">
       <input type="checkbox" class="rcn-orphan-chk" value="${g.id}" checked>
-      <span class="rcn-col-date">${g.fecha}</span>
+      <span class="rcn-col-date">${_fmtDMY(g.fecha)}</span>
       <span class="rcn-col-desc">${escHtml(g.descripcion)}</span>
       <span class="rcn-col-amt">${_rcnFmtAmt(g.monto, g.moneda)}</span>
       ${g.categoria ? `<span class="rcn-col-cat">${escHtml(g.categoria)}</span>` : ""}
@@ -6985,7 +7032,7 @@ async function loadMovimientos(fuente) {
         const cls  = isEg ? "mov-monto-neg" : "mov-monto-pos";
         const sign = isEg ? "" : "+";
         return `<tr>
-          <td>${m.fecha}</td>
+          <td>${_fmtDMY(m.fecha)}</td>
           <td>${escHtml(m.descripcion)}</td>
           <td class="${cls}">${sign}${_fmtNum2(Math.abs(v))} ${escHtml(m.moneda)}</td>
           <td>${escHtml(m.categoria||"")}</td>
@@ -8028,7 +8075,7 @@ async function _fetchScraperMovimientos(banco, el) {
 
     el.innerHTML = rows.map(r => {
       const b      = _ESTADO_MOV[r.estado] || { cls: "", txt: r.estado };
-      const monto  = Math.abs(r.monto).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const monto  = _fmtNum2(Math.abs(r.monto));
       const prefix = r.moneda === "USD" ? "U$S " : "$ ";
       const neg    = r.monto < 0;
 
@@ -8050,7 +8097,7 @@ async function _fetchScraperMovimientos(banco, el) {
 
       // Fecha cell: fecha principal + scraped_at como sub-línea
       const fechaCell = `<span class="scraper-mov-fecha">
-        ${escHtml(r.fecha)}
+        ${escHtml(_fmtDMY(r.fecha))}
         ${scrapedLabel ? `<span class="scraper-mov-scraped-time" title="Escaneado: ${escHtml(r.scraped_at || '')}">${escHtml(scrapedLabel)}</span>` : ''}
       </span>`;
 
@@ -9060,9 +9107,10 @@ function _renderCuotasDetalle() {
     th.dataset.arrow = on ? (_cuotasSort.dir > 0 ? " ▲" : " ▼") : "";
   });
   if (!all.length) {
-    const tr = document.createElement("tr"), td = document.createElement("td");
-    td.colSpan = 9; td.className = "empty"; td.textContent = "Sin cuotas pendientes";
-    tr.appendChild(td); tbody.appendChild(tr); return;
+    const filtrado = ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].some(id => document.getElementById(id).value);
+    _setEmptyRow(tbody, 9, filtrado ? "No hay cuotas con estos filtros." : "No se detectaron compras en cuotas en tus movimientos.",
+      filtrado ? { label: "✕ Limpiar filtros", onClick: () => { ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].forEach(id => document.getElementById(id).value = ""); loadCuotas(); } } : null);
+    return;
   }
   const k = _cuotasSort.key, dir = _cuotasSort.dir;
   const cmp = (x, y) => {
