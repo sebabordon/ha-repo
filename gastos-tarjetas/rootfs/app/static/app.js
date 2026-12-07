@@ -8500,8 +8500,9 @@ async function loadAyerChart() {
   const list = document.getElementById("ayer-list");
   kp.innerHTML = ""; list.innerHTML = "";
   if (_charts.ayer) { _charts.ayer.destroy(); _charts.ayer = null; }
-  if (!d.count) { empty.style.display = ""; canvas.style.display = "none"; return; }
-  empty.style.display = "none"; canvas.style.display = "";
+  const chartBox = document.getElementById("ayer-chart-box");
+  if (!d.count) { empty.style.display = ""; chartBox.style.display = "none"; return; }
+  empty.style.display = "none"; chartBox.style.display = "";
   const diff = d.promedio_30d > 0 ? Math.round((d.total / d.promedio_30d - 1) * 100) : null;
   const mk = (txt, big, color) => {
     const el = document.createElement("div");
@@ -8517,12 +8518,17 @@ async function loadAyerChart() {
   mk("movimientos", String(d.count));
   if (diff !== null) mk("vs promedio diario 30d ($" + _fmtNum2(d.promedio_30d) + ")",
                         (diff >= 0 ? "+" : "") + diff + "%", diff > 25 ? "#dc2626" : diff < -25 ? "#16a34a" : "");
+  // Mitad del alto de un gráfico estándar (4:1), con un piso por categoría
+  // para que en pantallas angostas no se pierdan etiquetas.
+  const box = document.getElementById("ayer-chart-box");
+  box.style.height = Math.max(Math.round(box.clientWidth / 4), d.by_category.length * 20 + 30) + "px";
   _charts.ayer = new Chart(canvas, {
     type: "bar",
     data: { labels: d.by_category.map(c => c.categoria),
             datasets: [{ data: d.by_category.map(c => c.total),
                          backgroundColor: d.by_category.map((_, i) => PALETTE[i % PALETTE.length]) }] },
-    options: { indexAxis: "y", plugins: { legend: { display: false } } }
+    options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } },
+               scales: { y: { ticks: { autoSkip: false } } } }
   });
   d.movimientos.slice(0, 8).forEach(m => {
     const row = document.createElement("div");
