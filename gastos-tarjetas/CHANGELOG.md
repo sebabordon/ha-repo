@@ -1,3 +1,7 @@
+## 1.2.125
+
+- **Listas en celular**: la primera línea lleva solo descripción y monto; la tarjeta y la persona ya no suben a ella en algunas filas y en otras no (Cuotas, Movimientos, Vencimientos y Pagos). En Cuotas los números van en una tercera línea.
+
 ## 1.2.124
 
 - **Pagos en celular, alta**: el formulario pasa a dos columnas alineadas; descripción, categoría, la casilla y el botón ocupan todo el ancho. "Hasta" solo aparece si el pago es recurrente.

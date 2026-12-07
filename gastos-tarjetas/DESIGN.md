@@ -283,6 +283,10 @@ Vencimientos del mes, Pagos manuales, Cuotas, Previsión, Presupuesto.
   arriba, el resto debajo (`data-lbl` rotula los números), `.col-act` al final.
   La Previsión es una matriz: ahí se desplaza horizontalmente.
 
+En celular la primera línea lleva solo título y monto; el resto empieza siempre
+en la segunda, para que las filas no cambien según el largo del texto. Cuotas usa
+tercera línea para los números.
+
 En celular, Pagos manuales usa tres líneas: título y monto; datos; estado y
 acciones juntos (nunca botones solos en una línea). Un ajuste que se cambia rara
 vez (🔄 monto = último pagado) va en el menú ⋯, con un indicador en la fila.
