@@ -22,9 +22,10 @@ function _cssVar(name, fallback) {
 const UI_PREF_DEFAULTS = {
   dias_urgente:          3,
   dias_pronto:           7,
+  venc_proximos_dias:    30,           // horizonte de la lista "Próximos vencimientos" de la home (0 = ocultar)
   graf_meses:            "6",
   graf_moneda:           "ARS",
-  font_size:             14,
+  font_size:             15,
   venc_show_proximos:    true,
   venc_show_rg5617:      true,
   venc_show_pdf_ref:     true,
@@ -455,7 +456,9 @@ async function loadVencMatchConfig() {
     const dias = document.getElementById("venc-match-dias");
     const ta  = document.getElementById("venc-match-tol-ars");
     const tu  = document.getElementById("venc-match-tol-usd");
+    const apc = document.getElementById("venc-match-auto-pct");
     const cat = document.getElementById("venc-match-categorias");
+    if (apc)  apc.value   = (d.pago_auto_monto_pct ?? 30);
     if (act)  act.checked = !!d.venc_pago_match_activo;
     if (dias) dias.value  = (d.venc_pago_match_dias ?? 8);
     if (ta)   ta.value    = (d.venc_pago_match_tol_ars ?? 5000);
@@ -483,6 +486,7 @@ async function saveVencMatchConfig() {
         venc_pago_match_dias:    dias,
         venc_pago_match_tol_ars: tolArs,
         venc_pago_match_tol_usd: tolUsd,
+        pago_auto_monto_pct:     Math.max(0, parseFloat(document.getElementById("venc-match-auto-pct")?.value) || 0),
         venc_pago_match_categorias: cats,
       }),
     });
@@ -620,7 +624,7 @@ function _appendIconRow(fuente, st) {
 
   const fIn = document.createElement("input");
   fIn.type = "text"; fIn.placeholder = "fuente"; fIn.value = fuente || "";
-  fIn.className = "icon-fuente"; fIn.style.cssText = "width:130px;font-family:monospace;font-size:var(--fs-base)";
+  fIn.className = "icon-fuente"; fIn.style.cssText = "width:130px;font-family:monospace;font-size:var(--fs-sm)";
 
   const bgIn = document.createElement("input");
   bgIn.type = "color"; bgIn.value = st.bg || "#16213e"; bgIn.className = "icon-bg"; bgIn.title = "Fondo";
@@ -694,6 +698,7 @@ function renderUiSettings() {
   setVal("ui-graf-moneda",   p.graf_moneda);
   setVal("ui-dias-urgente",  p.dias_urgente);
   setVal("ui-dias-pronto",   p.dias_pronto);
+  setVal("ui-venc-proximos-dias", p.venc_proximos_dias);
   setChk("ui-venc-show-proximos", p.venc_show_proximos);
   setChk("ui-venc-show-rg5617",   p.venc_show_rg5617);
   setChk("ui-venc-show-pdf-ref",  p.venc_show_pdf_ref);
@@ -746,6 +751,7 @@ function _getUiPrefInputs() {
   return {
     dias_urgente:       num("ui-dias-urgente",  UI_PREF_DEFAULTS.dias_urgente),
     dias_pronto:        num("ui-dias-pronto",   UI_PREF_DEFAULTS.dias_pronto),
+    venc_proximos_dias: (() => { const el = document.getElementById("ui-venc-proximos-dias"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.venc_proximos_dias : n; })(),
     graf_meses:         sel("ui-graf-meses",    UI_PREF_DEFAULTS.graf_meses),
     graf_moneda:        sel("ui-graf-moneda",   UI_PREF_DEFAULTS.graf_moneda),
     font_size:          num("ui-font-size",     UI_PREF_DEFAULTS.font_size),
@@ -965,6 +971,7 @@ document.querySelector('.cfg-tab[data-cfgtab="ui"]')?.addEventListener("click", 
 
 // ── Vencimientos del mes (tarjetas + pagos manuales fusionados) ─────────────
 async function loadVencimientosMes() {
+  loadVencProximos();   // la lista de la home depende de los mismos pagos
   const tb = document.getElementById("venc-mes-tbody");
   if (!tb) return;
   let items = [];
@@ -1050,6 +1057,7 @@ function _pagoForm() {
     recur:  document.getElementById("pago-recur"),
     fin:    document.getElementById("pago-fin"),
     cat:    document.getElementById("pago-cat"),
+    auto:   document.getElementById("pago-auto"),
   };
 }
 
@@ -1057,7 +1065,7 @@ function resetPagoForm() {
   _editingPagoId = null;
   const f = _pagoForm();
   f.desc.value = ""; f.monto.value = ""; f.fecha.value = ""; f.fin.value = "";
-  f.recur.value = "unico"; f.moneda.value = "ARS"; f.cat.value = "";
+  f.recur.value = "unico"; f.moneda.value = "ARS"; f.cat.value = ""; f.auto.checked = false;
   document.getElementById("btn-add-pago").textContent = "➕ Agregar";
   document.getElementById("btn-cancel-pago").style.display = "none";
 }
@@ -1072,6 +1080,7 @@ function editPago(p) {
   f.recur.value  = ["mensual", "bimestral", "trimestral"].includes(p.recurrencia) ? p.recurrencia : "unico";
   f.fin.value    = String(p.fecha_fin || "").slice(0, 10);
   f.cat.value    = p.categoria || "";
+  f.auto.checked = !!p.auto_monto;
   document.getElementById("btn-add-pago").textContent = "💾 Guardar";
   document.getElementById("btn-cancel-pago").style.display = "";
   f.desc.focus();
@@ -1119,6 +1128,26 @@ async function loadPagos() {
     ];
     for (const txt of textCells) {
       const td = document.createElement("td"); td.textContent = txt; tr.appendChild(td);
+    }
+    // Tilde individual "🔄 monto = último pagado" (en la celda del monto)
+    if (p.estado !== "pagado") {
+      const lbl = document.createElement("label");
+      lbl.className = "pago-auto-toggle";
+      lbl.title = "Monto = último pagado: al detectar o marcar pagado este pago, el monto se actualiza con el del gasto que matchea";
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = !!p.auto_monto;
+      cb.onchange = async () => {
+        try {
+          const r = await fetch(`${BASE}/api/pagos/${p.id}`, {
+            method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ auto_monto: cb.checked }),
+          });
+          if (!r.ok) throw new Error();
+          loadPagos(); loadVencimientosMes();
+        } catch (_) { cb.checked = !cb.checked; showToast("No se pudo guardar", "err"); }
+      };
+      lbl.append(cb, document.createTextNode(" 🔄"));
+      tr.children[2].append(" ", lbl);
     }
 
     // Estado cell
@@ -1216,6 +1245,7 @@ async function savePago() {
     recurrencia:       f.recur.value,
     fecha_fin:         (f.recur.value !== "unico" ? f.fin.value : "") || "",
     categoria:         f.cat.value.trim() || "",
+    auto_monto:        f.auto.checked,
   };
   const editing = _editingPagoId != null;
   try {
@@ -1709,7 +1739,7 @@ function _buildChartBox(cid, idx, total) {
 
   if (cid === "forecast") {
     div.innerHTML = headerHtml + `
-      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:var(--fs-base);color:#666">
+      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:var(--fs-sm);color:#666">
         <label>Proyección:
           <select id="cf-forecast-meses" onchange="this.blur();loadForecast()">
             <option value="6" selected>6 meses</option><option value="12">12 meses</option>
@@ -4486,12 +4516,12 @@ function renderSaldos(cuentas) {
     const editInputs = isMulti ? `
       <div style="display:flex;flex-direction:column;gap:.2rem">
         <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:var(--fs-2xs);color:#999;width:26px">ARS</span>
+          <span style="font-size:var(--fs-xs);color:#999;width:26px">ARS</span>
           <input type="text" inputmode="decimal" id="saldo-input-ars-${c.fuente}" value="${_fmtNum2(sArs)}" style="width:80px"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
         <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:var(--fs-2xs);color:#999;width:26px">USD</span>
+          <span style="font-size:var(--fs-xs);color:#999;width:26px">USD</span>
           <input type="text" inputmode="decimal" id="saldo-input-usd-${c.fuente}" value="${_fmtNum2(sUsd)}" style="width:80px"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
@@ -4661,6 +4691,7 @@ async function loadVencimientos() {
     const data = await res.json();
     _vencData = data.vencimientos || [];
     renderVencimientos(_vencData);
+    loadVencProximos();
   } catch(e) {
     console.error("loadVencimientos error:", e);
   }
@@ -4880,6 +4911,53 @@ function renderVencimientos(items) {
       <div class="venc-detail" id="venc-detail-${fuente}" style="display:none">${detail}</div>
     </div>`;
   }).join("");
+}
+
+// ── Próximos vencimientos (home): tarjetas + pagos manuales pendientes ──────
+async function loadVencProximos() {
+  const box = document.getElementById("venc-proximos-list");
+  if (!box) return;
+  const horizonte = getUiPref("venc_proximos_dias");
+  if (!(horizonte > 0)) { box.style.display = "none"; return; }
+  let items = [];
+  try {
+    items = (await (await fetch(`${BASE}/api/vencimientos-proximos?dias=${horizonte}`)).json()).items || [];
+  } catch (_) { return; }
+  box.replaceChildren();
+  if (!items.length) { box.style.display = "none"; return; }
+  box.style.display = "";
+  const tUrg = getUiPref("dias_urgente"), tPro = getUiPref("dias_pronto");
+
+  const head = document.createElement("div");
+  head.className = "vp-title";
+  head.textContent = `Próximos vencimientos (${horizonte} días)`;
+  box.appendChild(head);
+
+  for (const it of items) {
+    const cls = it.dias < 0 ? "vencido" : it.dias <= tUrg ? "urgente" : it.dias <= tPro ? "pronto" : "ok";
+    const cuando = it.dias < 0 ? `−${-it.dias}d` : it.dias === 0 ? "hoy" : `${it.dias}d`;
+    const row = document.createElement("div");
+    row.className = `vp-row ${cls}`;
+
+    const badge = document.createElement("span");
+    badge.className = "vp-badge";
+    badge.textContent = cuando;
+    badge.title = it.dias < 0 ? `Venció hace ${-it.dias} día${-it.dias === 1 ? "" : "s"}` : it.dias === 0 ? "Vence hoy" : `Vence en ${it.dias} día${it.dias === 1 ? "" : "s"}`;
+    const nombre = document.createElement("span");
+    nombre.className = "vp-name";
+    nombre.textContent = (it.tipo === "tarjeta" ? "💳 " + _cuentaNombre(it.fuente) : "💰 " + (it.descripcion || ""));
+    const fecha = document.createElement("span");
+    fecha.className = "vp-date";
+    const [y, m, d] = it.fecha.split("-");
+    fecha.textContent = `${d}/${m}`;
+    const monto = document.createElement("span");
+    monto.className = "vp-monto";
+    const ars = it.monto_ars ? `<span class="venc-ars">$ ${_fmtNum(it.monto_ars)}</span>` : "";
+    const usd = it.monto_usd ? `<span class="venc-usd">${ars ? " · " : ""}U$S ${_fmtNum2(it.monto_usd)}</span>` : "";
+    monto.innerHTML = ars + usd || "—";
+    row.append(badge, nombre, fecha, monto);
+    box.appendChild(row);
+  }
 }
 
 function toggleVencDetail(fuente) {
@@ -7085,7 +7163,7 @@ function startAddUsuario() {
   chip.onclick = null;
   chip.innerHTML = `
     <input id="nuevo-usuario-input" type="text" placeholder="Nombre…"
-           style="border:none;background:transparent;outline:none;font-size:var(--fs-base);width:110px"
+           style="border:none;background:transparent;outline:none;font-size:var(--fs-sm);width:110px"
            onkeydown="handleAddUsuarioKey(event)">
     <button class="tag-x" type="button" onclick="saveNewUsuario()">✓</button>
     <button class="tag-x" type="button" onclick="renderUsuarios()">×</button>`;
@@ -7119,7 +7197,7 @@ function startRenameUsuario(i) {
   const old = _usuariosConfig.usuarios[i] || "";
   span.outerHTML = `
     <input id="ru-inp-${i}" type="text" value="${escHtml(old)}"
-           style="border:none;background:transparent;outline:none;font-size:var(--fs-base);width:110px;color:inherit"
+           style="border:none;background:transparent;outline:none;font-size:var(--fs-sm);width:110px;color:inherit"
            onkeydown="handleRenameUsuarioKey(event,${i})">
     <button class="tag-x" type="button" onclick="saveRenameUsuario(${i})">✓</button>
     <button class="tag-x" type="button" onclick="renderUsuarios()">×</button>`;
@@ -7971,19 +8049,19 @@ function _renderPwaShortcutsList() {
   const container = document.getElementById("pwa-shortcuts-list");
   if (!container) return;
   if (!_pwaShortcuts.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-style:italic;font-size:var(--fs-base)">Sin accesos rápidos configurados.</p>`;
+    container.innerHTML = `<p style="color:var(--text-muted);font-style:italic;font-size:var(--fs-sm)">Sin accesos rápidos configurados.</p>`;
     _renderIosGuide();
     return;
   }
   const opts = _allFuenteOptions();
   container.innerHTML = _pwaShortcuts.map((sc, idx) => `
     <div style="display:flex;align-items:center;gap:.5rem">
-      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:var(--fs-base);border:1px solid #ccc;border-radius:4px">
+      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid #ccc;border-radius:4px">
         ${opts.map(o => `<option value="${escHtml(o.fuente)}" ${o.fuente===sc.fuente?"selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
       <input type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
         oninput="_pwaShortcutChange(${idx},'label',this.value)"
-        style="flex:1;padding:.35rem .5rem;font-size:var(--fs-base);border:1px solid #ccc;border-radius:4px">
+        style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid #ccc;border-radius:4px">
       <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})" style="padding:.3rem .6rem">✕</button>
     </div>
   `).join("");
@@ -7998,14 +8076,14 @@ function _renderIosGuide() {
   const prefix = window.INGRESS_PREFIX || "";
   const links = _pwaShortcuts.map(sc => {
     const url = `${prefix}/quick?fuente=${encodeURIComponent(sc.fuente)}&label=${encodeURIComponent(sc.label)}`;
-    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:var(--fs-base);text-decoration:none;color:inherit;background:#f8fafc">
-      <span style="font-size:var(--fs-lg)">↗</span> ${escHtml(sc.label)}
+    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:var(--fs-sm);text-decoration:none;color:inherit;background:#f8fafc">
+      <span style="font-size:var(--fs-md)">↗</span> ${escHtml(sc.label)}
     </a>`;
   }).join("");
 
   el.innerHTML = `
     <div style="border:1px solid #e2e8f0;border-radius:8px;padding:.85rem 1rem;margin-bottom:1.5rem;background:#f8fafc">
-      <div style="font-weight:600;font-size:var(--fs-base);margin-bottom:.5rem">Instalar en iOS</div>
+      <div style="font-weight:600;font-size:var(--fs-sm);margin-bottom:.5rem">Instalar en iOS</div>
       <p style="font-size:var(--fs-sm);color:#64748b;margin-bottom:.65rem;line-height:1.5">
         Abrí el link de cada acceso rápido en Safari, luego
         <strong>Compartir → Agregar al inicio</strong>.
@@ -8116,7 +8194,7 @@ async function loadAyerChart() {
   const mk = (txt, big, color) => {
     const el = document.createElement("div");
     const b = document.createElement("div");
-    b.style.cssText = `font-size:var(--fs-2xl);font-weight:700;${color ? "color:" + color : ""}`;
+    b.style.cssText = `font-size:var(--fs-xl);font-weight:700;${color ? "color:" + color : ""}`;
     b.textContent = big;
     const t = document.createElement("div");
     t.style.cssText = "font-size:var(--fs-xs);color:#888";
@@ -8490,7 +8568,7 @@ function renderCategoriasManaged() {
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
             ${chips || '<span style="color:#bbb;font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
             <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
-                   placeholder="Agregar…" style="min-width:140px;border:1px solid #ccc;border-radius:4px;padding:.2rem .5rem;font-size:var(--fs-base)">
+                   placeholder="Agregar…" style="min-width:140px;border:1px solid #ccc;border-radius:4px;padding:.2rem .5rem;font-size:var(--fs-sm)">
           </div>
           <div style="margin-top:.4rem;display:flex;align-items:center;gap:1rem">
             <label style="font-size:var(--fs-sm);color:#666;display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
@@ -8561,7 +8639,7 @@ function renderCategoriasManaged() {
       inp.className = "tag-input";
       inp.value = oldKw;
       inp.style.cssText = "width:" + Math.max(60, oldKw.length * 8 + 22) +
-        "px;border:1px solid #ccc;border-radius:4px;padding:.15rem .4rem;font-size:var(--fs-base);box-sizing:border-box";
+        "px;border:1px solid #ccc;border-radius:4px;padding:.15rem .4rem;font-size:var(--fs-sm);box-sizing:border-box";
       let done = false;
       const finish = (save) => {
         if (done) return; done = true;
@@ -8610,7 +8688,7 @@ function renderCategoriasManaged() {
       const oldNombre = span.dataset.nombre;
       const inp = document.createElement("input");
       inp.value = oldNombre;
-      inp.style.cssText = "border:1px solid #ccc;border-radius:4px;padding:.2rem .4rem;font-size:var(--fs-base);width:100%;box-sizing:border-box";
+      inp.style.cssText = "border:1px solid #ccc;border-radius:4px;padding:.2rem .4rem;font-size:var(--fs-sm);width:100%;box-sizing:border-box";
       let saved = false;
       async function doSave() {
         if (saved) return; saved = true;

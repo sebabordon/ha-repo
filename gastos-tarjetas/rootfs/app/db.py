@@ -390,6 +390,10 @@ def init_db():
         pcols = {r[1] for r in conn.execute("PRAGMA table_info(pagos)").fetchall()}
         if "fecha_fin" not in pcols:
             conn.execute("ALTER TABLE pagos ADD COLUMN fecha_fin TEXT")
+        # Migración: auto_monto=1 → el monto se actualiza solo con el último
+        # gasto que matchea/detecta el pago (ver sync_auto_montos).
+        if "auto_monto" not in pcols:
+            conn.execute("ALTER TABLE pagos ADD COLUMN auto_monto INTEGER NOT NULL DEFAULT 0")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS gastos (
@@ -1525,21 +1529,21 @@ def list_pagos(estado: str | None = None) -> list[dict]:
 
 def add_pago(descripcion: str, monto, moneda: str, fecha_vencimiento: str,
              recurrencia: str = "unico", categoria: str = "",
-             fecha_fin: str = "") -> int:
+             fecha_fin: str = "", auto_monto: bool = False) -> int:
     with _conn() as conn:
         cur = conn.execute(
             "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
-            "recurrencia, categoria, fecha_fin) VALUES (?,?,?,?,?,?,?)",
+            "recurrencia, categoria, fecha_fin, auto_monto) VALUES (?,?,?,?,?,?,?,?)",
             (descripcion, monto, moneda or "ARS", fecha_vencimiento,
              recurrencia if recurrencia in ("unico", *_RECUR_MESES) else "unico",
-             categoria or None, fecha_fin or None),
+             categoria or None, fecha_fin or None, 1 if auto_monto else 0),
         )
         return cur.lastrowid
 
 
 def update_pago(pago_id: int, fields: dict) -> None:
     cols = {"descripcion", "monto", "moneda", "fecha_vencimiento",
-            "recurrencia", "estado", "categoria", "fecha_fin"}
+            "recurrencia", "estado", "categoria", "fecha_fin", "auto_monto"}
     sets, params = [], []
     for k, v in fields.items():
         if k in cols:
@@ -1568,6 +1572,15 @@ def mark_pago_pagado(pago_id: int, regenerate: bool = True) -> dict | None:
         row = conn.execute("SELECT * FROM pagos WHERE id = ?", (pago_id,)).fetchone()
         if not row:
             return None
+        monto = row["monto"]
+        auto  = bool(row["auto_monto"]) if "auto_monto" in row.keys() else False
+        if auto:
+            # Monto = el del gasto realmente pagado (si se lo detecta). Así la
+            # fila pagada refleja lo que salió y la próxima arranca con ese valor.
+            mt = find_pago_gasto_matches(dict(row))
+            if mt:
+                monto = float(mt[0]["monto"])
+                conn.execute("UPDATE pagos SET monto = ? WHERE id = ?", (monto, pago_id))
         conn.execute("UPDATE pagos SET estado = 'pagado' WHERE id = ?", (pago_id,))
         meses = _RECUR_MESES.get(row["recurrencia"])
         if regenerate and meses:
@@ -1577,12 +1590,30 @@ def mark_pago_pagado(pago_id: int, regenerate: bool = True) -> dict | None:
                 return None  # la próxima caería después de fecha_fin → fin de serie
             cur = conn.execute(
                 "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
-                "recurrencia, categoria, fecha_fin) VALUES (?,?,?,?,?,?,?)",
-                (row["descripcion"], row["monto"], row["moneda"], nueva,
-                 row["recurrencia"], row["categoria"], fin),
+                "recurrencia, categoria, fecha_fin, auto_monto) VALUES (?,?,?,?,?,?,?,?)",
+                (row["descripcion"], monto, row["moneda"], nueva,
+                 row["recurrencia"], row["categoria"], fin, 1 if auto else 0),
             )
             return {"id": cur.lastrowid, "fecha_vencimiento": nueva}
     return None
+
+
+def sync_auto_montos(pagos: list[dict]) -> None:
+    """
+    Para los pagos pendientes con auto_monto=1 que tienen un gasto detectado,
+    actualiza `monto` con el del gasto más cercano (in place y en la DB). Se
+    llama al listar, así la lista y la home ya muestran el último importe.
+    """
+    for p in pagos:
+        if p.get("estado") != "pendiente" or not p.get("auto_monto"):
+            continue
+        mt = p.get("matches") or []
+        if not mt:
+            continue
+        nuevo = float(mt[0]["monto"])
+        if p.get("monto") is None or abs(float(p["monto"]) - nuevo) > 0.004:
+            update_pago(p["id"], {"monto": nuevo})
+            p["monto"] = nuevo
 
 
 def find_pago_gasto_matches(pago: dict) -> list[dict]:
@@ -1618,6 +1649,14 @@ def find_pago_gasto_matches(pago: dict) -> list[dict]:
 
     tol       = tol_ars if moneda == "ARS" else tol_usd
     monto_abs = abs(float(monto))
+    if pago.get("auto_monto"):
+        # Con "monto = último pagado" el importe cambia mes a mes (ajustes,
+        # inflación), así que la tolerancia es además un % del monto (config).
+        try:
+            pct = float(cfg.get("pago_auto_monto_pct", 30.0) or 30.0)
+        except (TypeError, ValueError):
+            pct = 30.0
+        tol = max(tol, monto_abs * pct / 100.0)
 
     params: dict = {
         "moneda":    moneda,
@@ -1905,6 +1944,64 @@ def list_vencimientos_mes() -> list[dict]:
             "monto_ars":   monto if moneda == "ARS" else 0.0,
             "monto_usd":   monto if moneda == "USD" else 0.0,
             "pagado":      p.get("estado") == "pagado",
+        })
+
+    items.sort(key=lambda x: x["fecha"])
+    return items
+
+
+def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
+    """
+    Próximos vencimientos pendientes para la home: tarjetas (último resumen por
+    fuente) y pagos manuales pendientes con fecha <= hoy + dias. Incluye los
+    ya vencidos sin pagar (fecha < hoy) para que no se pierdan de vista.
+    Ordenados por fecha. Cada item trae `dias` (negativo = vencido).
+    """
+    from datetime import datetime, timezone, timedelta, date
+    art   = timezone(timedelta(hours=-3))
+    hoy   = datetime.now(timezone.utc).astimezone(art).date()
+    tope  = hoy + timedelta(days=max(int(dias), 0))
+    items: list[dict] = []
+
+    def _dias(fecha: str):
+        try:
+            return (date.fromisoformat(fecha) - hoy).days
+        except ValueError:
+            return None
+
+    seen = set()
+    for v in list_vencimientos():
+        if v["fuente"] in seen:
+            continue
+        seen.add(v["fuente"])
+        if v.get("pago_confirmado") or v.get("pago_probable"):
+            continue
+        fecha = str(v.get("fecha_venc") or "")[:10]
+        d = _dias(fecha)
+        if d is None or fecha > tope.isoformat():
+            continue
+        # Un resumen viejo sin pago detectado no es un "vencido" accionable:
+        # solo mostramos vencidos de hasta 10 días.
+        if d < -10:
+            continue
+        items.append({
+            "tipo": "tarjeta", "fuente": v["fuente"], "fecha": fecha, "dias": d,
+            "monto_ars": v["net_ars"] if v.get("net_ars") is not None else v.get("sum_ars", 0),
+            "monto_usd": v["net_usd"] if v.get("net_usd") is not None else v.get("sum_usd", 0),
+        })
+
+    for p in list_pagos("pendiente"):
+        fecha = str(p.get("fecha_vencimiento") or "")[:10]
+        d = _dias(fecha)
+        if d is None or fecha > tope.isoformat():
+            continue
+        moneda = (p.get("moneda") or "ARS").upper()
+        monto  = float(p["monto"]) if p.get("monto") is not None else 0.0
+        items.append({
+            "tipo": "pago", "id": p["id"], "descripcion": p.get("descripcion", ""),
+            "fecha": fecha, "dias": d,
+            "monto_ars": monto if moneda == "ARS" else 0.0,
+            "monto_usd": monto if moneda == "USD" else 0.0,
         })
 
     items.sort(key=lambda x: x["fecha"])

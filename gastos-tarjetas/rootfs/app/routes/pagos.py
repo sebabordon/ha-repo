@@ -31,13 +31,23 @@ def get_vencimientos_mes(request: Request):
     return {"items": list_vencimientos_mes()}
 
 
+@router.get("/vencimientos-proximos")
+def get_vencimientos_proximos(request: Request, dias: int = 30):
+    """Pendientes (tarjetas + pagos manuales) a vencer en los próximos N días,
+    más los ya vencidos sin pagar. Alimenta la lista de la home."""
+    require_auth(request)
+    from db import list_vencimientos_proximos
+    return {"items": list_vencimientos_proximos(max(0, min(int(dias), 120)))}
+
+
 @router.get("/pagos")
 def get_pagos(request: Request, estado: str = ""):
     require_auth(request)
-    from db import list_pagos, find_pago_gasto_matches
+    from db import list_pagos, find_pago_gasto_matches, sync_auto_montos
     pagos = list_pagos(estado or None)
     for p in pagos:
         p["matches"] = find_pago_gasto_matches(p) if p.get("estado") == "pendiente" else []
+    sync_auto_montos(pagos)
     return {"pagos": pagos}
 
 
@@ -57,7 +67,8 @@ def post_pago(body: dict, request: Request):
     recur  = body.get("recurrencia") if body.get("recurrencia") in _RECURRENCIAS else "unico"
     fin    = _valid_fecha(body["fecha_fin"]) if body.get("fecha_fin") else ""
     pid = add_pago(desc, monto, moneda, fecha, recur,
-                   str(body.get("categoria", "")).strip(), fin)
+                   str(body.get("categoria", "")).strip(), fin,
+                   bool(body.get("auto_monto")))
     return {"id": pid}
 
 
@@ -86,6 +97,8 @@ def put_pago(pago_id: int, body: dict, request: Request):
         fields["categoria"] = str(body["categoria"]).strip()
     if "fecha_fin" in body:
         fields["fecha_fin"] = _valid_fecha(body["fecha_fin"]) if body["fecha_fin"] else None
+    if "auto_monto" in body:
+        fields["auto_monto"] = 1 if body["auto_monto"] else 0
     if "estado" in body and body["estado"] in ("pendiente", "pagado"):
         fields["estado"] = body["estado"]
     update_pago(pago_id, fields)
