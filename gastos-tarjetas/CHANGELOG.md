@@ -1,3 +1,7 @@
+## 1.2.122
+
+- **Dólares a pagar en Tarjetas** (`static/app.js`): una tarjeta impaga muestra el saldo en pesos y también el saldo en dólares del resumen; antes los dólares solo se veían al abrir el detalle.
+
 ## 1.2.121
 
 - **Colores por moneda en Tarjetas** (`static/app.js`, `style.css`): el monto a pagar y el consumo usan los colores de pesos y dólares; la urgencia queda en el fondo, el borde y el aviso de días.
