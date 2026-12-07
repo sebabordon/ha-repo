@@ -224,7 +224,7 @@ function showSelectPrompt(msg, options, onConfirm) {
   const el = document.getElementById("toast");
   const opts = options.map(o => `<option value="${o.value}">${escHtml(o.label)}</option>`).join("");
   el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <select id="t-sel" style="padding:.25rem .4rem;border:1px solid #93c5fd;border-radius:4px;font-size:var(--fs-md)">${opts}</select>
+    <select id="t-sel" style="padding:.25rem .4rem;border:1px solid #93c5fd;border-radius:var(--r-sm);font-size:var(--fs-md)">${opts}</select>
     <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
     <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
   el.className = "toast toast-info show";
@@ -1739,7 +1739,7 @@ function _buildChartBox(cid, idx, total) {
 
   if (cid === "forecast") {
     div.innerHTML = headerHtml + `
-      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:var(--fs-sm);color:#666">
+      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:var(--fs-sm);color:var(--c-text-3)">
         <label>Proyección:
           <select id="cf-forecast-meses" onchange="this.blur();loadForecast()">
             <option value="6" selected>6 meses</option><option value="12">12 meses</option>
@@ -3477,7 +3477,7 @@ function renderTwExisting() {
     const amtIn  = _fmtNum2(Math.abs(parseFloat(pair.in.monto)));
     const arrow  = isCardPayment ? "→" : "⇄";
     const catBadge = isCardPayment
-      ? `<span class="tw-single-badge" style="color:#0369a1;background:#e0f2fe">💳 pago</span>`
+      ? `<span class="tw-single-badge" style="color:#0369a1;background:var(--c-info-bg)">💳 pago</span>`
       : "";
     row.innerHTML =
       `<div class="tw-pair-side">` +
@@ -5930,7 +5930,7 @@ function _renderCuentaParserInline(c) {
 
   const lastImp  = _lastImportByFuente[c.fuente];
   const lastLine = lastImp
-    ? `<span class="parser-card-last" style="font-size:var(--fs-xs);color:#64748b">
+    ? `<span class="parser-card-last" style="font-size:var(--fs-xs);color:var(--text-muted)">
          Último: ${lastImp.mes_resumen ? _fmtMes(lastImp.mes_resumen) : (lastImp.fecha_import||"").slice(0,10)} · ${lastImp.cantidad} mov.
        </span>`
     : `<span class="parser-card-last parser-card-last-none" style="font-size:var(--fs-xs);color:var(--text-muted)">Sin imports</span>`;
@@ -6119,7 +6119,7 @@ function _rcnBuildModal(data) {
       <span class="rcn-col-date">${r.fecha}</span>
       <span class="rcn-col-desc">${escHtml(r.descripcion)}</span>
       <span class="rcn-col-amt">${_rcnFmtAmt(r.monto, r.moneda)}</span>
-      <span class="rcn-col-conf" style="color:#dc2626">dup</span>
+      <span class="rcn-col-conf" style="color:var(--c-danger)">dup</span>
     </div>`;
 
   const rowOrphan = g => `
@@ -6333,9 +6333,9 @@ function _renderInstanceFullPanel(c, inst) {
     <div class="scraper-status-info">
       ${inst.ultimo_run ? `<span title="Cuándo arrancó el último run">▶ Último intento: ${escHtml(_fmtTs(inst.ultimo_run))}</span>` : ""}
       ${inst.ultimo_ok  ? `<span style="color:var(--text-ok)">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
-      ${nextRun ? `<span style="color:#2563eb">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
+      ${nextRun ? `<span style="color:var(--c-info)">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
     </div>
-    ${inst.error_msg ? `<p style="font-size:var(--fs-sm);color:#b91c1c;margin-top:.4rem">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
+    ${inst.error_msg ? `<p style="font-size:var(--fs-sm);color:var(--c-danger-text);margin-top:.4rem">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
 
   const logSection = inst.last_log ? `
     <details class="scraper-log-details">
@@ -6381,7 +6381,7 @@ function _renderInstanceFullPanel(c, inst) {
   const totpArea = tdef.totp ? `
     <div class="scraper-totp-area" id="totp-area-inst-${inst.id}" style="display:none">
       <label>Código de verificación (TOTP / email)</label>
-      <p style="font-size:var(--fs-sm);color:#92400e;margin-bottom:.5rem">
+      <p style="font-size:var(--fs-sm);color:var(--c-warn-text);margin-bottom:.5rem">
         Hacé click en "Iniciar sesión TOTP" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código aquí.
       </p>
@@ -6405,8 +6405,8 @@ function _renderInstanceFullPanel(c, inst) {
                 id="btn-import-inst-${inst.id}"
                 title="Importar a Gastos los registros sin match con PDF">⬆ Importar pendientes</button>
         ${totpBtns}
-        <button class="btn btn-sm" style="color:#b91c1c" onclick="deleteScraperSession('${inst.banco}')">🗑 Borrar sesión</button>
-        <button class="btn btn-sm" style="color:#b91c1c" onclick="deleteCuentaInstance('${c.fuente}', ${inst.id})">🗑 Eliminar instancia</button>
+        <button class="btn btn-sm" style="color:var(--c-danger-text)" onclick="deleteScraperSession('${inst.banco}')">🗑 Borrar sesión</button>
+        <button class="btn btn-sm" style="color:var(--c-danger-text)" onclick="deleteCuentaInstance('${c.fuente}', ${inst.id})">🗑 Eliminar instancia</button>
         <span class="scraper-save-msg" id="cuenta-save-msg-${c.fuente}"></span>
       </div>
       ${totpArea}
@@ -6758,7 +6758,7 @@ function startRenameCuenta(fuente) {
   inp.type = "text";
   inp.value = oldName;
   inp.className = "cuenta-nombre";
-  inp.style.cssText = "border:1px solid #93c5fd;border-radius:4px;padding:.1rem .4rem;" +
+  inp.style.cssText = "border:1px solid #93c5fd;border-radius:var(--r-sm);padding:.1rem .4rem;" +
                       "font-size:inherit;font-weight:inherit;background:#fff;color:inherit;" +
                       "cursor:text;min-width:100px;width:auto;max-width:220px";
 
@@ -7501,7 +7501,7 @@ async function renderScrapersConfig() {
       jobs.map(j => [j.name.replace(/^Scraper\s+/i, ""), j.next_run])
     );
   } catch (e) {
-    container.innerHTML = `<p style="color:#b91c1c">Error cargando configuración: ${escHtml(e.message)}</p>`;
+    container.innerHTML = `<p style="color:var(--c-danger-text)">Error cargando configuración: ${escHtml(e.message)}</p>`;
     return;
   }
 
@@ -7573,7 +7573,7 @@ function _buildScraperCard(banco, data) {
   const totpHtml = data.totp ? `
     <div class="scraper-totp-area" id="totp-area-${banco}">
       <label>Código de verificación (TOTP / email)</label>
-      <p style="font-size:var(--fs-sm);color:#92400e;margin-bottom:.5rem">
+      <p style="font-size:var(--fs-sm);color:var(--c-warn-text);margin-bottom:.5rem">
         Primero hacé click en "Iniciar sesión" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código de verificación aquí.
       </p>
@@ -7624,17 +7624,17 @@ function _buildScraperCard(banco, data) {
                 title="Importar a Gastos todos los movimientos que no matchearon con PDFs">
           ⬆ Importar pendientes
         </button>
-        <button class="btn btn-sm" style="color:#b91c1c" onclick="deleteScraperSession('${banco}')">
+        <button class="btn btn-sm" style="color:var(--c-danger-text)" onclick="deleteScraperSession('${banco}')">
           🗑 Borrar sesión
         </button>
         <span class="scraper-save-msg" id="save-msg-${banco}"></span>
       </div>
-      ${st.error_msg ? `<p style="font-size:var(--fs-sm);color:#b91c1c;margin-top:.5rem">
+      ${st.error_msg ? `<p style="font-size:var(--fs-sm);color:var(--c-danger-text);margin-top:.5rem">
         Último error: ${escHtml(st.error_msg)}</p>` : ""}
       <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.75rem">
         ${st.ultimo_run ? `<span title="Cuándo arrancó el último run (puede haber sido exitoso o fallido)">▶ Último intento: ${escHtml(_fmtTs(st.ultimo_run))}</span>` : ""}
         ${st.ultimo_ok  ? `<span title="Cuándo finalizó el último run exitoso" style="color:var(--text-ok)">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
-        ${_scraperJobs[banco] ? `<span title="Próximo run programado por el scheduler" style="color:#2563eb">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:#f59e0b" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
+        ${_scraperJobs[banco] ? `<span title="Próximo run programado por el scheduler" style="color:var(--c-info)">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:var(--c-warn)" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
       </div>
       ${st.last_log ? `<details class="scraper-log-details">
         <summary>
@@ -7931,7 +7931,7 @@ async function _fetchScraperMovimientos(banco, el) {
       </div>`;
     }).join("");
   } catch(e) {
-    el.innerHTML = `<span style="font-size:var(--fs-sm);color:#b91c1c">Error: ${escHtml(e.message)}</span>`;
+    el.innerHTML = `<span style="font-size:var(--fs-sm);color:var(--c-danger-text)">Error: ${escHtml(e.message)}</span>`;
   }
 }
 
@@ -8056,12 +8056,12 @@ function _renderPwaShortcutsList() {
   const opts = _allFuenteOptions();
   container.innerHTML = _pwaShortcuts.map((sc, idx) => `
     <div style="display:flex;align-items:center;gap:.5rem">
-      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid #ccc;border-radius:4px">
+      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid var(--c-border-strong);border-radius:var(--r-sm)">
         ${opts.map(o => `<option value="${escHtml(o.fuente)}" ${o.fuente===sc.fuente?"selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
       <input type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
         oninput="_pwaShortcutChange(${idx},'label',this.value)"
-        style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid #ccc;border-radius:4px">
+        style="flex:1;padding:.35rem .5rem;font-size:var(--fs-sm);border:1px solid var(--c-border-strong);border-radius:var(--r-sm)">
       <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})" style="padding:.3rem .6rem">✕</button>
     </div>
   `).join("");
@@ -8076,15 +8076,15 @@ function _renderIosGuide() {
   const prefix = window.INGRESS_PREFIX || "";
   const links = _pwaShortcuts.map(sc => {
     const url = `${prefix}/quick?fuente=${encodeURIComponent(sc.fuente)}&label=${encodeURIComponent(sc.label)}`;
-    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:var(--fs-sm);text-decoration:none;color:inherit;background:#f8fafc">
+    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid var(--c-border-strong);border-radius:var(--r-md);font-size:var(--fs-sm);text-decoration:none;color:inherit;background:var(--c-surface-2)">
       <span style="font-size:var(--fs-md)">↗</span> ${escHtml(sc.label)}
     </a>`;
   }).join("");
 
   el.innerHTML = `
-    <div style="border:1px solid #e2e8f0;border-radius:8px;padding:.85rem 1rem;margin-bottom:1.5rem;background:#f8fafc">
+    <div style="border:1px solid var(--c-border);border-radius:var(--r-md);padding:.85rem 1rem;margin-bottom:1.5rem;background:var(--c-surface-2)">
       <div style="font-weight:600;font-size:var(--fs-sm);margin-bottom:.5rem">Instalar en iOS</div>
-      <p style="font-size:var(--fs-sm);color:#64748b;margin-bottom:.65rem;line-height:1.5">
+      <p style="font-size:var(--fs-sm);color:var(--text-muted);margin-bottom:.65rem;line-height:1.5">
         Abrí el link de cada acceso rápido en Safari, luego
         <strong>Compartir → Agregar al inicio</strong>.
         Cada uno queda como ícono independiente con el nombre correcto.
@@ -8214,7 +8214,7 @@ async function loadAyerChart() {
   });
   d.movimientos.slice(0, 8).forEach(m => {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;justify-content:space-between;gap:.75rem;padding:.15rem 0;border-top:1px solid #eee";
+    row.style.cssText = "display:flex;justify-content:space-between;gap:.75rem;padding:.15rem 0;border-top:1px solid var(--c-border-soft)";
     const l = document.createElement("span");
     l.textContent = `${m.descripcion} · ${m.categoria}`;
     l.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
@@ -8566,12 +8566,12 @@ function renderCategoriasManaged() {
       tableRows.push(`<tr class="presup-child-row">
         <td colspan="4" style="padding:.4rem .75rem .6rem ${c._indent ? "2.6rem" : "1rem"};background:#f8f9fa">
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
-            ${chips || '<span style="color:#bbb;font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
+            ${chips || '<span style="color:var(--c-border-strong);font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
             <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
-                   placeholder="Agregar…" style="min-width:140px;border:1px solid #ccc;border-radius:4px;padding:.2rem .5rem;font-size:var(--fs-sm)">
+                   placeholder="Agregar…" style="min-width:140px;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);padding:.2rem .5rem;font-size:var(--fs-sm)">
           </div>
           <div style="margin-top:.4rem;display:flex;align-items:center;gap:1rem">
-            <label style="font-size:var(--fs-sm);color:#666;display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
+            <label style="font-size:var(--fs-sm);color:var(--c-text-3);display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
               <input type="checkbox" class="cat-solo-egresos" data-nombre="${escHtml(c.nombre)}"${rule.solo_egresos ? " checked" : ""}> Solo egresos
             </label>
             <button class="btn btn-sm cat-preview-btn" data-nombre="${escHtml(c.nombre)}">▶ Probar</button>
@@ -8639,7 +8639,7 @@ function renderCategoriasManaged() {
       inp.className = "tag-input";
       inp.value = oldKw;
       inp.style.cssText = "width:" + Math.max(60, oldKw.length * 8 + 22) +
-        "px;border:1px solid #ccc;border-radius:4px;padding:.15rem .4rem;font-size:var(--fs-sm);box-sizing:border-box";
+        "px;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);padding:.15rem .4rem;font-size:var(--fs-sm);box-sizing:border-box";
       let done = false;
       const finish = (save) => {
         if (done) return; done = true;
@@ -8688,7 +8688,7 @@ function renderCategoriasManaged() {
       const oldNombre = span.dataset.nombre;
       const inp = document.createElement("input");
       inp.value = oldNombre;
-      inp.style.cssText = "border:1px solid #ccc;border-radius:4px;padding:.2rem .4rem;font-size:var(--fs-sm);width:100%;box-sizing:border-box";
+      inp.style.cssText = "border:1px solid var(--c-border-strong);border-radius:var(--r-sm);padding:.2rem .4rem;font-size:var(--fs-sm);width:100%;box-sizing:border-box";
       let saved = false;
       async function doSave() {
         if (saved) return; saved = true;
@@ -8839,7 +8839,7 @@ function _renderCuotas(data) {
 
     let th = `<tr><th>Mes</th>`;
     fuentes.forEach(f => { th += `<th>${f.replace(/_/g, " ")}</th>`; });
-    if (hasPagMan) th += `<th style="border-left:2px solid #e5e7eb">otros pagos</th>`;
+    if (hasPagMan) th += `<th style="border-left:2px solid var(--c-border)">otros pagos</th>`;
     th += `<th>Total ARS</th>`;
     if (hasUsd) th += `<th>Total USD</th>`;
     th += `</tr>`;
