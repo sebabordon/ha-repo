@@ -1,3 +1,7 @@
+## 1.2.111
+
+- **Gastos: render por tandas** (`static/app.js`): la tabla dibujaba todos los movimientos filtrados de una vez (con tu backup, 2.406 filas ≈ 46.000 nodos, ~0,8 s de bloqueo y el DOM completo de la app subía a ~52.000 elementos, lo que encarecía todo lo demás). Ahora se muestran 100 filas y la siguiente tanda se agrega sola al acercarse al final (IntersectionObserver) o con el botón "⬇ Mostrar N más"; el resumen, los filtros y el orden siguen calculándose sobre todos los movimientos. Resultado: ~5.600 nodos y ~50 ms al abrir la solapa. Se extrajo `_gastoRow()` y las opciones de persona se arman una sola vez por render.
+
 ## 1.2.110
 
 - **Fix: la app quedaba superlenta desde la 1.2.109** (`static/a11y.js`, `app.js`): el observador de accesibilidad volvía a escanear todo el documento (y consultaba `el.labels`, que recorre el DOM) en cada cambio, lo que era O(N²) con tablas de miles de filas; con tu backup (3.035 gastos, ~50.000 nodos) la carga inicial bloqueaba el hilo principal ~23 s en 8 tareas largas de 2 a 7 s. Ahora cada elemento se procesa una sola vez (WeakSet), solo se escanean los nodos recién agregados y se evita `.labels`: la carga pasa a ~0,3 s de bloqueo (cambiar a Gastos ~0,7 s, que ya era así por renderizar ~2.400 filas). Además, las llamadas simultáneas a la lista de próximos vencimientos se unifican en un solo fetch.

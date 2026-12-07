@@ -2545,7 +2545,55 @@ function _renderGastos() {
   if (inUSD)  summary += ` · Ingresos USD +${_fmtNum2(inUSD)}`;
   document.getElementById("gastos-summary").textContent = summary;
 
-  gastos.forEach(g => {
+  // Render por tandas: con miles de movimientos, dibujar todas las filas de una
+  // vez bloqueaba la página ~1 s (y el DOM crecía a decenas de miles de nodos).
+  // Se muestran GASTOS_PAGE filas y el resto se agrega al llegar al final.
+  _gastosRows = gastos;
+  _gastosShown = 0;
+  _renderMoreGastos();
+}
+
+const GASTOS_PAGE = 100;
+let _gastosRows = [], _gastosShown = 0, _gastosMoreObs = null;
+
+function _userOptsHtml(sel) {
+  const users = _usuariosConfig.usuarios || ["Titular", "Adicional"];
+  return users.map(usr => `<option value="${escHtml(usr)}" ${sel === usr ? "selected" : ""}>${escHtml(usr)}</option>`).join("");
+}
+
+function _renderMoreGastos() {
+  const tbody = document.getElementById("gastos-body");
+  if (!tbody) return;
+  _gastosMoreObs?.disconnect();
+  document.getElementById("gastos-more")?.remove();
+  const frag = document.createDocumentFragment();
+  const end = Math.min(_gastosShown + GASTOS_PAGE, _gastosRows.length);
+  for (let i = _gastosShown; i < end; i++) frag.appendChild(_gastoRow(_gastosRows[i]));
+  _gastosShown = end;
+  tbody.appendChild(frag);
+
+  const resto = _gastosRows.length - _gastosShown;
+  if (resto > 0) {
+    const tr = document.createElement("tr");
+    tr.id = "gastos-more";
+    const td = document.createElement("td");
+    td.colSpan = 8; td.style.textAlign = "center";
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.textContent = `⬇ Mostrar ${Math.min(GASTOS_PAGE, resto)} más (${resto} restantes)`;
+    btn.onclick = _renderMoreGastos;
+    td.appendChild(btn); tr.appendChild(td); tbody.appendChild(tr);
+    // Al acercarse al final, cargar la siguiente tanda automáticamente.
+    if ("IntersectionObserver" in window) {
+      _gastosMoreObs = new IntersectionObserver(es => {
+        if (es.some(e => e.isIntersecting)) _renderMoreGastos();
+      }, { rootMargin: "400px" });
+      _gastosMoreObs.observe(tr);
+    }
+  }
+}
+
+function _gastoRow(g) {
     const tr = document.createElement("tr");
     const u = g.usuario || "";
     const egreso = _isEgreso(g.monto);
@@ -2562,7 +2610,7 @@ function _renderGastos() {
       <td class="col-persona">
         <select class="usuario-select" onchange="saveUsuario(${g.id},this)">
           <option value="" ${!u?"selected":""}>—</option>
-          ${(_usuariosConfig.usuarios||["Titular","Adicional"]).map(usr=>`<option value="${escHtml(usr)}" ${u===usr?"selected":""}>${escHtml(usr)}</option>`).join("")}
+          ${_userOptsHtml(u)}
         </select>
       </td>
       <td class="col-cat">
@@ -2591,8 +2639,7 @@ function _renderGastos() {
     const descCell = tr.querySelector(".desc-cell");
     descCell.onclick = () => _editDescripcion(descCell, g.id);
 
-    tbody.appendChild(tr);
-  });
+    return tr;
 }
 
 // ── Gastos-table category autocomplete ───────────────────────────────────────
