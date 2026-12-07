@@ -1,3 +1,7 @@
+## 1.2.118
+
+- **Resumen más compacto** (`static/index.html`, `app.js`, `style.css`): el gráfico de Ayer mide la mitad de alto (en pantallas angostas crece lo justo para que entren todas las categorías), y los totales en pesos y dólares de Cuentas van en una sola línea.
+
 ## 1.2.117
 
 - **Resumen es una solapa nueva y la de inicio** (`static/index.html`, `app.js`, `style.css`): avisos, Ayer, Cuentas, Tarjetas y Próximos vencimientos, uno debajo del otro en una columna centrada (también en escritorio). Ayer y Próximos vencimientos salieron de Gráficos; el bloque fijo que estaba sobre las solapas ya no existe.
