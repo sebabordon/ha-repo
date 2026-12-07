@@ -2489,7 +2489,6 @@ body.pago-btns-icons .btn.pago-action {
 /* ── Celular: tablas de Vencimientos/Pagos como tarjetas (sin scroll lateral) ─
    Cada fila pasa a un bloque flex: descripción + monto arriba, el resto como
    metadata chica debajo. Las celdas vacías se ocultan. */
-.pago-auto-toggle { display: inline-flex; align-items: center; gap: .15rem; cursor: pointer; white-space: nowrap; font-size: var(--fs-xs); color: var(--c-text-3); margin-left: .3rem; }
 .pago-field-chk { flex-direction: row; align-items: center; gap: .4rem; }
 
 /* ── Táctil: objetivos de toque ≥44px (Apple HIG 44pt, Material 48dp; WCAG 2.2
@@ -2514,7 +2513,7 @@ body.pago-btns-icons .btn.pago-action {
   /* Checkboxes/radios: caja de 24px + fila clickeable de 44px */
   input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: 0 0 24px; }
   label:has(> input[type="checkbox"]), label:has(> input[type="radio"]),
-  .ui-check-row, .pago-auto-toggle {
+  .ui-check-row {
     min-height: var(--tap); display: inline-flex; align-items: center; gap: .4rem;
   }
   /* Tablas: la zona de toque de la fila no debe achicar el contenido */
@@ -2646,8 +2645,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .estado-vencido { background: var(--c-danger-bg); color: var(--c-danger-text); }
 #pagos-table .pago-col-fecha, #pagos-table .pago-col-monto { white-space: nowrap; }
 #pagos-table .pago-col-monto { text-align: right; font-variant-numeric: tabular-nums; }
-#pagos-table .pago-col-monto .pago-auto-toggle { display: inline-flex; margin-left: .4rem; }
-#pagos-table .pago-col-acc { width: 1%; white-space: nowrap; }
+#pagos-table .pago-col-monto #pagos-table .pago-col-acc { width: 1%; white-space: nowrap; }
 .pago-row-vencido td:first-child { box-shadow: inset 3px 0 0 var(--c-danger, #dc2626); }
 .pago-paid-head td { padding: .4rem .25rem; background: transparent; }
 .pago-paid-toggle { font-weight: 600; }
@@ -2657,10 +2655,14 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .pago-more { min-width: 34px; font-weight: 700; }
 .pago-menu-list { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .25rem; flex-direction: column; }
 .pago-menu.open .pago-menu-list { display: flex; }
-.pago-menu-item { background: none; border: 0; text-align: left; padding: .5rem .6rem; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--c-text); cursor: pointer; min-height: 36px; }
+.pago-menu-item { white-space: nowrap; background: none; border: 0; text-align: left; padding: .5rem .6rem; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--c-text); cursor: pointer; min-height: 36px; }
 .pago-menu-item:hover { background: var(--c-surface-2); }
 .pago-menu-item.danger { color: var(--c-danger-text); }
-.pago-form input:disabled { background: var(--c-surface-2); cursor: not-allowed; }
+.pago-field[hidden] { display: none; }
+@media (min-width: 641px) {
+  #pago-desc, #pago-cat { width: 11rem; }
+  #pago-monto { width: 7rem; }
+}
 .pago-form .pago-field-btns { flex-basis: auto; }
 .estado-btn { border: 0; cursor: pointer; font-family: inherit; }
 .estado-btn:hover { filter: brightness(.95); }
@@ -2831,7 +2833,21 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   table.stack tbody td.col-act { order: 3; margin-left: auto; display: flex; gap: var(--gap-ctl); }
   table.stack tbody td[colspan] { flex: 1 1 100%; text-align: center; }
   table.stack tr.pago-match-row td { flex: 1 1 100%; }
-  #pagos-table tbody td.col-act { width: auto; flex: 1 1 100%; justify-content: flex-end; }
+  /* Pagos: título+monto / datos / estado+acciones en la misma línea */
+  #pagos-table tbody tr:not(.pago-match-row):not(.pago-paid-head)::before,
+  #pagos-table tbody tr:not(.pago-match-row):not(.pago-paid-head)::after { content: ""; order: 0; flex-basis: 100%; height: 0; margin-top: -.25rem; }
+  #pagos-table tbody tr:not(.pago-match-row):not(.pago-paid-head)::after { order: 2; }
+  #pagos-table tbody td.col-title { flex-basis: 0; }
+  #pagos-table tbody td.pago-col-estado { order: 3; }
+  #pagos-table tbody td.col-act { order: 4; width: auto; }
+  #pagos-table .estado-tipo { background: none; padding: 0; font-weight: 400; color: inherit; font-size: inherit; }
+  /* Alta de pago: dos columnas iguales, campos a todo el ancho */
+  .pago-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-ctl); align-items: end; }
+  .pago-form .pf-full { grid-column: 1 / -1; }
+  .pago-form .pago-field:not(.pago-field-chk) :is(input, select) { width: 100%; min-width: 0; height: var(--tap); }
+  .pago-form input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+  .pago-form input::-webkit-date-and-time-value { text-align: left; }
+  .pago-form .pago-field-btns .btn { flex: 1; }
   #pagos-table .pago-row-vencido td:first-child { box-shadow: none; }
   #pagos-table tr.pago-row-vencido { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--gap-ctl); }
   /* Gastos: campos editables en la fila de detalle */

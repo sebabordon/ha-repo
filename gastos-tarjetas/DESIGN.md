@@ -283,6 +283,14 @@ Vencimientos del mes, Pagos manuales, Cuotas, Previsión, Presupuesto.
   arriba, el resto debajo (`data-lbl` rotula los números), `.col-act` al final.
   La Previsión es una matriz: ahí se desplaza horizontalmente.
 
+En celular, Pagos manuales usa tres líneas: título y monto; datos; estado y
+acciones juntos (nunca botones solos en una línea). Un ajuste que se cambia rara
+vez (🔄 monto = último pagado) va en el menú ⋯, con un indicador en la fila.
+
+**Formularios en celular:** dos columnas iguales con los campos a todo el ancho de
+su columna; texto largo, casilla y botón ocupan las dos. Un campo que no aplica se
+oculta, no se deshabilita (iOS dibuja una fecha en el campo vacío).
+
 **2. Lista** — para mirar de un vistazo, sin ordenar ni editar: Ayer y Próximos
 vencimientos. Siempre con `_listRow(título, [detalle], monto)`.
 

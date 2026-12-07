@@ -1169,7 +1169,7 @@ function resetPagoForm() {
 function _syncPagoFin() {
   const f = _pagoForm();
   const unico = f.recur.value === "unico";
-  f.fin.disabled = unico;
+  document.getElementById("pago-fin-field").hidden = unico;
   if (unico) f.fin.value = "";
 }
 document.getElementById("pago-recur")?.addEventListener("change", _syncPagoFin);
@@ -1189,6 +1189,17 @@ function editPago(p) {
   document.getElementById("btn-add-pago").textContent = "💾 Guardar";
   document.getElementById("btn-cancel-pago").style.display = "";
   f.desc.focus();
+}
+
+async function toggleAutoMonto(p) {
+  try {
+    const r = await fetch(`${BASE}/api/pagos/${p.id}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ auto_monto: !p.auto_monto }),
+    });
+    if (!r.ok) throw new Error();
+    loadPagos(); loadVencimientosMes();
+  } catch (_) { showToast("No se pudo guardar", "err"); }
 }
 
 async function loadPagos() {
@@ -1260,34 +1271,21 @@ async function loadPagos() {
     tr.appendChild(tdT);
     // Categoría
     const tdC = document.createElement("td"); tdC.textContent = p.categoria || ""; tr.appendChild(tdC);
-    // Monto (+ tilde 🔄)
+    // Monto (🔄 = sigue al último pagado; se activa desde el menú ⋯)
     const tdM = document.createElement("td");
     tdM.className = "pago-col-monto col-num col-amount";
-    const mTxt = document.createElement("span"); mTxt.textContent = _fmtPagoMonto(p);
-    tdM.appendChild(mTxt);
-    if (!isPaid) {
-      const lbl = document.createElement("label");
-      lbl.className = "pago-auto-toggle";
-      lbl.title = "Monto = último pagado: al detectar o marcar pagado este pago, el monto se actualiza con el del gasto que matchea";
-      const cb = document.createElement("input");
-      cb.type = "checkbox"; cb.checked = !!p.auto_monto;
-      cb.setAttribute("aria-label", "Monto = último pagado: " + p.descripcion);
-      cb.onchange = async () => {
-        try {
-          const r = await fetch(`${BASE}/api/pagos/${p.id}`, {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ auto_monto: cb.checked }),
-          });
-          if (!r.ok) throw new Error();
-          loadPagos(); loadVencimientosMes();
-        } catch (_) { cb.checked = !cb.checked; showToast("No se pudo guardar", "err"); }
-      };
-      lbl.append(cb, document.createTextNode("🔄"));
-      tdM.appendChild(lbl);
+    if (!isPaid && p.auto_monto) {
+      const ind = document.createElement("span");
+      ind.className = "pago-auto-ind"; ind.textContent = "🔄";
+      ind.title = "Monto = último pagado"; ind.setAttribute("role", "img");
+      ind.setAttribute("aria-label", "Monto = último pagado");
+      tdM.appendChild(ind);
     }
+    tdM.appendChild(document.createTextNode(_fmtPagoMonto(p)));
     tr.appendChild(tdM);
     // Estado
     const tdE = document.createElement("td");
+    tdE.className = "pago-col-estado";
     if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
     else if (detectado) tdE.appendChild(chip("estado-detectado", "🔍 Detectado" + (matches.length > 1 ? ` (${matches.length})` : "")));
     else if (vencido) tdE.appendChild(chip("estado-vencido", "Vencido"));
@@ -1357,6 +1355,7 @@ async function loadPagos() {
     };
     if (!isPaid) {
       item("✎", "Editar", () => editPago(p));
+      item("🔄", p.auto_monto ? "Dejar monto fijo" : "Monto = último pagado", () => toggleAutoMonto(p));
       if (p.recurrencia !== "unico") item("■", "Finalizar serie", () => finalizarPago(p.id, p.descripcion));
     }
     item("🗑︎", "Borrar", () => deletePago(p.id, p.descripcion), true);
