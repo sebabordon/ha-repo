@@ -131,6 +131,18 @@ Reglas: mismo rol = mismo token; no bajar de `--fs-xs`; no agregar tokens
 nuevos sin actualizar esta tabla; los iconos pueden usar `em` relativo a su
 texto. En pantallas táctiles los inputs se fuerzan a 16px (iOS).
 
+## Accesibilidad: contraste y objetivos táctiles
+- **Contraste (WCAG 2.2 AA, ≥4.5:1 en texto chico):** el texto atenuado usa
+  `var(--text-muted)` (#5b6472) y el texto de éxito `var(--text-ok)` (#166534).
+  No usar `#888`, `#999`, `#aaa`, `#9ca3af`, `#94a3b8`, `#777` ni `#16a34a` como
+  color de texto (el verde `#16a34a` sigue OK como fondo/borde). Sobre fondos
+  oscuros (navbar) usar un gris claro propio, nunca `--text-muted`.
+- **Objetivos táctiles:** en `pointer: coarse` o ≤640px los controles
+  (`.btn`, selects, inputs, tabs, íconos-solo) miden ≥`--tap` (44px, Apple HIG;
+  WCAG 2.5.8 exige ≥24px). Checkboxes/radios: caja de 24px con la fila/label de
+  44px. Controles nuevos: reusar `.btn`/`.btn-sm` o respetar `min-height: var(--tap)`
+  en ese media query.
+
 ## Tablas en celular
 Las tablas de Vencimientos del mes y Pagos manuales no scrollean
 horizontalmente en ≤640px: cada fila pasa a bloque (descripción + monto arriba,

@@ -2524,7 +2524,7 @@ function _renderGastos() {
   tbody.innerHTML = "";
 
   if (!gastos.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#aaa;padding:2rem">Sin movimientos</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:2rem">Sin movimientos</td></tr>`;
     document.getElementById("gastos-summary").textContent = "";
     return;
   }
@@ -4516,12 +4516,12 @@ function renderSaldos(cuentas) {
     const editInputs = isMulti ? `
       <div style="display:flex;flex-direction:column;gap:.2rem">
         <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:var(--fs-xs);color:#999;width:26px">ARS</span>
+          <span style="font-size:var(--fs-xs);color:var(--text-muted);width:26px">ARS</span>
           <input type="text" inputmode="decimal" id="saldo-input-ars-${c.fuente}" value="${_fmtNum2(sArs)}" style="width:80px"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
         <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:var(--fs-xs);color:#999;width:26px">USD</span>
+          <span style="font-size:var(--fs-xs);color:var(--text-muted);width:26px">USD</span>
           <input type="text" inputmode="decimal" id="saldo-input-usd-${c.fuente}" value="${_fmtNum2(sUsd)}" style="width:80px"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
@@ -5055,7 +5055,7 @@ function renderPresupuesto() {
   const vsActual = _presupVsActual;
   const wrap = document.getElementById("presup-table-wrap");
   if (!vsActual.length && !_presupItems.length) {
-    wrap.innerHTML = `<p style="color:#aaa;padding:1rem 0">No hay categorías con gastos ni presupuesto definido. Importá movimientos primero.</p>`;
+    wrap.innerHTML = `<p style="color:var(--text-muted);padding:1rem 0">No hay categorías con gastos ni presupuesto definido. Importá movimientos primero.</p>`;
     return;
   }
 
@@ -5151,7 +5151,7 @@ function renderPresupuesto() {
   const totalBarCls = totalPct >= 100 ? "over" : totalPct >= 80 ? "warn" : "";
 
   const tcNote = hasUsdRows && _presupTcActual
-    ? `<span style="color:#888;font-size:var(--fs-sm)">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
+    ? `<span style="color:var(--text-muted);font-size:var(--fs-sm)">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
     : "";
   const summaryHtml = vsActual.length ? `
     <div class="presup-summary">
@@ -5160,7 +5160,7 @@ function renderPresupuesto() {
       <span class="${totalDiff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
         Diferencia: <strong>${totalDiff >= 0 ? "+" : ""}${_fmtNum2(totalDiff)}</strong>
       </span>
-      ${totalPresup > 0 ? `<span style="color:#888">${totalPct}% utilizado</span>` : ""}
+      ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${totalPct}% utilizado</span>` : ""}
       ${tcNote}
     </div>` : "";
 
@@ -5190,7 +5190,7 @@ function renderPresupuesto() {
             ? "style=\"padding-left:1.6rem;color:var(--color-cat-child)\""
             : "";
           const catCaret = r.tiene_hijos
-            ? `<span class="cat-caret" style="color:#999;font-size:var(--fs-xs);margin-right:.25rem">▸</span>`
+            ? `<span class="cat-caret" style="color:var(--text-muted);font-size:var(--fs-xs);margin-right:.25rem">▸</span>`
             : `<span style="display:inline-block;width:.9rem"></span>`;
           const catName = r.tiene_hijos
             ? `<strong style="color:var(--color-cat-parent)">${escHtml(r.categoria)}</strong>`
@@ -5441,7 +5441,7 @@ function renderPresupuestoUsuario() {
   const vsActual = _presupUVsActual;
   const wrap = document.getElementById("presup-u-table-wrap");
   if (!vsActual.length && !_presupUItems.length) {
-    wrap.innerHTML = `<p style="color:#aaa;padding:1rem 0">No hay personas con gastos ni presupuesto definido.</p>`;
+    wrap.innerHTML = `<p style="color:var(--text-muted);padding:1rem 0">No hay personas con gastos ni presupuesto definido.</p>`;
     return;
   }
 
@@ -5475,7 +5475,7 @@ function renderPresupuestoUsuario() {
       <span class="${totalDiff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
         Diferencia: <strong>${totalDiff >= 0 ? "+" : ""}${_fmtNum2(totalDiff)}</strong>
       </span>
-      ${totalPresup > 0 ? `<span style="color:#888">${totalPct}% utilizado</span>` : ""}
+      ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${totalPct}% utilizado</span>` : ""}
     </div>` : "";
 
   const _psi = col => _presupUSort.col === col ? (_presupUSort.dir > 0 ? "▲" : "▼") : "";
@@ -5752,7 +5752,7 @@ function _getInstanceById(id) {
 function renderCuentas() {
   const list = document.getElementById("cuentas-list");
   if (!_cuentasData.length) {
-    list.innerHTML = `<p style="color:#aaa;padding:1rem 0">Sin cuentas.</p>`;
+    list.innerHTML = `<p style="color:var(--text-muted);padding:1rem 0">Sin cuentas.</p>`;
     return;
   }
   list.innerHTML = _cuentasData.map((c, i) => _renderCuentaCard(c, i)).join("");
@@ -5813,7 +5813,7 @@ function _renderCuentaCard(c, idx = 0) {
   // Saldo edit row (auto only — manual recalculated from movements)
   let editSaldoRow;
   if (isManual) {
-    editSaldoRow = `<p class="cuenta-meta" style="padding:.1rem 1rem .5rem;color:#aaa;font-size:var(--fs-xs)">
+    editSaldoRow = `<p class="cuenta-meta" style="padding:.1rem 1rem .5rem;color:var(--text-muted);font-size:var(--fs-xs)">
       Saldo calculado automáticamente de los movimientos.</p>`;
   } else if (isMulti) {
     editSaldoRow = `
@@ -5926,18 +5926,18 @@ function _renderCuentaParserInline(c) {
   const acceptStr  = curParser?.accept || ".pdf";
   const uploadBtn  = cur
     ? `<button class="btn btn-sm" onclick="triggerCuentaUpload('${c.fuente}')">⬆ Subir ${escHtml(curParser?.sub || 'PDF')}</button>`
-    : `<span style="font-size:var(--fs-sm);color:#94a3b8">Asigná un parser para habilitar el upload</span>`;
+    : `<span style="font-size:var(--fs-sm);color:var(--text-muted)">Asigná un parser para habilitar el upload</span>`;
 
   const lastImp  = _lastImportByFuente[c.fuente];
   const lastLine = lastImp
     ? `<span class="parser-card-last" style="font-size:var(--fs-xs);color:#64748b">
          Último: ${lastImp.mes_resumen ? _fmtMes(lastImp.mes_resumen) : (lastImp.fecha_import||"").slice(0,10)} · ${lastImp.cantidad} mov.
        </span>`
-    : `<span class="parser-card-last parser-card-last-none" style="font-size:var(--fs-xs);color:#94a3b8">Sin imports</span>`;
+    : `<span class="parser-card-last parser-card-last-none" style="font-size:var(--fs-xs);color:var(--text-muted)">Sin imports</span>`;
 
   return `
     <details class="cuenta-parser-details">
-      <summary>📄 PDF parser ${cur ? `<span class="parser-current">→ ${escHtml(curParser?.label || cur)}</span>` : `<span style="color:#94a3b8">(no asignado)</span>`} ${lastLine}</summary>
+      <summary>📄 PDF parser ${cur ? `<span class="parser-current">→ ${escHtml(curParser?.label || cur)}</span>` : `<span style="color:var(--text-muted)">(no asignado)</span>`} ${lastLine}</summary>
       <div class="cuenta-parser-row">
         <label for="cp-sel-${c.fuente}">Parser:</label>
         <select id="cp-sel-${c.fuente}" onchange="saveCuentaParser('${c.fuente}', this.value)">
@@ -6240,7 +6240,7 @@ function _renderCuentaScraperInline(c) {
       <details class="cuenta-scraper-details">
         <summary>🤖 Scraper</summary>
         ${combo}
-        <p style="font-size:var(--fs-sm);color:#94a3b8;margin:.5rem 0">
+        <p style="font-size:var(--fs-sm);color:var(--text-muted);margin:.5rem 0">
           Esta cuenta no tiene un scraper asignado. Elegí uno del combo, o creá uno nuevo.
         </p>
       </details>`;
@@ -6332,7 +6332,7 @@ function _renderInstanceFullPanel(c, inst) {
   const statusInfo = `
     <div class="scraper-status-info">
       ${inst.ultimo_run ? `<span title="Cuándo arrancó el último run">▶ Último intento: ${escHtml(_fmtTs(inst.ultimo_run))}</span>` : ""}
-      ${inst.ultimo_ok  ? `<span style="color:#16a34a">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
+      ${inst.ultimo_ok  ? `<span style="color:var(--text-ok)">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
       ${nextRun ? `<span style="color:#2563eb">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
     </div>
     ${inst.error_msg ? `<p style="font-size:var(--fs-sm);color:#b91c1c;margin-top:.4rem">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
@@ -6370,7 +6370,7 @@ function _renderInstanceFullPanel(c, inst) {
                 title="Actualizar">↻</button>
       </summary>
       <div id="movs-list-${c.fuente}" class="scraper-movs-list">
-        <span style="font-size:var(--fs-sm);color:#94a3b8">Abrí para ver los registros.</span>
+        <span style="font-size:var(--fs-sm);color:var(--text-muted)">Abrí para ver los registros.</span>
       </div>
     </details>`;
 
@@ -6796,7 +6796,7 @@ async function loadMovimientos(fuente) {
   const movs = await res.json();
   const wrap = document.getElementById(`movs-list-${fuente}`);
   if (!movs.length) {
-    wrap.innerHTML = `<p style="color:#aaa;font-size:var(--fs-sm);padding:.25rem 0">Sin movimientos.</p>`;
+    wrap.innerHTML = `<p style="color:var(--text-muted);font-size:var(--fs-sm);padding:.25rem 0">Sin movimientos.</p>`;
     return;
   }
   wrap.innerHTML = `<table class="cuenta-movs-table">
@@ -6866,17 +6866,17 @@ function openCreateCuentaModal() {
           <label style="cursor:pointer">
             <input type="radio" name="cc-tipo" value="manual" checked
                    onchange="_onCuentaTipoChange()">
-            <strong>Manual</strong> <span style="color:#94a3b8">— cargo movimientos a mano</span>
+            <strong>Manual</strong> <span style="color:var(--text-muted)">— cargo movimientos a mano</span>
           </label>
           <label style="cursor:pointer">
             <input type="radio" name="cc-tipo" value="pdf"
                    onchange="_onCuentaTipoChange()">
-            <strong>PDF parser</strong> <span style="color:#94a3b8">— alimentada por PDFs de resumen importados</span>
+            <strong>PDF parser</strong> <span style="color:var(--text-muted)">— alimentada por PDFs de resumen importados</span>
           </label>
           <label style="cursor:pointer">
             <input type="radio" name="cc-tipo" value="scraper"
                    onchange="_onCuentaTipoChange()">
-            <strong>Scraper</strong> <span style="color:#94a3b8">— alimentada por un scraper (login automático)</span>
+            <strong>Scraper</strong> <span style="color:var(--text-muted)">— alimentada por un scraper (login automático)</span>
           </label>
         </div>
       </div>
@@ -7599,7 +7599,7 @@ function _buildScraperCard(banco, data) {
       </label>
       <span class="scraper-name">${escHtml(data.nombre || banco)}</span>
       <span class="scraper-status-badge ${badgeClass}">${badgeText}</span>
-      <span style="font-size:var(--fs-sm);color:#999;margin-left:auto">▼</span>
+      <span style="font-size:var(--fs-sm);color:var(--text-muted);margin-left:auto">▼</span>
     </div>
     <div class="scraper-card-body ${enabled ? 'open' : ''}" id="scraper-body-${banco}">
       <div class="scraper-fields">
@@ -7631,9 +7631,9 @@ function _buildScraperCard(banco, data) {
       </div>
       ${st.error_msg ? `<p style="font-size:var(--fs-sm);color:#b91c1c;margin-top:.5rem">
         Último error: ${escHtml(st.error_msg)}</p>` : ""}
-      <div style="font-size:var(--fs-sm);color:#888;margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.75rem">
+      <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.75rem">
         ${st.ultimo_run ? `<span title="Cuándo arrancó el último run (puede haber sido exitoso o fallido)">▶ Último intento: ${escHtml(_fmtTs(st.ultimo_run))}</span>` : ""}
-        ${st.ultimo_ok  ? `<span title="Cuándo finalizó el último run exitoso" style="color:#16a34a">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
+        ${st.ultimo_ok  ? `<span title="Cuándo finalizó el último run exitoso" style="color:var(--text-ok)">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
         ${_scraperJobs[banco] ? `<span title="Próximo run programado por el scheduler" style="color:#2563eb">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:#f59e0b" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
       </div>
       ${st.last_log ? `<details class="scraper-log-details">
@@ -7663,7 +7663,7 @@ function _buildScraperCard(banco, data) {
                   title="Actualizar lista">↻</button>
         </summary>
         <div id="movs-list-${banco}" class="scraper-movs-list">
-          <span style="font-size:var(--fs-sm);color:#94a3b8">Abrí para ver los registros.</span>
+          <span style="font-size:var(--fs-sm);color:var(--text-muted)">Abrí para ver los registros.</span>
         </div>
       </details>
     </div>`;
@@ -7835,7 +7835,7 @@ async function refreshScraperMovimientos(banco) {
 }
 
 async function _fetchScraperMovimientos(banco, el) {
-  el.innerHTML = '<span style="font-size:var(--fs-sm);color:#94a3b8">Cargando…</span>';
+  el.innerHTML = '<span style="font-size:var(--fs-sm);color:var(--text-muted)">Cargando…</span>';
   try {
     const res  = await fetch(`${BASE}/api/scrapers/movimientos-raw?fuente=${encodeURIComponent(banco)}&limit=100`);
     const allRows = res.ok ? await res.json() : [];
@@ -7843,7 +7843,7 @@ async function _fetchScraperMovimientos(banco, el) {
     // El usuario puede borrarlos definitivamente desde acá si necesita limpiar la DB.
     const rows = allRows;
     if (!rows.length) {
-      el.innerHTML = '<span style="font-size:var(--fs-sm);color:#94a3b8">Sin registros guardados.</span>';
+      el.innerHTML = '<span style="font-size:var(--fs-sm);color:var(--text-muted)">Sin registros guardados.</span>';
       return;
     }
     // Detectar el scraped_at más reciente para marcar entradas "nuevas"
@@ -8197,7 +8197,7 @@ async function loadAyerChart() {
     b.style.cssText = `font-size:var(--fs-xl);font-weight:700;${color ? "color:" + color : ""}`;
     b.textContent = big;
     const t = document.createElement("div");
-    t.style.cssText = "font-size:var(--fs-xs);color:#888";
+    t.style.cssText = "font-size:var(--fs-xs);color:var(--text-muted)";
     t.textContent = txt;
     el.append(b, t); kp.appendChild(el);
   };
@@ -8474,7 +8474,7 @@ function renderCategoriasManaged() {
   const wrap = document.getElementById("categorias-managed-list");
   if (!wrap) return;
   if (!_categoriasManaged.length) {
-    wrap.innerHTML = '<p style="color:#aaa;padding:1rem 0">No hay categorías. Importá movimientos o agregá una nueva.</p>';
+    wrap.innerHTML = '<p style="color:var(--text-muted);padding:1rem 0">No hay categorías. Importá movimientos o agregá una nueva.</p>';
     return;
   }
 
@@ -8530,8 +8530,8 @@ function renderCategoriasManaged() {
     const expanded    = !c._new && _isCatExpanded(c.nombre);
     const rule        = _rules.find(r => r.categoria === c.nombre) || {palabras: [], solo_egresos: false};
     const kwCount     = rule.palabras.length;
-    const kwBadge     = kwCount ? `<span style="font-size:var(--fs-xs);color:#888;margin-left:.3rem">(${kwCount})</span>` : "";
-    const caret       = `<span class="cat-caret" style="color:#999;font-size:var(--fs-xs);margin-right:.25rem">${expanded ? "▾" : "▸"}</span>`;
+    const kwBadge     = kwCount ? `<span style="font-size:var(--fs-xs);color:var(--text-muted);margin-left:.3rem">(${kwCount})</span>` : "";
+    const caret       = `<span class="cat-caret" style="color:var(--text-muted);font-size:var(--fs-xs);margin-right:.25rem">${expanded ? "▾" : "▸"}</span>`;
     const nameCell = c._new
       ? `<input class="cat-name-inp" data-i="${c._i}" value="${escHtml(c.nombre||"")}" placeholder="Nombre de categoría" style="width:100%;box-sizing:border-box">`
       : `<span class="cat-name-static" data-nombre="${escHtml(c.nombre)}" title="Click para ver/ocultar keywords · Doble clic para renombrar" style="cursor:pointer">${caret}${
@@ -8879,7 +8879,7 @@ function _renderCuotas(data) {
   tbody.innerHTML = "";
 
   if (!data.cuotas || !data.cuotas.length) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#aaa;padding:2rem">Sin cuotas pendientes</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:2rem">Sin cuotas pendientes</td></tr>`;
     return;
   }
 
@@ -8926,7 +8926,7 @@ async function loadLogs() {
     const r = await res.json();
     const entries = r.entries || [];
     if (!entries.length) {
-      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#888">Sin entradas</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Sin entradas</td></tr>';
       return;
     }
     // Render newest-first (API returns oldest-first; we reverse)

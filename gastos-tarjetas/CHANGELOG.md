@@ -1,3 +1,7 @@
+## 1.2.107
+
+- **Accesibilidad: contraste y objetivos táctiles** (`static/style.css`, `index.html`, `app.js`, `DESIGN.md`): (1) Nuevos tokens `--text-muted` (#5b6472, ≥5,3:1) y `--text-ok` (#166534) reemplazan a los grises `#888/#999/#aaa/#9ca3af/#94a3b8/#777` y al verde `#16a34a` usados como color de texto (~100 lugares entre CSS, HTML y JS), que daban 2,5–3,5:1 (WCAG AA pide 4,5:1); en el celular, el texto con contraste insuficiente pasó de 70 elementos a 0. (2) En táctil/≤640px los controles (botones, selects, inputs, solapas, íconos-solo) tienen alto mínimo `--tap` = 44px (Apple HIG), los checkboxes 24px con fila de 44px y los íconos-solo (flechas de gráficos, refresh de chips) cuadrados de toque; los controles menores a 24px (mínimo WCAG 2.2) pasaron de 67 a 0. Los links de la navbar mantienen un gris claro propio sobre fondo oscuro.
+
 ## 1.2.106
 
 - **Próximos vencimientos dentro de Gráficos** (`static/index.html`, `style.css`): la lista pasó a ser una sección de la solapa Gráficos, arriba de todo y antes del gráfico de gastos de ayer (ya no está en el encabezado de la home).
