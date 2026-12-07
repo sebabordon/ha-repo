@@ -1,3 +1,7 @@
+## 1.2.106
+
+- **Próximos vencimientos dentro de Gráficos** (`static/index.html`, `style.css`): la lista pasó a ser una sección de la solapa Gráficos, arriba de todo y antes del gráfico de gastos de ayer (ya no está en el encabezado de la home).
+
 ## 1.2.105
 
 - **Próximos vencimientos siempre visibles** (`static/index.html`, `style.css`): la lista de la home salió del bloque colapsable "Resumen" y ahora queda justo debajo, visible aunque el Resumen esté cerrado.

@@ -45,10 +45,6 @@
       </div>
     </div>
 
-    <!-- Próximos vencimientos (tarjetas + pagos manuales): siempre visibles,
-         fuera del Resumen colapsable -->
-    <div id="venc-proximos-list" class="vp-list" style="display:none"></div>
-
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab active" data-tab="graficos"><span class="tab-icon">📊</span><span class="tab-text"> Gráficos</span></button>
@@ -60,6 +56,9 @@
 
     <!-- ── Tab: Gráficos ──────────────────────────────────────────────── -->
     <section id="tab-graficos" class="tab-content active">
+
+      <!-- Próximos vencimientos (tarjetas + pagos manuales), antes del gráfico de ayer -->
+      <div id="venc-proximos-list" class="vp-list" style="display:none"></div>
 
       <!-- Budget + Monthly fixed charts (reordenables) -->
       <div id="top-charts-wrap" style="display:flex;flex-direction:column;gap:1.25rem;margin-bottom:1.25rem">
