@@ -5082,8 +5082,8 @@ function renderVencimientos(items) {
 
     // Pagada (✓ verde/amarillo): se usa para el badge del chip.
     const pagada    = !!(v.pago_confirmado || v.pago_probable);
-    const chipMonto = arsSum > 0 ? `$ ${_fmtNum(arsSum)}`
-                    : usdSum > 0 ? `U$S ${_fmtNum2(usdSum)}` : "";
+    const chipMonto = arsSum > 0 ? `<span class="ars-val">$ ${_fmtNum(arsSum)}</span>`
+                    : usdSum > 0 ? `<span class="usd-val">U$S ${_fmtNum2(usdSum)}</span>` : "";
     vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, chipMonto, fullCard,
                                fechaStr, proxVenc: v.proximo_venc };
   });
