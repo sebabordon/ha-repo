@@ -85,6 +85,13 @@ Variables CSS en `:root` (configurables en Config → UI): `--color-ars`,
 `--color-usd`, `--color-rg5617`, `--color-accent`, `--color-cat-parent`,
 `--color-cat-child`. Usar las variables, no hex sueltos, para montos/categorías.
 
+**Color por moneda:** cuando pesos y dólares (o montos de un mismo bloque) se ven
+cerca unos de otros (resúmenes, encabezados, totales, tarjetas), se respetan
+siempre `--color-ars` y `--color-usd`; la urgencia o el estado se comunican con
+fondo, borde o chip, no recoloreando el monto. Excepción: listas de datos
+(tablas y listados de movimientos o vencimientos), donde el monto puede ir en el
+color del texto. Un saldo negativo en Cuentas sigue en rojo.
+
 ## Fechas y horas
 - Se **guardan en UTC** en la DB.
 - Se **muestran en la zona horaria del browser**: usar `_fmtTs()` (fecha+hora

@@ -1,3 +1,8 @@
+## 1.2.121
+
+- **Colores por moneda en Tarjetas** (`static/app.js`, `style.css`): el monto a pagar y el consumo usan los colores de pesos y dólares; la urgencia queda en el fondo, el borde y el aviso de días.
+- **Regla en `DESIGN.md`**: montos cercanos entre sí respetan el color de su moneda, salvo en listas de datos.
+
 ## 1.2.120
 
 - **Colores en Cuentas colapsado** (`static/app.js`, `style.css`): los totales del encabezado usan los mismos colores de pesos y dólares que con el bloque abierto.
