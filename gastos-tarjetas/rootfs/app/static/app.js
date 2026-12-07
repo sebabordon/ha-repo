@@ -894,7 +894,8 @@ async function testPush() {
 }
 
 async function resetPush() {
-  if (!confirm("Borra TODAS tus suscripciones (todos los dispositivos) y reactiva ESTE. En los demás vas a tener que tocar Activar de nuevo. ¿Seguir?"))
+  if (!(await askConfirm("Borra TODAS tus suscripciones (todos los dispositivos) y reactiva ESTE. En los demás vas a tener que tocar Activar de nuevo. ¿Seguir?",
+      { title: "Reiniciar notificaciones", confirmLabel: "🔄 Reiniciar" })))
     return;
   try {
     // Sacar la suscripción local del navegador antes de limpiar el server.
@@ -1285,7 +1286,7 @@ async function reabrirPago(id) {
 }
 
 async function finalizarPago(id, desc) {
-  if (!confirm(`¿Finalizar la serie de "${desc}"? No se vuelve a generar.`)) return;
+  if (!(await askConfirm(`¿Finalizar la serie de "${desc}"? No se vuelve a generar.`, { title: "Finalizar serie", confirmLabel: "■ Finalizar" }))) return;
   try {
     const r = await fetch(`${BASE}/api/pagos/${id}/finalizar`, { method: "POST" });
     if (!r.ok) throw new Error();
@@ -1294,7 +1295,7 @@ async function finalizarPago(id, desc) {
 }
 
 async function deletePago(id, desc) {
-  if (!confirm(`¿Eliminar "${desc}"?`)) return;
+  if (!(await askConfirm(`¿Eliminar "${desc}"?`, { title: "Eliminar pago", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   try {
     const r = await fetch(`${BASE}/api/pagos/${id}`, { method: "DELETE" });
     if (!r.ok) throw new Error();
@@ -1965,7 +1966,7 @@ async function saveChartModal() {
 function editCustomChart(cid) { openChartModal(cid); }
 
 async function deleteCustomChart(cid) {
-  if (!confirm("¿Eliminar este chart?")) return;
+  if (!(await askConfirm("¿Eliminar este chart?", { title: "Eliminar chart", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   const id = parseInt(cid.replace("custom_",""));
   await fetch(`${BASE}/api/charts/custom/${id}`, {method:"DELETE"});
   _chartLayout = _chartLayout.filter(c => c !== cid);
@@ -2551,7 +2552,7 @@ function _renderGastos() {
     const displayMonto = Math.abs(parseFloat(g.monto));
     const displayStr   = egreso ? _fmtNum2(displayMonto) : `+${_fmtNum2(displayMonto)}`;
     tr.innerHTML = `
-      <td class="col-fecha"><input class="fecha-input" data-id="${g.id}" type="date" value="${g.fecha}"></td>
+      <td class="col-fecha"><input class="fecha-input" aria-label="Fecha" data-id="${g.id}" type="date" value="${g.fecha}"></td>
       <td class="desc-cell" data-id="${g.id}" data-original="${escHtml(g.descripcion)}" data-edited="${escHtml(g.descripcion_editada||"")}">
         <span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):"Click para editar descripción"}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${g.descripcion_editada?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':''}
       </td>
@@ -3326,13 +3327,13 @@ function _twSelectEgreso(g) {
   document.getElementById("tw-selection-bar").style.display = "flex";
 }
 
-function _twSelectIngreso(g) {
+async function _twSelectIngreso(g) {
   if (!_twSelA) { showToast("Primero seleccioná un egreso (columna izquierda)", "info"); return; }
   const amtOut = Math.abs(parseFloat(_twSelA.monto));
   const amtIn  = Math.abs(parseFloat(g.monto));
   const pct    = Math.abs(amtOut - amtIn) / Math.max(amtOut, amtIn);
   if (pct > 0.02) {
-    if (!confirm(`Los montos difieren (−${_fmtNum2(amtOut)} vs +${_fmtNum2(amtIn)}). ¿Confirmar igual?`)) return;
+    if (!(await askConfirm(`Los montos difieren (−${_fmtNum2(amtOut)} vs +${_fmtNum2(amtIn)}). ¿Confirmar igual?`, { title: "Los montos difieren", confirmLabel: "✓ Confirmar igual" }))) return;
   }
   _twQueue.push({ out: _twSelA, in: g });
   _twQueuedIds.add(_twSelA.id);
@@ -3354,7 +3355,7 @@ function twCancelSelect() {
 
 async function twMarkSingle() {
   if (!_twSelA) return;
-  if (!confirm(`¿Marcar "${(_twSelA.descripcion||"").slice(0,40)}" como transferencia sin par?`)) return;
+  if (!(await askConfirm(`¿Marcar "${(_twSelA.descripcion||"").slice(0,40)}" como transferencia sin par?`, { title: "Transferencia sin par", confirmLabel: "✓ Marcar" }))) return;
   const res = await fetch(`${BASE}/api/gastos/mark-transfers`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pairs: [[_twSelA.id, _twSelA.id]] }),
@@ -5219,7 +5220,7 @@ function renderPresupuesto() {
           } else if (isUsd) {
             const usdVal = r.monto_usd || 0;
             budgetCell = `<span style="display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;justify-content:flex-end">
-              <input type="text" inputmode="decimal" class="presup-input" data-cat="${escHtml(r.categoria)}"
+              <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${escHtml(r.categoria)}" data-cat="${escHtml(r.categoria)}"
                      value="${_fmtAmountInput(usdVal)}"
                      onfocus="this.select()"
                      onchange="updatePresupItem('${escHtml(r.categoria)}',this.value)" />
@@ -5228,7 +5229,7 @@ function renderPresupuesto() {
             </span>`;
           } else {
             budgetCell = `<span style="display:flex;align-items:center;gap:.3rem;justify-content:flex-end">
-              <input type="text" inputmode="decimal" class="presup-input" data-cat="${escHtml(r.categoria)}"
+              <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${escHtml(r.categoria)}" data-cat="${escHtml(r.categoria)}"
                      value="${_fmtAmountInput(budget)}"
                      onfocus="this.select()"
                      onchange="updatePresupItem('${escHtml(r.categoria)}',this.value)" />
@@ -5502,7 +5503,7 @@ function renderPresupuestoUsuario() {
           return `<tr>
             <td>${escHtml(r.usuario)}</td>
             <td>
-              <input type="text" inputmode="decimal" class="presup-u-input" data-usr="${escHtml(r.usuario)}"
+              <input type="text" inputmode="decimal" class="presup-u-input" aria-label="Presupuesto de ${escHtml(r.usuario)}" data-usr="${escHtml(r.usuario)}"
                      value="${_fmtAmountInput(budget)}"
                      onfocus="this.select()"
                      onchange="updatePresupUItem('${escHtml(r.usuario)}',this.value)" />
@@ -6550,7 +6551,7 @@ async function runCuentaInstance(fuente, instanceId) {
 }
 
 async function deleteCuentaInstance(fuente, instanceId) {
-  if (!confirm("¿Eliminar esta instancia de scraper?\nLas cuentas que la usaban quedan sin scraper asignado (no se borra ningún gasto).")) return;
+  if (!(await askConfirm("¿Eliminar esta instancia de scraper?\nLas cuentas que la usaban quedan sin scraper asignado (no se borra ningún gasto).", { title: "Eliminar instancia de scraper", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   try {
     const res = await fetch(`${BASE}/api/scraper-instances/${instanceId}`, { method: "DELETE" });
     if (!res.ok) throw new Error(await res.text());
@@ -6736,7 +6737,7 @@ async function deleteCuenta(fuente) {
       `⚠ Esto es irreversible. Los gastos vinculados (y movimientos del scraper si los hay) se borran.\n` +
       `Si la cuenta usa un scraper, la instancia NO se borra (otras cuentas podrían usarla).`
     : `¿Eliminar la cuenta "${fuente}"?\n\nNo tiene gastos asociados.`;
-  if (!confirm(msg)) return;
+  if (!(await askConfirm(msg, { title: "Eliminar cuenta", confirmLabel: "🗑 Eliminar", danger: true }))) return;
 
   try {
     const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}`, {method:"DELETE"});
@@ -7065,7 +7066,7 @@ function renderUsuarios() {
         ${_FUENTES.map(f => `<tr>
           <td>${f.label}</td>
           <td>
-            <select class="fuente-usuario-sel" data-fuente="${f.id}"
+            <select class="fuente-usuario-sel" aria-label="Persona por defecto de ${escHtml(String(f.label || f.id))}" data-fuente="${f.id}"
                     onchange="saveFuenteUsuario('${f.id}',this.value)">
               <option value="">— Sin asignar —</option>
               ${users.map(u =>
@@ -7773,7 +7774,7 @@ async function importUnmatched(banco) {
 }
 
 async function deleteScraperSession(banco) {
-  if (!confirm(`¿Borrar la sesión guardada de ${banco}? Se volverá a hacer login en el próximo run.`)) return;
+  if (!(await askConfirm(`¿Borrar la sesión guardada de ${banco}? Se volverá a hacer login en el próximo run.`, { title: "Borrar sesión guardada", confirmLabel: "🗑 Borrar", danger: true }))) return;
   const res  = await fetch(`${BASE}/api/scrapers/${banco}/session`, { method: "DELETE" });
   const data = await res.json();
   showToast(data.message || "Sesión eliminada", res.ok ? "ok" : "err");
@@ -7941,7 +7942,7 @@ async function deleteMovimientoRaw(rawId, banco, isIgnored = false) {
   // en el rango de "dias" configurado (para bloquear: bajar "dias" o usar
   // una regla de categorización que la filtre).
   const msg = "¿Borrar este registro?\nSi tiene un gasto vinculado, también se borrará.\n\n⚠ Si el scraper vuelve a correr y la transacción está dentro del rango de días configurado, la va a re-importar.";
-  if (!confirm(msg)) return;
+  if (!(await askConfirm(msg, { title: "Borrar registro", confirmLabel: "🗑 Borrar", danger: true }))) return;
   try {
     const res = await fetch(`${BASE}/api/scrapers/movimientos-raw/${rawId}`, { method: "DELETE" });
     if (res.ok) {
@@ -8544,10 +8545,10 @@ function renderCategoriasManaged() {
 
     tableRows.push(`<tr${c._indent ? ' class="presup-child-row"' : ""}>
       <td style="${indentStyle}">${prefix}${nameCell}${!c._new ? kwBadge : ""}</td>
-      <td data-lbl="Padre"><select class="cat-parent-sel" data-i="${c._i}" style="width:100%;max-width:220px">
+      <td data-lbl="Padre"><select class="cat-parent-sel" aria-label="Categoría padre de ${escHtml(c.nombre || '')}" data-i="${c._i}" style="width:100%;max-width:220px">
         <option value="">—</option>${opts}
       </select></td>
-      <td data-lbl="Especial" style="text-align:center"><input type="checkbox" class="cat-especial-chk" data-i="${c._i}"${c.especial ? " checked" : ""}></td>
+      <td data-lbl="Especial" style="text-align:center"><input type="checkbox" class="cat-especial-chk" aria-label="Categoría especial: ${escHtml(c.nombre || "")}" data-i="${c._i}"${c.especial ? " checked" : ""}></td>
       <td style="white-space:nowrap">
         ${(!c._new && !c._indent) ? `<button class="btn btn-sm cat-addsub-btn" data-parent="${escHtml(c.nombre)}" title="Agregar subcategoría">+</button>` : ""}
         ${c._new ? `<button class="btn btn-sm btn-danger" data-del="${c._i}">✕</button>` : ""}
@@ -8965,7 +8966,7 @@ async function loadLogSources() {
 }
 
 async function clearLogs() {
-  if (!confirm("¿Borrar todo el log unificado? Esta acción no se puede deshacer.")) return;
+  if (!(await askConfirm("¿Borrar todo el log unificado? Esta acción no se puede deshacer.", { title: "Borrar log", confirmLabel: "🗑 Borrar", danger: true }))) return;
   await fetch(`${BASE}/api/logs`, { method: "DELETE" });
   loadLogs();
 }

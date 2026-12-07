@@ -169,6 +169,25 @@ eso están `--text-ok`, `--c-danger-text`, `--c-warn-text`.
 No agregar `outline: none` en controles nuevos. También se respeta
 `prefers-reduced-motion` (animaciones casi nulas).
 
+## Accesibilidad estructural
+Implementada en `static/a11y.js` (se carga después de `app.js`) y en los templates.
+- **Solapas** (principales, de Config y de Gastos): `role="tablist"/"tab"/"tabpanel"`,
+  `aria-selected`, `aria-controls`, tabindex itinerante y teclado ←/→/Home/End.
+  El nombre accesible es el texto (`.tab-text`) aunque se muestren solo íconos.
+- **Colapsables de Config** (`.cfg-section-header`): `role="button"`, `aria-expanded`,
+  `aria-controls`, Enter/Espacio. Un colapsable nuevo debe sincronizar `aria-expanded`.
+- **Elementos con `onclick` que no son `<button>`**: reciben `role="button"` y
+  `tabindex=0` automáticamente; preferir igual un `<button>` real.
+- **Nombre accesible obligatorio** en todo input/select/checkbox: `<label>`, o
+  `aria-label` (p. ej. checkboxes de tabla: `aria-label="Especial: Comida"`).
+  Las filas `.ui-color-row/.ui-pref-row` lo toman de `.ui-color-name`.
+- **Confirmaciones:** nunca `window.confirm()`. Usar
+  `if (!(await askConfirm(msg, { title, confirmLabel, danger }))) return;`
+  (la función debe ser `async`). `danger: true` → botón rojo, `role="alertdialog"` y
+  foco inicial en Cancelar; Esc/clic afuera cancelan; el foco vuelve al origen.
+  Etiquetas con el vocabulario de emojis (🗑 Eliminar, ✓ Confirmar, ❌ Cancelar).
+- Hay un `<h1 class="sr-only">` por página (solo lectores de pantalla).
+
 ## Tablas en celular
 Las tablas de Vencimientos del mes y Pagos manuales no scrollean
 horizontalmente en ≤640px: cada fila pasa a bloque (descripción + monto arriba,

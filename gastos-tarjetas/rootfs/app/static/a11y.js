@@ -1,0 +1,168 @@
+/* SnapBudget — accesibilidad estructural (WCAG 2.2 / WAI-ARIA APG).
+   Se carga después de app.js. No cambia la lógica: agrega roles, estados y
+   teclado sobre el DOM existente, y define askConfirm() (modal que reemplaza
+   a window.confirm). */
+(() => {
+  "use strict";
+
+  // ── 1. Solapas: tablist/tab/tabpanel + flechas (APG "Tabs") ───────────────
+  const TABLISTS = [
+    { list: ".tabs",     tab: ".tab",     key: t => t.dataset.tab,    panel: k => "tab-" + k },
+    { list: ".cfg-tabs", tab: ".cfg-tab", key: t => t.dataset.cfgtab, panel: k => "cfg-tab-" + k },
+    { list: ".gtabs",    tab: ".gtab",    key: t => t.dataset.gtab,   panel: k => "gtab-" + k },
+  ];
+  TABLISTS.forEach(cfg => {
+    const list = document.querySelector(cfg.list);
+    if (!list) return;
+    const tabs = [...list.querySelectorAll(cfg.tab)];
+    const sync = () => tabs.forEach(t => {
+      const on = t.classList.contains("active");
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    list.setAttribute("role", "tablist");
+    tabs.forEach(t => {
+      const panelId = cfg.panel(cfg.key(t));
+      t.setAttribute("role", "tab");
+      if (!t.id) t.id = "tabbtn-" + panelId;
+      const panel = document.getElementById(panelId);
+      if (panel) {
+        t.setAttribute("aria-controls", panelId);
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", t.id);
+      }
+      // Con el modo "solo íconos" el nombre accesible sigue siendo el texto.
+      const txt = t.querySelector(".tab-text")?.textContent.trim();
+      if (txt) t.setAttribute("aria-label", txt);
+      t.querySelectorAll(".tab-icon").forEach(i => i.setAttribute("aria-hidden", "true"));
+      new MutationObserver(sync).observe(t, { attributes: true, attributeFilter: ["class"] });
+    });
+    sync();
+    list.addEventListener("keydown", e => {
+      const i = tabs.indexOf(document.activeElement);
+      if (i < 0) return;
+      let n = null;
+      if (e.key === "ArrowRight") n = (i + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") n = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") n = 0;
+      else if (e.key === "End") n = tabs.length - 1;
+      if (n === null) return;
+      e.preventDefault();
+      tabs[n].focus();
+      tabs[n].click();
+    });
+  });
+
+  // ── 2. Colapsables de Config: botón + aria-expanded/controls ─────────────
+  document.querySelectorAll(".cfg-section-header").forEach(h => {
+    const m = (h.getAttribute("onclick") || "").match(/toggleCfgSection\('([^']+)'\)/);
+    if (!m) return;
+    const body = document.getElementById("cfg-body-" + m[1]);
+    h.setAttribute("role", "button");
+    h.tabIndex = 0;
+    if (body) {
+      h.setAttribute("aria-controls", body.id);
+      const sync = () => h.setAttribute("aria-expanded", String(body.style.display !== "none"));
+      new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ["style"] });
+      sync();
+    }
+    h.querySelector(".cfg-arr")?.setAttribute("aria-hidden", "true");
+  });
+
+  // ── 3. Elementos con onclick que no son botones: foco + Enter/Espacio ────
+  const NATIVE = new Set(["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "SUMMARY", "LABEL",
+                          "TR", "TD", "TH", "TABLE", "BODY", "HTML", "OPTION"]);
+  const accName = el => el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")
+    || (el.labels && el.labels.length) || el.title || el.placeholder;
+
+  function enhance(root) {
+    root.querySelectorAll("[onclick]:not([role])").forEach(el => {
+      if (NATIVE.has(el.tagName) || el.closest("button, a")) return;
+      el.setAttribute("role", "button");
+      if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
+    });
+    // Controles sin nombre: tomarlo de la fila de preferencias, placeholder o título.
+    root.querySelectorAll("input:not([type=hidden]):not([aria-label]), select:not([aria-label]), textarea:not([aria-label])")
+      .forEach(el => {
+        if (accName(el)) return;
+        const row = el.closest(".ui-color-row, .ui-pref-row");
+        const name = row?.querySelector(".ui-color-name")?.textContent.trim();
+        if (name) el.setAttribute("aria-label", name);
+      });
+  }
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; enhance(document); });
+  }).observe(document.body, { childList: true, subtree: true });
+  enhance(document);
+
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const el = e.target;
+    if (!(el instanceof HTMLElement) || NATIVE.has(el.tagName)) return;
+    if (el.getAttribute("role") === "button") {
+      e.preventDefault();
+      el.click();
+    }
+  });
+
+  // ── 4. askConfirm(): modal accesible que reemplaza a window.confirm ──────
+  //   await askConfirm("mensaje", { title, confirmLabel, cancelLabel, danger })
+  //   → true si confirma, false si cancela / Esc / clic afuera.
+  window.askConfirm = function askConfirm(message, opts = {}) {
+    const { title = "Confirmar", confirmLabel = "✓ Confirmar",
+            cancelLabel = "❌ Cancelar", danger = false } = opts;
+    return new Promise(resolve => {
+      const prev = document.activeElement;
+      const uid = "confirm-" + Date.now();
+      const ov = document.createElement("div");
+      ov.className = "modal-overlay confirm-overlay";
+      const box = document.createElement("div");
+      box.className = "modal confirm-box";
+      box.setAttribute("role", danger ? "alertdialog" : "dialog");
+      box.setAttribute("aria-modal", "true");
+      box.setAttribute("aria-labelledby", uid + "-t");
+      box.setAttribute("aria-describedby", uid + "-m");
+      const h = document.createElement("h3");
+      h.id = uid + "-t"; h.textContent = title;
+      const p = document.createElement("p");
+      p.id = uid + "-m"; p.className = "confirm-msg"; p.textContent = message;
+      const foot = document.createElement("div");
+      foot.className = "modal-footer";
+      const bNo = document.createElement("button");
+      bNo.type = "button"; bNo.className = "btn"; bNo.textContent = cancelLabel;
+      const bYes = document.createElement("button");
+      bYes.type = "button";
+      bYes.className = "btn " + (danger ? "btn-danger" : "btn-primary");
+      bYes.textContent = confirmLabel;
+      foot.append(bNo, bYes);
+      box.append(h, p, foot);
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+
+      const close = ok => {
+        document.removeEventListener("keydown", onKey, true);
+        ov.remove();
+        if (prev && prev.focus) prev.focus();
+        resolve(ok);
+      };
+      const onKey = e => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+        else if (e.key === "Tab") {           // trampa de foco entre los 2 botones
+          const order = [bNo, bYes];
+          const i = order.indexOf(document.activeElement);
+          e.preventDefault();
+          order[(i + (e.shiftKey ? -1 : 1) + order.length) % order.length].focus();
+        }
+      };
+      document.addEventListener("keydown", onKey, true);
+      bNo.onclick = () => close(false);
+      bYes.onclick = () => close(true);
+      ov.addEventListener("mousedown", e => { if (e.target === ov) close(false); });
+      // Destructivo → foco en Cancelar (opción segura); si no, en Confirmar.
+      (danger ? bNo : bYes).focus();
+    });
+  };
+})();
