@@ -1,3 +1,7 @@
+## 1.2.102
+
+- **Escala tipográfica unificada** (`static/style.css`, `index.html`, `app.js`, `DESIGN.md`): los ~38 `font-size` distintos (muchos separados por .01–.02rem) se reemplazan por 8 tokens en `:root` (`--fs-2xs` .7rem … `--fs-2xl` 1.25rem), aplicados en ~210 reglas del CSS y en los estilos inline de `index.html` y `app.js`. Cada valor pasó al token más cercano (cambio visual de 1–2px como máximo), así que roles iguales (badges, hints, títulos de sección, headers/cuerpo de tabla, importes) comparten tamaño. Se eliminó el texto por debajo de .7rem (antes .55–.68rem). `body` pasó de 14px/13px fijos a `1rem`/`.93rem`, por lo que los `em` y el texto base ahora también escalan con la preferencia de tamaño de Interfaz. `DESIGN.md` documenta la escala y las reglas de uso.
+
 ## 1.2.101
 
 - **Semáforo en el Resumen de la home** (`static/index.html`, `style.css`, `app.js`): junto al título "Resumen" (que ya se colapsa y recuerda abierto/cerrado en localStorage) aparece un punto verde si todas las cuentas con scraper están al día, o rojo si alguna está atrasada (más de 2 intervalos sin run OK) o con el último run fallido; el tooltip lista cuáles. Se actualiza con cada `loadSaldos()`, así que se ve también con el resumen colapsado. Cuentas manuales/sin scraper y scrapes en curso no cuentan.
