@@ -195,12 +195,6 @@ Implementada en `static/a11y.js` (se carga después de `app.js`) y en los templa
   Etiquetas con el vocabulario de emojis (🗑 Eliminar, ✓ Confirmar, ❌ Cancelar).
 - Hay un `<h1 class="sr-only">` por página (solo lectores de pantalla).
 
-## Tablas en celular
-Las tablas de Vencimientos del mes y Pagos manuales no scrollean
-horizontalmente en ≤640px: cada fila pasa a bloque (descripción + monto arriba,
-metadata debajo). Para tablas nuevas, preferir ese patrón (ver el final de
-`style.css`) antes que `.table-wrap` con scroll.
-
 ## Configuración
 Toda config va en la UI (Config → sección correspondiente), nunca hardcodeada en
 Python. Default sensato OK, pero override desde la UI siempre. (Ver CLAUDE.md.)
@@ -237,7 +231,7 @@ para esto, aunque el motor no esté todavía:
 ## Pagos/Cuotas: secciones y tablas
 - Secciones de la solapa (`.cq-section`, salvo "Vencimientos del mes") se reordenan con ▲▼/arrastre; orden en localStorage `cuotas_section_order`.
 - Tablas con histórico: pendientes primero, finalizados/pagados colapsados bajo un botón "▸ Nombre (N)" (`.pago-paid-toggle`); nunca atenuar filas con `opacity`.
-- Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtNum2`.
+- Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtMoney`.
 - Una acción primaria por fila + menú ⋯ (`.pago-menu`) para secundarias y destructivas.
 - Encabezados ordenables: `th[data-sort]` + `aria-sort`.
 
@@ -250,6 +244,53 @@ para esto, aunque el motor no esté todavía:
 - Cada `.hs-card[data-hs]` se colapsa por separado y colapsada muestra su dato clave en el encabezado.
 - Lo impago va primero y destacado; lo pagado, en una línea. Cuentas en cero colapsadas.
 - Gráficos sin animación por defecto (`ui_prefs.chart_anim`).
+
+## Espaciado y componentes (única fuente de métricas)
+Regla general: **un componente nuevo no define relleno, tipografía ni radio
+propios**; se suma al selector de su categoría en el bloque "Sistema de
+componentes" de `style.css`. Nada de métricas en `style=""`.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--gap-ctl` | .5rem | entre controles de una barra o fila |
+| `--gap-block` | .75rem | entre tarjetas y secciones |
+| `--card-pad` | .75rem 1rem | toda tarjeta (`.chart-card`, `.chart-box`, `.hs-card`, `.vp-list`, Config) |
+| `--row-pad` | .4rem | filas de lista |
+| `--cell-pad` | .45rem .5rem | celdas de tabla |
+| `--field-pad` | .35rem .6rem | inputs y selects |
+| `--btn-pad` / `--btn-sm-pad` | .4rem 1rem / .25rem .6rem | botones |
+
+- **Botones: dos tamaños.** `.btn` en formularios y diálogos; `.btn-sm` en barras,
+  encabezados de sección, filas y botones auxiliares.
+- **Campos: dos tamaños.** Normal en formularios y filtros; compacto dentro de
+  tablas y filas de edición. Radio `--r-sm`.
+- **Títulos: tres niveles.** `h2` sección (`--fs-lg`), `h3` subsección (`--fs-md`),
+  encabezado de tarjeta (`--fs-sm`, atenuado, sin mayúsculas forzadas).
+
+## Tablas y listas: dos patrones
+No crear un tercero. Se elige por la tarea (NN/g *Data Tables*, Material y Apple HIG).
+
+**1. Tabla** — para comparar, ordenar o editar varios datos por fila: Movimientos,
+Vencimientos del mes, Pagos manuales, Cuotas, Previsión, Presupuesto.
+- Orden de columnas: Fecha · Descripción · datos · Monto/números · Estado · Acciones.
+- Números y montos a la derecha (`.col-num`), cifras tabulares; el encabezado
+  alineado igual que su columna.
+- Un solo encabezado (fondo `--c-surface-2`, `--fs-sm`, 600) y separadores
+  horizontales; sin cebra ni bordes verticales (salvo separar un grupo en una matriz).
+- La moneda va en el monto (`_fmtMoney`: `$` / `U$S`), no en columna aparte. En
+  matrices con una moneda por columna, el símbolo va en el encabezado.
+- En ≤640px, `class="stack"` la convierte en lista: `.col-title` y `.col-amount`
+  arriba, el resto debajo (`data-lbl` rotula los números), `.col-act` al final.
+  La Previsión es una matriz: ahí se desplaza horizontalmente.
+
+**2. Lista** — para mirar de un vistazo, sin ordenar ni editar: Ayer y Próximos
+vencimientos. Siempre con `_listRow(título, [detalle], monto)`.
+
+**Color en tablas y listas:** montos en el color del texto. Solo se colorea cuando
+el color dice algo que el texto no: ingreso/egreso en Movimientos (colores
+configurables en Config → Interfaz). Fuera de tablas y listas rige "Color por
+moneda". El estado se muestra con `.estado-chip`; lo pagado o terminado usa texto
+atenuado (`.row-paid`), nunca `opacity`.
 
 ## Pendientes / roadmap de UI
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
