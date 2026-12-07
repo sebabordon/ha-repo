@@ -531,11 +531,18 @@
 
       <hr class="u-hr">
 
+      <div id="cq-sections">
+      <div class="cq-section" data-sec="manuales">
       <!-- ── Pagos / vencimientos manuales (b2) ──────────────────────── -->
-      <div class="rules-header">
-        <h2>💰 Pagos / vencimientos manuales</h2>
-        <button id="btn-reload-pagos" class="btn" title="Recargar">↺</button>
-      </div>
+        <div class="rules-header cq-sec-head">
+          <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
+          <h2>💰 Pagos / vencimientos manuales</h2>
+          <span class="cq-sec-move">
+            <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
+            <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
+          </span>
+          <button id="btn-reload-pagos" class="btn" title="Recargar">↺</button>
+        </div>
       <p class="rules-hint">
         Servicios, alquiler, expensas… cosas que no se scrapean. Te aviso por push
         con la antelación que configures en <strong>Config → 🔔 Avisos</strong> (el
@@ -586,14 +593,19 @@
           <tbody id="pagos-tbody"></tbody>
         </table>
       </div>
-
-      <hr class="u-hr">
-
-      <div class="filter-bar">
-        <div id="cuotas-summary"></div>
-        <button id="btn-cq-load" class="btn btn-sm">↺</button>
       </div>
 
+      <div class="cq-section" data-sec="prevision">
+        <div class="rules-header cq-sec-head">
+          <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
+          <h2>📈 Previsión de pagos</h2>
+          <span class="cq-sec-move">
+            <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
+            <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
+          </span>
+          <button id="btn-cq-load" class="btn btn-sm" title="Recargar">↺</button>
+        </div>
+        <p class="rules-hint">Cuánto vas a pagar mes a mes: cuotas de tarjeta detectadas y pagos manuales. Los filtros de abajo aplican a la previsión y al detalle de cuotas; con una fuente, persona o moneda filtrada no se suman los pagos manuales.</p>
       <div class="filters">
         <select id="cq-filter-fuente">
           <option value="">Todas las fuentes</option>
@@ -620,23 +632,36 @@
       <div id="cuotas-stats"></div>
       <div id="cuotas-por-mes"></div>
 
+      </div>
+
+      <div class="cq-section" data-sec="cuotas">
+        <div class="rules-header cq-sec-head">
+          <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
+          <h2>💳 Cuotas con tarjeta detectadas</h2>
+          <span class="cq-sec-move">
+            <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
+            <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
+          </span>
+        </div>
       <div class="table-wrap">
         <table id="cuotas-table">
           <thead>
             <tr>
-              <th>Descripción</th>
-              <th>Fuente</th>
-              <th>Persona</th>
-              <th>Cuota</th>
-              <th class="col-moneda">Mon.</th>
-              <th>Monto/cuota</th>
-              <th>Restantes</th>
-              <th>Total adeudado</th>
-              <th>Categoría</th>
+              <th data-sort="descripcion">Descripción</th>
+              <th data-sort="fuente">Fuente</th>
+              <th data-sort="usuario">Persona</th>
+              <th data-sort="restantes">Cuota</th>
+              <th class="col-moneda" data-sort="moneda">Mon.</th>
+              <th data-sort="monto_cuota">Monto/cuota</th>
+              <th data-sort="restantes">Restantes</th>
+              <th data-sort="total_adeudado">Total adeudado</th>
+              <th data-sort="categoria">Categoría</th>
             </tr>
           </thead>
           <tbody id="cuotas-body"></tbody>
         </table>
+      </div>
+      </div>
       </div>
 
     </section>

@@ -227,6 +227,13 @@ para esto, aunque el motor no esté todavía:
   bloque con título para que sea encontrable. En celular las 5 solapas principales caben sin scroll
   (`.tab-extra` se oculta). Para espaciados repetidos usar las utilidades `u-*` en vez de `style=""`.
 
+## Pagos/Cuotas: secciones y tablas
+- Secciones de la solapa (`.cq-section`, salvo "Vencimientos del mes") se reordenan con ▲▼/arrastre; orden en localStorage `cuotas_section_order`.
+- Tablas con histórico: pendientes primero, finalizados/pagados colapsados bajo un botón "▸ Nombre (N)" (`.pago-paid-toggle`); nunca atenuar filas con `opacity`.
+- Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtNum2`.
+- Una acción primaria por fila + menú ⋯ (`.pago-menu`) para secundarias y destructivas.
+- Encabezados ordenables: `th[data-sort]` + `aria-sort`.
+
 ## Pendientes / roadmap de UI
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.

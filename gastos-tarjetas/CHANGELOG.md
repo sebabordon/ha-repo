@@ -1,3 +1,10 @@
+## 1.2.114
+
+- **Pagos/vencimientos manuales rediseñado** (`static/app.js`, `style.css`): fechas dd/mm/aaaa (como el resto de la app), montos alineados a la derecha con tus decimales, Tipo y Estado como chips (Pendiente / Vencido / Detectado / Pagado; lo vencido resalta con borde rojo), el tilde 🔄 queda junto al monto sin partirse. Los pendientes van primero por fecha; los pagados quedan colapsados bajo "▸ Pagados (N)" (más nuevos primero) y ya no se atenúan con opacidad. Cada fila tiene un botón principal ("Pagado" / "Reabrir") y un menú ⋯ con Editar, Finalizar serie y Borrar; el chip "Detectado" abre el movimiento encontrado. En el formulario "Hasta" se deshabilita con recurrencia Único.
+- **Pagos/Cuotas en 3 secciones reordenables** (`static/index.html`, `app.js`): "Pagos / vencimientos manuales", "📈 Previsión de pagos" (antes "Próximo mes", con los filtros) y "💳 Cuotas con tarjeta detectadas" (ahora con título). Se reordenan con ▲▼ o arrastrando ⠿ y el orden se recuerda; "Vencimientos del mes" queda fija arriba.
+- **Previsión: filtro correcto** (`routes/cuotas.py`): con fuente o persona filtrada ya no se suman los pagos manuales (el total era de otras cosas); con moneda filtrada solo entran pagos de esa moneda. Los meses pasados ya no suman al total adeudado.
+- **Cuotas: ordenables y sin terminadas** (`app.js`, `routes/cuotas.py`): click (o Enter) en los encabezados ordena asc/desc con `aria-sort`; las compras cuyas cuotas ya vencieron quedan bajo "▸ Terminadas (N)".
+
 ## 1.2.113
 
 - **Modo oscuro** (`static/style.css`, `app.js`, `index.html`): nuevo ajuste Config → Interfaz → Tema (Claro / Oscuro / Automático según el sistema). Se implementa con tokens (`--c-bg`, `--c-surface`, `--c-text`) y un bloque `html[data-theme-resolved="dark"]` que los sobreescribe; un script temprano en `<head>` evita el destello al cargar. Los colores personalizados del usuario se respetan; los gráficos (Chart.js) se recrean con los colores del tema y los badges de vencimientos tienen contraste propio en oscuro. El default sigue siendo Claro.

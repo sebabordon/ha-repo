@@ -1081,8 +1081,19 @@ let _editingPagoId = null;
 function _fmtPagoMonto(p) {
   if (p.monto == null || p.monto === "") return "";
   const sym = p.moneda === "USD" ? "US$" : "$";
-  return `${sym} ${Number(p.monto).toLocaleString("es-AR")}`;
+  return `${sym} ${_fmtNum2(p.monto)}`;
 }
+// dd/mm/aaaa (formato único de fechas en las tablas); "mm/aa" si short
+function _fmtDMY(iso, short) {
+  const m = String(iso || "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso || "");
+  return short ? `${m[2]}/${m[1].slice(2)}` : `${m[3]}/${m[2]}/${m[1]}`;
+}
+function _todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+let _pagosShowPaid = false;
 
 function _pagoForm() {
   return {
@@ -1104,7 +1115,15 @@ function resetPagoForm() {
   f.recur.value = "unico"; f.moneda.value = "ARS"; f.cat.value = ""; f.auto.checked = false;
   document.getElementById("btn-add-pago").textContent = "➕ Agregar";
   document.getElementById("btn-cancel-pago").style.display = "none";
+  _syncPagoFin();
 }
+function _syncPagoFin() {
+  const f = _pagoForm();
+  const unico = f.recur.value === "unico";
+  f.fin.disabled = unico;
+  if (unico) f.fin.value = "";
+}
+document.getElementById("pago-recur")?.addEventListener("change", _syncPagoFin);
 
 function editPago(p) {
   _editingPagoId = p.id;
@@ -1117,6 +1136,7 @@ function editPago(p) {
   f.fin.value    = String(p.fecha_fin || "").slice(0, 10);
   f.cat.value    = p.categoria || "";
   f.auto.checked = !!p.auto_monto;
+  _syncPagoFin();
   document.getElementById("btn-add-pago").textContent = "💾 Guardar";
   document.getElementById("btn-cancel-pago").style.display = "";
   f.desc.focus();
@@ -1144,34 +1164,54 @@ async function loadPagos() {
     b.appendChild(si); b.appendChild(st);
     return b;
   };
-  for (const p of pagos) {
+  const hoy = _todayISO();
+  const pend = pagos.filter(p => p.estado !== "pagado")
+    .sort((x, y) => String(x.fecha_vencimiento).localeCompare(String(y.fecha_vencimiento)));
+  const paid = pagos.filter(p => p.estado === "pagado")
+    .sort((x, y) => String(y.fecha_vencimiento).localeCompare(String(x.fecha_vencimiento)));
+
+  const chip = (cls, txt, title) => {
+    const c = document.createElement("span");
+    c.className = "estado-chip " + cls; c.textContent = txt;
+    if (title) c.title = title;
+    return c;
+  };
+  const closeMenus = () => document.querySelectorAll(".pago-menu.open").forEach(m => m.classList.remove("open"));
+  if (!window._pagoMenuBound) {
+    window._pagoMenuBound = true;
+    document.addEventListener("click", e => { if (!e.target.closest(".pago-menu")) closeMenus(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
+  }
+
+  const buildRow = (p, isPaid) => {
+    const rows = [];
     const matches   = p.matches || [];
     const detectado = p.estado === "pendiente" && matches.length > 0;
+    const vencido   = !isPaid && String(p.fecha_vencimiento).slice(0, 10) < hoy;
 
     const tr = document.createElement("tr");
-    if (p.estado === "pagado") tr.style.opacity = ".5";
-    const _TIPO_LABEL = { mensual: "Mensual", bimestral: "Bimestral", trimestral: "Trimestral" };
-    let tipo = _TIPO_LABEL[p.recurrencia] || "Único";
-    if (_TIPO_LABEL[p.recurrencia] && p.fecha_fin)
-      tipo += ` (hasta ${String(p.fecha_fin).slice(0, 10)})`;
+    if (isPaid) tr.className = "pago-row-paid";
+    else if (vencido) tr.className = "pago-row-vencido";
 
-    const textCells = [
-      String(p.fecha_vencimiento || "").slice(0, 10),
-      p.descripcion,
-      _fmtPagoMonto(p),
-      tipo,
-      p.categoria || "",
-    ];
-    for (const txt of textCells) {
-      const td = document.createElement("td"); td.textContent = txt; tr.appendChild(td);
-    }
-    // Tilde individual "🔄 monto = último pagado" (en la celda del monto)
-    if (p.estado !== "pagado") {
+    // Vence
+    const tdF = document.createElement("td");
+    tdF.className = "pago-col-fecha"; tdF.textContent = _fmtDMY(p.fecha_vencimiento);
+    tr.appendChild(tdF);
+    // Descripción
+    const tdD = document.createElement("td");
+    tdD.textContent = p.descripcion; tr.appendChild(tdD);
+    // Monto (+ tilde 🔄)
+    const tdM = document.createElement("td");
+    tdM.className = "pago-col-monto";
+    const mTxt = document.createElement("span"); mTxt.textContent = _fmtPagoMonto(p);
+    tdM.appendChild(mTxt);
+    if (!isPaid) {
       const lbl = document.createElement("label");
       lbl.className = "pago-auto-toggle";
       lbl.title = "Monto = último pagado: al detectar o marcar pagado este pago, el monto se actualiza con el del gasto que matchea";
       const cb = document.createElement("input");
       cb.type = "checkbox"; cb.checked = !!p.auto_monto;
+      cb.setAttribute("aria-label", "Monto = último pagado: " + p.descripcion);
       cb.onchange = async () => {
         try {
           const r = await fetch(`${BASE}/api/pagos/${p.id}`, {
@@ -1182,89 +1222,133 @@ async function loadPagos() {
           loadPagos(); loadVencimientosMes();
         } catch (_) { cb.checked = !cb.checked; showToast("No se pudo guardar", "err"); }
       };
-      lbl.append(cb, document.createTextNode(" 🔄"));
-      tr.children[2].append(" ", lbl);
+      lbl.append(cb, document.createTextNode("🔄"));
+      tdM.appendChild(lbl);
     }
-
-    // Estado cell
-    const tdEstado = document.createElement("td");
-    if (detectado) {
-      const chip = document.createElement("span");
-      chip.className = "estado-detectado";
-      chip.textContent = "🔍 Detectado" + (matches.length > 1 ? ` (${matches.length})` : "");
-      tdEstado.appendChild(chip);
+    tr.appendChild(tdM);
+    // Tipo
+    const tdT = document.createElement("td");
+    const _TIPO_LABEL = { mensual: "Mensual", bimestral: "Bimestral", trimestral: "Trimestral" };
+    if (_TIPO_LABEL[p.recurrencia]) {
+      let t = _TIPO_LABEL[p.recurrencia];
+      if (p.fecha_fin) t += ` · hasta ${_fmtDMY(p.fecha_fin, true)}`;
+      tdT.appendChild(chip("estado-tipo", t, p.fecha_fin ? `Hasta ${_fmtDMY(p.fecha_fin)}` : "Recurrente sin fecha de fin"));
     } else {
-      tdEstado.textContent = p.estado === "pagado" ? "Pagado" : "Pendiente";
+      tdT.appendChild(chip("estado-tipo", "Único"));
     }
-    tr.appendChild(tdEstado);
+    tr.appendChild(tdT);
+    // Categoría
+    const tdC = document.createElement("td"); tdC.textContent = p.categoria || ""; tr.appendChild(tdC);
+    // Estado
+    const tdE = document.createElement("td");
+    if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
+    else if (detectado) tdE.appendChild(chip("estado-detectado", "🔍 Detectado" + (matches.length > 1 ? ` (${matches.length})` : "")));
+    else if (vencido) tdE.appendChild(chip("estado-vencido", "Vencido"));
+    else tdE.appendChild(chip("estado-pend", "Pendiente"));
+    tr.appendChild(tdE);
 
-    // Actions cell
+    // Acciones: primaria + menú ⋯
     const tdA = document.createElement("td");
-    tdA.style.cssText = "display:flex;align-items:center;gap:.3rem;white-space:nowrap";
+    tdA.className = "pago-col-acc";
+    const wrap = document.createElement("div"); wrap.className = "pago-acc";
 
-    // Build the match detail row before wiring the toggle button
     let trDet = null;
     if (detectado) {
       trDet = document.createElement("tr");
-      trDet.className = "pago-match-row";
-      trDet.style.display = "none";
-      const tdDet = document.createElement("td");
-      tdDet.colSpan = 7;
-
-      const panel = document.createElement("div");
-      panel.className = "pago-match-panel";
-
-      const title = document.createElement("div");
-      title.className = "pago-match-title";
+      trDet.className = "pago-match-row"; trDet.style.display = "none";
+      const tdDet = document.createElement("td"); tdDet.colSpan = 7;
+      const panel = document.createElement("div"); panel.className = "pago-match-panel";
+      const title = document.createElement("div"); title.className = "pago-match-title";
       title.textContent = matches.length === 1
         ? "Posible pago detectado en tus movimientos:"
         : `${matches.length} posibles pagos detectados:`;
       panel.appendChild(title);
-
       for (const m of matches) {
-        const item = document.createElement("div");
-        item.className = "pago-match-item";
-
-        const info = document.createElement("span");
-        info.className = "pago-match-info";
+        const item = document.createElement("div"); item.className = "pago-match-item";
+        const info = document.createElement("span"); info.className = "pago-match-info";
         const sym = m.moneda === "USD" ? "US$" : "$";
         const cat = m.categoria ? `  ·  ${m.categoria}` : "";
-        info.textContent = `${m.fecha}  ·  ${m.descripcion}  ·  ${sym} ${Number(m.monto).toLocaleString("es-AR")}${cat}  [${m.fuente}]`;
+        info.textContent = `${_fmtDMY(m.fecha)}  ·  ${m.descripcion}  ·  ${sym} ${_fmtNum2(m.monto)}${cat}  [${m.fuente}]`;
         item.appendChild(info);
-
         const btnConf = document.createElement("button");
-        btnConf.className = "btn btn-pagado btn-sm";
-        btnConf.style.whiteSpace = "nowrap";
+        btnConf.className = "btn btn-pagado btn-sm u-nowrap";
         btnConf.textContent = "✓ Confirmar pagado";
         btnConf.onclick = () => markPagoPaid(p.id);
         item.appendChild(btnConf);
-
         panel.appendChild(item);
       }
-
-      tdDet.appendChild(panel);
-      trDet.appendChild(tdDet);
-
-      // "+" toggle button — first in the actions cell
-      const btnVer = mkAction("+", "Ver", "", () => {
+      tdDet.appendChild(panel); trDet.appendChild(tdDet);
+      // El chip "Detectado" abre/cierra el detalle del movimiento
+      const dc = tdE.querySelector(".estado-detectado");
+      const tgl = document.createElement("button");
+      tgl.type = "button"; tgl.className = dc.className + " estado-btn";
+      tgl.textContent = dc.textContent + " ▾"; tgl.setAttribute("aria-expanded", "false");
+      tgl.title = "Ver movimiento detectado";
+      tgl.onclick = () => {
         const open = trDet.style.display === "none";
         trDet.style.display = open ? "" : "none";
-      }, "Ver movimiento detectado");
-      tdA.appendChild(btnVer);
+        tgl.setAttribute("aria-expanded", String(open));
+      };
+      dc.replaceWith(tgl);
     }
 
-    if (p.estado !== "pagado") {
-      tdA.appendChild(mkAction("✓", "Pagado", "btn-pagado", () => markPagoPaid(p.id), "Marcar pagado"));
-      if (p.recurrencia !== "unico")
-        tdA.appendChild(mkAction("■", "Finalizar", "", () => finalizarPago(p.id, p.descripcion), "Finalizar serie"));
-      tdA.appendChild(mkAction("✎", "Editar", "", () => editPago(p), "Editar"));
-    } else {
-      tdA.appendChild(mkAction("↺", "Reabrir", "", () => reabrirPago(p.id), "Reabrir (volver a pendiente)"));
+    if (isPaid) wrap.appendChild(mkAction("↺", "Reabrir", "", () => reabrirPago(p.id), "Reabrir (volver a pendiente)"));
+    else wrap.appendChild(mkAction("✓", "Pagado", "btn-pagado", () => markPagoPaid(p.id), "Marcar pagado"));
+
+    // Menú ⋯
+    const menu = document.createElement("div"); menu.className = "pago-menu";
+    const mb = document.createElement("button");
+    mb.className = "btn pago-more"; mb.textContent = "⋯";
+    mb.setAttribute("aria-haspopup", "menu"); mb.setAttribute("aria-expanded", "false");
+    mb.setAttribute("aria-label", "Más acciones: " + p.descripcion);
+    const list = document.createElement("div"); list.className = "pago-menu-list"; list.setAttribute("role", "menu");
+    const item = (icon, label, fn, danger) => {
+      const b = document.createElement("button");
+      b.className = "pago-menu-item" + (danger ? " danger" : ""); b.setAttribute("role", "menuitem");
+      b.textContent = `${icon} ${label}`;
+      b.onclick = () => { closeMenus(); mb.setAttribute("aria-expanded", "false"); fn(); };
+      list.appendChild(b);
+    };
+    if (!isPaid) {
+      item("✎", "Editar", () => editPago(p));
+      if (p.recurrencia !== "unico") item("■", "Finalizar serie", () => finalizarPago(p.id, p.descripcion));
     }
-    tdA.appendChild(mkAction("🗑︎", "Borrar", "btn-danger", () => deletePago(p.id, p.descripcion), "Borrar"));
-    tr.appendChild(tdA);
-    tb.appendChild(tr);
-    if (trDet) tb.appendChild(trDet);
+    item("🗑︎", "Borrar", () => deletePago(p.id, p.descripcion), true);
+    mb.onclick = e => {
+      e.stopPropagation();
+      const open = !menu.classList.contains("open");
+      closeMenus();
+      menu.classList.toggle("open", open);
+      mb.setAttribute("aria-expanded", String(open));
+    };
+    menu.append(mb, list); wrap.appendChild(menu);
+    tdA.appendChild(wrap); tr.appendChild(tdA);
+    rows.push(tr); if (trDet) rows.push(trDet);
+    return rows;
+  };
+
+  for (const p of pend) for (const r of buildRow(p, false)) tb.appendChild(r);
+  if (!pend.length) {
+    const tr = document.createElement("tr"); const td = document.createElement("td");
+    td.colSpan = 7; td.className = "empty"; td.textContent = "No hay pagos pendientes.";
+    tr.appendChild(td); tb.appendChild(tr);
+  }
+  if (paid.length) {
+    const trH = document.createElement("tr"); trH.className = "pago-paid-head";
+    const tdH = document.createElement("td"); tdH.colSpan = 7;
+    const tg = document.createElement("button");
+    tg.className = "btn btn-sm pago-paid-toggle";
+    const paidRows = [];
+    for (const p of paid) for (const r of buildRow(p, true)) paidRows.push(r);
+    const apply = () => {
+      tg.textContent = `${_pagosShowPaid ? "▾" : "▸"} Pagados (${paid.length})`;
+      tg.setAttribute("aria-expanded", String(_pagosShowPaid));
+      for (const r of paidRows) r.style.display = _pagosShowPaid ? "" : "none";
+    };
+    tg.onclick = () => { _pagosShowPaid = !_pagosShowPaid; apply(); };
+    tdH.appendChild(tg); trH.appendChild(tdH); tb.appendChild(trH);
+    for (const r of paidRows) tb.appendChild(r);
+    apply();
   }
 }
 
@@ -8893,16 +8977,9 @@ async function loadCuotas() {
   _renderCuotas(data);
 }
 
+let _cuotasData = null, _cuotasSort = { key: "total_adeudado", dir: -1 }, _cuotasShowDone = false;
 function _renderCuotas(data) {
-  // ── Resumen top ───────────────────────────────────────────────────────────
-  const sumEl = document.getElementById("cuotas-summary");
-  const parts = [];
-  if (data.proximo_mes_ars) parts.push(`Próximo mes ARS ${_fmtNum2(data.proximo_mes_ars)}`);
-  if (data.proximo_mes_usd) parts.push(`Próximo mes USD ${_fmtNum2(data.proximo_mes_usd)}`);
-  if (data.total_adeudado_ars) parts.push(`Total adeudado ARS ${_fmtNum2(data.total_adeudado_ars)}`);
-  if (data.total_adeudado_usd) parts.push(`Total adeudado USD ${_fmtNum2(data.total_adeudado_usd)}`);
-  sumEl.textContent = parts.join(" — ") || "Sin cuotas pendientes";
-
+  _cuotasData = data;
   // ── Tarjetas de resumen ───────────────────────────────────────────────────
   const statsEl = document.getElementById("cuotas-stats");
   let sh = `<div class="cq-stat-cards">`;
@@ -8966,22 +9043,40 @@ function _renderCuotas(data) {
     porMesEl.innerHTML = "";
   }
 
-  // ── Tabla de detalle ──────────────────────────────────────────────────────
+  _renderCuotasDetalle();
+}
+
+function _renderCuotasDetalle() {
+  const data = _cuotasData || {};
   const tbody = document.getElementById("cuotas-body");
-  tbody.innerHTML = "";
-
-  if (!data.cuotas || !data.cuotas.length) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:2rem">Sin cuotas pendientes</td></tr>`;
-    return;
+  tbody.replaceChildren();
+  const all = data.cuotas || [];
+  // Encabezados ordenables
+  document.querySelectorAll("#cuotas-table th[data-sort]").forEach(th => {
+    const k = th.dataset.sort, on = _cuotasSort.key === k;
+    th.classList.add("th-sortable");
+    th.setAttribute("aria-sort", on ? (_cuotasSort.dir > 0 ? "ascending" : "descending") : "none");
+    th.tabIndex = 0;
+    th.dataset.arrow = on ? (_cuotasSort.dir > 0 ? " ▲" : " ▼") : "";
+  });
+  if (!all.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 9; td.className = "empty"; td.textContent = "Sin cuotas pendientes";
+    tr.appendChild(td); tbody.appendChild(tr); return;
   }
-
-  const today_ym2 = new Date().toISOString().slice(0, 7);
-  data.cuotas.forEach(c => {
-    const nextMes = c.proyeccion?.[0]?.mes || "";
-    const past    = nextMes && nextMes < today_ym2;
-    const usdCls  = c.moneda === "USD" ? " usd" : "";
-    const tr      = document.createElement("tr");
-    if (past) tr.className = "cq-past";
+  const k = _cuotasSort.key, dir = _cuotasSort.dir;
+  const cmp = (x, y) => {
+    const a = x[k], b = y[k];
+    const r = (typeof a === "number" && typeof b === "number")
+      ? a - b : String(a ?? "").localeCompare(String(b ?? ""), "es", { sensitivity: "base" });
+    return r * dir;
+  };
+  const activas = all.filter(c => !c.terminada).sort(cmp);
+  const hechas  = all.filter(c => c.terminada).sort(cmp);
+  const mkRow = c => {
+    const usdCls = c.moneda === "USD" ? " usd" : "";
+    const tr = document.createElement("tr");
+    if (c.terminada) tr.className = "cq-past";
     tr.innerHTML = `
       <td title="${escHtml(c.descripcion_original)}">${escHtml(c.descripcion)}</td>
       <td>${_fuenteBadge(c.fuente)}</td>
@@ -8992,9 +9087,83 @@ function _renderCuotas(data) {
       <td>${c.restantes}</td>
       <td class="monto${usdCls}">${_fmtNum2(c.total_adeudado)}</td>
       <td>${escHtml(c.categoria || "")}</td>`;
-    tbody.appendChild(tr);
-  });
+    return tr;
+  };
+  activas.forEach(c => tbody.appendChild(mkRow(c)));
+  if (!activas.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 9; td.className = "empty"; td.textContent = "No hay cuotas en curso.";
+    tr.appendChild(td); tbody.appendChild(tr);
+  }
+  if (hechas.length) {
+    const trH = document.createElement("tr"); trH.className = "pago-paid-head";
+    const tdH = document.createElement("td"); tdH.colSpan = 9;
+    const tg = document.createElement("button"); tg.className = "btn btn-sm pago-paid-toggle";
+    const rows = hechas.map(mkRow);
+    const apply = () => {
+      tg.textContent = `${_cuotasShowDone ? "▾" : "▸"} Terminadas (${hechas.length})`;
+      tg.setAttribute("aria-expanded", String(_cuotasShowDone));
+      rows.forEach(r => r.style.display = _cuotasShowDone ? "" : "none");
+    };
+    tg.onclick = () => { _cuotasShowDone = !_cuotasShowDone; apply(); };
+    tdH.appendChild(tg); trH.appendChild(tdH); tbody.appendChild(trH);
+    rows.forEach(r => tbody.appendChild(r));
+    apply();
+  }
 }
+
+(function setupCuotasSort() {
+  const th = document.querySelector("#cuotas-table thead");
+  if (!th) return;
+  const act = e => {
+    const h = e.target.closest("th[data-sort]"); if (!h) return;
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    const k = h.dataset.sort;
+    _cuotasSort = _cuotasSort.key === k ? { key: k, dir: -_cuotasSort.dir } : { key: k, dir: (k === "descripcion" || k === "fuente" || k === "usuario" || k === "categoria" || k === "moneda") ? 1 : -1 };
+    _renderCuotasDetalle();
+  };
+  th.addEventListener("click", act); th.addEventListener("keydown", act);
+})();
+
+// Secciones de Pagos/Cuotas reordenables (▲▼ y arrastre). Orden en localStorage.
+(function setupCuotasSections() {
+  const box = document.getElementById("cq-sections");
+  if (!box) return;
+  const KEY = "cuotas_section_order";
+  const secs = () => [...box.querySelectorAll(":scope > .cq-section")];
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(secs().map(s => s.dataset.sec))); } catch (_) {} };
+  try {
+    const ord = JSON.parse(localStorage.getItem(KEY) || "[]");
+    ord.forEach(id => { const el = box.querySelector(`:scope > .cq-section[data-sec="${id}"]`); if (el) box.appendChild(el); });
+  } catch (_) {}
+  const refresh = () => {
+    const l = secs();
+    l.forEach((s, i) => {
+      const u = s.querySelector(".cq-move-up"), d = s.querySelector(".cq-move-down");
+      if (u) u.disabled = i === 0; if (d) d.disabled = i === l.length - 1;
+    });
+  };
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".cq-move-up, .cq-move-down"); if (!b) return;
+    const sec = b.closest(".cq-section"), up = b.classList.contains("cq-move-up");
+    const ref = up ? sec.previousElementSibling : sec.nextElementSibling;
+    if (!ref) return;
+    up ? box.insertBefore(sec, ref) : box.insertBefore(ref, sec);
+    save(); refresh(); b.focus();
+  });
+  let drag = null;
+  box.addEventListener("mousedown", e => { const h = e.target.closest(".cq-sec-handle"); if (h) h.closest(".cq-section").draggable = true; });
+  box.addEventListener("dragstart", e => { const s = e.target.closest?.(".cq-section"); if (!s || !s.draggable) return; drag = s; s.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
+  box.addEventListener("dragover", e => {
+    if (!drag) return; e.preventDefault();
+    const over = e.target.closest(".cq-section"); if (!over || over === drag) return;
+    const r = over.getBoundingClientRect();
+    box.insertBefore(drag, e.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+  });
+  box.addEventListener("dragend", () => { if (!drag) return; drag.classList.remove("dragging"); drag.draggable = false; drag = null; save(); refresh(); });
+  refresh();
+})();
 
 ["cq-filter-fuente","cq-filter-usuario","cq-filter-moneda"].forEach(id =>
   document.getElementById(id).addEventListener("change", function() { this.blur(); loadCuotas(); }));
