@@ -13,6 +13,14 @@ const UI_COLOR_DEFAULTS = {
   presup: "#22c55e", real: "#eab308",       // chart Presupuesto vs Real
   venc_urg: "#dc2626", venc_pronto: "#f59e0b",  // urgencia de vencimientos
 };
+// Equivalentes para el tema oscuro: solo se usan si el usuario NO personalizó ese color.
+const UI_COLOR_DARK = {
+  ars: "#4ade80", usd: "#60a5fa", rg: "#94a3b8", tog: "#fbbf24", accent: "#3b4a7a",
+  cat_parent: "#e5e7eb", cat_child: "#aab4c3",
+  egreso: "#f87171", ingreso: "#4ade80", presup: "#4ade80", real: "#facc15",
+  venc_urg: "#f87171", venc_pronto: "#fbbf24",
+};
+function _isDarkTheme() { return document.documentElement.dataset.themeResolved === "dark"; }
 
 // Lee una variable CSS del :root (para pasar colores configurables a Chart.js).
 function _cssVar(name, fallback) {
@@ -35,6 +43,7 @@ const UI_PREF_DEFAULTS = {
   pago_btn_mode:         "icons_text", // botones de acción de Pagos: "icons_text" | "icons" | "text"
   widget_refresh_mins:   "5",          // intervalo de refresco automático de widgets ("0" = desactivado)
   decimals:              0,            // decimales a mostrar en los montos (0 | 2)
+  theme:                 "light",      // "light" | "dark" | "auto" (según el sistema)
 };
 
 // Cache de decimales para los montos (lo lee _fmtNum2 en caliente). Se refresca en applyUiPrefs().
@@ -48,6 +57,9 @@ function getUiPref(key) {
 function applyUiColors() {
   const stored = JSON.parse(localStorage.getItem("ui_colors") || "{}");
   const c = { ...UI_COLOR_DEFAULTS, ...stored };
+  if (_isDarkTheme()) {
+    for (const k of Object.keys(UI_COLOR_DARK)) if (c[k] === UI_COLOR_DEFAULTS[k]) c[k] = UI_COLOR_DARK[k];
+  }
   const root = document.documentElement;
   root.style.setProperty("--color-ars",        c.ars);
   root.style.setProperty("--color-usd",        c.usd);
@@ -64,7 +76,28 @@ function applyUiColors() {
   root.style.setProperty("--color-venc-pronto", c.venc_pronto);
 }
 
+// Resuelve el tema (claro/oscuro/auto), lo marca en <html> y adapta Chart.js.
+function applyTheme() {
+  const pref = getUiPref("theme");
+  const dark = pref === "dark" || (pref === "auto" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  const was = document.documentElement.dataset.themeResolved;
+  document.documentElement.dataset.themeResolved = dark ? "dark" : "light";
+  if (window.Chart) {
+    Chart.defaults.color       = dark ? "#cbd5e1" : "#666";
+    Chart.defaults.borderColor = dark ? "rgba(148,163,184,.2)" : "rgba(0,0,0,.1)";
+  }
+  applyUiColors();
+  return was !== document.documentElement.dataset.themeResolved;
+}
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+  if (getUiPref("theme") === "auto") { applyTheme(); _reloadCharts(); }
+});
+function _reloadCharts() {
+  try { loadCharts(); loadBudgetChart(); loadAyerChart(); loadMonthlyChart(); } catch (_) {}
+}
+
 function applyUiPrefs() {
+  if (applyTheme()) setTimeout(_reloadCharts, 0);
   // Decimales en montos (lo lee _fmtNum2)
   _montoDecimals = parseInt(getUiPref("decimals"), 10) || 0;
   // Font size
@@ -696,6 +729,7 @@ function renderUiSettings() {
   if (fsVal) fsVal.textContent = p.font_size + "px";
   setVal("ui-graf-meses",    p.graf_meses);
   setVal("ui-graf-moneda",   p.graf_moneda);
+  setVal("ui-theme", p.theme);
   setVal("ui-dias-urgente",  p.dias_urgente);
   setVal("ui-dias-pronto",   p.dias_pronto);
   setVal("ui-venc-proximos-dias", p.venc_proximos_dias);
@@ -763,6 +797,7 @@ function _getUiPrefInputs() {
     pago_btn_mode:         sel("ui-pago-btn-mode",      UI_PREF_DEFAULTS.pago_btn_mode),
     widget_refresh_mins:   sel("ui-widget-refresh",     UI_PREF_DEFAULTS.widget_refresh_mins),
     decimals:              num("ui-decimals",            UI_PREF_DEFAULTS.decimals),
+    theme:                 sel("ui-theme",               UI_PREF_DEFAULTS.theme),
   };
 }
 

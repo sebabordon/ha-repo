@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SnapBudget</title>
+  <script>/* tema antes del primer render (evita el flash claro) */
+    try { var _p = (JSON.parse(localStorage.getItem("ui_prefs") || "{}").theme) || "light";
+      document.documentElement.dataset.themeResolved =
+        (_p === "dark" || (_p === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) ? "dark" : "light"; } catch (e) {}
+  </script>
   <link rel="stylesheet" href="/static/style.css" />
   <!-- Favicon & PWA -->
   <link rel="icon" type="image/x-icon" href="/static/icono-sb.ico">
@@ -929,6 +934,20 @@
             <div class="ui-pref-controls">
               <input type="range" id="ui-font-size" min="12" max="17" step="1" oninput="syncFontSize()">
               <span id="ui-font-size-val" class="ui-font-size-val">15px</span>
+            </div>
+          </div>
+
+          <div class="ui-pref-row">
+            <div class="ui-color-label">
+              <span class="ui-color-name">Tema</span>
+              <span class="ui-color-desc">claro, oscuro, o automático según el modo de tu dispositivo (los colores que personalizaste se respetan)</span>
+            </div>
+            <div class="ui-pref-controls">
+              <select id="ui-theme">
+                <option value="light">Claro</option>
+                <option value="dark">Oscuro</option>
+                <option value="auto">Automático (sistema)</option>
+              </select>
             </div>
           </div>
 

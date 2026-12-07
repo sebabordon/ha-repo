@@ -217,6 +217,16 @@ para esto, aunque el motor no esté todavía:
 - Migración gradual: cuando se arme el motor, se van moviendo los textos a claves
   por pantalla; no hace falta un big-bang.
 
+## Tema claro/oscuro
+- Preferencia `ui_prefs.theme`: `light` (default) | `dark` | `auto` (sigue `prefers-color-scheme`).
+- El tema resuelto vive en `html[data-theme-resolved]`; el modo oscuro solo sobreescribe tokens
+  (`--c-bg`, `--c-surface`, `--c-text`, `--text-muted`, bordes, estados). No hardcodear `#fff` ni
+  `#1a1a2e`: usar `var(--c-surface)` / `var(--c-text)`.
+- Badges de estado sobre fondo sólido en oscuro llevan su propio par fondo/texto (contraste ≥ 4.5:1).
+- Config tiene buscador de ajustes (`#cfg-search`); todo ajuste nuevo debe estar dentro de un
+  bloque con título para que sea encontrable. En celular las 5 solapas principales caben sin scroll
+  (`.tab-extra` se oculta). Para espaciados repetidos usar las utilidades `u-*` en vez de `style=""`.
+
 ## Pendientes / roadmap de UI
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
