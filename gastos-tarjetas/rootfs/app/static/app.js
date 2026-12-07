@@ -223,7 +223,7 @@ function showSelectPrompt(msg, options, onConfirm) {
   const el = document.getElementById("toast");
   const opts = options.map(o => `<option value="${o.value}">${escHtml(o.label)}</option>`).join("");
   el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <select id="t-sel" style="padding:.25rem .4rem;border:1px solid #93c5fd;border-radius:4px;font-size:.88rem">${opts}</select>
+    <select id="t-sel" style="padding:.25rem .4rem;border:1px solid #93c5fd;border-radius:4px;font-size:var(--fs-md)">${opts}</select>
     <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
     <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
   el.className = "toast toast-info show";
@@ -620,7 +620,7 @@ function _appendIconRow(fuente, st) {
 
   const fIn = document.createElement("input");
   fIn.type = "text"; fIn.placeholder = "fuente"; fIn.value = fuente || "";
-  fIn.className = "icon-fuente"; fIn.style.cssText = "width:130px;font-family:monospace;font-size:.85em";
+  fIn.className = "icon-fuente"; fIn.style.cssText = "width:130px;font-family:monospace;font-size:var(--fs-base)";
 
   const bgIn = document.createElement("input");
   bgIn.type = "color"; bgIn.value = st.bg || "#16213e"; bgIn.className = "icon-bg"; bgIn.title = "Fondo";
@@ -1709,7 +1709,7 @@ function _buildChartBox(cid, idx, total) {
 
   if (cid === "forecast") {
     div.innerHTML = headerHtml + `
-      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:.85rem;color:#666">
+      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:var(--fs-base);color:#666">
         <label>Proyección:
           <select id="cf-forecast-meses" onchange="this.blur();loadForecast()">
             <option value="6" selected>6 meses</option><option value="12">12 meses</option>
@@ -1728,7 +1728,7 @@ function _buildChartBox(cid, idx, total) {
         <div id="forecast-exclude-wrap" style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap">
           <span>Excluir de ingresos:</span>
           <span id="forecast-exclude-chips" style="display:inline-flex;flex-wrap:wrap;gap:.25rem"></span>
-          <button id="btn-forecast-exclude-add" class="btn btn-sm" style="padding:.15rem .5rem;font-size:.82rem">+</button>
+          <button id="btn-forecast-exclude-add" class="btn btn-sm" style="padding:.15rem .5rem;font-size:var(--fs-sm)">+</button>
         </div>
       </div>
       <canvas id="chart-forecast"></canvas>`;
@@ -2216,7 +2216,7 @@ function startRenameCat(chip, oldCat) {
   inp.type = "text";
   inp.value = oldCat;
   inp.className = "tag-edit-input";
-  inp.style.cssText = "font-size:.8rem;padding:.2rem .5rem;border-radius:12px;min-width:80px;max-width:200px";
+  inp.style.cssText = "font-size:var(--fs-sm);padding:.2rem .5rem;border-radius:12px;min-width:80px;max-width:200px";
   inp.title = "Enter para guardar · Esc para cancelar · Vacío para limpiar";
 
   let saved = false;
@@ -2298,7 +2298,7 @@ function _renderSubChips() {
   row.innerHTML = subCats.map(child => {
     const active = _selectedCats.has(child) ? " active" : "";
     return `<span class="cat-chip cat-sub${active}" data-subchip="${escHtml(child)}"
-                  style="font-size:.8rem;border-color:#7dd3fc">${escHtml(child)}</span>`;
+                  style="font-size:var(--fs-sm);border-color:#7dd3fc">${escHtml(child)}</span>`;
   }).join("");
   row.querySelectorAll("[data-subchip]").forEach(chip => {
     chip.addEventListener("click", () => tapSubCat(chip.dataset.subchip));
@@ -4486,12 +4486,12 @@ function renderSaldos(cuentas) {
     const editInputs = isMulti ? `
       <div style="display:flex;flex-direction:column;gap:.2rem">
         <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:.72rem;color:#999;width:26px">ARS</span>
+          <span style="font-size:var(--fs-2xs);color:#999;width:26px">ARS</span>
           <input type="text" inputmode="decimal" id="saldo-input-ars-${c.fuente}" value="${_fmtNum2(sArs)}" style="width:80px"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
         <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:.72rem;color:#999;width:26px">USD</span>
+          <span style="font-size:var(--fs-2xs);color:#999;width:26px">USD</span>
           <input type="text" inputmode="decimal" id="saldo-input-usd-${c.fuente}" value="${_fmtNum2(sUsd)}" style="width:80px"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
@@ -5073,7 +5073,7 @@ function renderPresupuesto() {
   const totalBarCls = totalPct >= 100 ? "over" : totalPct >= 80 ? "warn" : "";
 
   const tcNote = hasUsdRows && _presupTcActual
-    ? `<span style="color:#888;font-size:.8rem">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
+    ? `<span style="color:#888;font-size:var(--fs-sm)">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
     : "";
   const summaryHtml = vsActual.length ? `
     <div class="presup-summary">
@@ -5112,7 +5112,7 @@ function renderPresupuesto() {
             ? "style=\"padding-left:1.6rem;color:var(--color-cat-child)\""
             : "";
           const catCaret = r.tiene_hijos
-            ? `<span class="cat-caret" style="color:#999;font-size:.75rem;margin-right:.25rem">▸</span>`
+            ? `<span class="cat-caret" style="color:#999;font-size:var(--fs-xs);margin-right:.25rem">▸</span>`
             : `<span style="display:inline-block;width:.9rem"></span>`;
           const catName = r.tiene_hijos
             ? `<strong style="color:var(--color-cat-parent)">${escHtml(r.categoria)}</strong>`
@@ -5533,7 +5533,7 @@ function _renderForecastExcludes() {
   const wrap = document.getElementById("forecast-exclude-chips");
   if (!wrap) return;
   wrap.innerHTML = _forecastExcludes.map((c, i) =>
-    `<span class="cat-chip active" style="font-size:.78rem;padding:.18rem .55rem">${escHtml(c)
+    `<span class="cat-chip active" style="font-size:var(--fs-sm);padding:.18rem .55rem">${escHtml(c)
     }<button class="tag-x" type="button" onclick="removeForecastExclude(${i})">×</button></span>`
   ).join("");
 }
@@ -5735,15 +5735,15 @@ function _renderCuentaCard(c, idx = 0) {
   // Saldo edit row (auto only — manual recalculated from movements)
   let editSaldoRow;
   if (isManual) {
-    editSaldoRow = `<p class="cuenta-meta" style="padding:.1rem 1rem .5rem;color:#aaa;font-size:.75rem">
+    editSaldoRow = `<p class="cuenta-meta" style="padding:.1rem 1rem .5rem;color:#aaa;font-size:var(--fs-xs)">
       Saldo calculado automáticamente de los movimientos.</p>`;
   } else if (isMulti) {
     editSaldoRow = `
     <div class="saldo-edit-row" id="ce-edit-${c.fuente}" style="display:none;padding:0 1rem .75rem;flex-wrap:wrap">
-      <label style="font-size:.8rem;align-self:center">ARS</label>
+      <label style="font-size:var(--fs-sm);align-self:center">ARS</label>
       <input id="ce-inp-ars-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo||0)}" style="width:110px"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
-      <label style="font-size:.8rem;align-self:center">USD</label>
+      <label style="font-size:var(--fs-sm);align-self:center">USD</label>
       <input id="ce-inp-usd-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo_usd||0)}" style="width:110px"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
       <button class="btn btn-sm btn-primary" onclick="saveCuentaSaldo('${c.fuente}')">✓</button>
@@ -5808,7 +5808,7 @@ function _renderCuentaCard(c, idx = 0) {
     </div>
     <div class="cuenta-body" id="cuenta-body-${c.fuente}" style="display:${expanded ? 'block' : 'none'}">
       <div class="cuenta-meta">
-        ${c.fecha_actualizacion ? `Actualizado: ${c.fecha_actualizacion}` : "Sin datos"}${!isManual ? ` · <code style="font-size:.75rem">${c.fuente}</code>` : ""}
+        ${c.fecha_actualizacion ? `Actualizado: ${c.fecha_actualizacion}` : "Sin datos"}${!isManual ? ` · <code style="font-size:var(--fs-xs)">${c.fuente}</code>` : ""}
       </div>
       <div class="cuenta-actions">${actions}</div>
       ${editSaldoRow}
@@ -5848,14 +5848,14 @@ function _renderCuentaParserInline(c) {
   const acceptStr  = curParser?.accept || ".pdf";
   const uploadBtn  = cur
     ? `<button class="btn btn-sm" onclick="triggerCuentaUpload('${c.fuente}')">⬆ Subir ${escHtml(curParser?.sub || 'PDF')}</button>`
-    : `<span style="font-size:.78rem;color:#94a3b8">Asigná un parser para habilitar el upload</span>`;
+    : `<span style="font-size:var(--fs-sm);color:#94a3b8">Asigná un parser para habilitar el upload</span>`;
 
   const lastImp  = _lastImportByFuente[c.fuente];
   const lastLine = lastImp
-    ? `<span class="parser-card-last" style="font-size:.76rem;color:#64748b">
+    ? `<span class="parser-card-last" style="font-size:var(--fs-xs);color:#64748b">
          Último: ${lastImp.mes_resumen ? _fmtMes(lastImp.mes_resumen) : (lastImp.fecha_import||"").slice(0,10)} · ${lastImp.cantidad} mov.
        </span>`
-    : `<span class="parser-card-last parser-card-last-none" style="font-size:.76rem;color:#94a3b8">Sin imports</span>`;
+    : `<span class="parser-card-last parser-card-last-none" style="font-size:var(--fs-xs);color:#94a3b8">Sin imports</span>`;
 
   return `
     <details class="cuenta-parser-details">
@@ -6162,7 +6162,7 @@ function _renderCuentaScraperInline(c) {
       <details class="cuenta-scraper-details">
         <summary>🤖 Scraper</summary>
         ${combo}
-        <p style="font-size:.8rem;color:#94a3b8;margin:.5rem 0">
+        <p style="font-size:var(--fs-sm);color:#94a3b8;margin:.5rem 0">
           Esta cuenta no tiene un scraper asignado. Elegí uno del combo, o creá uno nuevo.
         </p>
       </details>`;
@@ -6257,7 +6257,7 @@ function _renderInstanceFullPanel(c, inst) {
       ${inst.ultimo_ok  ? `<span style="color:#16a34a">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
       ${nextRun ? `<span style="color:#2563eb">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
     </div>
-    ${inst.error_msg ? `<p style="font-size:.8rem;color:#b91c1c;margin-top:.4rem">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
+    ${inst.error_msg ? `<p style="font-size:var(--fs-sm);color:#b91c1c;margin-top:.4rem">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
 
   const logSection = inst.last_log ? `
     <details class="scraper-log-details">
@@ -6292,7 +6292,7 @@ function _renderInstanceFullPanel(c, inst) {
                 title="Actualizar">↻</button>
       </summary>
       <div id="movs-list-${c.fuente}" class="scraper-movs-list">
-        <span style="font-size:.78rem;color:#94a3b8">Abrí para ver los registros.</span>
+        <span style="font-size:var(--fs-sm);color:#94a3b8">Abrí para ver los registros.</span>
       </div>
     </details>`;
 
@@ -6303,7 +6303,7 @@ function _renderInstanceFullPanel(c, inst) {
   const totpArea = tdef.totp ? `
     <div class="scraper-totp-area" id="totp-area-inst-${inst.id}" style="display:none">
       <label>Código de verificación (TOTP / email)</label>
-      <p style="font-size:.82rem;color:#92400e;margin-bottom:.5rem">
+      <p style="font-size:var(--fs-sm);color:#92400e;margin-bottom:.5rem">
         Hacé click en "Iniciar sesión TOTP" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código aquí.
       </p>
@@ -6313,7 +6313,7 @@ function _renderInstanceFullPanel(c, inst) {
         <button class="btn btn-sm btn-primary"
                 onclick="submitTotpCodeInst('${inst.banco}', ${inst.id})">Enviar código</button>
       </div>
-      <p id="totp-msg-inst-${inst.id}" style="font-size:.8rem;margin-top:.4rem"></p>
+      <p id="totp-msg-inst-${inst.id}" style="font-size:var(--fs-sm);margin-top:.4rem"></p>
     </div>` : "";
 
   return `
@@ -6718,7 +6718,7 @@ async function loadMovimientos(fuente) {
   const movs = await res.json();
   const wrap = document.getElementById(`movs-list-${fuente}`);
   if (!movs.length) {
-    wrap.innerHTML = `<p style="color:#aaa;font-size:.82rem;padding:.25rem 0">Sin movimientos.</p>`;
+    wrap.innerHTML = `<p style="color:#aaa;font-size:var(--fs-sm);padding:.25rem 0">Sin movimientos.</p>`;
     return;
   }
   wrap.innerHTML = `<table class="cuenta-movs-table">
@@ -6784,7 +6784,7 @@ function openCreateCuentaModal() {
       </div>
       <div class="scraper-field">
         <label>Tipo</label>
-        <div style="display:flex;flex-direction:column;gap:.4rem;font-size:.9rem">
+        <div style="display:flex;flex-direction:column;gap:.4rem;font-size:var(--fs-md)">
           <label style="cursor:pointer">
             <input type="radio" name="cc-tipo" value="manual" checked
                    onchange="_onCuentaTipoChange()">
@@ -7033,7 +7033,7 @@ async function renderCardholderMap() {
       <thead><tr><th>Titular</th><th>Persona</th></tr></thead>
       <tbody>
         ${titulares.map(ch => `<tr>
-          <td style="font-family:monospace;font-size:.82rem">${escHtml(ch)}</td>
+          <td style="font-family:monospace;font-size:var(--fs-sm)">${escHtml(ch)}</td>
           <td>
             <select class="cardholder-usuario-sel" data-ch="${escHtml(ch)}"
                     onchange="saveCardholderUsuario(this.dataset.ch,this.value)">
@@ -7085,7 +7085,7 @@ function startAddUsuario() {
   chip.onclick = null;
   chip.innerHTML = `
     <input id="nuevo-usuario-input" type="text" placeholder="Nombre…"
-           style="border:none;background:transparent;outline:none;font-size:.85rem;width:110px"
+           style="border:none;background:transparent;outline:none;font-size:var(--fs-base);width:110px"
            onkeydown="handleAddUsuarioKey(event)">
     <button class="tag-x" type="button" onclick="saveNewUsuario()">✓</button>
     <button class="tag-x" type="button" onclick="renderUsuarios()">×</button>`;
@@ -7119,7 +7119,7 @@ function startRenameUsuario(i) {
   const old = _usuariosConfig.usuarios[i] || "";
   span.outerHTML = `
     <input id="ru-inp-${i}" type="text" value="${escHtml(old)}"
-           style="border:none;background:transparent;outline:none;font-size:.85rem;width:110px;color:inherit"
+           style="border:none;background:transparent;outline:none;font-size:var(--fs-base);width:110px;color:inherit"
            onkeydown="handleRenameUsuarioKey(event,${i})">
     <button class="tag-x" type="button" onclick="saveRenameUsuario(${i})">✓</button>
     <button class="tag-x" type="button" onclick="renderUsuarios()">×</button>`;
@@ -7495,7 +7495,7 @@ function _buildScraperCard(banco, data) {
   const totpHtml = data.totp ? `
     <div class="scraper-totp-area" id="totp-area-${banco}">
       <label>Código de verificación (TOTP / email)</label>
-      <p style="font-size:.82rem;color:#92400e;margin-bottom:.5rem">
+      <p style="font-size:var(--fs-sm);color:#92400e;margin-bottom:.5rem">
         Primero hacé click en "Iniciar sesión" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código de verificación aquí.
       </p>
@@ -7504,7 +7504,7 @@ function _buildScraperCard(banco, data) {
                placeholder="123456" inputmode="numeric">
         <button class="btn btn-sm btn-primary" onclick="submitTotpCode('${banco}')">Enviar código</button>
       </div>
-      <p id="totp-msg-${banco}" style="font-size:.8rem;margin-top:.4rem"></p>
+      <p id="totp-msg-${banco}" style="font-size:var(--fs-sm);margin-top:.4rem"></p>
     </div>` : "";
 
   // ── Card completa ──────────────────────────────────────────────────────
@@ -7521,7 +7521,7 @@ function _buildScraperCard(banco, data) {
       </label>
       <span class="scraper-name">${escHtml(data.nombre || banco)}</span>
       <span class="scraper-status-badge ${badgeClass}">${badgeText}</span>
-      <span style="font-size:.8rem;color:#999;margin-left:auto">▼</span>
+      <span style="font-size:var(--fs-sm);color:#999;margin-left:auto">▼</span>
     </div>
     <div class="scraper-card-body ${enabled ? 'open' : ''}" id="scraper-body-${banco}">
       <div class="scraper-fields">
@@ -7551,9 +7551,9 @@ function _buildScraperCard(banco, data) {
         </button>
         <span class="scraper-save-msg" id="save-msg-${banco}"></span>
       </div>
-      ${st.error_msg ? `<p style="font-size:.8rem;color:#b91c1c;margin-top:.5rem">
+      ${st.error_msg ? `<p style="font-size:var(--fs-sm);color:#b91c1c;margin-top:.5rem">
         Último error: ${escHtml(st.error_msg)}</p>` : ""}
-      <div style="font-size:.78rem;color:#888;margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.75rem">
+      <div style="font-size:var(--fs-sm);color:#888;margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.75rem">
         ${st.ultimo_run ? `<span title="Cuándo arrancó el último run (puede haber sido exitoso o fallido)">▶ Último intento: ${escHtml(_fmtTs(st.ultimo_run))}</span>` : ""}
         ${st.ultimo_ok  ? `<span title="Cuándo finalizó el último run exitoso" style="color:#16a34a">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
         ${_scraperJobs[banco] ? `<span title="Próximo run programado por el scheduler" style="color:#2563eb">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:#f59e0b" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
@@ -7585,7 +7585,7 @@ function _buildScraperCard(banco, data) {
                   title="Actualizar lista">↻</button>
         </summary>
         <div id="movs-list-${banco}" class="scraper-movs-list">
-          <span style="font-size:.78rem;color:#94a3b8">Abrí para ver los registros.</span>
+          <span style="font-size:var(--fs-sm);color:#94a3b8">Abrí para ver los registros.</span>
         </div>
       </details>
     </div>`;
@@ -7757,7 +7757,7 @@ async function refreshScraperMovimientos(banco) {
 }
 
 async function _fetchScraperMovimientos(banco, el) {
-  el.innerHTML = '<span style="font-size:.78rem;color:#94a3b8">Cargando…</span>';
+  el.innerHTML = '<span style="font-size:var(--fs-sm);color:#94a3b8">Cargando…</span>';
   try {
     const res  = await fetch(`${BASE}/api/scrapers/movimientos-raw?fuente=${encodeURIComponent(banco)}&limit=100`);
     const allRows = res.ok ? await res.json() : [];
@@ -7765,7 +7765,7 @@ async function _fetchScraperMovimientos(banco, el) {
     // El usuario puede borrarlos definitivamente desde acá si necesita limpiar la DB.
     const rows = allRows;
     if (!rows.length) {
-      el.innerHTML = '<span style="font-size:.78rem;color:#94a3b8">Sin registros guardados.</span>';
+      el.innerHTML = '<span style="font-size:var(--fs-sm);color:#94a3b8">Sin registros guardados.</span>';
       return;
     }
     // Detectar el scraped_at más reciente para marcar entradas "nuevas"
@@ -7853,7 +7853,7 @@ async function _fetchScraperMovimientos(banco, el) {
       </div>`;
     }).join("");
   } catch(e) {
-    el.innerHTML = `<span style="font-size:.78rem;color:#b91c1c">Error: ${escHtml(e.message)}</span>`;
+    el.innerHTML = `<span style="font-size:var(--fs-sm);color:#b91c1c">Error: ${escHtml(e.message)}</span>`;
   }
 }
 
@@ -7971,19 +7971,19 @@ function _renderPwaShortcutsList() {
   const container = document.getElementById("pwa-shortcuts-list");
   if (!container) return;
   if (!_pwaShortcuts.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-style:italic;font-size:.85rem">Sin accesos rápidos configurados.</p>`;
+    container.innerHTML = `<p style="color:var(--text-muted);font-style:italic;font-size:var(--fs-base)">Sin accesos rápidos configurados.</p>`;
     _renderIosGuide();
     return;
   }
   const opts = _allFuenteOptions();
   container.innerHTML = _pwaShortcuts.map((sc, idx) => `
     <div style="display:flex;align-items:center;gap:.5rem">
-      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:.85rem;border:1px solid #ccc;border-radius:4px">
+      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1;padding:.35rem .5rem;font-size:var(--fs-base);border:1px solid #ccc;border-radius:4px">
         ${opts.map(o => `<option value="${escHtml(o.fuente)}" ${o.fuente===sc.fuente?"selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
       <input type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
         oninput="_pwaShortcutChange(${idx},'label',this.value)"
-        style="flex:1;padding:.35rem .5rem;font-size:.85rem;border:1px solid #ccc;border-radius:4px">
+        style="flex:1;padding:.35rem .5rem;font-size:var(--fs-base);border:1px solid #ccc;border-radius:4px">
       <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})" style="padding:.3rem .6rem">✕</button>
     </div>
   `).join("");
@@ -7998,15 +7998,15 @@ function _renderIosGuide() {
   const prefix = window.INGRESS_PREFIX || "";
   const links = _pwaShortcuts.map(sc => {
     const url = `${prefix}/quick?fuente=${encodeURIComponent(sc.fuente)}&label=${encodeURIComponent(sc.label)}`;
-    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.85rem;text-decoration:none;color:inherit;background:#f8fafc">
-      <span style="font-size:1rem">↗</span> ${escHtml(sc.label)}
+    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:var(--fs-base);text-decoration:none;color:inherit;background:#f8fafc">
+      <span style="font-size:var(--fs-lg)">↗</span> ${escHtml(sc.label)}
     </a>`;
   }).join("");
 
   el.innerHTML = `
     <div style="border:1px solid #e2e8f0;border-radius:8px;padding:.85rem 1rem;margin-bottom:1.5rem;background:#f8fafc">
-      <div style="font-weight:600;font-size:.85rem;margin-bottom:.5rem">Instalar en iOS</div>
-      <p style="font-size:.82rem;color:#64748b;margin-bottom:.65rem;line-height:1.5">
+      <div style="font-weight:600;font-size:var(--fs-base);margin-bottom:.5rem">Instalar en iOS</div>
+      <p style="font-size:var(--fs-sm);color:#64748b;margin-bottom:.65rem;line-height:1.5">
         Abrí el link de cada acceso rápido en Safari, luego
         <strong>Compartir → Agregar al inicio</strong>.
         Cada uno queda como ícono independiente con el nombre correcto.
@@ -8116,10 +8116,10 @@ async function loadAyerChart() {
   const mk = (txt, big, color) => {
     const el = document.createElement("div");
     const b = document.createElement("div");
-    b.style.cssText = `font-size:1.35rem;font-weight:700;${color ? "color:" + color : ""}`;
+    b.style.cssText = `font-size:var(--fs-2xl);font-weight:700;${color ? "color:" + color : ""}`;
     b.textContent = big;
     const t = document.createElement("div");
-    t.style.cssText = "font-size:.75rem;color:#888";
+    t.style.cssText = "font-size:var(--fs-xs);color:#888";
     t.textContent = txt;
     el.append(b, t); kp.appendChild(el);
   };
@@ -8452,8 +8452,8 @@ function renderCategoriasManaged() {
     const expanded    = !c._new && _isCatExpanded(c.nombre);
     const rule        = _rules.find(r => r.categoria === c.nombre) || {palabras: [], solo_egresos: false};
     const kwCount     = rule.palabras.length;
-    const kwBadge     = kwCount ? `<span style="font-size:.75rem;color:#888;margin-left:.3rem">(${kwCount})</span>` : "";
-    const caret       = `<span class="cat-caret" style="color:#999;font-size:.75rem;margin-right:.25rem">${expanded ? "▾" : "▸"}</span>`;
+    const kwBadge     = kwCount ? `<span style="font-size:var(--fs-xs);color:#888;margin-left:.3rem">(${kwCount})</span>` : "";
+    const caret       = `<span class="cat-caret" style="color:#999;font-size:var(--fs-xs);margin-right:.25rem">${expanded ? "▾" : "▸"}</span>`;
     const nameCell = c._new
       ? `<input class="cat-name-inp" data-i="${c._i}" value="${escHtml(c.nombre||"")}" placeholder="Nombre de categoría" style="width:100%;box-sizing:border-box">`
       : `<span class="cat-name-static" data-nombre="${escHtml(c.nombre)}" title="Click para ver/ocultar keywords · Doble clic para renombrar" style="cursor:pointer">${caret}${
@@ -8488,12 +8488,12 @@ function renderCategoriasManaged() {
       tableRows.push(`<tr class="presup-child-row">
         <td colspan="4" style="padding:.4rem .75rem .6rem ${c._indent ? "2.6rem" : "1rem"};background:#f8f9fa">
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
-            ${chips || '<span style="color:#bbb;font-size:.82rem">Sin keywords — escribí una y presioná Enter</span>'}
+            ${chips || '<span style="color:#bbb;font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
             <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
-                   placeholder="Agregar…" style="min-width:140px;border:1px solid #ccc;border-radius:4px;padding:.2rem .5rem;font-size:.85rem">
+                   placeholder="Agregar…" style="min-width:140px;border:1px solid #ccc;border-radius:4px;padding:.2rem .5rem;font-size:var(--fs-base)">
           </div>
           <div style="margin-top:.4rem;display:flex;align-items:center;gap:1rem">
-            <label style="font-size:.8rem;color:#666;display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
+            <label style="font-size:var(--fs-sm);color:#666;display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
               <input type="checkbox" class="cat-solo-egresos" data-nombre="${escHtml(c.nombre)}"${rule.solo_egresos ? " checked" : ""}> Solo egresos
             </label>
             <button class="btn btn-sm cat-preview-btn" data-nombre="${escHtml(c.nombre)}">▶ Probar</button>
@@ -8561,7 +8561,7 @@ function renderCategoriasManaged() {
       inp.className = "tag-input";
       inp.value = oldKw;
       inp.style.cssText = "width:" + Math.max(60, oldKw.length * 8 + 22) +
-        "px;border:1px solid #ccc;border-radius:4px;padding:.15rem .4rem;font-size:.85rem;box-sizing:border-box";
+        "px;border:1px solid #ccc;border-radius:4px;padding:.15rem .4rem;font-size:var(--fs-base);box-sizing:border-box";
       let done = false;
       const finish = (save) => {
         if (done) return; done = true;
@@ -8610,7 +8610,7 @@ function renderCategoriasManaged() {
       const oldNombre = span.dataset.nombre;
       const inp = document.createElement("input");
       inp.value = oldNombre;
-      inp.style.cssText = "border:1px solid #ccc;border-radius:4px;padding:.2rem .4rem;font-size:.85rem;width:100%;box-sizing:border-box";
+      inp.style.cssText = "border:1px solid #ccc;border-radius:4px;padding:.2rem .4rem;font-size:var(--fs-base);width:100%;box-sizing:border-box";
       let saved = false;
       async function doSave() {
         if (saved) return; saved = true;

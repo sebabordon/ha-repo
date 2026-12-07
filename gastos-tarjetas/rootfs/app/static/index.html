@@ -69,8 +69,8 @@
           </div>
           <div id="ayer-kpis" style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:.6rem"></div>
           <canvas id="ayer-chart"></canvas>
-          <div id="ayer-list" style="margin-top:.6rem;font-size:.85rem"></div>
-          <div id="ayer-empty" style="display:none;text-align:center;padding:1.5rem 0;color:#aaa;font-size:.88rem">
+          <div id="ayer-list" style="margin-top:.6rem;font-size:var(--fs-base)"></div>
+          <div id="ayer-empty" style="display:none;text-align:center;padding:1.5rem 0;color:#aaa;font-size:var(--fs-md)">
             Sin gastos ese día.
           </div>
         </div>
@@ -81,7 +81,7 @@
             <div style="display:flex;align-items:center;gap:.25rem;margin-left:auto">
               <button class="chart-ctrl-btn" id="bud-ctrl-up" onclick="_swapTopCharts()" title="Mover arriba" disabled>←</button>
               <button class="chart-ctrl-btn" id="bud-ctrl-dn" onclick="_swapTopCharts()" title="Mover abajo">→</button>
-              <select id="bud-mes" style="font-size:.8rem;padding:.15rem .4rem;border:1px solid #ccc;border-radius:4px;color:#555;margin-left:.25rem">
+              <select id="bud-mes" style="font-size:var(--fs-sm);padding:.15rem .4rem;border:1px solid #ccc;border-radius:4px;color:#555;margin-left:.25rem">
                 <option value="">— mes —</option>
               </select>
               <button class="chart-toggle-btn" id="bud-chart-toggle" onclick="toggleBudChartMode()" title="Alternar tamaño del gráfico"></button>
@@ -92,7 +92,7 @@
             <div id="bud-cat-chips"></div>
           </div>
           <canvas id="budget-chart"></canvas>
-          <div id="bud-chart-empty" style="display:none;text-align:center;padding:1.5rem 0;color:#aaa;font-size:.88rem">
+          <div id="bud-chart-empty" style="display:none;text-align:center;padding:1.5rem 0;color:#aaa;font-size:var(--fs-md)">
             No hay presupuesto ni gastos registrados para este mes.
           </div>
         </div>
@@ -101,7 +101,7 @@
           <div class="chart-title">
             Movimientos ARS — mes a mes
             <div style="display:flex;align-items:center;gap:.25rem;margin-left:auto">
-              <select id="monthly-meses" title="Meses a mostrar" style="font-size:.8rem;padding:.15rem .4rem;border:1px solid #ccc;border-radius:4px;color:#555;margin-right:.25rem">
+              <select id="monthly-meses" title="Meses a mostrar" style="font-size:var(--fs-sm);padding:.15rem .4rem;border:1px solid #ccc;border-radius:4px;color:#555;margin-right:.25rem">
                 <option value="3">3 meses</option>
                 <option value="6">6 meses</option>
                 <option value="9">9 meses</option>
@@ -164,12 +164,12 @@
       <div class="modal" style="max-width:460px">
         <h3 id="chart-modal-title">Nuevo chart</h3>
         <div style="display:flex;flex-direction:column;gap:.75rem;margin-top:.75rem">
-          <label style="display:flex;flex-direction:column;gap:.25rem;font-size:.9rem">
+          <label style="display:flex;flex-direction:column;gap:.25rem;font-size:var(--fs-md)">
             Nombre
             <input id="cm-nombre" type="text" placeholder="Ej: Supermercado por mes" style="padding:.4rem .6rem;border:1px solid #ccc;border-radius:4px">
           </label>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
-            <label style="display:flex;flex-direction:column;gap:.25rem;font-size:.9rem">
+            <label style="display:flex;flex-direction:column;gap:.25rem;font-size:var(--fs-md)">
               Tipo
               <select id="cm-tipo">
                 <option value="bar">Barras</option>
@@ -177,7 +177,7 @@
                 <option value="doughnut">Dona</option>
               </select>
             </label>
-            <label style="display:flex;flex-direction:column;gap:.25rem;font-size:.9rem">
+            <label style="display:flex;flex-direction:column;gap:.25rem;font-size:var(--fs-md)">
               Dimensión
               <select id="cm-dimension">
                 <option value="categoria">Categoría</option>
@@ -186,7 +186,7 @@
                 <option value="usuario">Persona</option>
               </select>
             </label>
-            <label style="display:flex;flex-direction:column;gap:.25rem;font-size:.9rem">
+            <label style="display:flex;flex-direction:column;gap:.25rem;font-size:var(--fs-md)">
               Métrica
               <select id="cm-metrica">
                 <option value="egresos">Egresos</option>
@@ -196,13 +196,13 @@
             </label>
           </div>
           <details>
-            <summary style="cursor:pointer;font-size:.85rem;color:#666;user-select:none">Filtros fijos (opcional — si vacío usa los globales)</summary>
+            <summary style="cursor:pointer;font-size:var(--fs-base);color:#666;user-select:none">Filtros fijos (opcional — si vacío usa los globales)</summary>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem">
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.85rem">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
                 Mes
                 <select id="cm-mes"><option value="">Global</option></select>
               </label>
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.85rem">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
                 Fuente
                 <select id="cm-fuente">
                   <option value="">Global</option>
@@ -214,13 +214,13 @@
                   <option value="mercadopago">MercadoPago</option>
                 </select>
               </label>
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.85rem">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
                 Persona
                 <select id="cm-usuario"><option value="">Global</option></select>
               </label>
-              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:.85rem">
+              <label style="display:flex;flex-direction:column;gap:.2rem;font-size:var(--fs-base)">
                 Categoría
-                <input id="cm-categoria" type="text" list="cat-datalist" placeholder="Todas" style="padding:.35rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:.85rem">
+                <input id="cm-categoria" type="text" list="cat-datalist" placeholder="Todas" style="padding:.35rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-base)">
               </label>
             </div>
           </details>
@@ -372,7 +372,7 @@
         <div id="tw-card-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Pagos de tarjeta detectados <span class="tw-col-count" id="tw-card-count"></span>
-            <button id="btn-tw-card-all" class="btn btn-sm btn-primary" style="margin-left:auto;font-size:.73rem;padding:.15rem .55rem">➕ Agregar todas a cola</button>
+            <button id="btn-tw-card-all" class="btn btn-sm btn-primary" style="margin-left:auto;font-size:var(--fs-xs);padding:.15rem .55rem">➕ Agregar todas a cola</button>
           </div>
           <div id="tw-card-list"></div>
         </div>
@@ -381,7 +381,7 @@
         <div id="tw-sug-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Sugerencias automáticas <span class="tw-col-count" id="tw-sug-count"></span>
-            <button id="btn-tw-pair-all" class="btn btn-sm btn-primary" style="margin-left:auto;font-size:.73rem;padding:.15rem .55rem">➕ Agregar todas a cola</button>
+            <button id="btn-tw-pair-all" class="btn btn-sm btn-primary" style="margin-left:auto;font-size:var(--fs-xs);padding:.15rem .55rem">➕ Agregar todas a cola</button>
           </div>
           <div id="tw-sug-list"></div>
         </div>
@@ -715,11 +715,11 @@
               La <strong>persona por defecto</strong> se asigna automáticamente al importar según la fuente.
               Hacé click en <strong>+</strong> al final de la lista para agregar una nueva.
             </p>
-            <h3 style="font-size:.95rem;margin:.5rem 0 .6rem">Personas configuradas</h3>
+            <h3 style="font-size:var(--fs-lg);margin:.5rem 0 .6rem">Personas configuradas</h3>
             <div id="usuarios-list" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.75rem"></div>
-            <h3 style="font-size:.95rem;margin:0 0 .6rem">Persona por defecto según fuente</h3>
+            <h3 style="font-size:var(--fs-lg);margin:0 0 .6rem">Persona por defecto según fuente</h3>
             <div id="fuente-usuario-map"></div>
-            <h3 style="font-size:.95rem;margin:1.75rem 0 .6rem">Titular de tarjeta → persona</h3>
+            <h3 style="font-size:var(--fs-lg);margin:1.75rem 0 .6rem">Titular de tarjeta → persona</h3>
             <p class="rules-hint" style="margin-top:0">
               Para tarjetas con varios titulares (ej. adicionales de AMEX), asigná
               cada titular a una persona. Tiene prioridad sobre la persona por
@@ -1132,7 +1132,7 @@
               <button class="btn" onclick="addIconRow()">+ Fuente</button>
               <button class="btn btn-primary" onclick="saveIconosConfig()">💾 Guardar</button>
               <button class="btn" onclick="loadIconosConfig()">↩ Restablecer</button>
-              <span id="iconos-save-msg" style="color:#16a34a;font-size:.85em"></span>
+              <span id="iconos-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
             </div>
           </div>
           <div class="pwa-col">
@@ -1175,11 +1175,11 @@
         <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
           <div style="flex:1;min-width:260px">
             <label class="field-label">Categorías sugeridas <span class="hint">(una por línea)</span></label>
-            <textarea id="cat-categorias" rows="10" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
+            <textarea id="cat-categorias" rows="10" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
           </div>
           <div style="flex:1;min-width:260px">
             <label class="field-label">Prompt <span class="hint">placeholders: <code>{categorias}</code> <code>{desc}</code></span></label>
-            <textarea id="cat-prompt" rows="10" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
+            <textarea id="cat-prompt" rows="10" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
             <p class="hint" id="cat-prompt-default" style="margin-top:.3rem"></p>
           </div>
         </div>
@@ -1201,12 +1201,12 @@
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
           <button class="btn" id="ia-run-btn" onclick="runAiCategorize()">🤖 Categorizar pendientes ahora</button>
-          <span id="ia-run-msg" style="font-size:.85em"></span>
+          <span id="ia-run-msg" style="font-size:var(--fs-base)"></span>
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveCategorizacionConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadCategorizacionConfig()">↩ Restablecer</button>
-          <span id="cat-save-msg" style="color:#16a34a;font-size:.85em"></span>
+          <span id="cat-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
         </div>
 
         <h2 style="margin-top:2rem">Categorías especiales fijas</h2>
@@ -1216,12 +1216,12 @@
           Categorías. Una por línea.
         </p>
         <div style="max-width:420px">
-          <textarea id="especiales-builtin" rows="5" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
+          <textarea id="especiales-builtin" rows="5" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
         </div>
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveEspecialesConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadEspecialesConfig()">↩ Restablecer</button>
-          <span id="especiales-save-msg" style="color:#16a34a;font-size:.85em"></span>
+          <span id="especiales-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
         </div>
           </div>
         </div>
@@ -1233,7 +1233,7 @@
             Importación — dedup
           </div>
           <div class="cfg-section-body" id="cfg-body-proc-importacion" style="display:none">
-        <label class="import-opt-row" style="margin:.4rem 0 1.25rem;display:flex;align-items:center;gap:.5rem;font-size:.9rem"
+        <label class="import-opt-row" style="margin:.4rem 0 1.25rem;display:flex;align-items:center;gap:.5rem;font-size:var(--fs-md)"
                title="Las devoluciones de percepción RG 5617 (DEV PERCEPCION / CR.RG) se importan por defecto para mostrar el gasto real. El widget de vencimientos las excluye del total a pagar ya que el banco las descuenta automáticamente. Desmarcá si no querés verlas en la lista de gastos.">
           <input type="checkbox" id="chk-include-rg5617" checked>
           Incluir devoluciones RG 5617 (DEV PERCEPCION / CR.RG)
@@ -1249,12 +1249,12 @@
         <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
           <div style="flex:1;min-width:260px">
             <label class="field-label">Prefijos genéricos <span class="hint">(startsWith, uno por línea)</span></label>
-            <textarea id="dedup-prefijos" rows="8" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
+            <textarea id="dedup-prefijos" rows="8" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
             <p class="hint">Ej: <code>BANELCO Nro:</code> · <code>PAGO SERVICIOS Nro:</code> · <code>DB TRF</code></p>
           </div>
           <div style="flex:1;min-width:260px">
             <label class="field-label">Exactos genéricos <span class="hint">(coincidencia exacta, uno por línea)</span></label>
-            <textarea id="dedup-exactos" rows="8" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
+            <textarea id="dedup-exactos" rows="8" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
             <p class="hint">Ej: <code>TRANSFERENCIA</code> · <code>Transferencia inmediata</code></p>
           </div>
         </div>
@@ -1262,7 +1262,7 @@
         <div style="margin-top:1.25rem">
           <label class="field-label">Patrones de pago/crédito que NO son consumo
             <span class="hint">(substring, case-insensitive, uno por línea)</span></label>
-          <textarea id="tarjeta-consumo-patrones" rows="5" style="width:100%;font-family:monospace;font-size:0.85em"></textarea>
+          <textarea id="tarjeta-consumo-patrones" rows="5" style="width:100%;font-family:monospace;font-size:var(--fs-base)"></textarea>
           <p class="hint">
             Usado por el widget de tarjetas para que el consumo del período matchee el total
             de "Cargos" del banco. Se aplica sólo a los créditos (monto negativo): si la
@@ -1290,7 +1290,7 @@
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveDedupConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadDedupConfig()">↩ Restablecer</button>
-          <span id="dedup-save-msg" style="color:#16a34a;font-size:.85em"></span>
+          <span id="dedup-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
         </div>
           </div>
         </div>
@@ -1345,7 +1345,7 @@
               va <code>2025-11</code>, el mes del sueldo — no <code>2025-12</code>.
             </p>
             <textarea id="periodo-overrides" rows="5"
-                      style="width:100%;font-family:monospace;font-size:0.85em"
+                      style="width:100%;font-family:monospace;font-size:var(--fs-base)"
                       placeholder="2025-11 = 5"></textarea>
           </div>
         </div>
@@ -1353,7 +1353,7 @@
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="savePeriodoConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadPeriodoConfig()">↩ Restablecer</button>
-          <span id="periodo-save-msg" style="color:#16a34a;font-size:.85em"></span>
+          <span id="periodo-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
         </div>
           </div>
         </div>
@@ -1417,7 +1417,7 @@
               (ej. <code>Transferencia Intercuentas</code>) si quedan en otra categoría.
             </p>
             <textarea id="venc-match-categorias" rows="4"
-                      style="width:100%;font-family:monospace;font-size:0.85em"
+                      style="width:100%;font-family:monospace;font-size:var(--fs-base)"
                       placeholder="Pago de Tarjeta"></textarea>
           </div>
         </div>
@@ -1425,7 +1425,7 @@
         <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center">
           <button class="btn btn-primary" onclick="saveVencMatchConfig()">💾 Guardar</button>
           <button class="btn" onclick="loadVencMatchConfig()">↩ Restablecer</button>
-          <span id="venc-match-save-msg" style="color:#16a34a;font-size:.85em"></span>
+          <span id="venc-match-save-msg" style="color:#16a34a;font-size:var(--fs-base)"></span>
         </div>
           </div>
         </div>
@@ -1514,13 +1514,13 @@
             <option value="ERROR">ERROR</option>
           </select>
           <button class="btn btn-sm" onclick="loadLogs()">↺ Actualizar</button>
-          <label style="display:flex;align-items:center;gap:.3rem;cursor:pointer;font-size:.85rem">
+          <label style="display:flex;align-items:center;gap:.3rem;cursor:pointer;font-size:var(--fs-base)">
             <input type="checkbox" id="log-autorefresh" onchange="toggleLogAutorefresh()"> Auto (30s)
           </label>
           <button class="btn btn-danger btn-sm" style="margin-left:auto" onclick="clearLogs()">🗑 Borrar todo</button>
         </div>
         <div class="table-wrap">
-          <table id="log-table" style="font-size:.8rem;font-family:monospace">
+          <table id="log-table" style="font-size:var(--fs-sm);font-family:monospace">
             <thead>
               <tr>
                 <th style="width:140px">Timestamp</th>

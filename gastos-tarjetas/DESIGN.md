@@ -113,6 +113,27 @@ refrescar solo gráficos (no `loadGastos`, perdería ediciones en curso).
   viejo). El parser puede calcular `saldo_final` para uso interno (dedup), pero
   `upload.py` no lo aplica.
 
+## Tipografía
+Todo `font-size` usa los tokens de `:root` en `style.css` (también en estilos
+inline de `index.html` y `app.js`: `font-size:var(--fs-sm)`). Nunca valores
+sueltos en rem/px. Los tokens son rem: escalan con la preferencia de tamaño de
+Interfaz (`html { font-size }`); `body` es `1rem`.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--fs-2xs` | .7rem | badges, tags, micro-metadata (mínimo permitido) |
+| `--fs-xs` | .75rem | hints, fechas, texto secundario |
+| `--fs-sm` | .8rem | headers de tabla, labels, botones chicos |
+| `--fs-base` | .85rem | cuerpo de tabla, inputs, tabs |
+| `--fs-md` | .9rem | texto destacado, toasts |
+| `--fs-lg` | 1rem | títulos de sección, importes destacados |
+| `--fs-xl` | 1.1rem | títulos de página, importes grandes |
+| `--fs-2xl` | 1.25rem | cifras principales (saldo) |
+
+Reglas: mismo rol = mismo token (todos los títulos de sección `lg`, todos los
+badges `2xs`, etc.); no bajar de `--fs-2xs`; los iconos pueden usar `em`
+relativo a su texto. En pantallas táctiles los inputs se fuerzan a 16px (iOS).
+
 ## Configuración
 Toda config va en la UI (Config → sección correspondiente), nunca hardcodeada en
 Python. Default sensato OK, pero override desde la UI siempre. (Ver CLAUDE.md.)
