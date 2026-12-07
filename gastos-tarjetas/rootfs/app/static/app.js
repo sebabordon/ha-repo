@@ -753,10 +753,7 @@ function renderUiSettings() {
   _updateUiPreview();
 }
 
-function syncColorHex(key) {
-  const picker = document.getElementById(`ui-col-${key}`);
-  const hex    = document.getElementById(`ui-hex-${key}`);
-  if (hex && picker && document.activeElement !== hex) hex.value = picker.value;
+function syncColorHex() {
   _updateUiPreview();
 }
 
@@ -774,23 +771,50 @@ function _hexField(picker, value) {
   t.autocomplete = "off"; t.spellcheck = false;
   return t;
 }
+// Al entrar se selecciona todo. El mouseup posterior al foco desarma la selección
+// (lo escrito se sumaba al valor viejo), así que ahí se vuelve a seleccionar.
+let _hexRecienEnfocado = null;
 document.addEventListener("focusin", e => {
-  if (e.target.matches(".hex-input")) setTimeout(() => e.target.select(), 0);
+  if (!e.target.matches(".hex-input")) return;
+  _hexRecienEnfocado = e.target;
+  e.target.select();
 });
-document.addEventListener("input", e => {
+document.addEventListener("mouseup", e => {
+  if (e.target === _hexRecienEnfocado) { e.preventDefault(); e.target.select(); }
+  _hexRecienEnfocado = null;
+});
+// Pegar un color reemplaza todo el campo, haya o no selección
+document.addEventListener("paste", e => {
+  if (!e.target.matches?.(".hex-input")) return;
+  const h = _normHex(e.clipboardData?.getData("text"));
+  if (!h) return;
+  e.preventDefault();
+  e.target.value = h;
+  e.target.dispatchEvent(new Event("input", { bubbles: true }));
+});
+// El <input type="color"> es el valor que se guarda; el texto lo refleja. Los
+// eventos disparados desde el texto (isTrusted=false) no le pisan lo escrito.
+function _onColorPicked(e) {
   const el = e.target;
-  if (el.matches('input[type="color"]') && el.nextElementSibling?.matches(".hex-input")) {
-    if (document.activeElement !== el.nextElementSibling) el.nextElementSibling.value = el.value;
-  } else if (el.matches(".hex-input") && /^#?[0-9a-fA-F]{6}$/.test(el.value.trim())) {
+  if (e.isTrusted && el.matches('input[type="color"]') && el.nextElementSibling?.matches(".hex-input")) {
+    el.nextElementSibling.value = el.value;
+  }
+}
+document.addEventListener("change", _onColorPicked);
+document.addEventListener("input", e => {
+  _onColorPicked(e);
+  const el = e.target;
+  if (el.matches(".hex-input") && /^#?[0-9a-fA-F]{6}$/.test(el.value.trim())) {
     el.previousElementSibling.value = _normHex(el.value);
     el.previousElementSibling.dispatchEvent(new Event("input", { bubbles: true }));
   }
 });
-// Al salir del campo: completa "#", expande #abc y descarta lo que no sea un color
+// Al salir del campo: completa "#", expande #abc y avisa si no es un color
 document.addEventListener("focusout", e => {
   const el = e.target;
   if (!el.matches(".hex-input") || !el.value.trim()) return;
   const h = _normHex(el.value);
+  if (!h) showToast(`"${el.value}" no es un color hex; queda ${el.previousElementSibling.value}`, "err");
   el.value = h || el.previousElementSibling.value;
   if (h && el.previousElementSibling.value !== h) {
     el.previousElementSibling.value = h;
@@ -7019,13 +7043,14 @@ async function saveCuentaDisplay(fuente) {
   const colorEl = document.getElementById(`cd-col-${fuente}`);
   const hexEl   = document.getElementById(`cd-hex-${fuente}`);
   const snEl    = document.getElementById(`cd-sn-${fuente}`);
-  const color     = (hexEl && /^#[0-9a-fA-F]{6}$/.test(hexEl.value)) ? hexEl.value
-                  : (colorEl ? colorEl.value : null);
+  // Texto vacío = sin color propio
+  const color      = hexEl.value.trim() ? colorEl.value : null;
   const short_name = snEl ? snEl.value.trim() : null;
-  await fetch(`${BASE}/api/cuentas/${fuente}`, {
+  const res = await fetch(`${BASE}/api/cuentas/${fuente}`, {
     method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ color: color || null, short_name: short_name || null }),
+    body: JSON.stringify({ color, short_name: short_name || null }),
   });
+  if (!res.ok) { showToast("No se pudo guardar la apariencia", "err"); return; }
   // loadSaldos actualiza _widgetCuentas (caché que usan los badges); debe
   // completar ANTES de loadGastos para que los badges vean el color nuevo.
   await loadSaldos();

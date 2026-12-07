@@ -1,3 +1,7 @@
+## 1.2.127
+
+- **Colores de cuentas que no se guardaban** (error de la 1.2.126): al pegar un hex podía sumarse al valor anterior, quedar inválido y guardarse el color viejo sin aviso. Ahora pegar reemplaza todo el campo, un valor inválido se avisa y un error al guardar ya no muestra "Apariencia guardada".
+
 ## 1.2.126
 
 - **Selectores de color**: en Interfaz no se podía pegar un hex porque el campo ya venía lleno hasta su máximo, y se veía cortado. Ahora al tocarlo se selecciona todo, acepta con o sin `#` y se ve completo.
