@@ -1,3 +1,8 @@
+## 1.2.126
+
+- **Selectores de color**: en Interfaz no se podía pegar un hex porque el campo ya venía lleno hasta su máximo, y se veía cortado. Ahora al tocarlo se selecciona todo, acepta con o sin `#` y se ve completo.
+- Interfaz, Cuentas e Íconos PWA usan el mismo selector; en Íconos PWA se agregó el campo hex que faltaba para fondo y texto.
+
 ## 1.2.125
 
 - **Listas en celular**: la primera línea lleva solo descripción y monto; la tarjeta y la persona ya no suben a ella en algunas filas y en otras no (Cuotas, Movimientos, Vencimientos y Pagos). En Cuotas los números van en una tercera línea.
