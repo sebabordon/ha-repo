@@ -2946,3 +2946,41 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 html[data-theme-resolved="dark"] .vp-row.vencido .vp-badge { background: #b91c1c; color: #fff; }
 html[data-theme-resolved="dark"] .vp-row.urgente .vp-badge { background: #dc2626; color: #fff; }
 html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b; color: #1a1a2e; }
+
+/* ── Pagos/Cuotas: secciones reordenables, estados y menú de acciones ───── */
+.cq-section { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--c-border); }
+.cq-section.dragging { opacity: .5; }
+.cq-sec-head { align-items: center; gap: .5rem; }
+.cq-sec-head h2 { margin: 0; }
+.cq-sec-handle { cursor: grab; color: var(--text-muted); }
+.cq-sec-move { margin-left: auto; display: inline-flex; gap: .25rem; }
+.cq-sec-head > .btn:not(.btn-sm), .cq-sec-head > #btn-cq-load { margin-left: 0; }
+.th-sortable { cursor: pointer; user-select: none; }
+.th-sortable::after { content: attr(data-arrow); color: var(--c-focus); }
+.u-nowrap { white-space: nowrap; }
+
+.estado-chip { display: inline-block; font-size: var(--fs-sm); font-weight: 600; padding: .15rem .5rem; border-radius: var(--r-sm); white-space: nowrap; }
+.estado-tipo { background: var(--c-surface-3); color: var(--c-text-2); font-weight: 500; }
+.estado-pend { background: var(--c-info-bg); color: var(--c-info-strong); }
+.estado-ok { background: var(--c-ok-bg); color: var(--text-ok); }
+.estado-vencido { background: var(--c-danger-bg); color: var(--c-danger-text); }
+#pagos-table .pago-col-fecha, #pagos-table .pago-col-monto { white-space: nowrap; }
+#pagos-table .pago-col-monto { text-align: right; font-variant-numeric: tabular-nums; }
+#pagos-table .pago-col-monto .pago-auto-toggle { display: inline-flex; margin-left: .4rem; }
+#pagos-table .pago-col-acc { width: 1%; white-space: nowrap; }
+.pago-row-vencido td:first-child { box-shadow: inset 3px 0 0 var(--c-danger, #dc2626); }
+.pago-paid-head td { padding: .4rem .25rem; background: transparent; }
+.pago-paid-toggle { font-weight: 600; }
+.pago-row-paid td { color: var(--c-text-2); }
+.pago-acc { display: inline-flex; align-items: center; gap: .3rem; }
+.pago-menu { position: relative; }
+.pago-more { min-width: 34px; font-weight: 700; }
+.pago-menu-list { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .25rem; flex-direction: column; }
+.pago-menu.open .pago-menu-list { display: flex; }
+.pago-menu-item { background: none; border: 0; text-align: left; padding: .5rem .6rem; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--c-text); cursor: pointer; min-height: 36px; }
+.pago-menu-item:hover { background: var(--c-surface-2); }
+.pago-menu-item.danger { color: var(--c-danger-text); }
+.pago-form input:disabled { background: var(--c-surface-2); cursor: not-allowed; }
+.pago-form .pago-field-btns { flex-basis: auto; }
+.estado-btn { border: 0; cursor: pointer; font-family: inherit; }
+.estado-btn:hover { filter: brightness(.95); }

@@ -79,6 +79,7 @@ def get_cuotas(
     excluir_especiales: bool = Query(False),
 ):
     require_auth(request)
+    filtro_moneda = moneda
 
     all_gastos = list_gastos(
         fuente=fuente,
@@ -145,6 +146,9 @@ def get_cuotas(
                 'monto':     inst['monto_cuota'],
             })
 
+            if mes < today_ym:
+                continue   # mes ya pasado: no entra en el forecast ni en el total adeudado
+
             if mes not in por_mes:
                 por_mes[mes] = {
                     'mes':           mes,
@@ -163,8 +167,14 @@ def get_cuotas(
                 pm['total_usd'] += amt
                 pm['usd_por_fuente'][f] = pm['usd_por_fuente'].get(f, 0.0) + amt
 
+        # Terminada: todas las cuotas restantes proyectadas caen en meses ya
+        # pasados (la compra ya se terminó de pagar aunque el resumen siguiente
+        # no se haya importado). La UI las oculta bajo un "+".
+        terminada = proyeccion[-1]['mes'] < today_ym
+
         cuotas.append({
             **inst,
+            'terminada':      terminada,
             'restantes':      remaining,
             'total_adeudado': remaining * inst['monto_cuota'],
             'proyeccion':     proyeccion,
@@ -191,12 +201,17 @@ def get_cuotas(
 
     horizon = _add_months(date.today().year, date.today().month, 24)
 
-    for pago in list_pagos(estado='pendiente'):
+    # Los pagos manuales no tienen fuente ni persona: si el usuario filtra por
+    # fuente o persona, no se suman al forecast (el total debe ser solo del filtro).
+    pagos_incl = [] if (fuente or usuario) else list_pagos(estado='pendiente')
+    for pago in pagos_incl:
         fv = pago.get('fecha_vencimiento') or ''
         if len(fv) < 7 or pago.get('monto') is None:
             continue
         amt    = float(pago['monto'] or 0)
         moneda = pago.get('moneda') or 'ARS'
+        if filtro_moneda and moneda != filtro_moneda:
+            continue
         if pago.get('recurrencia') == 'mensual':
             ff     = pago.get('fecha_fin') or ''
             end    = ff[:7] if (ff and len(ff) >= 7) else horizon
