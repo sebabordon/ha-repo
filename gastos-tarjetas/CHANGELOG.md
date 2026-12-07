@@ -1,3 +1,7 @@
+## 1.2.104
+
+- **Pagos recurrentes: el período siguiente se genera solo al vencer** (`db.py` `generar_proximos_pagos`, `list_pagos`, `mark_pago_pagado`; `static/index.html`): antes el pago del mes siguiente solo se creaba al marcar el anterior como pagado, así que si te olvidabas dejaba de recordarte. Ahora, apenas un recurrente pendiente vence, se crea el del período siguiente (mismo monto, categoría y tilde "🔄 monto = último pagado"), y si pasaron varios períodos se generan hasta llegar a uno futuro. El vencido queda pendiente (aparece como vencido en la home). Respeta `fecha_fin`, es idempotente (no duplica por serie+fecha) y "Finalizar" sigue cerrando la serie. Al marcar pagado uno cuyo siguiente ya existía, no se duplica; con el tilde de monto automático se le pasa el importe realmente pagado.
+
 ## 1.2.103
 
 - **Tipografía: de 8 a 5 tamaños y base más grande** (`static/style.css`, `index.html`, `app.js`, `DESIGN.md`): los tokens pasan a `--fs-xs` .75 / `--fs-sm` .85 / `--fs-md` 1 / `--fs-lg` 1.1 / `--fs-xl` 1.25 rem (se fusionaron 2xs+xs, sm+base y md+lg) y el tamaño base por defecto sube de 14px a 15px, así que todo el texto crece ~1px y el mínimo pasa de ~9,8px a ~11px. Quien ya guardó su preferencia de tamaño en Config → Interfaz la conserva (subir el slider a 15 para ver la nueva base).

@@ -1515,8 +1515,56 @@ def _add_months_full_date(iso_date: str, n: int) -> str:
     return date(y, m, min(d.day, last)).isoformat()
 
 
+def _pago_existe(conn, row, fecha: str) -> bool:
+    """¿Ya hay un pago de la misma serie (descripción+moneda+recurrencia) en esa fecha?"""
+    return conn.execute(
+        "SELECT 1 FROM pagos WHERE descripcion = ? AND moneda = ? AND recurrencia = ? "
+        "AND substr(fecha_vencimiento,1,10) = ? LIMIT 1",
+        (row["descripcion"], row["moneda"], row["recurrencia"], fecha[:10]),
+    ).fetchone() is not None
+
+
+def generar_proximos_pagos() -> int:
+    """
+    Pagos recurrentes: si un pendiente ya venció y todavía no existe el del
+    período siguiente, lo genera (pendiente, mismo monto/categoría/auto_monto),
+    sin esperar a que el anterior se marque pagado. El vencido queda pendiente
+    para que se vea que falta pagarlo. Respeta fecha_fin. Idempotente.
+    Devuelve cuántas filas creó.
+    """
+    from datetime import datetime, timezone, timedelta
+    hoy = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=-3))).date().isoformat()
+    creados = 0
+    with _conn() as conn:
+        pend = conn.execute(
+            "SELECT * FROM pagos WHERE estado = 'pendiente' AND recurrencia != 'unico' "
+            "AND substr(fecha_vencimiento,1,10) < ?", (hoy,)).fetchall()
+        for row in pend:
+            meses = _RECUR_MESES.get(row["recurrencia"])
+            if not meses:
+                continue
+            cur_fecha, cur = str(row["fecha_vencimiento"])[:10], row
+            for _ in range(36):   # tope de seguridad por si pasaron muchos períodos
+                nueva = _add_months_full_date(cur_fecha, meses)
+                fin = row["fecha_fin"]
+                if fin and nueva > str(fin)[:10]:
+                    break
+                if not _pago_existe(conn, row, nueva):
+                    conn.execute(
+                        "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
+                        "recurrencia, categoria, fecha_fin, auto_monto) VALUES (?,?,?,?,?,?,?,?)",
+                        (row["descripcion"], row["monto"], row["moneda"], nueva,
+                         row["recurrencia"], row["categoria"], fin, row["auto_monto"]))
+                    creados += 1
+                if nueva >= hoy:
+                    break
+                cur_fecha = nueva
+    return creados
+
+
 def list_pagos(estado: str | None = None) -> list[dict]:
     """Lista pagos manuales; si estado se pasa, filtra ('pendiente'/'pagado')."""
+    generar_proximos_pagos()
     q = "SELECT * FROM pagos"
     params: list = []
     if estado:
@@ -1588,6 +1636,16 @@ def mark_pago_pagado(pago_id: int, regenerate: bool = True) -> dict | None:
             fin = row["fecha_fin"] if "fecha_fin" in row.keys() else None
             if fin and str(nueva)[:10] > str(fin)[:10]:
                 return None  # la próxima caería después de fecha_fin → fin de serie
+            if _pago_existe(conn, row, nueva):
+                # Ya se había generado sola al vencer el anterior; con
+                # "monto = último pagado" le pasamos el importe realmente pagado.
+                if auto:
+                    conn.execute(
+                        "UPDATE pagos SET monto = ? WHERE descripcion = ? AND moneda = ? "
+                        "AND recurrencia = ? AND substr(fecha_vencimiento,1,10) = ? "
+                        "AND estado = 'pendiente'",
+                        (monto, row["descripcion"], row["moneda"], row["recurrencia"], nueva[:10]))
+                return None
             cur = conn.execute(
                 "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
                 "recurrencia, categoria, fecha_fin, auto_monto) VALUES (?,?,?,?,?,?,?,?)",
