@@ -4915,7 +4915,16 @@ function renderVencimientos(items) {
 }
 
 // ── Próximos vencimientos (home): tarjetas + pagos manuales pendientes ──────
-async function loadVencProximos() {
+let _vencProxInflight = null;
+function loadVencProximos() {
+  // Se llama desde varios loaders (vencimientos, pagos, mes): unificar las
+  // llamadas simultáneas en un solo fetch.
+  if (!_vencProxInflight) {
+    _vencProxInflight = _loadVencProximos().finally(() => { _vencProxInflight = null; });
+  }
+  return _vencProxInflight;
+}
+async function _loadVencProximos() {
   const box = document.getElementById("venc-proximos-list");
   if (!box) return;
   const horizonte = getUiPref("venc_proximos_dias");
