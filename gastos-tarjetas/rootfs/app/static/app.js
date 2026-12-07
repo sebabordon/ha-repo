@@ -4735,8 +4735,8 @@ function renderSaldos(cuentas) {
     if (m !== "USD") totArs += c.saldo || 0;
     if (m === "USD" || m === "MULTI") totUsd += c.saldo_usd || 0;
   });
-  totals.innerHTML = `<div class="hs-total-main">${_saldoChipMonto(totArs, "ARS")}</div>`
-    + (totUsd ? `<div class="hs-total-sub">${_saldoChipMonto(totUsd, "USD")}</div>` : "");
+  totals.innerHTML = `<div>${_saldoChipMonto(totArs, "ARS")}</div>`
+    + (totUsd ? `<div>${_saldoChipMonto(totUsd, "USD")}</div>` : "");
   document.getElementById("hs-info-cuentas").textContent =
     _fmtMoney(totArs, "ARS") + (totUsd ? ` · ${_fmtMoney(totUsd, "USD")}` : "");
   const esCero = c => {

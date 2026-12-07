@@ -3002,12 +3002,10 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: .75rem; align-items: start; }
 .hs-card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md); padding: .75rem .9rem; min-width: 0; }
 .hs-card-title { margin: 0 0 .25rem; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
-.hs-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: .4rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.hs-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: .4rem; font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--fs-xl); }
 .ayer-chart-box { position: relative; }
 .hs-totals .ars-val { color: var(--color-ars); }
 .hs-totals .usd-val { color: var(--color-usd); }
-.hs-total-main { font-size: var(--fs-xl); }
-.hs-total-sub { font-size: var(--fs-md); }
 
 .hs-card .saldos-widget, .hs-card .vencimientos-widget { display: flex; flex-direction: column; gap: 0; margin: 0; }
 .hs-card .saldo-chip { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .25rem; border-top: 1px solid var(--c-border); }
