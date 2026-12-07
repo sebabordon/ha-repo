@@ -1,3 +1,7 @@
+## 1.2.119
+
+- **Totales de Cuentas del mismo tamaño** (`static/style.css`, `app.js`): el total en dólares se veía más chico que el de pesos al quedar lado a lado.
+
 ## 1.2.118
 
 - **Resumen más compacto** (`static/index.html`, `app.js`, `style.css`): el gráfico de Ayer mide la mitad de alto (en pantallas angostas crece lo justo para que entren todas las categorías), y los totales en pesos y dólares de Cuentas van en una sola línea.
