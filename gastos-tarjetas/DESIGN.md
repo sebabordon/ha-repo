@@ -234,6 +234,10 @@ para esto, aunque el motor no esté todavía:
 - Una acción primaria por fila + menú ⋯ (`.pago-menu`) para secundarias y destructivas.
 - Encabezados ordenables: `th[data-sort]` + `aria-sort`.
 
+## Formatos y estados vacíos
+- Fechas visibles: `_fmtDMY` (dd/mm/aaaa). Montos: `_fmtNum2`; con símbolo `_fmtMoney` (`$` / `U$S`). No mostrar ISO ni usar `toFixed`.
+- Estados vacíos: `_setEmpty` / `_setEmptyRow` con mensaje y, si hay un paso siguiente, una acción.
+
 ## Pendientes / roadmap de UI
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
