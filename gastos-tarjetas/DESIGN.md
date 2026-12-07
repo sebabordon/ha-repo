@@ -117,8 +117,8 @@ refrescar solo gráficos (no `loadGastos`, perdería ediciones en curso).
 ## Selector de color
 Siempre el par `<input type="color">` + `<input class="hex-input">`, en ese orden;
 nunca el color solo ni el hex como texto fijo. El comportamiento es global
-(`app.js`, `_normHex`): al tocar el campo se selecciona todo (para pegar encima),
-acepta con o sin `#` y `#abc`, y descarta lo que no sea un color. Sin `maxlength`.
+(`app.js`, `_normHex`): al tocar el campo se selecciona todo, pegar reemplaza
+el valor completo, acepta con o sin `#` y `#abc`, y avisa si no es un color. Sin `maxlength`.
 
 ## Saldo de cuenta — quién lo actualiza
 - El saldo lo actualiza **solo el scraper** (vía API → `result.saldos`).
