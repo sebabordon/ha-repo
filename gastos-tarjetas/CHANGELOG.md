@@ -1,3 +1,8 @@
+## 1.2.116
+
+- **Resumen nuevo** (`static/index.html`, `app.js`, `style.css`): arriba, avisos de lo que vence en los próximos N días (N = "días pronto" de Config → Interfaz) con el total, y de pagos manuales vencidos sin marcar, cada uno con acceso directo. Debajo, dos bloques: **Cuentas** con total en pesos y dólares, una fila por cuenta (saldo negativo en rojo) y las cuentas en cero colapsadas; y **Tarjetas** con las impagas primero y destacadas (monto a pagar, fecha y consumo del período abierto) y las pagadas en una línea. Se mantienen actualizar ↺, editar saldo, ver el resumen de la tarjeta y la barra de estado del scraper.
+- **Gráficos sin animación** (`app.js`): las barras ya no crecen al cargar. Se puede volver a activar en Config → Interfaz → "Animar los gráficos".
+
 ## 1.2.115
 
 - **Formato único de fechas y montos** (`static/app.js`): transferencias, duplicados, conciliación, vista previa de reglas, movimientos de cuentas, registros del scraper, saldos y Vencimientos del mes muestran dd/mm/aaaa (antes ISO) vía `_fmtDMY`; los montos usan tus decimales y el dólar se escribe siempre `U$S` (`_fmtMoney`).

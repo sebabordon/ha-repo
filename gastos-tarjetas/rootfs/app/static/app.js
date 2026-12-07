@@ -30,6 +30,7 @@ function _cssVar(name, fallback) {
 const UI_PREF_DEFAULTS = {
   dias_urgente:          3,
   dias_pronto:           7,
+  chart_anim:            false,        // animación de los gráficos
   venc_proximos_dias:    30,           // horizonte de la lista "Próximos vencimientos" de la home (0 = ocultar)
   graf_meses:            "6",
   graf_moneda:           "ARS",
@@ -103,6 +104,10 @@ function applyUiPrefs() {
   // Font size
   const fs = getUiPref("font_size");
   document.documentElement.style.fontSize = fs + "px";
+  if (window.Chart) {
+    if (window._chartAnimDefault === undefined) window._chartAnimDefault = Chart.defaults.animation;
+    Chart.defaults.animation = getUiPref("chart_anim") ? window._chartAnimDefault : false;
+  }
   // Chart defaults — set select values now so loadCharts() picks them up
   const mSel = document.getElementById("cf-meses");
   const monSel = document.getElementById("cf-moneda");
@@ -733,6 +738,7 @@ function renderUiSettings() {
   setVal("ui-dias-urgente",  p.dias_urgente);
   setVal("ui-dias-pronto",   p.dias_pronto);
   setVal("ui-venc-proximos-dias", p.venc_proximos_dias);
+  setChk("ui-chart-anim", p.chart_anim);
   setChk("ui-venc-show-proximos", p.venc_show_proximos);
   setChk("ui-venc-show-rg5617",   p.venc_show_rg5617);
   setChk("ui-venc-show-pdf-ref",  p.venc_show_pdf_ref);
@@ -789,6 +795,7 @@ function _getUiPrefInputs() {
     graf_meses:         sel("ui-graf-meses",    UI_PREF_DEFAULTS.graf_meses),
     graf_moneda:        sel("ui-graf-moneda",   UI_PREF_DEFAULTS.graf_moneda),
     font_size:          num("ui-font-size",     UI_PREF_DEFAULTS.font_size),
+    chart_anim:         chk("ui-chart-anim", false),
     venc_show_proximos: chk("ui-venc-show-proximos", true),
     venc_show_rg5617:   chk("ui-venc-show-rg5617",   true),
     venc_show_pdf_ref:  chk("ui-venc-show-pdf-ref",  true),
@@ -4628,7 +4635,7 @@ function _updateHomeSummaryDot() {
 function _saldoChipMonto(saldo, moneda) {
   const cls = moneda === "USD" ? "usd-val" : "ars-val";
   const sym = moneda === "USD" ? "U$S" : "$";
-  return `<span class="${cls}">${sym} ${_fmtSaldo(saldo)}</span>`;
+  return `<span class="${cls}${saldo < 0 ? " neg" : ""}">${sym} ${_fmtSaldo(saldo)}</span>`;
 }
 
 // Horas entre corridas según el schedule de la instancia.
@@ -4711,12 +4718,29 @@ function _scheduleSelect(id, current) {
   return `<select id="${id}">${opts}</select>`;
 }
 
+let _hsShowZero = false;
 function renderSaldos(cuentas) {
   const widget = document.getElementById("saldos-widget");
-  if (!cuentas.length) { widget.style.display = "none"; return; }
+  const totals = document.getElementById("hs-totals");
+  widget.closest(".hs-card").style.display = cuentas.length ? "" : "none";
+  if (!cuentas.length) return;
   _scheduleScrapeAutorefresh(cuentas);   // poll mientras haya scrapes corriendo
-  widget.style.display = "grid";
-  widget.innerHTML = cuentas.map(c => {
+  widget.style.display = "";
+  let totArs = 0, totUsd = 0;
+  cuentas.forEach(c => {
+    const m = c.moneda || "ARS";
+    if (m !== "USD") totArs += c.saldo || 0;
+    if (m === "USD" || m === "MULTI") totUsd += c.saldo_usd || 0;
+  });
+  totals.innerHTML = `<div class="hs-total-main">${_saldoChipMonto(totArs, "ARS")}</div>`
+    + (totUsd ? `<div class="hs-total-sub">${_saldoChipMonto(totUsd, "USD")}</div>` : "");
+  const esCero = c => {
+    const m = c.moneda || "ARS";
+    const a = m !== "USD" ? Math.abs(c.saldo || 0) : 0;
+    const u = (m === "USD" || m === "MULTI") ? Math.abs(c.saldo_usd || 0) : 0;
+    return a < 0.005 && u < 0.005;
+  };
+  const rowHtml = c => {
     const moneda  = c.moneda || "ARS";
     const isMulti = moneda === "MULTI";
     const isUsd   = moneda === "USD";
@@ -4768,7 +4792,18 @@ function renderSaldos(cuentas) {
           <button class="btn btn-sm btn-primary" onclick="saveSaldo('${c.fuente}')">✓</button>
         </div>
       </div>`;
-  }).join("");
+  };
+  const zero = cuentas.filter(esCero);
+  widget.innerHTML = cuentas.filter(c => !esCero(c)).map(rowHtml).join("")
+    + (zero.length ? `<button type="button" class="hs-zero-toggle" aria-expanded="${_hsShowZero}">${_hsShowZero ? "▾" : "▸"} ${zero.length} cuenta${zero.length === 1 ? "" : "s"} en cero</button>
+       <div class="hs-zero"${_hsShowZero ? "" : " hidden"}>${zero.map(rowHtml).join("")}</div>` : "");
+  const tg = widget.querySelector(".hs-zero-toggle");
+  if (tg) tg.onclick = () => {
+    _hsShowZero = !_hsShowZero;
+    tg.setAttribute("aria-expanded", String(_hsShowZero));
+    tg.textContent = `${_hsShowZero ? "▾" : "▸"} ${zero.length} cuenta${zero.length === 1 ? "" : "s"} en cero`;
+    widget.querySelector(".hs-zero").hidden = !_hsShowZero;
+  };
 }
 
 // Fuerza el scraper de una cuenta desde el chip de saldos (sin pasar por
@@ -5044,7 +5079,8 @@ function renderVencimientos(items) {
     const pagada    = !!(v.pago_confirmado || v.pago_probable);
     const chipMonto = arsSum > 0 ? `$ ${_fmtNum(arsSum)}`
                     : usdSum > 0 ? `U$S ${_fmtNum2(usdSum)}` : "";
-    vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, chipMonto, fullCard };
+    vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, chipMonto, fullCard,
+                               fechaStr, proxVenc: v.proximo_venc };
   });
 
   // ── Render: una tarjeta por cuenta CC, mostrando SIEMPRE el consumo en vivo ──
@@ -5063,8 +5099,12 @@ function renderVencimientos(items) {
     order.push(v.fuente);
   });
 
+  widget.closest(".hs-card").style.display = order.length ? "" : "none";
   if (!order.length) { widget.style.display = "none"; return; }
-  widget.style.display = "grid";
+  widget.style.display = "";
+  // Primero las impagas (por urgencia), después las pagadas / sin resumen
+  const _rank = f => { const x = vencByFuente[f]; return !x || x.pagada ? 9 : ({ vencido: 0, urgente: 1, pronto: 2, ok: 3 })[x.cls]; };
+  order.sort((a, b) => _rank(a) - _rank(b));
 
   widget.innerHTML = order.map(fuente => {
     const cuenta = _cuentaByFuente(fuente);
@@ -5086,12 +5126,21 @@ function renderVencimientos(items) {
       montoHtml = `<span class="venc-chip-empty">—</span>`;
     }
 
-    // Badge de estado del vencimiento (si hay resumen importado).
+    // Estado del vencimiento (si hay resumen importado).
+    const impaga = !!(v && !v.pagada);
     let badge = "";
-    if (v && v.pagada) {
-      badge = `<span class="venc-chip-badge paid">✓ pagada</span>`;
-    } else if (v && v.diasShort) {
-      badge = `<span class="venc-chip-badge ${v.cls}" title="${escHtml(v.diasTxt)}">${v.diasShort}</span>`;
+    if (v && v.pagada) badge = `<span class="venc-chip-badge paid">✓ Pagada</span>`;
+    else if (v) badge = `<span class="venc-chip-badge ${v.cls}">${escHtml(v.diasTxt)}</span>`;
+
+    // Impaga: el monto grande es lo que hay que pagar; el consumo va abajo.
+    const consumo = montoHtml;
+    let cuerpo;
+    if (impaga && v.chipMonto) {
+      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${v.chipMonto}</span><span>${v.fechaStr}</span></span>
+        <span class="hs-card-sub">Consumo del período abierto ${consumo}</span>`;
+    } else {
+      const prox = v && v.proxVenc ? ` · próx. venc. ${_fmtDMY(v.proxVenc)}` : "";
+      cuerpo = `<span class="hs-card-sub">Consumo ${consumo}${prox}</span>`;
     }
 
     const scrape    = _scraperStatusColor(cuenta);
@@ -5120,7 +5169,7 @@ function renderVencimientos(items) {
         <span class="venc-chip-head">
           <span class="venc-chip-name">💳 ${escHtml(nombre)}</span>${badge}
         </span>
-        <span class="venc-chip-monto">${montoHtml}</span>
+        ${cuerpo}
       </button>
       <div class="venc-detail" id="venc-detail-${fuente}" style="display:none">${detail}</div>
     </div>`;
@@ -5141,11 +5190,14 @@ async function _loadVencProximos() {
   const box = document.getElementById("venc-proximos-list");
   if (!box) return;
   const horizonte = getUiPref("venc_proximos_dias");
-  if (!(horizonte > 0)) { box.style.display = "none"; return; }
+  const aviso = getUiPref("dias_pronto");
   let items = [];
   try {
-    items = (await (await fetch(`${BASE}/api/vencimientos-proximos?dias=${horizonte}`)).json()).items || [];
+    items = (await (await fetch(`${BASE}/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`)).json()).items || [];
   } catch (_) { return; }
+  _renderHomeAlerts(items, aviso, horizonte);
+  if (!(horizonte > 0)) { box.style.display = "none"; return; }
+  items = items.filter(it => it.dias <= horizonte);
   box.replaceChildren();
   if (!items.length) { box.style.display = "none"; return; }
   box.style.display = "";
@@ -5181,6 +5233,35 @@ async function _loadVencProximos() {
     row.append(badge, nombre, fecha, monto);
     box.appendChild(row);
   }
+}
+
+// Avisos arriba del Resumen. El umbral es "días pronto" (Config → Interfaz).
+function _renderHomeAlerts(items, dias, horizonte) {
+  const box = document.getElementById("hs-alerts");
+  if (!box) return;
+  box.replaceChildren();
+  const ir = (tab, elId) => () => {
+    document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
+    setTimeout(() => document.getElementById(elId)?.scrollIntoView({ block: "center" }), 150);
+  };
+  const add = (cls, text, link, fn) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "hs-alert " + cls; b.onclick = fn;
+    const t = document.createElement("span"); t.textContent = text;
+    const l = document.createElement("span"); l.className = "hs-alert-link"; l.textContent = link + " →";
+    b.append(t, l); box.appendChild(b);
+  };
+  const prox = items.filter(i => i.dias >= 0 && i.dias <= dias);
+  if (prox.length) {
+    const ars = prox.reduce((a, i) => a + (i.monto_ars || 0), 0);
+    const usd = prox.reduce((a, i) => a + (i.monto_usd || 0), 0);
+    const montos = [ars ? _fmtMoney(ars, "ARS") : "", usd ? _fmtMoney(usd, "USD") : ""].filter(Boolean).join(" · ");
+    add("warn", `📅 ${prox.length} vence${prox.length === 1 ? "" : "n"} en los próximos ${dias} días${montos ? " · " + montos : ""}`,
+        "Ver vencimientos", horizonte > 0 ? ir("graficos", "venc-proximos-list") : ir("cuotas", "venc-mes-table"));
+  }
+  const venc = items.filter(i => i.dias < 0 && i.tipo !== "tarjeta").length;
+  if (venc) add("danger", `⚠ ${venc} pago${venc === 1 ? "" : "s"} manual${venc === 1 ? "" : "es"} vencido${venc === 1 ? "" : "s"} sin marcar`,
+                "Revisar", ir("cuotas", "pagos-table"));
 }
 
 function toggleVencDetail(fuente) {

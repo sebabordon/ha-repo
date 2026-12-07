@@ -44,10 +44,19 @@
         <span id="home-summary-dot" class="hs-dot" style="display:none"></span>
       </button>
       <div id="home-summary-body" class="home-summary-body">
-        <!-- Account balances widget -->
-        <div id="saldos-widget" class="saldos-widget"></div>
-        <!-- Credit-card due dates widget -->
-        <div id="vencimientos-widget" class="vencimientos-widget" style="display:none"></div>
+        <!-- Avisos: lo que vence pronto y lo vencido sin marcar -->
+        <div id="hs-alerts"></div>
+        <div class="hs-cols">
+          <section class="hs-card" aria-label="Cuentas">
+            <h2 class="hs-card-title">Cuentas</h2>
+            <div id="hs-totals" class="hs-totals"></div>
+            <div id="saldos-widget" class="saldos-widget"></div>
+          </section>
+          <section class="hs-card" aria-label="Tarjetas">
+            <h2 class="hs-card-title">Tarjetas</h2>
+            <div id="vencimientos-widget" class="vencimientos-widget" style="display:none"></div>
+          </section>
+        </div>
       </div>
     </div>
 
@@ -1114,6 +1123,13 @@
             <div class="ui-pref-controls">
               <input type="number" id="ui-venc-proximos-dias" min="0" max="120" step="1">
             </div>
+          </div>
+
+          <div class="ui-pref-row">
+            <label class="ui-check-row">
+              <input type="checkbox" id="ui-chart-anim">
+              <span>Animar los gráficos (las barras crecen al cargar)</span>
+            </label>
           </div>
 
           <div class="ui-pref-row">
