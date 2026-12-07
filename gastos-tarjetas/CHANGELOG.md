@@ -1,3 +1,7 @@
+## 1.2.105
+
+- **Próximos vencimientos siempre visibles** (`static/index.html`, `style.css`): la lista de la home salió del bloque colapsable "Resumen" y ahora queda justo debajo, visible aunque el Resumen esté cerrado.
+
 ## 1.2.104
 
 - **Pagos recurrentes: el período siguiente se genera solo al vencer** (`db.py` `generar_proximos_pagos`, `list_pagos`, `mark_pago_pagado`; `static/index.html`): antes el pago del mes siguiente solo se creaba al marcar el anterior como pagado, así que si te olvidabas dejaba de recordarte. Ahora, apenas un recurrente pendiente vence, se crea el del período siguiente (mismo monto, categoría y tilde "🔄 monto = último pagado"), y si pasaron varios períodos se generan hasta llegar a uno futuro. El vencido queda pendiente (aparece como vencido en la home). Respeta `fecha_fin`, es idempotente (no duplica por serie+fecha) y "Finalizar" sigue cerrando la serie. Al marcar pagado uno cuyo siguiente ya existía, no se duplica; con el tilde de monto automático se le pasa el importe realmente pagado.
