@@ -72,31 +72,50 @@
   // ── 3. Elementos con onclick que no son botones: foco + Enter/Espacio ────
   const NATIVE = new Set(["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "SUMMARY", "LABEL",
                           "TR", "TD", "TH", "TABLE", "BODY", "HTML", "OPTION"]);
-  const accName = el => el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")
-    || (el.labels && el.labels.length) || el.title || el.placeholder;
+  const SEL = "[onclick]:not([role]), input:not([type=hidden]):not([aria-label]), " +
+              "select:not([aria-label]), textarea:not([aria-label])";
+  // Cada elemento se procesa UNA sola vez (WeakSet) y solo los nodos recién
+  // agregados se escanean: re-escanear todo el documento en cada mutación era
+  // O(N²) con tablas de miles de filas (la app quedaba bloqueada varios segundos).
+  const seen = new WeakSet();
 
-  function enhance(root) {
-    root.querySelectorAll("[onclick]:not([role])").forEach(el => {
-      if (NATIVE.has(el.tagName) || el.closest("button, a")) return;
-      el.setAttribute("role", "button");
-      if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
-    });
-    // Controles sin nombre: tomarlo de la fila de preferencias, placeholder o título.
-    root.querySelectorAll("input:not([type=hidden]):not([aria-label]), select:not([aria-label]), textarea:not([aria-label])")
-      .forEach(el => {
-        if (accName(el)) return;
-        const row = el.closest(".ui-color-row, .ui-pref-row");
-        const name = row?.querySelector(".ui-color-name")?.textContent.trim();
-        if (name) el.setAttribute("aria-label", name);
-      });
+  function enhanceEl(el) {
+    if (seen.has(el)) return;
+    seen.add(el);
+    if (el.hasAttribute("onclick")) {
+      if (!NATIVE.has(el.tagName) && !el.hasAttribute("role") && !el.closest("button, a")) {
+        el.setAttribute("role", "button");
+        if (!el.hasAttribute("tabindex")) el.tabIndex = 0;
+      }
+      return;
+    }
+    // Control sin nombre: tomarlo de la fila de preferencias de Interfaz.
+    // (sin usar el.labels: recorre el documento y es caro en tablas grandes)
+    if (el.getAttribute("aria-labelledby") || el.title || el.placeholder || el.closest("label")) return;
+    const row = el.closest(".ui-color-row, .ui-pref-row");
+    const name = row?.querySelector(".ui-color-name")?.textContent.trim();
+    if (name) el.setAttribute("aria-label", name);
   }
+  function enhance(root) {
+    if (root.nodeType !== 1) return;
+    if (root.matches(SEL)) enhanceEl(root);
+    root.querySelectorAll(SEL).forEach(enhanceEl);
+  }
+
+  const pending = new Set();
   let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
+  new MutationObserver(muts => {
+    for (const m of muts) m.addedNodes.forEach(n => { if (n.nodeType === 1) pending.add(n); });
+    if (queued || !pending.size) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; enhance(document); });
+    requestAnimationFrame(() => {
+      queued = false;
+      const nodes = [...pending];
+      pending.clear();
+      nodes.forEach(n => { if (n.isConnected) enhance(n); });
+    });
   }).observe(document.body, { childList: true, subtree: true });
-  enhance(document);
+  enhance(document.body);
 
   document.addEventListener("keydown", e => {
     if (e.key !== "Enter" && e.key !== " ") return;
