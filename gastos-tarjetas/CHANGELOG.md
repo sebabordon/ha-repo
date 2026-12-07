@@ -1,3 +1,7 @@
+## 1.2.113
+
+- **Modo oscuro** (`static/style.css`, `app.js`, `index.html`): nuevo ajuste Config → Interfaz → Tema (Claro / Oscuro / Automático según el sistema). Se implementa con tokens (`--c-bg`, `--c-surface`, `--c-text`) y un bloque `html[data-theme-resolved="dark"]` que los sobreescribe; un script temprano en `<head>` evita el destello al cargar. Los colores personalizados del usuario se respetan; los gráficos (Chart.js) se recrean con los colores del tema y los badges de vencimientos tienen contraste propio en oscuro. El default sigue siendo Claro.
+
 ## 1.2.112
 
 - **Celular: barra de solapas principal sin scroll** (`static/style.css`, `index.html`): en ≤640px las 5 solapas ocupan columnas iguales con el ícono arriba y el texto abajo ("Pagos/Cuotas" se abrevia a "Pagos"), así todas las secciones se ven siempre. Las sub-solapas de Config y Gastos siguen scrolleando pero con sombras en los bordes que indican que hay más contenido.
