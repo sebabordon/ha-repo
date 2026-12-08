@@ -176,7 +176,129 @@ class BaseScraper(ABC):
         """
         if getattr(self, "_remote_url", ""):
             return self._create_remote_driver()
+        if getattr(self, "_local_attach", False):
+            return self._create_local_attached_driver()
         return self._create_local_driver()
+
+    def _create_local_attached_driver(self):
+        """
+        Chrome local "abierto aparte": el contenedor lanza Chrome como un
+        programa común (con ventana, sobre la pantalla virtual Xvfb) y
+        chromedriver se ENGANCHA a él por el puerto de depuración, en vez de
+        lanzarlo. Mismo truco que webdriver_attach en la Mac: Akamai marca el
+        Chrome que arranca chromedriver, no uno abierto aparte. Sin parches de
+        fingerprint: es el Chrome real de Linux tal cual. Perfil persistente
+        por usuario y banco en <data>/chrome-profiles/<fuente>. Al terminar se
+        cierran Chrome y Xvfb (_close_driver).
+        """
+        import shutil
+        import socket
+        import subprocess
+        import urllib.request
+        from selenium import webdriver
+        from selenium.webdriver.chrome.options import Options
+        from selenium.webdriver.chrome.service import Service
+
+        env = dict(os.environ)
+        self._xvfb_proc = None
+        if not env.get("DISPLAY") and shutil.which("Xvfb"):
+            # Primer display libre desde :99
+            disp = next(n for n in range(99, 120)
+                        if not os.path.exists(f"/tmp/.X11-unix/X{n}"))
+            self._xvfb_proc = subprocess.Popen(
+                ["Xvfb", f":{disp}", "-screen", "0", "1366x900x24", "-nolisten", "tcp"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            env["DISPLAY"] = f":{disp}"
+            for _ in range(50):
+                if os.path.exists(f"/tmp/.X11-unix/X{disp}"):
+                    break
+                time.sleep(0.1)
+            logger.info("[%s] Pantalla virtual Xvfb en :%d", self.fuente, disp)
+
+        profile = os.path.join(os.path.dirname(_sessions_dir()), "chrome-profiles", self.fuente)
+        os.makedirs(profile, exist_ok=True)
+        # Un Chrome que murió mal deja el perfil "trabado" → no arranca.
+        for f in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
+            try:
+                os.remove(os.path.join(profile, f))
+            except FileNotFoundError:
+                pass
+            except OSError:
+                pass
+
+        with socket.socket() as sk:
+            sk.bind(("127.0.0.1", 0))
+            port = sk.getsockname()[1]
+        chrome = _CHROMIUM_BIN if os.path.exists(_CHROMIUM_BIN) else "google-chrome-stable"
+        args = [
+            chrome,
+            f"--user-data-dir={profile}",
+            f"--remote-debugging-port={port}",
+            "--no-first-run", "--no-default-browser-check",
+            "--window-size=1366,900", "--window-position=0,0",
+            "--disable-dev-shm-usage",    # /dev/shm del contenedor es chico
+        ]
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            args.append("--no-sandbox")   # Chrome no arranca como root sin esto
+        args.append("about:blank")
+        self._chrome_proc = subprocess.Popen(
+            args, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        logger.info("[%s] Chrome abierto aparte (perfil %s, puerto %d)", self.fuente, profile, port)
+
+        deadline = time.time() + 30
+        while True:
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1).read()
+                break
+            except Exception:
+                if self._chrome_proc.poll() is not None or time.time() > deadline:
+                    self._kill_local_chrome()
+                    raise RuntimeError(
+                        "Chrome no levantó el puerto de depuración "
+                        f"(salió con código {self._chrome_proc.returncode})."
+                    )
+                time.sleep(0.3)
+
+        opts = Options()
+        opts.debugger_address = f"127.0.0.1:{port}"
+        service = Service(
+            executable_path=_CHROMEDRIVER_BIN
+            if os.path.exists(_CHROMEDRIVER_BIN)
+            else "chromedriver"
+        )
+        try:
+            driver = webdriver.Chrome(service=service, options=opts)
+        except Exception:
+            self._kill_local_chrome()
+            raise
+        driver.set_page_load_timeout(60)
+        driver.implicitly_wait(0)
+        try:
+            caps = driver.capabilities or {}
+            cver = str((caps.get("chrome", {}) or {}).get("chromedriverVersion", "?")).split(" ")[0]
+            logger.info("[%s] Chrome %s (abierto aparte) | chromedriver %s",
+                        self.fuente, caps.get("browserVersion", "?"), cver)
+        except Exception:
+            pass
+        return driver
+
+    def _kill_local_chrome(self) -> None:
+        """Cierra el Chrome y la Xvfb que lanzó _create_local_attached_driver."""
+        for attr in ("_chrome_proc", "_xvfb_proc"):
+            proc = getattr(self, attr, None)
+            if proc is None:
+                continue
+            try:
+                proc.terminate()
+                proc.wait(timeout=10)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+            setattr(self, attr, None)
 
     def _attach_remote_driver(self, remote_url: str, attach: str):
         """
@@ -232,6 +354,8 @@ class BaseScraper(ABC):
             driver.quit()
         except Exception:
             pass
+        if getattr(self, "_local_attach", False) and not getattr(self, "_remote_url", ""):
+            self._kill_local_chrome()
 
     def _create_remote_driver(self):
         """
@@ -470,6 +594,9 @@ class BaseScraper(ABC):
         self._remote_url      = (config.get("webdriver_remote_url") or "").strip()
         self._remote_profile  = (config.get("webdriver_profile_dir") or "").strip()
         self._remote_attach   = (config.get("webdriver_attach") or "").strip() if self._remote_url else ""
+        self._local_attach    = str(config.get("chrome_local_aparte", "")).strip().lower() in (
+            "1", "true", "on", "yes", "sí", "si",
+        )
         self._remote_headless = str(config.get("webdriver_headless", "")).strip().lower() in (
             "1", "true", "on", "yes", "sí", "si",
         )
