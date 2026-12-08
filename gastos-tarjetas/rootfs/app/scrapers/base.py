@@ -65,6 +65,19 @@ def _screenshots_dir() -> str:
 _CHROMIUM_BIN    = os.environ.get("CHROMIUM_BIN",    "/usr/bin/chromium-browser")
 _CHROMEDRIVER_BIN = os.environ.get("CHROMEDRIVER_BIN", "/usr/bin/chromedriver")
 
+# Visores en vivo activos: (dir de datos del usuario, fuente) → {"port", "captcha"}.
+# Los llena _create_local_attached_driver (x11vnc sobre la Xvfb del run) y los
+# lee routes/scrapers.py para el panel "Navegador en vivo" y el relay websocket.
+VISORES: dict[tuple[str, str], dict] = {}
+
+
+def _data_dir_actual() -> str:
+    try:
+        from userctx import get_data_dir
+        return get_data_dir()
+    except Exception:
+        return _DATA_DIR
+
 _UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -201,6 +214,7 @@ class BaseScraper(ABC):
 
         env = dict(os.environ)
         self._xvfb_proc = None
+        self._vnc_proc = None
         if not env.get("DISPLAY") and shutil.which("Xvfb"):
             # Primer display libre desde :99
             disp = next(n for n in range(99, 120)
@@ -215,6 +229,7 @@ class BaseScraper(ABC):
                     break
                 time.sleep(0.1)
             logger.info("[%s] Pantalla virtual Xvfb en :%d", self.fuente, disp)
+            self._start_visor(disp)
 
         profile = os.path.join(os.path.dirname(_sessions_dir()), "chrome-profiles", self.fuente)
         os.makedirs(profile, exist_ok=True)
@@ -284,9 +299,45 @@ class BaseScraper(ABC):
             pass
         return driver
 
+    def _start_visor(self, disp: int) -> None:
+        """Comparte la pantalla virtual por VNC (solo 127.0.0.1, sin clave: el
+        único acceso es el relay websocket de la app, que exige sesión del
+        mismo usuario). Si x11vnc no está o falla, el scraper sigue igual."""
+        import shutil
+        import socket
+        import subprocess
+        if not shutil.which("x11vnc"):
+            return
+        with socket.socket() as sk:
+            sk.bind(("127.0.0.1", 0))
+            port = sk.getsockname()[1]
+        try:
+            self._vnc_proc = subprocess.Popen(
+                ["x11vnc", "-display", f":{disp}", "-rfbport", str(port), "-localhost",
+                 "-nopw", "-forever", "-shared", "-quiet", "-noxdamage"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except Exception as exc:
+            logger.info("[%s] No se pudo abrir el visor en vivo: %s", self.fuente, exc)
+            return
+        self._visor_key = (_data_dir_actual(), self.fuente)
+        VISORES[self._visor_key] = {"port": port, "captcha": False}
+        logger.info("[%s] Visor en vivo disponible (VNC local %d)", self.fuente, port)
+
+    def visor_activo(self) -> bool:
+        """True si este run tiene visor en vivo (Chrome local abierto aparte)."""
+        return getattr(self, "_visor_key", None) in VISORES
+
+    def visor_captcha(self, pide: bool) -> None:
+        """Marca/desmarca "Pide verificación" en el panel del visor."""
+        v = VISORES.get(getattr(self, "_visor_key", None))
+        if v is not None:
+            v["captcha"] = pide
+
     def _kill_local_chrome(self) -> None:
         """Cierra el Chrome y la Xvfb que lanzó _create_local_attached_driver."""
-        for attr in ("_chrome_proc", "_xvfb_proc"):
+        VISORES.pop(getattr(self, "_visor_key", None), None)
+        for attr in ("_vnc_proc", "_chrome_proc", "_xvfb_proc"):
             proc = getattr(self, attr, None)
             if proc is None:
                 continue

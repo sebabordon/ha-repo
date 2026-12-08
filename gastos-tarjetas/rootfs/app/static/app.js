@@ -7211,6 +7211,24 @@ function _renderInstanceFullPanel(c, inst) {
       </div>
     </details>` : "";
 
+  // Navegador en vivo: solo con "Chrome local abierto aparte". Se muestra
+  // mientras corre el scraper (lo vigila _visorVigilar) y se abre solo si pide
+  // verificación (captcha / código).
+  const visorSection = cfg.chrome_local_aparte ? `
+    <details class="scraper-log-details" id="visor-${inst.banco}" hidden
+             ontoggle="_visorConectar('${inst.banco}')">
+      <summary>
+        <span>🖥 Navegador en vivo</span>
+        <span class="estado-chip estado-warn" id="visor-chip-${inst.banco}" hidden>Pide verificación</span>
+      </summary>
+      <div class="scraper-visor-wrap"><iframe id="visor-frame-${inst.banco}" title="Navegador en vivo"></iframe></div>
+      <div class="scraper-visor-pie">
+        <p class="u-fs-sm u-muted">Es el Chrome del add-on. Tocá y escribí como en cualquier navegador.</p>
+        <a class="btn btn-sm" href="${BASE}/visor/${inst.banco}" target="_blank" rel="noopener">↗ Pantalla completa</a>
+      </div>
+    </details>` : "";
+  if (cfg.chrome_local_aparte) setTimeout(() => _visorVigilar(inst.banco), 0);
+
   // Movimientos guardados (reusa el endpoint legacy filtrado por la fuente de esta cuenta)
   const movsSection = `
     <details class="scraper-movs-details" id="movs-details-${c.fuente}">
@@ -7262,10 +7280,45 @@ function _renderInstanceFullPanel(c, inst) {
       </div>
       ${totpArea}
       ${statusInfo}
+      ${visorSection}
       ${logSection}
       ${shotSection}
       ${movsSection}
     </div>`;
+}
+
+// ── Navegador en vivo ────────────────────────────────────────────────────────
+// Consulta cada 4 s si el scraper tiene visor activo, mientras su sección
+// esté en pantalla. Un solo intervalo por banco.
+const _visorTimers = {};
+function _visorVigilar(banco) {
+  if (_visorTimers[banco]) return;
+  const tick = async () => {
+    const det = document.getElementById(`visor-${banco}`);
+    if (!det) { clearInterval(_visorTimers[banco]); delete _visorTimers[banco]; return; }
+    if (document.hidden) return;
+    let v = { activo: false, captcha: false };
+    try { v = await (await api(`/api/scrapers/${banco}/visor`)).json(); } catch (_) { return; }
+    const chip = document.getElementById(`visor-chip-${banco}`);
+    det.hidden = !v.activo;
+    if (chip) chip.hidden = !v.captcha;
+    if (v.activo && v.captcha && !det.open) det.open = true;   // abre y conecta (ontoggle)
+    if (!v.activo) {
+      det.open = false;
+      const fr = document.getElementById(`visor-frame-${banco}`);
+      if (fr && fr.src) fr.removeAttribute("src");
+    }
+  };
+  tick();
+  _visorTimers[banco] = setInterval(tick, 4000);
+}
+
+function _visorConectar(banco) {
+  const det = document.getElementById(`visor-${banco}`);
+  const fr  = document.getElementById(`visor-frame-${banco}`);
+  if (!det || !fr) return;
+  if (det.open && !fr.getAttribute("src")) fr.src = `${BASE}/visor/${banco}?embed=1`;
+  else if (!det.open && fr.getAttribute("src")) fr.removeAttribute("src");
 }
 
 // ── Handlers ─────────────────────────────────────────────────────────────────

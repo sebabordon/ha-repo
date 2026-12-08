@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navegador en vivo — SnapBudget</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d2330; color: #fff;
+               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  .barra { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; background: #fff; color: #1d2330;
+           border-bottom: 1px solid #dde1e6; font-size: .875rem; }
+  .barra a { color: inherit; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+  .barra .titulo { font-weight: 600; flex: 1; }
+  body.embed .barra { display: none; }
+  #pantalla { flex: 1; min-height: 0; }
+  #estado { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            text-align: center; padding: 1rem; font-size: .9rem; color: #c9ced6; pointer-events: none; }
+</style>
+</head>
+<body>
+  <div class="barra">
+    <a href="../" id="volver">← SnapBudget</a>
+    <span class="titulo" id="titulo">🖥 Navegador en vivo</span>
+  </div>
+  <div id="pantalla"></div>
+  <div id="estado">Conectando…</div>
+<script type="module">
+  import RFB from "../novnc/core/rfb.js";
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("embed") === "1") document.body.classList.add("embed");
+  const banco = decodeURIComponent(location.pathname.replace(/\/+$/, "").split("/").pop());
+  document.getElementById("titulo").textContent = `🖥 Navegador en vivo · ${banco.toUpperCase()}`;
+  const estado = document.getElementById("estado");
+
+  const url = new URL(`../api/scrapers/${encodeURIComponent(banco)}/visor-ws`, location.href);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+
+  function conectar() {
+    estado.textContent = "Conectando…";
+    estado.style.display = "flex";
+    const rfb = new RFB(document.getElementById("pantalla"), url.href, { wsProtocols: ["binary"] });
+    rfb.scaleViewport = true;
+    rfb.resizeSession = false;
+    rfb.addEventListener("connect", () => { estado.style.display = "none"; });
+    rfb.addEventListener("disconnect", () => {
+      estado.style.display = "flex";
+      estado.textContent = "El scraper no está corriendo con navegador en vivo (o ya terminó).";
+      setTimeout(conectar, 5000);   // si arranca otro run, se reconecta solo
+    });
+  }
+  conectar();
+</script>
+</body>
+</html>

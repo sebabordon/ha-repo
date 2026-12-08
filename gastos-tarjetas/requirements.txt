@@ -1,6 +1,7 @@
 cryptography
 fastapi==0.115.0
 uvicorn==0.30.6
+websockets==13.1
 python-multipart==0.0.9
 pdfplumber==0.11.4
 openpyxl==3.1.5

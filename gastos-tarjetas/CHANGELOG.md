@@ -1,3 +1,8 @@
+## 1.2.159
+
+- **Navegador en vivo para los scrapers con "Chrome local abierto aparte"** (Config → Cuentas → panel del scraper). Mientras corre, aparece la sección "🖥 Navegador en vivo" con la pantalla del Chrome del add-on: se puede tocar y escribir para resolver a mano un captcha o un código. Si el banco pide verificación, la sección se abre sola con el chip "Pide verificación", y "↗ Pantalla completa" la abre en otra pestaña (más cómodo en el celular). Por dentro: x11vnc sobre la pantalla virtual (solo 127.0.0.1) y noVNC 1.7.0; el websocket pasa por la app y exige la sesión del mismo usuario, sin puertos nuevos. Se agregó `websockets` para que el servidor acepte websockets.
+- **AMEX: los avisos de captcha y de código funcionan también en el add-on.** Antes solo se mandaban con la Mac; ahora, con el navegador en vivo, el aviso dice dónde resolverlo y al tocarlo abre el visor directo (`/visor/amex`).
+
 ## 1.2.158
 
 - **Chrome local "abierto aparte": el mismo truco de la Mac, pero en el add-on** (casilla nueva "Chrome local abierto aparte (sin chromedriver)" en la config del scraper). Con la URL del WebDriver remoto vacía, el add-on abre Chrome como un programa común, con ventana sobre una pantalla virtual (Xvfb, agregada a la imagen), y el scraper se engancha a él por el puerto de depuración en vez de que lo lance chromedriver, que es lo que Akamai detecta. Va sin los parches de huella del modo local de siempre: es el Chrome real de Linux tal cual. El perfil se guarda por usuario y banco en `chrome-profiles/`; al terminar se cierran Chrome y la pantalla virtual. El modo local de siempre y el WebDriver remoto no cambian.

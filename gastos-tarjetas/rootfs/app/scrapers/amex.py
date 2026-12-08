@@ -329,8 +329,8 @@ class AmexScraper(BaseScraper):
 
     # ── Detección de captcha (Akamai/reCAPTCHA) ───────────────────────────────
     # No se automatiza la resolución (fuera de alcance): sólo se detecta y se
-    # avisa por push para que el usuario lo resuelva a mano en la Mac del
-    # WebDriver remoto, donde la ventana headful es visible.
+    # avisa por push para que el usuario lo resuelva a mano: en la Mac del
+    # WebDriver remoto o en el navegador en vivo (Chrome local aparte).
     _CAPTCHA_SEL = (
         "iframe[src*='recaptcha' i], iframe[title*='recaptcha' i], "
         "iframe[title*='robot' i], iframe[src*='hcaptcha' i]"
@@ -352,20 +352,28 @@ class AmexScraper(BaseScraper):
             pass
         return False
 
+    def _donde_resolver(self) -> str:
+        """Dónde está la ventana para resolver a mano, según el modo del run."""
+        if self.visor_activo():
+            return "en el navegador en vivo (tocá este aviso)"
+        return "en la ventana de Chrome de la Mac"
+
     def _notify_captcha_manual(self) -> None:
-        """Avisa por push que AMEX pidió un captcha en el login — sólo tiene
-        sentido cuando el login corre headful en la Mac (WebDriver remoto),
-        donde el usuario puede ver la ventana y clickearlo a mano."""
+        """Avisa por push que AMEX pidió un captcha en el login. Solo tiene
+        sentido si hay una ventana que el usuario pueda tocar: el Chrome de la
+        Mac (WebDriver remoto) o el navegador en vivo (Chrome local aparte)."""
         self._notify_manual(
             "🔒 AMEX pide verificación",
-            "Apareció un captcha \"no soy un robot\" en el login — andá a la Mac y resolvelo a mano.",
+            "Apareció un captcha \"no soy un robot\" en el login — resolvelo a mano "
+            f"{self._donde_resolver()}. Esperamos hasta 4 min.",
             "captcha",
         )
 
     def _notify_manual(self, title: str, body: str, what: str) -> None:
-        """Push a todas las suscripciones pidiendo una acción manual en la
-        ventana de Chrome de la Mac (sólo con WebDriver remoto)."""
-        if not getattr(self, "_remote_url", ""):
+        """Push a todas las suscripciones pidiendo una acción manual. Solo con
+        una ventana a mano: WebDriver remoto (Mac) o navegador en vivo; en ese
+        caso el aviso abre el visor."""
+        if not getattr(self, "_remote_url", "") and not self.visor_activo():
             return
         try:
             from routes.push import list_subscriptions, send_push
@@ -373,7 +381,8 @@ class AmexScraper(BaseScraper):
             if not subs:
                 logger.warning("[amex] %s detectado pero sin suscripciones push — no se pudo avisar", what)
                 return
-            ok, dead = send_push(subs, title, body, "/")
+            url = f"/visor/{self.fuente}" if self.visor_activo() else "/"
+            ok, dead = send_push(subs, title, body, url)
             logger.info("[amex] aviso de %s enviado a %d suscripción(es)", what, ok)
             if dead:
                 from db import _conn
@@ -578,10 +587,11 @@ class AmexScraper(BaseScraper):
                     deadline = time.time() + 60    # código enviado: esperar el portal
                 else:
                     otp_manual = True
+                    self.visor_captcha(True)
                     self._notify_manual(
                         "🔑 AMEX pide un código",
                         "AMEX pidió un código de verificación (mail/SMS) y no se pudo "
-                        "leer solo — ingresalo a mano en la ventana de Chrome de la Mac.",
+                        f"leer solo — ingresalo a mano {self._donde_resolver()}.",
                         "OTP",
                     )
                     deadline = time.time() + 300   # dar tiempo a ingresarlo a mano
@@ -592,9 +602,11 @@ class AmexScraper(BaseScraper):
                     "[amex] do_login: captcha visible detectado tras el login — "
                     "avisando por push y esperando resolución manual (hasta 4 min)"
                 )
+                self.visor_captcha(True)
                 self._notify_captcha_manual()
                 deadline = time.time() + 240   # dar tiempo a resolverlo a mano
             time.sleep(1)
+        self.visor_captcha(False)
 
         if not portal_ok:
             diag = self._login_diag(driver)

@@ -1626,6 +1626,12 @@ tbody tr:hover { background: var(--c-surface-2); }
 .btn-refresh-movs:hover { color: var(--c-text-2); border-color: var(--c-border-strong); }
 
 .scraper-shot-wrap { margin-top: .35rem; }
+/* Navegador en vivo (noVNC del Chrome del add-on) */
+.scraper-visor-wrap { margin-top: .35rem; aspect-ratio: 1366 / 900; border: 1px solid var(--c-border); border-radius: var(--r-sm, 6px); overflow: hidden; background: #1d2330; }
+.scraper-visor-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+.scraper-visor-pie { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .35rem; }
+.scraper-visor-pie p { margin: 0; }
+.scraper-log-details summary .estado-chip { margin-left: auto; }
 .scraper-shot-img {
   display: block;
   max-width: 100%;
