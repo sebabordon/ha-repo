@@ -217,12 +217,16 @@ const PALETTE = [
 // En celular las solapas van en una barra fija abajo (no suman alto arriba).
 const _tabsBar = document.querySelector(".tabs"), _navBar = document.querySelector(".navbar");
 const _mqBarraAbajo = window.matchMedia("(max-width: 640px)");
+const _mqLateral    = window.matchMedia("(min-width: 1024px)");   // escritorio ancho: solapas en barra lateral
 const _tabMas = document.getElementById("tab-mas");   // "Más" de la barra de abajo
 function _medirBarras() {
   document.documentElement.style.setProperty("--navbar-h", `${_navBar.offsetHeight}px`);
-  document.documentElement.style.setProperty("--tabs-h", `${_mqBarraAbajo.matches ? 0 : _tabsBar.offsetHeight}px`);
+  // Celular (barra abajo) y escritorio ancho (barra lateral): las solapas no ocupan alto arriba.
+  const sinAlto = _mqBarraAbajo.matches || _mqLateral.matches;
+  document.documentElement.style.setProperty("--tabs-h", `${sinAlto ? 0 : _tabsBar.offsetHeight}px`);
 }
 _mqBarraAbajo.addEventListener?.("change", _medirBarras);
+_mqLateral.addEventListener?.("change", _medirBarras);
 // Scroll a partir del cual las pestañas quedan pegadas arriba.
 function _scrollPestanas() {
   const main = _tabsBar.parentElement;
@@ -2740,7 +2744,7 @@ function _renderGastos() {
   _gastosShown = 0;
   _gastosDiaPrev = null;
   // Celular, ordenado por fecha: la lista va agrupada por día con su subtotal.
-  _gastosPorDia = _mqCelular.matches && _gastosSort.col === "fecha" ? _subtotalesPorDia(gastos) : null;
+  _gastosPorDia = _gastosSort.col === "fecha" ? _subtotalesPorDia(gastos) : null;
   _renderMoreGastos();
 }
 
@@ -2766,7 +2770,7 @@ function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
 
 const GASTOS_PAGE = 100;
 let _gastosRows = [], _gastosShown = 0, _gastosMoreObs = null;
-let _gastosPorDia = null, _gastosDiaPrev = null;   // celular: subtotales por día y último día dibujado
+let _gastosPorDia = null, _gastosDiaPrev = null;   // subtotales por día (orden por fecha) y último día dibujado
 
 // Egresos por día y moneda (lo que muestra el encabezado de cada día).
 function _subtotalesPorDia(gastos) {
@@ -2799,6 +2803,8 @@ function _filaDia(dia, t) {
   const b = document.createElement("span"); b.className = "gm-dia-total";
   b.textContent = t ? [t.ARS ? _fmtMoney(t.ARS, "ARS") : "", t.USD ? _fmtMoney(t.USD, "USD") : ""].filter(Boolean).join(" · ") : "";
   td.append(a, b); tr.appendChild(td);
+  // Escritorio: la fila del día ocupa todas las columnas de la tabla.
+  if (!_mqCelular.matches) td.colSpan = document.querySelectorAll("#gastos-table thead th").length || 7;
   return tr;
 }
 
@@ -3224,10 +3230,10 @@ function _gastoRow(g) {
         </select>
       </td>
       <td class="col-cat">
-        <input class="cat-input" data-id="${g.id}" value="${escHtml(g.categoria||"")}"
+        <span class="col-cat-wrap"><span class="gm-tile-slot"></span><input class="cat-input" data-id="${g.id}" value="${escHtml(g.categoria||"")}"
           title="${g.partes?"Categoría del resto":g.categoria_fuente?"Fuente: "+g.categoria_fuente:""}"
           placeholder="Categoría"
-          autocomplete="off" spellcheck="false" />
+          autocomplete="off" spellcheck="false" /></span>
       </td>
       <td class="monto col-amount ${egreso?"egreso":"ingreso"}">${egreso?"":"+"}${_fmtMoney(displayMonto, g.moneda)}</td>
       <td class="col-act" style="white-space:nowrap">
@@ -3237,6 +3243,7 @@ function _gastoRow(g) {
       </td>`;
 
     const catInput   = tr.querySelector(".cat-input");
+    tr.querySelector(".gm-tile-slot").replaceWith(_catTile(g.categoria));
     const saveBtn    = tr.querySelector("td:last-child .btn");
     const fechaInput = tr.querySelector(".fecha-input");
     const origCat    = catInput.value;
@@ -3432,6 +3439,8 @@ async function saveCategoria(id, btn) {
   if (ok) {
     input.classList.remove("dirty"); btn.classList.remove("btn-dirty");
     input.title = input.value.trim() ? "Fuente: manual" : "";
+    input.parentElement.querySelector(".cat-tile")?.replaceWith(_catTile(input.value.trim()));
+    const g = _gastosData.find(x => x.id === id); if (g) g.categoria = input.value.trim();
   }
   btn.textContent = ok ? "✓" : "✗";
   setTimeout(() => btn.textContent = "✓", 1500);
@@ -3709,6 +3718,14 @@ function _abrirPanelNuevo(cuentas) {
   _gpCatCambio();
   _showDialog("gasto-panel", closeGastoPanel);
 }
+
+// Hoy (escritorio): "+ Movimiento" lleva a Gastos → Movimientos y abre el alta ahí,
+// en el mismo lugar donde se edita (ver DESIGN.md "Alta y edición").
+document.getElementById("hoy-nuevo").addEventListener("click", () => {
+  document.querySelector('.tab[data-tab="gastos"]').click();
+  document.querySelector('.gtab[data-gtab="movimientos"]').click();
+  document.getElementById("btn-new-mov").click();
+});
 
 document.getElementById("btn-new-mov").addEventListener("click", async () => {
   if (_nuevoRow) { _nuevoRow.querySelector(".nv-desc").focus(); return; }

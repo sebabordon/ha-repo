@@ -55,16 +55,23 @@
 
     <section id="tab-resumen" class="tab-content active">
       <div class="hs-stack">
-        <p class="hoy-fecha" id="hoy-fecha"></p>
+        <!-- Escritorio: fecha + título grande y "+ Movimiento" (en el celular, solo la fecha) -->
+        <header class="hoy-cabecera">
+          <div>
+            <p class="hoy-fecha" id="hoy-fecha"></p>
+            <h2 class="hoy-titulo">Hoy</h2>
+          </div>
+          <button type="button" class="btn btn-primary" id="hoy-nuevo">+ Movimiento</button>
+        </header>
 
+        <!-- Escritorio: dos columnas (principal y lateral). En el celular las columnas
+             no existen (display: contents) y el orden lo da "order" en style.css. -->
+        <div class="hoy-col hoy-col-main">
         <!-- Cuánto queda del presupuesto del período y a qué ritmo -->
         <section class="hoy-card hoy-hero" id="hoy-hero" aria-label="Presupuesto del período" hidden></section>
 
         <!-- Avisos: pagos manuales vencidos sin marcar -->
         <div id="hs-alerts"></div>
-
-        <!-- Lo próximo a pagar -->
-        <section class="hoy-card hoy-pagar" id="hoy-pagar" aria-label="Para pagar" hidden></section>
 
         <section class="hoy-card" id="ayer-card" aria-labelledby="ayer-title">
           <div class="hoy-card-head">
@@ -78,6 +85,11 @@
           <div id="ayer-list"></div>
           <p class="hoy-vacio" id="ayer-empty" hidden>Sin gastos ese día.</p>
         </section>
+        </div>
+
+        <div class="hoy-col hoy-col-lado">
+        <!-- Lo próximo a pagar -->
+        <section class="hoy-card hoy-pagar" id="hoy-pagar" aria-label="Para pagar" hidden></section>
 
         <section class="hs-card" data-hs="cuentas" aria-label="Cuentas">
           <h2 class="hs-card-title">
@@ -107,6 +119,7 @@
 
         <!-- Próximos vencimientos (tarjetas + pagos manuales) -->
         <div id="venc-proximos-list" class="vp-list" style="display:none"></div>
+        </div>
       </div>
     </section>
 
