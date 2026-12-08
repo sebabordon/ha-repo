@@ -11,6 +11,7 @@
   </script>
   <link rel="stylesheet" href="/static/base.css" />
   <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/fonts/noto-emoji/noto-emoji.css" />
   <!-- Favicon & PWA -->
   <link rel="icon" type="image/x-icon" href="/static/icono-sb.ico">
   <link rel="icon" type="image/png" sizes="1024x1024" href="/static/icono-sb.png">
@@ -771,6 +772,7 @@
           <button id="btn-add-categoria" class="btn">+ Nueva</button>
           <button id="btn-reload-categorias" class="btn" title="Recargar">↺</button>
           <button id="btn-toggle-all-keywords" class="btn">🔑 Ver keywords</button>
+          <button id="btn-sugerir-emojis" class="btn" title="Pone el ícono sugerido a las categorías que no tienen uno">🏷️ Sugerir íconos</button>
           <button id="btn-apply-rules-cat" class="btn">🔄 Reaplicar</button>
           <button id="btn-export-rules-cat" class="btn">⬇ Exportar</button>
           <label class="btn u-pointer">⬆ Importar<input type="file" id="inp-import-rules-cat" accept=".yaml,.yml" style="display:none"></label>
@@ -780,6 +782,7 @@
           Asigná un <strong>padre</strong> a cada categoría para construir la jerarquía.
           Las categorías padre muestran el total acumulado de sus hijos en el presupuesto.
           Marcá <strong>Especial</strong> para excluirlas de gráficos y totales (reemplaza el flag en rules.yaml).
+          En <strong>Ícono</strong> poné un emoji (se ve en un solo color, el de la categoría); vacío, se ve la inicial.
         </p>
         <div id="categorias-managed-list"></div>
       </div>

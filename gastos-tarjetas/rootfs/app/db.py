@@ -595,6 +595,10 @@ def init_db():
                 especial INTEGER DEFAULT 0
             )
         """)
+        # Emoji propio de la categoría (se dibuja monocromático en su cuadrito).
+        ccols = {r[1] for r in conn.execute("PRAGMA table_info(categorias)").fetchall()}
+        if "emoji" not in ccols:
+            conn.execute("ALTER TABLE categorias ADD COLUMN emoji TEXT")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS custom_charts (
@@ -3460,7 +3464,7 @@ def get_categorias_flat() -> list[dict]:
     """All managed categories ordered by orden, with parent_nombre resolved."""
     with _conn() as conn:
         rows = conn.execute("""
-            SELECT c.id, c.nombre, c.parent, c.orden, c.especial,
+            SELECT c.id, c.nombre, c.parent, c.orden, c.especial, c.emoji,
                    p.nombre AS parent_nombre
             FROM categorias c
             LEFT JOIN categorias p ON p.id = c.parent
@@ -3470,7 +3474,7 @@ def get_categorias_flat() -> list[dict]:
 
 
 def save_categorias(items: list[dict]):
-    """Full sync of managed categories. Items: [{nombre, parent_nombre, especial}]."""
+    """Full sync of managed categories. Items: [{nombre, parent_nombre, especial, emoji}]."""
     with _conn() as conn:
         # Pass 1: upsert all rows without parent (avoids self-referential FK order issues)
         for i, it in enumerate(items):
@@ -3478,10 +3482,11 @@ def save_categorias(items: list[dict]):
             if not nombre:
                 continue
             especial = 1 if it.get("especial") else 0
+            emoji = (it.get("emoji") or "").strip()[:16] or None
             conn.execute("INSERT OR IGNORE INTO categorias (nombre) VALUES (?)", (nombre,))
             conn.execute(
-                "UPDATE categorias SET orden = ?, especial = ?, parent = NULL WHERE nombre = ?",
-                (i, especial, nombre),
+                "UPDATE categorias SET orden = ?, especial = ?, emoji = ?, parent = NULL WHERE nombre = ?",
+                (i, especial, emoji, nombre),
             )
         # Pass 2: set parent references by nombre
         for it in items:
@@ -3501,6 +3506,13 @@ def save_categorias(items: list[dict]):
             conn.execute(f"DELETE FROM categorias WHERE nombre NOT IN ({ph})", nombres)
         else:
             conn.execute("DELETE FROM categorias")
+
+
+def get_categorias_emojis() -> dict:
+    """{nombre: emoji} de las categorías que tienen uno elegido."""
+    with _conn() as conn:
+        rows = conn.execute("SELECT nombre, emoji FROM categorias WHERE emoji IS NOT NULL AND emoji <> ''").fetchall()
+    return {r["nombre"]: r["emoji"] for r in rows}
 
 
 # ── Cuentas ────────────────────────────────────────────────────────────────────
