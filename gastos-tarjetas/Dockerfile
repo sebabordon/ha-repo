@@ -12,6 +12,9 @@ FROM $BUILD_FROM
 # Antes se usaba `chromium-driver` de Debian, que quedó atrás (v156 contra
 # Chrome 158) y Selenium no levantaba la sesión.
 #
+# Xvfb: pantalla virtual para correr Chrome CON ventana en el contenedor (modo
+# "Chrome local abierto aparte"): el headless lo detecta Akamai en el login frío.
+#
 # La base cambia de Alpine (apk) a la Debian oficial de HA (con bashio/s6
 # intactos) porque el .deb de Chrome no instala en Alpine (musl, no apt/dpkg).
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     ca-certificates \
     fonts-freefont-ttf \
+    xvfb \
     curl \
  && ARCH="$(dpkg --print-architecture)" \
  && curl -fsSL -o /tmp/chrome.deb \

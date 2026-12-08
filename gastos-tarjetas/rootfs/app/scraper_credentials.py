@@ -55,6 +55,13 @@ _WEBDRIVER_REMOTO_CAMPOS: list[dict] = [
         "hint":        "Opcional. Ruta EN LA MAC de un perfil de Chrome dedicado. Si lo logueás una vez a mano, el perfil queda 'tibio' (cookies/sesión) y el banco lo acepta más fácil. Vacío = perfil temporal nuevo cada vez. Solo aplica si configuraste el WebDriver remoto.",
     },
     {
+        "key":      "chrome_local_aparte",
+        "label":    "Chrome local abierto aparte (sin chromedriver)",
+        "type":     "checkbox",
+        "required": False,
+        "hint":     "Para correr en el add-on (sin la Mac) en bancos con Akamai, como AMEX. El add-on abre Chrome con ventana sobre una pantalla virtual y el scraper se engancha a él, en vez de que lo abra chromedriver (que Akamai detecta). Solo aplica con la URL del WebDriver remoto vacía. Perfil propio guardado en el add-on.",
+    },
+    {
         "key":      "webdriver_headless",
         "label":    "WebDriver remoto — Headless",
         "type":     "checkbox",

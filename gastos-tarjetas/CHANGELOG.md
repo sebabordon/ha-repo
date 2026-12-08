@@ -1,3 +1,7 @@
+## 1.2.158
+
+- **Chrome local "abierto aparte": el mismo truco de la Mac, pero en el add-on** (casilla nueva "Chrome local abierto aparte (sin chromedriver)" en la config del scraper). Con la URL del WebDriver remoto vacía, el add-on abre Chrome como un programa común, con ventana sobre una pantalla virtual (Xvfb, agregada a la imagen), y el scraper se engancha a él por el puerto de depuración en vez de que lo lance chromedriver, que es lo que Akamai detecta. Va sin los parches de huella del modo local de siempre: es el Chrome real de Linux tal cual. El perfil se guarda por usuario y banco en `chrome-profiles/`; al terminar se cierran Chrome y la pantalla virtual. El modo local de siempre y el WebDriver remoto no cambian.
+
 ## 1.2.157
 
 - **WebDriver remoto: engancharse a un Chrome ya abierto en la Mac** (campo nuevo "Chrome ya abierto (Mac)" en la config del scraper, junto a los otros del WebDriver remoto). Akamai bloquea el Chrome que lanza chromedriver: en esa ventana el login de AMEX no pasa ni hecho a mano. Pero sí pasa en un Chrome abierto por la persona con `--remote-debugging-port=9222`. Con el campo en `127.0.0.1:9222`, el scraper usa ese Chrome: abre una solapa nueva, trabaja ahí y la cierra al terminar, dejando Chrome abierto para el próximo run. Si el Chrome no está abierto, el error lo dice. Perfil y Headless no aplican en este modo.
