@@ -57,6 +57,8 @@ The sync runs once on startup, then automatically every `sync_interval_minutes` 
 | `uptime_kuma_pause_offline` | Pause monitors of devices not connected to the Deco, resume them when they're back | `true` |
 | `uptime_kuma_categories` | Subgroups inside `uptime_kuma_group`, one per entry as `Group: keyword, keyword`; a device goes to the group whose longest keyword appears in its name (keywords of ≤3 letters must be a whole word) | `Home automation: blink, amazon, hue, …` |
 | `uptime_kuma_default_category` | Subgroup for devices matching no category; empty = main group | `Other` |
+| `include_deco_nodes` | Also sync the Deco mesh units (not part of the client list; `min_ip_suffix` doesn't apply and their monitors are never paused) | `true` |
+| `uptime_kuma_node_category` | Subgroup for the Deco units | `Network` |
 | `uptime_kuma_exclude` | Devices that get no monitor (phones, laptops), one name or MAC per entry | `iPhone Seba`, `aa:bb:cc:dd:ee:ff` |
 | `min_ip_suffix` | Minimum last IP octet to export | `100` → exports from x.x.x.100 upward |
 | `run_on_start` | Run a sync immediately on startup | `true` |

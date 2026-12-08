@@ -33,6 +33,7 @@ Con argumentos:
 """
 
 import argparse
+import base64
 import getpass
 import ipaddress
 import json
@@ -176,7 +177,52 @@ def build_agh_client(name: str, mac: str, ip: str) -> dict:
         "tags": [],
     }
 
-def fetch_devices(host: str, password: str) -> list[dict]:
+def fetch_deco_nodes(client, url: str) -> list[dict]:
+    """Los propios equipos Deco de la malla: no figuran en la lista de clientes.
+    Se piden aparte (admin/device?form=device_list) y se marcan con node=True.
+    No se les aplica min_ip_suffix (el principal suele ser .1)."""
+    try:
+        raw = client.request("admin/device?form=device_list",
+                             json.dumps({"operation": "read"})).get("device_list", [])
+    except Exception as exc:
+        print(f"[WARN] No se pudieron obtener los nodos Deco: {exc}")
+        return []
+    nodes = []
+    for item in raw:
+        ip = item.get("device_ip") or ""
+        if not ip and item.get("role") == "master":
+            ip = urllib.parse.urlparse(url).hostname or ""
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError:
+            print(f"[WARN] Nodo Deco sin IP, se omite: {item.get('mac')}")
+            continue
+        label = ""
+        custom = item.get("custom_nickname")
+        if custom:
+            try:
+                label = base64.b64decode(custom, validate=True).decode()
+            except (ValueError, UnicodeDecodeError):
+                label = custom
+        label = (label or (item.get("nickname") or "").replace("_", " ")).strip()
+        if not label.lower().startswith("deco"):
+            label = f"Deco {label}".strip()
+        nodes.append({"name": label, "mac": item.get("mac") or "", "ip": ip, "node": True})
+    return nodes
+
+
+def merge_deco_nodes(devices: list[dict], nodes: list[dict]) -> list[dict]:
+    """Agrega los nodos; si alguno tambien figuraba como cliente (misma IP o MAC)
+    queda solo la entrada de nodo."""
+    def mac_id(mac: str) -> str:
+        return re.sub(r"[^0-9a-f]", "", (mac or "").lower())
+
+    ips = {n["ip"] for n in nodes}
+    macs = {mac_id(n["mac"]) for n in nodes} - {""}
+    return [d for d in devices if d["ip"] not in ips and mac_id(d["mac"]) not in macs] + nodes
+
+
+def fetch_devices(host: str, password: str, include_nodes: bool = True) -> list[dict]:
     url = host if host.startswith("http") else f"https://{host}"
     print(f"\n[Deco] Conectando a {url} ...")
     try:
@@ -210,6 +256,11 @@ def fetch_devices(host: str, password: str) -> list[dict]:
         devices.append({"name": name, "mac": mac, "ip": ip})
     print(f"[Deco] Exportados (IP >= 10.0.2.{MIN_IP_SUFFIX}): {len(devices)}")
     print(f"[Deco] Omitidos   (IP <  10.0.2.{MIN_IP_SUFFIX} o sin IP): {skipped}")
+    if include_nodes:
+        nodes = fetch_deco_nodes(client, url)
+        for n in nodes:
+            print(f"[Deco] Nodo de la malla: {n['name']} ({n['ip']})")
+        devices = merge_deco_nodes(devices, nodes)
     return devices
 
 def build_yaml(devices: list[dict]) -> str:
@@ -1056,6 +1107,7 @@ def sync_to_uptime_kuma(
     pause_offline: bool = True,
     categories: list[str] | None = None,
     default_category: str = "",
+    node_category: str = "",
 ) -> None:
     """Un monitor ping por dispositivo del Deco. Clave estable = MAC fija (o
     nombre si la MAC es aleatoria). Se actualizan nombre/IP; los monitores de
@@ -1072,14 +1124,15 @@ def sync_to_uptime_kuma(
     try:
         _sync_kuma_monitors(kuma, devices, state, stale_days, exclude_random_mac, dry_run,
                             exclude or [], group_name.strip(), interval, retries, pause_offline,
-                            parse_kuma_categories(categories or []), (default_category or "").strip())
+                            parse_kuma_categories(categories or []), (default_category or "").strip(),
+                            (node_category or "").strip())
     finally:
         kuma.close()
 
 
 def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_random_mac,
                         dry_run, exclude, group_name, interval, retries, pause_offline,
-                        categories=(), default_category="") -> None:
+                        categories=(), default_category="", node_category="") -> None:
     print(f"[Uptime Kuma] Version {kuma.version or 'desconocida'}, monitores existentes: {len(kuma.monitors)}")
     k_state = state.setdefault("_uptime_kuma", {})
     managed = {}          # clave -> monitor
@@ -1132,10 +1185,10 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
     root_id = ensure_group(KUMA_GROUP_KEY, group_name, None, False) if group_name else None
     cat_ids: dict[str, int | None] = {}
 
-    def parent_for(names: list[str]) -> int | None:
+    def parent_for(names: list[str], is_node: bool = False) -> int | None:
         if not categories:
             return root_id
-        cat = kuma_category_for(names, categories) or default_category
+        cat = (node_category if is_node else "") or kuma_category_for(names, categories) or default_category
         if not cat:
             return root_id
         if cat not in cat_ids:
@@ -1179,7 +1232,9 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             continue
         key = usable_mac or f"name:{name.lower()}"
         current = managed.get(key)
-        parent_id = parent_for([name, raw_name])
+        is_node = bool(dev.get("node"))
+        node_flag = {"node": True} if is_node else {}
+        parent_id = parent_for([name, raw_name], is_node)
 
         if current is None:
             if is_random and exclude_random_mac:
@@ -1199,7 +1254,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
                 kuma.call("add", kuma.new_monitor("ping", name, key, ip, parent_id, interval, retries))
                 print(f"  [+] Agregado: {name} ({ip})")
                 added += 1
-                k_state[key] = {"last_seen": now, "name": name}
+                k_state[key] = {"last_seen": now, "name": name, **node_flag}
             except KumaError as exc:
                 print(f"  [!] Error agregando '{name}': {exc}")
                 failed += 1
@@ -1207,7 +1262,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
 
         seen.add(key)
         paused_by_sync = bool(k_state.get(key, {}).get("paused_by_sync"))
-        k_state[key] = {"last_seen": now, "name": name}
+        k_state[key] = {"last_seen": now, "name": name, **node_flag}
         if paused_by_sync and not current.get("active"):
             # Volvio a conectarse al Deco: se reactiva (solo si lo pausamos nosotros).
             if dry_run:
@@ -1255,7 +1310,7 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
     for key, m in managed.items():
         if _kuma_is_group_key(key) or key in seen:
             continue
-        want = parent_for([m.get("name") or ""])
+        want = parent_for([m.get("name") or ""], bool(k_state.get(key, {}).get("node")))
         if m.get("parent") == want:
             continue
         if dry_run:
@@ -1279,6 +1334,8 @@ def _sync_kuma_monitors(kuma: KumaClient, devices, state, stale_days, exclude_ra
             if _kuma_is_group_key(key) or key in seen or not m.get("active"):
                 continue
             info = k_state.setdefault(key, {"last_seen": now, "name": m.get("name")})
+            if info.get("node"):
+                continue  # un nodo Deco caido es justamente lo que hay que ver como DOWN
             if dry_run:
                 print(f"  [~] Dry-run pause: {m.get('name')}")
                 continue
@@ -1392,6 +1449,10 @@ def parse_args() -> argparse.Namespace:
                         help="Lista JSON de nombres o MACs sin control parental, ej: '[\"AirdeSebastian\",\"aa:bb:cc:dd:ee:ff\"]'")
     parser.add_argument("--unfiltered-json", default="[]",
                         help="Lista JSON de nombres o MACs sin NINGUN bloqueo (parental+filtering+safebrowsing off)")
+    parser.add_argument("--no-deco-nodes", dest="deco_nodes", action="store_false",
+                        help="No incluir los propios equipos Deco de la malla")
+    parser.add_argument("--kuma-node-category", default="Network",
+                        help="Subgrupo de Uptime Kuma para los equipos Deco")
     parser.add_argument("--min-ip", dest="min_ip", type=int, default=None,
                         help="Ultimo octeto minimo de IP a exportar (default: 100)")
     parser.add_argument("--no-exclude-random-mac", dest="exclude_random_mac",
@@ -1426,7 +1487,7 @@ def main() -> None:
         kuma_pass = args.kuma_pass or getpass.getpass("[?] Contrasena de Uptime Kuma: ")
     if use_agh:
         agh_pass = args.agh_pass or getpass.getpass("[?] Contrasena de AdGuard Home: ")
-    devices = fetch_devices(args.deco_host, deco_pass)
+    devices = fetch_devices(args.deco_host, deco_pass, include_nodes=args.deco_nodes)
     if not devices:
         print("[!] No se encontraron dispositivos. Saliendo.")
         sys.exit(0)
@@ -1493,6 +1554,7 @@ def main() -> None:
                     pause_offline=args.kuma_pause_offline,
                     categories=parse_json_list(args.kuma_categories_json, "--kuma-categories-json"),
                     default_category=args.kuma_default_category,
+                    node_category=args.kuma_node_category,
                 )
             except Exception as exc:
                 print(f"[ERROR] Fallo la sincronizacion con Uptime Kuma: {exc}")

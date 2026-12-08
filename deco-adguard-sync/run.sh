@@ -31,6 +31,8 @@ KUMA_PAUSE_OFFLINE=$(bashio::config 'uptime_kuma_pause_offline')
 KUMA_EXCLUDE_JSON=$(jq -c '.uptime_kuma_exclude // []' /data/options.json)
 KUMA_CATEGORIES_JSON=$(jq -c '.uptime_kuma_categories // []' /data/options.json)
 KUMA_DEFAULT_CATEGORY=$(bashio::config 'uptime_kuma_default_category')
+KUMA_NODE_CATEGORY=$(bashio::config 'uptime_kuma_node_category')
+INCLUDE_DECO_NODES=$(bashio::config 'include_deco_nodes')
 # bashio::config imprime los valores de una lista uno por linea (no JSON), asi
 # que para pasarle un array real al script leemos /data/options.json directo.
 PARENTAL_EXEMPT_JSON=$(jq -c '.parental_exempt // []' /data/options.json)
@@ -42,6 +44,7 @@ run_sync() {
     if ! bashio::var.true "$EXCLUDE_RANDOM_MAC"; then
         EXTRA_ARGS+=(--no-exclude-random-mac)
     fi
+    [ "$INCLUDE_DECO_NODES" = "false" ] && EXTRA_ARGS+=(--no-deco-nodes)
     if [ "$PIHOLE_ENABLED" != "false" ] && [ -n "$PIHOLE_HOST" ] && [ "$PIHOLE_HOST" != "null" ]; then
         EXTRA_ARGS+=(--pihole-host "$PIHOLE_HOST" "--pihole-pass=$PIHOLE_PASS")
         [ -n "$PIHOLE_EXEMPT_GROUP" ] && [ "$PIHOLE_EXEMPT_GROUP" != "null" ] && EXTRA_ARGS+=(--pihole-exempt-group "$PIHOLE_EXEMPT_GROUP")
@@ -55,6 +58,7 @@ run_sync() {
         EXTRA_ARGS+=(--kuma-url "$KUMA_URL" "--kuma-user=$KUMA_USER" "--kuma-pass=$KUMA_PASS" \
                      "--kuma-exclude-json=$KUMA_EXCLUDE_JSON" "--kuma-categories-json=$KUMA_CATEGORIES_JSON")
         [ "$KUMA_DEFAULT_CATEGORY" != "null" ] && EXTRA_ARGS+=("--kuma-default-category=$KUMA_DEFAULT_CATEGORY")
+        [ "$KUMA_NODE_CATEGORY" != "null" ] && EXTRA_ARGS+=("--kuma-node-category=$KUMA_NODE_CATEGORY")
         [ "$KUMA_GROUP" != "null" ] && EXTRA_ARGS+=("--kuma-group=$KUMA_GROUP")
         [ -n "$KUMA_INTERVAL" ] && [ "$KUMA_INTERVAL" != "null" ] && EXTRA_ARGS+=(--kuma-interval "$KUMA_INTERVAL")
         [ -n "$KUMA_RETRIES" ] && [ "$KUMA_RETRIES" != "null" ] && EXTRA_ARGS+=(--kuma-retries "$KUMA_RETRIES")
