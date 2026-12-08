@@ -1,3 +1,7 @@
+## 1.2.157
+
+- **WebDriver remoto: engancharse a un Chrome ya abierto en la Mac** (campo nuevo "Chrome ya abierto (Mac)" en la config del scraper, junto a los otros del WebDriver remoto). Akamai bloquea el Chrome que lanza chromedriver: en esa ventana el login de AMEX no pasa ni hecho a mano. Pero sí pasa en un Chrome abierto por la persona con `--remote-debugging-port=9222`. Con el campo en `127.0.0.1:9222`, el scraper usa ese Chrome: abre una solapa nueva, trabaja ahí y la cierra al terminar, dejando Chrome abierto para el próximo run. Si el Chrome no está abierto, el error lo dice. Perfil y Headless no aplican en este modo.
+
 ## 1.2.156
 
 - **AMEX: el login entra por la home y el botón "Ingresar", como una persona.** Antes iba directo al formulario de login y a los pocos segundos tocaba "Acceso seguro"; Akamai lo bloqueaba en silencio (el botón no reaccionaba, sin error ni captcha), tanto en la Mac como en Chrome local del Pi. Ahora, sin sesión guardada, abre `americanexpress.com/es-ar/`, se queda unos segundos (mouse por el menú, baja y sube la página), hace clic en "Ingresar" y recién ahí completa usuario y contraseña. Si no encuentra el botón, va directo al login como antes. El log muestra cada paso ("entrando por la home", "clic en 'Ingresar'", "en login vía home").

@@ -39,6 +39,14 @@ _WEBDRIVER_REMOTO_CAMPOS: list[dict] = [
         "hint":        "Si el banco bloquea el Chromium del contenedor (Akamai), poné acá la URL de un Selenium server corriendo en una Mac de la red (con Chrome real): el browser corre EN LA MAC (fingerprint genuino) y el scraper lo maneja por red. Vacío = usa el Chromium local de siempre. La URL es la del Selenium server (ej. http://IP-de-la-Mac:4444).",
     },
     {
+        "key":         "webdriver_attach",
+        "label":       "WebDriver remoto — Chrome ya abierto (Mac)",
+        "type":        "text",
+        "required":    False,
+        "placeholder": "127.0.0.1:9222",
+        "hint":        "Recomendado para AMEX. En vez de que el scraper abra Chrome (Akamai lo detecta y bloquea el login), se engancha a un Chrome que abriste vos en la Mac con: open -na \"Google Chrome\" --args --user-data-dir=/Users/seba/scraper-chrome-profile --remote-debugging-port=9222 . Poné acá la dirección de ese puerto vista DESDE LA MAC (127.0.0.1:9222). Trabaja en una solapa nueva y la cierra al terminar; Chrome tiene que quedar abierto. Con esto, Perfil y Headless no aplican. Vacío = el scraper abre su propio Chrome.",
+    },
+    {
         "key":         "webdriver_profile_dir",
         "label":       "WebDriver remoto — Perfil Chrome (Mac)",
         "type":        "text",
