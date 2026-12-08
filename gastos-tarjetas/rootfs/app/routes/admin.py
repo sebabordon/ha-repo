@@ -300,11 +300,18 @@ async def admin_import_all(request: Request, file: UploadFile = File(...)):
     if not _require_admin(request):
         return _redirect(request, "/")
 
-    raw = await file.read()
+    from uploads import leer_subida, leer_del_zip, TOPE_BACKUP_TODO
+    try:
+        raw = await leer_subida(file, TOPE_BACKUP_TODO)
+    except HTTPException as e:
+        return _render_panel(request, f"Error: {e.detail}")
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
         return _render_panel(request, "Error: el archivo no es un .zip válido.")
+    # Tope del total descomprimido (zip-bomb): se mira antes de escribir nada.
+    if sum(i.file_size for i in zf.infolist()) > TOPE_BACKUP_TODO:
+        return _render_panel(request, "Error: el backup descomprimido supera el máximo permitido.")
 
     names = [n for n in zf.namelist() if not n.endswith("/")]
     if "users.json" not in names:
@@ -326,7 +333,11 @@ async def admin_import_all(request: Request, file: UploadFile = File(...)):
         if target is None:
             skipped.append(name)  # ruta peligrosa (zip-slip) — se descarta
             continue
-        data = zf.read(name)
+        try:
+            data = leer_del_zip(zf, name, TOPE_BACKUP_TODO)
+        except HTTPException:
+            skipped.append(name)
+            continue
         # Validar que las .db sean SQLite reales antes de pisar nada.
         if name.endswith(".db") and not data.startswith(_SQLITE_MAGIC):
             skipped.append(name)

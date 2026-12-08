@@ -1,3 +1,7 @@
+## 1.2.147
+
+- **Seguridad: las subidas de archivos tienen tope de tamaño.** Antes se leía el archivo entero a memoria sin límite, y un backup .zip armado a propósito (unos KB que se descomprimen a varios GB) podía dejar sin memoria al add-on para todos los usuarios. Ahora se lee de a pedazos y se corta con un error claro ("El archivo supera el máximo permitido") al pasar el tope: 50 MB para resúmenes, 5 MB para reglas, 300 MB para el backup de un usuario y 1 GB para el backup completo del admin. Dentro de un .zip se controla lo que realmente se descomprime, no lo que dice el encabezado. Nueva pieza común `uploads.py`, usada por todas las subidas.
+
 ## 1.2.146
 
 - **Movimientos en el celular, rediseñado**: cada fila tiene el cuadrito de la categoría, la descripción y abajo "categoría · cuenta · persona", con el monto a la derecha. Ordenada por fecha, la lista se agrupa por día ("Hoy", "Ayer · lun 7", "Sáb 5 dic") con el total de gastos de ese día (pesos y dólares). Con otro orden no hay grupos y la fecha vuelve a la línea de abajo.

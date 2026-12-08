@@ -144,7 +144,8 @@ def get_rules_export(request: Request):
 @router.post("/rules/import")
 async def post_rules_import(request: Request, file: UploadFile = File(...)):
     require_auth(request)
-    raw = await file.read()
+    from uploads import leer_subida, TOPE_REGLAS
+    raw = await leer_subida(file, TOPE_REGLAS)
     try:
         data = yaml.safe_load(raw)
         if not isinstance(data, dict) or "reglas" not in data:

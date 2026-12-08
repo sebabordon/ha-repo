@@ -128,7 +128,8 @@ def export_user_rules(request: Request):
 @router.post("/config/usuarios/rules/import")
 async def import_user_rules(request: Request, file: UploadFile = File(...)):
     require_auth(request)
-    raw = await file.read()
+    from uploads import leer_subida, TOPE_REGLAS
+    raw = await leer_subida(file, TOPE_REGLAS)
     try:
         data = yaml.safe_load(raw)
         if not isinstance(data, dict) or "reglas" not in data:
@@ -578,8 +579,9 @@ async def import_backup(request: Request, file: UploadFile = File(...)):
     import sqlite3
     import zipfile
     from userctx import get_data_dir, get_db_path
+    from uploads import leer_subida, leer_del_zip, TOPE_BACKUP, TOPE_REGLAS
 
-    raw = await file.read()
+    raw = await leer_subida(file, TOPE_BACKUP)
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
@@ -589,7 +591,7 @@ async def import_backup(request: Request, file: UploadFile = File(...)):
     if "gastos.db" not in names:
         raise HTTPException(400, "El backup no contiene gastos.db — ¿es un backup de Gastos?")
 
-    db_bytes = zf.read("gastos.db")
+    db_bytes = leer_del_zip(zf, "gastos.db", TOPE_BACKUP)
     if not db_bytes.startswith(b"SQLite format 3\x00"):
         raise HTTPException(400, "El gastos.db del backup no es una base SQLite válida.")
 
@@ -633,7 +635,7 @@ async def import_backup(request: Request, file: UploadFile = File(...)):
     for fname in _BACKUP_FILES:
         if fname in names:
             with open(os.path.join(data_dir, fname), "wb") as f:
-                f.write(zf.read(fname))
+                f.write(leer_del_zip(zf, fname, TOPE_REGLAS))
             restored.append(fname)
 
     # 3. Re-migrar por si el backup viene de un esquema más viejo.
