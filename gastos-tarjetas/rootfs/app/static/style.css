@@ -2874,8 +2874,36 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .pago-form .pago-field-btns .btn { flex: 1; }
   #pagos-table .pago-row-vencido td:first-child { box-shadow: none; }
   #pagos-table tr.pago-row-vencido { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--gap-ctl); }
-  /* Gastos: campos editables en la fila de detalle */
-  #gastos-table td.col-persona, #gastos-table td.col-cat { flex: 1 1 30%; }
-  #gastos-table .usuario-select, #gastos-table .cat-input { width: 100%; }
+  /* Gastos: fila de lectura (descripción + monto / categoría + datos) */
+  #gastos-table tbody tr.gm-row { display: block; padding: .7rem 0; border-bottom: 1px solid var(--c-border); cursor: pointer; }
+  #gastos-table tbody tr.gm-row::before { display: none; }
+  #gastos-table tbody tr.gm-row > td.gm { display: block; color: var(--c-text); }
+  .gm-main { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-ctl); width: 100%; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-md); color: inherit; text-align: left; cursor: pointer; }
+  .gm-desc { min-width: 0; overflow-wrap: anywhere; }
+  .gm-monto { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gm-monto.egreso  { color: var(--color-egreso, var(--c-danger)); }
+  .gm-monto.ingreso { color: var(--color-ingreso, var(--c-ok)); }
+  .gm-info { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem var(--gap-ctl); margin-top: .35rem; }
+  .gm-meta { font-size: var(--fs-xs); color: var(--text-muted); }
+  .gm-cat { position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 .75rem; border: 1px solid var(--c-border-strong); border-radius: 999px; background: var(--c-surface-2); font-size: var(--fs-sm); }
+  .gm-cat.vacia { border-style: dashed; color: var(--text-muted); }
+  .gm-cat::after { content: "▾"; margin-left: .35rem; color: var(--text-muted); }
+  /* El selector nativo va transparente encima del chip: un toque y se elige. */
+  .gm-cat select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 }
 
+/* Panel de edición de un movimiento */
+.gp-box { max-width: 440px; }
+.gp-body { display: flex; flex-direction: column; gap: .75rem; }
+.gp-body label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--text-muted); }
+.gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: 16px; border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
+.gp-body input[type="date"] { -webkit-appearance: none; appearance: none; }
+.gp-footer { flex-wrap: wrap; gap: var(--gap-ctl); }
+
+
+/* En celular los avisos con campo y botones se acomodan en dos renglones */
+@media (max-width: 640px) {
+  .toast { flex-wrap: wrap; }
+  .toast .toast-msg { flex: 1 0 100%; }
+  .toast input, .toast select { flex: 1 1 0; min-width: 0; max-width: none !important; }
+}

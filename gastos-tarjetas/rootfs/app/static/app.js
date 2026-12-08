@@ -264,7 +264,8 @@ function showLearnPrompt(keyword, categoria, onConfirm) {
   const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
   document.getElementById("t-ok").onclick = ok;
   inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  // En celular no enfocar solo: abriría el teclado y taparía la lista
+  if (!_mqCelular.matches) setTimeout(() => { inp.focus(); inp.select(); }, 30);
 }
 
 function showSelectPrompt(msg, options, onConfirm) {
@@ -2930,7 +2931,7 @@ function openSplit(g, tr) {
   document.getElementById("split-total").textContent = _fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda);
   document.getElementById("split-cats").replaceChildren(..._catList.map(c => new Option(c, c)));
   document.getElementById("split-partes").replaceChildren();
-  document.getElementById("split-resto-cat").value = tr.querySelector(".cat-input").value;
+  document.getElementById("split-resto-cat").value = tr.querySelector(".cat-input")?.value ?? g.categoria ?? "";
   document.getElementById("split-quitar").style.display = g.partes ? "" : "none";
   (g.partes || [{}]).forEach(addSplitParte);
   document.getElementById("split-modal").style.display = "";
@@ -3014,9 +3015,125 @@ async function saveSplit(quitar = false) {
   loadHierarchy().then(loadCategorias);
 }
 
-document.addEventListener("keydown", e => { if (e.key === "Escape" && _split) closeSplit(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (_split) closeSplit();
+  if (_panel) closeGastoPanel();
+});
+
+// En celular cada movimiento es una fila de lectura: la categoría se cambia en el
+// lugar y el resto se edita en un panel (tocando la fila).
+const _mqCelular = window.matchMedia("(max-width: 640px)");
+_mqCelular.addEventListener?.("change", () => { if (_gastosPedidos) _renderGastos(); });
+
+function _fechaCorta(iso) {
+  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  if (!d) return String(iso || "");
+  const mes = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][m - 1];
+  return `${d} ${mes}${y === new Date().getFullYear() ? "" : " " + y}`;
+}
+
+// <option> de categorías en árbol; conserva la actual aunque no esté en la lista.
+function _catOptions(actual) {
+  const tree = _orderedCatTree();
+  const opts = [new Option("Sin categoría", "")];
+  tree.forEach(t => opts.push(new Option((t.depth ? "└ " : "") + t.name, t.name)));
+  if (actual && !tree.some(t => t.name === actual)) opts.push(new Option(actual, actual));
+  return opts;
+}
+
+function _gastoRowCelular(g) {
+  const tr = document.createElement("tr");
+  tr.className = "gm-row";
+  const egreso = _isEgreso(g.monto);
+  tr.innerHTML = `<td class="gm">
+    <button type="button" class="gm-main">
+      <span class="gm-desc">${escHtml(g.descripcion_editada || g.descripcion)}</span>
+      <span class="gm-monto ${egreso ? "egreso" : "ingreso"}">${egreso ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}</span>
+    </button>
+    <div class="gm-info">
+      <label class="gm-cat${g.categoria ? "" : " vacia"}"><span>${escHtml(g.categoria || "Sin categoría")}</span><select aria-label="Categoría"></select></label>
+      <span class="gm-meta">${escHtml(_fechaCorta(g.fecha))} ${_fuenteBadge(g.fuente)}${_origenBadge(g.archivo_origen)}${g.usuario ? " " + escHtml(g.usuario) : ""}</span>
+    </div>
+    ${_splitResumen(g)}
+  </td>`;
+  const sel = tr.querySelector("select");
+  sel.replaceChildren(..._catOptions(g.categoria));
+  sel.value = g.categoria || "";
+  sel.onchange = async () => {
+    if (!await guardarCategoria(g.id, sel.value)) { sel.value = g.categoria || ""; return; }
+    g.categoria = sel.value;
+    tr.replaceWith(_gastoRow(g));
+  };
+  // Toda la fila abre el panel, salvo la categoría y la división.
+  tr.onclick = e => { if (!e.target.closest(".gm-cat, .split-resumen")) openGastoPanel(g, tr); };
+  const resumen = tr.querySelector(".split-resumen");
+  if (resumen) resumen.onclick = () => openSplit(g, tr);
+  return tr;
+}
+
+// ── Panel de edición (celular) ────────────────────────────────────────────────
+let _panel = null;   // { g, tr }
+
+function openGastoPanel(g, tr) {
+  _panel = { g, tr };
+  const el = id => document.getElementById(id);
+  el("gp-monto").textContent = `${_isEgreso(g.monto) ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}`;
+  el("gp-desc").value = g.descripcion_editada || g.descripcion;
+  el("gp-desc").placeholder = g.descripcion;
+  el("gp-fecha").value = String(g.fecha).slice(0, 10);
+  el("gp-persona").innerHTML = `<option value="">—</option>${_userOptsHtml(g.usuario || "")}`;
+  el("gp-cat").replaceChildren(..._catOptions(g.categoria));
+  el("gp-cat").value = g.categoria || "";
+  el("gp-cat-lbl").textContent = g.partes ? "Categoría del resto" : "Categoría";
+  el("gasto-panel").style.display = "";
+}
+
+function closeGastoPanel() {
+  document.getElementById("gasto-panel").style.display = "none";
+  _panel = null;
+}
+
+async function saveGastoPanel() {
+  if (!_panel) return;
+  const { g, tr } = _panel;
+  const val = id => document.getElementById(id).value.trim();
+  const patch = (campo, body) => fetch(`${BASE}/api/gastos/${g.id}/${campo}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const desc = val("gp-desc"), override = desc && desc !== g.descripcion ? desc : "";
+  const fecha = val("gp-fecha"), persona = val("gp-persona"), cat = document.getElementById("gp-cat").value;
+  const cambioFecha = !!fecha && fecha !== String(g.fecha).slice(0, 10);
+  const pedidos = [];
+  if (override !== (g.descripcion_editada || "")) pedidos.push(patch("descripcion", { descripcion_editada: override }).then(r => { if (r.ok) g.descripcion_editada = override; return r.ok; }));
+  if (cambioFecha) pedidos.push(patch("fecha", { fecha }).then(r => { if (r.ok) g.fecha = fecha; return r.ok; }));
+  if (persona !== (g.usuario || "")) pedidos.push(patch("usuario", { usuario: persona }).then(r => { if (r.ok) g.usuario = persona; return r.ok; }));
+  const oks = await Promise.all(pedidos);
+  if (cat !== (g.categoria || "")) {
+    const ok = await guardarCategoria(g.id, cat);
+    if (ok) g.categoria = cat;
+    oks.push(ok);
+  }
+  if (oks.includes(false)) { showToast("No se pudo guardar todo.", "err"); return; }
+  closeGastoPanel();
+  if (cambioFecha) { await loadGastos(); loadMonthlyChart(); loadCharts(); loadBudgetChart(); }
+  else tr.replaceWith(_gastoRow(g));
+}
+
+function splitDesdePanel() {
+  const { g, tr } = _panel;
+  closeGastoPanel();
+  openSplit(g, tr);
+}
+
+function deleteDesdePanel() {
+  const { g } = _panel;
+  closeGastoPanel();
+  deleteGasto(g.id);
+}
 
 function _gastoRow(g) {
+    if (_mqCelular.matches) return _gastoRowCelular(g);
     const tr = document.createElement("tr");
     const u = g.usuario || "";
     const egreso = _isEgreso(g.monto);
@@ -3238,13 +3355,22 @@ async function saveCategoria(id, btn) {
     input.focus();
     return;
   }
-  const res   = await fetch(`${BASE}/api/gastos/${id}/categoria`, {
-    method:"PATCH", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({categoria: input.value}),
-  });
-  if (res.ok) {
+  const ok = await guardarCategoria(id, input.value);
+  if (ok) {
     input.classList.remove("dirty"); btn.classList.remove("btn-dirty");
     input.title = input.value.trim() ? "Fuente: manual" : "";
+  }
+  btn.textContent = ok ? "✓" : "✗";
+  setTimeout(() => btn.textContent = "✓", 1500);
+}
+
+// Guarda la categoría, refresca gráficos y ofrece aprender la regla.
+async function guardarCategoria(id, categoria) {
+  const res = await fetch(`${BASE}/api/gastos/${id}/categoria`, {
+    method:"PATCH", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({categoria}),
+  });
+  if (res.ok) {
     // Solo gráficos: NO loadGastos (perdería ediciones en curso de otras filas).
     loadMonthlyChart(); loadCharts(); loadBudgetChart();
     const data = await res.json();
@@ -3287,8 +3413,7 @@ async function saveCategoria(id, btn) {
       }
     }
   }
-  btn.textContent = res.ok ? "✓" : "✗";
-  setTimeout(() => btn.textContent = "✓", 1500);
+  return res.ok;
 }
 
 async function saveFecha(id, input) {
@@ -3317,6 +3442,7 @@ function _renderDescCell(cell, original, edited) {
   const display  = edited || original;
   const hasEdit  = !!edited;
   cell.innerHTML = `<span class="desc-display${hasEdit?" desc-overridden":""}" title="${hasEdit?"Original: "+escHtml(original):"Click para editar descripción"}">${escHtml(display)}</span>${hasEdit?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':""}`;
+  if (cell._division) cell.appendChild(cell._division);
   cell.onclick   = () => _editDescripcion(cell, parseInt(cell.dataset.id));
 }
 
@@ -3326,6 +3452,7 @@ function _editDescripcion(cell, gastoId) {
   const edited   = cell.dataset.edited;
   const current  = edited || original;
 
+  cell._division = cell.querySelector(".split-resumen");
   cell.innerHTML = "";
 
   const inp = document.createElement("input");
@@ -5115,7 +5242,7 @@ loadSaldos();
 let _bgRefreshTimer = null;
 function _isEditingGastos() {
   const el = document.activeElement;
-  return el && document.getElementById("gastos-body")?.contains(el);
+  return !!(_panel || _split) || (el && document.getElementById("gastos-body")?.contains(el));
 }
 function _bgRefresh() {
   const anyRunning = (_widgetCuentas || []).some(c => _scraperStatusColor(c) === "run");
