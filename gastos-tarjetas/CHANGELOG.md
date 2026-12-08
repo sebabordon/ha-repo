@@ -1,3 +1,9 @@
+## 1.2.153
+
+- **Seguridad: los tokens de sesión se guardan hasheados** (SHA-256) en `session_tokens.json`. Quien lea ese archivo (un backup, una copia de /data) ya no puede armar una cookie válida. Las sesiones abiertas se convierten solas al leerlas: nadie queda deslogueado.
+- **Seguridad: cookie de sesión con `Secure` cuando se entra por HTTPS** (el dominio público detrás del proxy). Por la LAN en HTTP sigue funcionando igual.
+- **Limpieza: 130 estilos en línea pasaron a clases utilitarias** (`u-*`, en style.css). Se ven igual; quedan en línea solo los que cambian en tiempo real (mostrar/ocultar, anchos calculados) y combinaciones sueltas.
+
 ## 1.2.152
 
 - **Hoy aparece al instante al abrir la app.** Antes, al abrir o recargar, Hoy se veía medio segundo vacío (título, tarjeta "Ayer" sin datos, sin fecha) y después aparecía todo de golpe. Ahora el navegador guarda lo último que mostró Hoy (lo que queda, ayer, para pagar, cuentas y vencimientos) y lo dibuja ni bien abre; cuando llega lo del servidor se reemplaza (normalmente no cambia nada). Lo guardado es por usuario y se borra al tocar "Salir". Solo se usa al abrir: después de editar algo se muestra directo el dato nuevo, sin asomar el viejo.

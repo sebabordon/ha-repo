@@ -135,13 +135,13 @@
             <div class="u-ctrl-group">
               <button class="chart-ctrl-btn" id="bud-ctrl-up" onclick="_swapTopCharts()" title="Mover arriba" disabled>←</button>
               <button class="chart-ctrl-btn" id="bud-ctrl-dn" onclick="_swapTopCharts()" title="Mover abajo">→</button>
-              <select id="bud-mes" style="color:var(--c-text-3);margin-left:.25rem">
+              <select class="u-text-3 u-ml-025" id="bud-mes">
                 <option value="">— mes —</option>
               </select>
               <button class="chart-toggle-btn" id="bud-chart-toggle" onclick="toggleBudChartMode()" title="Alternar tamaño del gráfico"></button>
             </div>
           </div>
-          <div class="cat-slicer" id="bud-cat-slicer" style="margin-bottom:.65rem">
+          <div class="cat-slicer u-mb-065" id="bud-cat-slicer">
             <span class="cat-label">Categorías:</span>
             <div id="bud-cat-chips"></div>
           </div>
@@ -155,7 +155,7 @@
           <div class="chart-title">
             Movimientos ARS — mes a mes
             <div class="u-ctrl-group">
-              <select id="monthly-meses" title="Meses a mostrar" style="color:var(--c-text-3);margin-right:.25rem">
+              <select class="u-text-3 u-mr-025" id="monthly-meses" title="Meses a mostrar">
                 <option value="3">3 meses</option>
                 <option value="6">6 meses</option>
                 <option value="9">9 meses</option>
@@ -163,7 +163,7 @@
               </select>
               <button class="chart-ctrl-btn" id="monthly-ctrl-up" onclick="_swapTopCharts()" title="Mover arriba">←</button>
               <button class="chart-ctrl-btn" id="monthly-ctrl-dn" onclick="_swapTopCharts()" title="Mover abajo" disabled>→</button>
-              <button class="chart-toggle-btn" id="home-chart-toggle" onclick="toggleChartMode()" title="Alternar tamaño del gráfico" style="margin-left:.25rem"></button>
+              <button class="chart-toggle-btn u-ml-025" id="home-chart-toggle" onclick="toggleChartMode()" title="Alternar tamaño del gráfico"></button>
             </div>
           </div>
           <canvas id="monthly-chart"></canvas>
@@ -279,7 +279,7 @@
             </div>
           </details>
         </div>
-        <div class="modal-footer" style="margin-top:1rem">
+        <div class="modal-footer u-mt-1">
           <button class="btn" onclick="closeChartModal()">❌ Cancelar</button>
           <button class="btn btn-primary" onclick="saveChartModal()">💾 Guardar</button>
         </div>
@@ -411,7 +411,7 @@
         <div class="tw-toolbar">
           <button id="btn-tw-autosugerir" class="btn btn-sm btn-primary">⚡ Auto-sugerir</button>
           <button id="btn-tw-refresh" class="btn btn-sm">↺ Actualizar</button>
-          <label class="chk-especiales" style="margin-left:.5rem" title="Mostrar todos los movimientos de cuentas, no solo los que tienen match automático">
+          <label class="chk-especiales u-ml-05" title="Mostrar todos los movimientos de cuentas, no solo los que tienen match automático">
             <input type="checkbox" id="chk-tw-show-all"> Mostrar todos
           </label>
         </div>
@@ -420,7 +420,7 @@
         <div id="tw-card-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Pagos de tarjeta detectados <span class="tw-col-count" id="tw-card-count"></span>
-            <button id="btn-tw-card-all" class="btn btn-sm btn-primary" style="margin-left:auto">➕ Agregar todas a cola</button>
+            <button id="btn-tw-card-all" class="btn btn-sm btn-primary u-ml-auto">➕ Agregar todas a cola</button>
           </div>
           <div id="tw-card-list"></div>
         </div>
@@ -429,7 +429,7 @@
         <div id="tw-sug-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Sugerencias automáticas <span class="tw-col-count" id="tw-sug-count"></span>
-            <button id="btn-tw-pair-all" class="btn btn-sm btn-primary" style="margin-left:auto">➕ Agregar todas a cola</button>
+            <button id="btn-tw-pair-all" class="btn btn-sm btn-primary u-ml-auto">➕ Agregar todas a cola</button>
           </div>
           <div id="tw-sug-list"></div>
         </div>
@@ -512,8 +512,8 @@
             <span class="tw-col-count" id="dupps-count"></span>
           </div>
           <div class="rp-filters" style="padding:.3rem .6rem">
-            <label>Ventana (días) <input type="number" id="dupps-dias" value="5" min="0" max="31" style="width:4rem"></label>
-            <label>Tolerancia monto ($) <input type="number" id="dupps-tol" value="0" min="0" step="0.5" style="width:4.5rem"></label>
+            <label>Ventana (días) <input class="u-w-4r" type="number" id="dupps-dias" value="5" min="0" max="31"></label>
+            <label>Tolerancia monto ($) <input class="u-w-45r" type="number" id="dupps-tol" value="0" min="0" step="0.5"></label>
             <button class="btn btn-sm" onclick="loadPdfScraperPairs()">🔍 Buscar</button>
             <button class="btn btn-sm btn-primary" id="dupps-all" onclick="mergeAllPdfScraper()" style="display:none">🔄 Fusionar todos</button>
           </div>
@@ -721,8 +721,8 @@
       </p>
       <div id="presup-tc-row" class="ui-pref-row" style="display:none">
         <label class="ui-pref-label">TC dólar</label>
-        <div class="ui-pref-control" style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
-          <span id="presup-tc-val" style="font-variant-numeric:tabular-nums;font-weight:600"></span>
+        <div class="ui-pref-control u-flex u-ac u-gap-05 u-fwrap">
+          <span class="u-num u-semibold" id="presup-tc-val"></span>
           <select id="presup-tc-tipo" onchange="saveTcConfig()">
             <option value="tarjeta">Tarjeta</option>
             <option value="oficial">Oficial</option>
@@ -803,7 +803,7 @@
               Hacé click en <strong>+</strong> al final de la lista para agregar una nueva.
             </p>
             <h3>Personas configuradas</h3>
-            <div id="usuarios-list" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.75rem"></div>
+            <div class="u-flex u-fwrap u-gap-05 u-mb-175" id="usuarios-list"></div>
             <h3>Persona por defecto según fuente</h3>
             <div id="fuente-usuario-map"></div>
             <h3>Titular de tarjeta → persona</h3>
@@ -1218,7 +1218,7 @@
           para que funcione; en Safari (Mac) y Edge/Chrome (PC) anda directo.
         </p>
         <p class="rules-hint">Estado: <span id="push-status-val">—</span></p>
-        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <div class="u-flex u-gap-05 u-fwrap">
           <button id="btn-push-enable" class="btn btn-primary">🔔 Activar notificaciones</button>
           <button id="btn-push-test" class="btn">▶ Probar</button>
           <button id="btn-push-disable" class="btn">🔕 Desactivar</button>
@@ -1238,15 +1238,15 @@
         </label>
         <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;margin-top:.4rem">
           <label>Días de antelación (coma-separado)<br>
-            <input id="venc-notif-dias" type="text" placeholder="3,1" style="width:110px">
+            <input class="u-w-110" id="venc-notif-dias" type="text" placeholder="3,1">
           </label>
           <label>Hora del aviso (0–23)<br>
-            <input id="venc-notif-hora" type="number" min="0" max="23" style="width:80px">
+            <input class="u-w-80" id="venc-notif-hora" type="number" min="0" max="23">
           </label>
           <button id="btn-save-venc-notif" class="btn btn-primary">💾 Guardar</button>
           <button id="btn-test-venc-notif" class="btn">▶ Probar aviso ahora</button>
         </div>
-        <p class="rules-hint" style="margin-top:.5rem">
+        <p class="rules-hint u-mt-05">
           Ej: <code>3,1</code> = aviso 3 días antes y 1 día antes. Poné <code>0</code>
           para incluir el día del vencimiento.
         </p>
@@ -1258,7 +1258,7 @@
             <h4 class="pwa-col-title">Íconos por fuente</h4>
             <p class="hint u-mb-075">Color de fondo y siglas de los íconos de acceso directo. Hasta 2 líneas por ícono.</p>
             <div id="iconos-list"></div>
-            <div style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+            <div class="u-mt-05 u-flex u-gap-05 u-fwrap u-ac">
               <button class="btn" onclick="addIconRow()">+ Fuente</button>
               <button class="btn btn-primary" onclick="saveIconosConfig()">💾 Guardar</button>
               <button class="btn" onclick="loadIconosConfig()">↩ Restablecer</button>
@@ -1269,7 +1269,7 @@
             <h4 class="pwa-col-title">Accesos rápidos</h4>
             <p class="rules-hint u-mb-075">Cada acceso abre un formulario de carga de gastos. En <strong>Android + Chrome</strong> aparecen al mantener presionado el ícono.</p>
             <div id="pwa-shortcuts-list" style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:.75rem"></div>
-            <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <div class="u-flex u-gap-05 u-fwrap">
               <button class="btn" onclick="addPwaShortcut()">➕ Agregar</button>
               <button class="btn btn-primary" onclick="savePwaShortcuts()">💾 Guardar</button>
             </div>
@@ -1302,7 +1302,7 @@
           Gemini / Claude, según las API keys configuradas). Acá editás el prompt
           y la lista de categorías sugeridas que se le envían.
         </p>
-        <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+        <div class="u-flex u-gap-15 u-fwrap">
           <div class="u-flex-260">
             <label class="field-label">Categorías sugeridas <span class="hint">(una por línea)</span></label>
             <textarea class="u-code-area" id="cat-categorias" rows="10"></textarea>
@@ -1310,11 +1310,11 @@
           <div class="u-flex-260">
             <label class="field-label">Prompt <span class="hint">placeholders: <code>{categorias}</code> <code>{desc}</code></span></label>
             <textarea class="u-code-area" id="cat-prompt" rows="10"></textarea>
-            <p class="hint" id="cat-prompt-default" style="margin-top:.3rem"></p>
+            <p class="hint u-mt-03" id="cat-prompt-default"></p>
           </div>
         </div>
         <h3 class="u-mt-125">Automatización con Gemini</h3>
-        <p class="hint" style="margin-bottom:.6rem">
+        <p class="hint u-mb-06">
           Gemini recibe tus categorías reales y ejemplos de lo que categorizaste a mano,
           y resuelve en lote los gastos que ninguna regla matcheó. Corre después de cada
           importación de scrapers y una vez por hora.
@@ -1323,15 +1323,15 @@
           <label><input type="checkbox" id="ia-auto"> Categorizar automáticamente los gastos sin categoría</label>
           <label><input type="checkbox" id="ia-historial"> Reusar la categoría manual de la misma descripción (sin gastar IA)</label>
           <label><input type="checkbox" id="ia-aprender"> Crear una regla (keyword) con cada categoría que resuelve la IA</label>
-          <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
+          <div class="u-flex u-gap-1 u-fwrap u-ac">
             <label>Modelo <input type="text" id="ia-modelo" style="width:12rem"></label>
-            <label>Lote <input type="number" id="ia-lote" min="1" max="100" style="width:4.5rem"></label>
-            <label>Ejemplos <input type="number" id="ia-ejemplos" min="0" max="200" style="width:4.5rem"></label>
+            <label>Lote <input class="u-w-45r" type="number" id="ia-lote" min="1" max="100"></label>
+            <label>Ejemplos <input class="u-w-45r" type="number" id="ia-ejemplos" min="0" max="200"></label>
           </div>
         </div>
-        <div style="margin-top:1rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+        <div class="u-mt-1 u-flex u-gap-05 u-ac u-fwrap">
           <button class="btn" id="ia-run-btn" onclick="runAiCategorize()">🤖 Categorizar pendientes ahora</button>
-          <span id="ia-run-msg" style="font-size:var(--fs-sm)"></span>
+          <span class="u-fs-sm" id="ia-run-msg"></span>
         </div>
         <div class="u-row-actions">
           <button class="btn btn-primary" onclick="saveCategorizacionConfig()">💾 Guardar</button>
@@ -1376,7 +1376,7 @@
           descripciones se consideran "genéricas".
         </p>
 
-        <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+        <div class="u-flex u-gap-15 u-fwrap">
           <div class="u-flex-260">
             <label class="field-label">Prefijos genéricos <span class="hint">(startsWith, uno por línea)</span></label>
             <textarea class="u-code-area" id="dedup-prefijos" rows="8"></textarea>
@@ -1405,8 +1405,8 @@
         <div class="u-mt-125">
           <label class="field-label">Fusión automática PDF ↔ scraper</label>
           <label><input type="checkbox" id="dedup-pdf-auto"> Fusionar solos los duplicados entre el resumen PDF y el scraper</label>
-          <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:.4rem">
-            <label>Ventana (días) <input type="number" id="dedup-pdf-dias" min="0" max="31" style="width:4rem"></label>
+          <div class="u-flex u-gap-1 u-fwrap u-mt-04">
+            <label>Ventana (días) <input class="u-w-4r" type="number" id="dedup-pdf-dias" min="0" max="31"></label>
             <label>Tolerancia monto ($) <input type="number" id="dedup-pdf-tol" min="0" step="0.01" style="width:5rem"></label>
           </div>
           <p class="hint">
@@ -1444,7 +1444,7 @@
           fecha real</strong>: esto solo afecta el cálculo y la agrupación.
         </p>
 
-        <label style="display:flex;align-items:center;gap:.6rem;margin-bottom:1rem;cursor:pointer">
+        <label class="u-flex u-ac u-gap-06 u-mb-1 u-pointer">
           <input type="checkbox" id="periodo-activo" onchange="renderPeriodoState()">
           <span>Activar ciclo de cobro</span>
         </label>
@@ -1457,7 +1457,7 @@
             <input type="number" id="periodo-delta" min="0" max="28" value="2"
                    style="width:90px;font:inherit"
                    oninput="renderPeriodoPreview()">
-            <p class="hint" id="periodo-preview" style="margin-top:.4rem"></p>
+            <p class="hint u-mt-04" id="periodo-preview"></p>
           </div>
 
           <div class="u-mb-1">
@@ -1510,7 +1510,7 @@
           Pago de Tarjeta en USD que coincida.
         </p>
 
-        <label style="display:flex;align-items:center;gap:.6rem;margin-bottom:1rem;cursor:pointer">
+        <label class="u-flex u-ac u-gap-06 u-mb-1 u-pointer">
           <input type="checkbox" id="venc-match-activo" onchange="renderVencMatchState()">
           <span>Activar confirmación heurística (badge amarillo)</span>
         </label>
@@ -1580,7 +1580,7 @@
           <code>.xlsx</code> (fecha, descripción, monto, moneda, fuente,
           categoría y persona).
         </p>
-        <div style="margin-bottom:1.75rem">
+        <div class="u-mb-175">
           <button id="btn-export" class="btn btn-primary">⬇ Exportar gastos (.xlsx)</button>
         </div>
 
@@ -1597,7 +1597,7 @@
           ⚠ Por seguridad, las <strong>credenciales de scrapers NO se
           incluyen</strong>: si restaurás, tenés que reingresarlas.
         </p>
-        <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center">
+        <div class="u-flex u-gap-05 u-fwrap u-ac">
           <button id="btn-export-backup" class="btn btn-primary">⬇ Backup completo (.zip)</button>
           <button id="btn-export-db" class="btn btn-sm">⬇ Solo base de datos (.db)</button>
         </div>
@@ -1655,13 +1655,13 @@
             <option value="ERROR">ERROR</option>
           </select>
           <button class="btn btn-sm" onclick="loadLogs()">↺ Actualizar</button>
-          <label style="display:flex;align-items:center;gap:.3rem;cursor:pointer;font-size:var(--fs-sm)">
+          <label class="u-flex u-ac u-gap-03 u-pointer u-fs-sm">
             <input type="checkbox" id="log-autorefresh" onchange="toggleLogAutorefresh()"> Auto (30s)
           </label>
-          <button class="btn btn-danger btn-sm" style="margin-left:auto" onclick="clearLogs()">🗑 Borrar todo</button>
+          <button class="btn btn-danger btn-sm u-ml-auto" onclick="clearLogs()">🗑 Borrar todo</button>
         </div>
         <div class="table-wrap">
-          <table id="log-table" style="font-size:var(--fs-sm);font-family:monospace">
+          <table class="u-fs-sm u-mono" id="log-table">
             <thead>
               <tr>
                 <th style="width:140px">Timestamp</th>
@@ -1671,7 +1671,7 @@
               </tr>
             </thead>
             <tbody id="log-tbody">
-              <tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Cargando…</td></tr>
+              <tr><td class="u-center u-muted" colspan="4">Cargando…</td></tr>
             </tbody>
           </table>
         </div>

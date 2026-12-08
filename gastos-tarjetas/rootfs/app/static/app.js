@@ -1854,7 +1854,7 @@ function _buildChartBox(cid, idx, total) {
 
   if (cid === "forecast") {
     div.innerHTML = headerHtml + `
-      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.6rem;flex-wrap:wrap;font-size:var(--fs-sm);color:var(--c-text-3)">
+      <div class="u-flex u-gap-1 u-ac u-mb-06 u-fwrap u-fs-sm u-text-3">
         <label>Proyección:
           <select id="cf-forecast-meses" onchange="this.blur();loadForecast()">
             <option value="6" selected>6 meses</option><option value="12">12 meses</option>
@@ -1870,9 +1870,9 @@ function _buildChartBox(cid, idx, total) {
             <option value="regresion" selected>Regresión</option><option value="presupuesto">Presupuesto + Histórico</option>
           </select>
         </label>
-        <div id="forecast-exclude-wrap" style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap">
+        <div class="u-flex u-ac u-gap-035 u-fwrap" id="forecast-exclude-wrap">
           <span>Excluir de ingresos:</span>
-          <span id="forecast-exclude-chips" style="display:inline-flex;flex-wrap:wrap;gap:.25rem"></span>
+          <span class="u-iflex u-fwrap u-gap-025" id="forecast-exclude-chips"></span>
           <button id="btn-forecast-exclude-add" class="btn btn-sm">+</button>
         </div>
       </div>
@@ -1883,7 +1883,7 @@ function _buildChartBox(cid, idx, total) {
       _renderForecastExcludes();
     }, 0);
   } else if (cid === "top_desc") {
-    div.innerHTML = headerHtml + `<div id="top-desc-wrap" style="position:relative"><canvas id="chart-top-desc"></canvas></div>`;
+    div.innerHTML = headerHtml + `<div class="u-rel" id="top-desc-wrap"><canvas id="chart-top-desc"></canvas></div>`;
   } else if (meta) {
     div.innerHTML = headerHtml + `<canvas id="${_FIXED_CANVAS[cid]}"></canvas>`;
   } else {
@@ -3226,7 +3226,7 @@ function _gastoRow(g) {
           autocomplete="off" spellcheck="false" /></span>
       </td>
       <td class="monto col-amount ${egreso?"egreso":"ingreso"}">${egreso?"":"+"}${_fmtMoney(displayMonto, g.moneda)}</td>
-      <td class="col-act" style="white-space:nowrap">
+      <td class="col-act u-nowrap">
         <button class="btn btn-sm btn-action" onclick="saveCategoria(${g.id},this)">✓</button>
         <button class="btn btn-sm btn-action btn-split" title="Dividir en partes" aria-label="Dividir en partes">✂</button>
         <button class="btn btn-sm btn-action btn-quitar" title="Eliminar este gasto" aria-label="Eliminar este gasto" onclick="deleteGasto(${g.id})">✕</button>
@@ -5045,7 +5045,7 @@ function renderMatchRules() {
     card.innerHTML = `
       <div class="match-rule-header">
         <input class="match-nombre" data-i="${i}" value="${escHtml(r.nombre)}" placeholder="Nombre de la regla">
-        <div style="display:flex;gap:.4rem;align-items:center">
+        <div class="u-flex u-gap-04 u-ac">
           <button class="btn btn-sm" onclick="applyOneMatchRule(${i})">✓ Aplicar</button>
           <button class="btn btn-danger btn-sm" onclick="removeMatchRule(${i})">✕</button>
         </div>
@@ -5262,20 +5262,20 @@ function renderSaldos(cuentas) {
       : isUsd ? _saldoChipMonto(sUsd, "USD") : _saldoChipMonto(sArs, "ARS");
 
     const editInputs = isMulti ? `
-      <div style="display:flex;flex-direction:column;gap:.2rem">
-        <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:var(--fs-xs);color:var(--text-muted);width:26px">ARS</span>
-          <input type="text" inputmode="decimal" id="saldo-input-ars-${c.fuente}" value="${_fmtNum2(sArs)}" style="width:80px"
+      <div class="u-flex u-col u-gap-02">
+        <div class="u-flex u-gap-03 u-ac">
+          <span class="u-fs-xs u-muted u-w-26">ARS</span>
+          <input class="u-w-80" type="text" inputmode="decimal" id="saldo-input-ars-${c.fuente}" value="${_fmtNum2(sArs)}"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
-        <div style="display:flex;gap:.3rem;align-items:center">
-          <span style="font-size:var(--fs-xs);color:var(--text-muted);width:26px">USD</span>
-          <input type="text" inputmode="decimal" id="saldo-input-usd-${c.fuente}" value="${_fmtNum2(sUsd)}" style="width:80px"
+        <div class="u-flex u-gap-03 u-ac">
+          <span class="u-fs-xs u-muted u-w-26">USD</span>
+          <input class="u-w-80" type="text" inputmode="decimal" id="saldo-input-usd-${c.fuente}" value="${_fmtNum2(sUsd)}"
                  onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">
         </div>
       </div>` : `
-      <input type="text" inputmode="decimal" id="saldo-input-${c.fuente}" value="${_fmtNum2(isUsd ? sUsd : sArs)}"
-             onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')" style="width:90px">`;
+      <input class="u-w-90" type="text" inputmode="decimal" id="saldo-input-${c.fuente}" value="${_fmtNum2(isUsd ? sUsd : sArs)}"
+             onkeydown="if(event.key==='Enter')saveSaldo('${c.fuente}')">`;
 
     const fechaTitle = c.fecha_actualizacion ? `Actualizado ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos";
     const scrape     = _scraperStatusColor(c);
@@ -5866,7 +5866,7 @@ function _presupSummaryHtml(totalPresup, totalGastado, extra = "") {
       <span class="${diff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
         Diferencia: <strong>${_presupSigned(diff)}</strong>
       </span>
-      ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${pct}% utilizado</span>` : ""}
+      ${totalPresup > 0 ? `<span class="u-muted">${pct}% utilizado</span>` : ""}
       ${extra}
     </div>`;
 }
@@ -5902,7 +5902,7 @@ function _presupFootHtml(totalPresup, totalGastado, presupCell) {
         <tr class="presup-total-row">
           <td><strong>Total</strong></td>
           <td>${presupCell}</td>
-          <td><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalGastado)}</strong></td>
+          <td><strong class="u-num">${_fmtNum2(totalGastado)}</strong></td>
           ${_presupDiffProgressCells(totalPresup, totalGastado, totalPresup - totalGastado, true)}
           <td></td>
         </tr>
@@ -6079,7 +6079,7 @@ function renderPresupuesto() {
     }
   });
   const tcNote = hasUsdRows && _presupTcActual
-    ? `<span style="color:var(--text-muted);font-size:var(--fs-sm)">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
+    ? `<span class="u-muted u-fs-sm">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
     : "";
   const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado, tcNote) : "";
 
@@ -6106,10 +6106,10 @@ function renderPresupuesto() {
             ? "style=\"padding-left:1.6rem;color:var(--color-cat-child)\""
             : "";
           const catCaret = r.tiene_hijos
-            ? `<span class="cat-caret" style="color:var(--text-muted);font-size:var(--fs-xs);margin-right:.25rem">▸</span>`
+            ? `<span class="cat-caret u-muted u-fs-xs u-mr-025">▸</span>`
             : `<span style="display:inline-block;width:.9rem"></span>`;
           const catName = r.tiene_hijos
-            ? `<strong style="color:var(--color-cat-parent)">${escHtml(r.categoria)}</strong>`
+            ? `<strong class="u-cat-parent">${escHtml(r.categoria)}</strong>`
             : escHtml(r.categoria);
           const prefix  = r._indent ? "└ " : "";
           const usdBadge = isUsd
@@ -6128,13 +6128,13 @@ function renderPresupuesto() {
           // Budget cell: for USD rows show USD amount + ARS equiv hint
           let budgetCell;
           if (r.tiene_hijos) {
-            budgetCell = `<span style="display:flex;align-items:center;gap:.3rem;justify-content:flex-end">
+            budgetCell = `<span class="u-flex u-ac u-gap-03 u-jend">
               <span class="presup-auto-val" title="Suma de los presupuestos de las subcategorías">${budget > 0 ? _fmtNum2(budget) : "—"}</span>${usdBadge}
               <span class="presup-moneda-spacer" aria-hidden="true"></span>
             </span>`;
           } else if (isUsd) {
             const usdVal = r.monto_usd || 0;
-            budgetCell = `<span style="display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;justify-content:flex-end">
+            budgetCell = `<span class="u-flex u-ac u-gap-03 u-fwrap u-jend">
               <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${escHtml(r.categoria)}" data-cat="${escHtml(r.categoria)}"
                      value="${_fmtAmountInput(usdVal)}"
                      onfocus="this.select()"
@@ -6143,7 +6143,7 @@ function renderPresupuesto() {
               ${budget > 0 && _presupTcActual ? `<span class="presup-usd-hint">≈ $${_fmtNum2(budget)}</span>` : ""}
             </span>`;
           } else {
-            budgetCell = `<span style="display:flex;align-items:center;gap:.3rem;justify-content:flex-end">
+            budgetCell = `<span class="u-flex u-ac u-gap-03 u-jend">
               <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${escHtml(r.categoria)}" data-cat="${escHtml(r.categoria)}"
                      value="${_fmtAmountInput(budget)}"
                      onfocus="this.select()"
@@ -6153,9 +6153,9 @@ function renderPresupuesto() {
           }
           // Gastado cell: for USD rows show ARS equiv + raw USD
           const gastadoCell = isUsd && r.gastado_usd
-            ? `<span style="font-variant-numeric:tabular-nums">${_fmtNum2(r.gastado)}</span>
+            ? `<span class="u-num">${_fmtNum2(r.gastado)}</span>
                <span class="presup-usd-hint">U$D ${_fmtNum2(r.gastado_usd)}</span>`
-            : `<span style="font-variant-numeric:tabular-nums">${_fmtNum2(r.gastado)}</span>`;
+            : `<span class="u-num">${_fmtNum2(r.gastado)}</span>`;
           return `<tr${r._indent ? " class=\"presup-child-row\"" : ""}>
             <td ${nameCss}>${prefix}${catCaret}${catName}</td>
             <td>${budgetCell}</td>
@@ -6171,7 +6171,7 @@ function renderPresupuesto() {
         }).join("")}
       </tbody>
       ${_presupFootHtml(totalPresup, totalGastado,
-        `<span style="display:flex;align-items:center;gap:.3rem;justify-content:flex-end"><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalPresup)}</strong><span class="presup-moneda-spacer" aria-hidden="true"></span></span>`)}
+        `<span class="u-flex u-ac u-gap-03 u-jend"><strong class="u-num">${_fmtNum2(totalPresup)}</strong><span class="presup-moneda-spacer" aria-hidden="true"></span></span>`)}
     </table>
     </div>`;
 
@@ -6378,7 +6378,7 @@ function renderPresupuestoUsuario() {
                      onfocus="this.select()"
                      onchange="updatePresupUItem('${escHtml(r.usuario)}',this.value)" />
             </td>
-            <td style="font-variant-numeric:tabular-nums">${_fmtNum2(r.gastado)}</td>
+            <td class="u-num">${_fmtNum2(r.gastado)}</td>
             ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
             <td class="presup-actions">
               <button class="btn btn-sm btn-danger"
@@ -6388,7 +6388,7 @@ function renderPresupuestoUsuario() {
         }).join("")}
       </tbody>
       ${_presupFootHtml(totalPresup, totalGastado,
-        `<strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalPresup)}</strong>`)}
+        `<strong class="u-num">${_fmtNum2(totalPresup)}</strong>`)}
     </table>
     </div>`;
 }
@@ -6628,7 +6628,7 @@ function _renderCuentaCard(c, idx = 0) {
     const aC  = "ars" + (ars < 0 ? " negativo" : "");
     const uC  = "usd" + (usd < 0 ? " negativo" : "");
     saldoDisplay = `<span class="cuenta-saldo ${aC}">$ ${_fmtSaldo(ars)}</span>
-                    <span class="cuenta-saldo ${uC}" style="margin-left:.4rem">U$S ${_fmtSaldo(usd)}</span>`;
+                    <span class="cuenta-saldo ${uC} u-ml-04">U$S ${_fmtSaldo(usd)}</span>`;
   } else if (isUsd) {
     const usd = c.saldo_usd || 0;
     const cls = "usd" + (usd < 0 ? " negativo" : "");
@@ -6667,11 +6667,11 @@ function _renderCuentaCard(c, idx = 0) {
   } else if (isMulti) {
     editSaldoRow = `
     <div class="saldo-edit-row" id="ce-edit-${c.fuente}" style="display:none;padding:0 1rem .75rem;flex-wrap:wrap">
-      <label style="font-size:var(--fs-sm);align-self:center">ARS</label>
-      <input id="ce-inp-ars-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo||0)}" style="width:110px"
+      <label class="u-fs-sm u-self-center">ARS</label>
+      <input class="u-w-110" id="ce-inp-ars-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo||0)}"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
-      <label style="font-size:var(--fs-sm);align-self:center">USD</label>
-      <input id="ce-inp-usd-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo_usd||0)}" style="width:110px"
+      <label class="u-fs-sm u-self-center">USD</label>
+      <input class="u-w-110" id="ce-inp-usd-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo_usd||0)}"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
       <button class="btn btn-sm btn-primary" onclick="saveCuentaSaldo('${c.fuente}')">✓</button>
       <button class="btn btn-sm" onclick="toggleCuentaEdit('${c.fuente}')">❌ Cancelar</button>
@@ -6680,7 +6680,7 @@ function _renderCuentaCard(c, idx = 0) {
     const curVal = isUsd ? (c.saldo_usd||0) : (c.saldo||0);
     editSaldoRow = `
     <div class="saldo-edit-row" id="ce-edit-${c.fuente}" style="display:none;padding:0 1rem .75rem">
-      <input id="ce-inp-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(curVal)}" style="width:110px"
+      <input class="u-w-110" id="ce-inp-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(curVal)}"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
       <button class="btn btn-sm btn-primary" onclick="saveCuentaSaldo('${c.fuente}')">✓</button>
       <button class="btn btn-sm" onclick="toggleCuentaEdit('${c.fuente}')">❌ Cancelar</button>
@@ -6735,7 +6735,7 @@ function _renderCuentaCard(c, idx = 0) {
     </div>
     <div class="cuenta-body" id="cuenta-body-${c.fuente}" style="display:${expanded ? 'block' : 'none'}">
       <div class="cuenta-meta">
-        ${c.fecha_actualizacion ? `Actualizado: ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos"}${!isManual ? ` · <code style="font-size:var(--fs-xs)">${c.fuente}</code>` : ""}
+        ${c.fecha_actualizacion ? `Actualizado: ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos"}${!isManual ? ` · <code class="u-fs-xs">${c.fuente}</code>` : ""}
       </div>
       <div class="cuenta-actions">${actions}</div>
       ${editSaldoRow}
@@ -6744,7 +6744,7 @@ function _renderCuentaCard(c, idx = 0) {
         <input type="color" id="cd-col-${c.fuente}" value="${c.color || '#64748b'}" aria-label="Color badge">
         <input type="text" id="cd-hex-${c.fuente}" class="hex-input" aria-label="Código hex"
                value="${c.color || ''}" placeholder="#64748b" autocomplete="off" spellcheck="false">
-        <label class="cuenta-display-label" style="margin-left:.5rem">📛 Nombre corto</label>
+        <label class="cuenta-display-label u-ml-05">📛 Nombre corto</label>
         <input type="text" id="cd-sn-${c.fuente}" class="sn-input" maxlength="12"
                value="${escHtml(c.short_name||'')}" placeholder="${escHtml(c.nombre||c.fuente)}">
         <button class="btn btn-sm btn-primary" onclick="saveCuentaDisplay('${c.fuente}')">✓</button>
@@ -6773,18 +6773,18 @@ function _renderCuentaParserInline(c) {
   const acceptStr  = curParser?.accept || ".pdf";
   const uploadBtn  = cur
     ? `<button class="btn btn-sm" onclick="triggerCuentaUpload('${c.fuente}')">⬆ Subir ${escHtml(curParser?.sub || 'PDF')}</button>`
-    : `<span style="font-size:var(--fs-sm);color:var(--text-muted)">Asigná un parser para habilitar el upload</span>`;
+    : `<span class="u-fs-sm u-muted">Asigná un parser para habilitar el upload</span>`;
 
   const lastImp  = _lastImportByFuente[c.fuente];
   const lastLine = lastImp
-    ? `<span class="parser-card-last" style="font-size:var(--fs-xs);color:var(--text-muted)">
+    ? `<span class="parser-card-last u-fs-xs u-muted">
          Último: ${lastImp.mes_resumen ? _fmtMes(lastImp.mes_resumen) : (lastImp.fecha_import||"").slice(0,10)} · ${lastImp.cantidad} mov.
        </span>`
-    : `<span class="parser-card-last parser-card-last-none" style="font-size:var(--fs-xs);color:var(--text-muted)">Sin imports</span>`;
+    : `<span class="parser-card-last parser-card-last-none u-fs-xs u-muted">Sin imports</span>`;
 
   return `
     <details class="cuenta-parser-details">
-      <summary>📄 PDF parser ${cur ? `<span class="parser-current">→ ${escHtml(curParser?.label || cur)}</span>` : `<span style="color:var(--text-muted)">(no asignado)</span>`} ${lastLine}</summary>
+      <summary>📄 PDF parser ${cur ? `<span class="parser-current">→ ${escHtml(curParser?.label || cur)}</span>` : `<span class="u-muted">(no asignado)</span>`} ${lastLine}</summary>
       <div class="cuenta-parser-row">
         <label for="cp-sel-${c.fuente}">Parser:</label>
         <select id="cp-sel-${c.fuente}" onchange="saveCuentaParser('${c.fuente}', this.value)">
@@ -6794,7 +6794,7 @@ function _renderCuentaParserInline(c) {
         <input type="file" id="cp-file-${c.fuente}" accept="${acceptStr}" style="display:none"
                onchange="onCuentaFileChange('${c.fuente}', this)">
       </div>
-      <p class="field-hint" style="margin-top:.4rem">
+      <p class="field-hint u-mt-04">
         Subí el resumen oficial (PDF) o el export (XLSX para MercadoPago) de esta cuenta.
         El parser elegido procesa el archivo y los gastos se guardan con la fuente <code>${escHtml(c.fuente)}</code>.
       </p>
@@ -7172,10 +7172,10 @@ function _renderInstanceFullPanel(c, inst) {
   const statusInfo = `
     <div class="scraper-status-info">
       ${inst.ultimo_run ? `<span title="Cuándo arrancó el último run">▶ Último intento: ${escHtml(_fmtTs(inst.ultimo_run))}</span>` : ""}
-      ${inst.ultimo_ok  ? `<span style="color:var(--text-ok)">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
-      ${nextRun ? `<span style="color:var(--c-info)">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
+      ${inst.ultimo_ok  ? `<span class="u-ok">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
+      ${nextRun ? `<span class="u-info">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
     </div>
-    ${inst.error_msg ? `<p style="font-size:var(--fs-sm);color:var(--c-danger-text);margin-top:.4rem">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
+    ${inst.error_msg ? `<p class="u-fs-sm u-danger u-mt-04">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
 
   const logSection = inst.last_log ? `
     <details class="scraper-log-details">
@@ -7210,7 +7210,7 @@ function _renderInstanceFullPanel(c, inst) {
                 title="Actualizar">↻</button>
       </summary>
       <div id="movs-list-${c.fuente}" class="scraper-movs-list">
-        <span style="font-size:var(--fs-sm);color:var(--text-muted)">Abrí para ver los registros.</span>
+        <span class="u-fs-sm u-muted">Abrí para ver los registros.</span>
       </div>
     </details>`;
 
@@ -7221,7 +7221,7 @@ function _renderInstanceFullPanel(c, inst) {
   const totpArea = tdef.totp ? `
     <div class="scraper-totp-area" id="totp-area-inst-${inst.id}" style="display:none">
       <label>Código de verificación (TOTP / email)</label>
-      <p style="font-size:var(--fs-sm);color:var(--c-warn-text);margin-bottom:.5rem">
+      <p class="u-fs-sm u-warn u-mb-05">
         Hacé click en "Iniciar sesión TOTP" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código aquí.
       </p>
@@ -7231,7 +7231,7 @@ function _renderInstanceFullPanel(c, inst) {
         <button class="btn btn-sm btn-primary"
                 onclick="submitTotpCodeInst('${inst.banco}', ${inst.id})">Enviar código</button>
       </div>
-      <p id="totp-msg-inst-${inst.id}" style="font-size:var(--fs-sm);margin-top:.4rem"></p>
+      <p class="u-fs-sm u-mt-04" id="totp-msg-inst-${inst.id}"></p>
     </div>` : "";
 
   return `
@@ -7245,8 +7245,8 @@ function _renderInstanceFullPanel(c, inst) {
                 id="btn-import-inst-${inst.id}"
                 title="Importar a Gastos los registros sin match con PDF">⬆ Importar pendientes</button>
         ${totpBtns}
-        <button class="btn btn-sm" style="color:var(--c-danger-text)" onclick="deleteScraperSession('${inst.banco}')">🗑 Borrar sesión</button>
-        <button class="btn btn-sm" style="color:var(--c-danger-text)" onclick="deleteCuentaInstance('${c.fuente}', ${inst.id})">🗑 Eliminar instancia</button>
+        <button class="btn btn-sm u-danger" onclick="deleteScraperSession('${inst.banco}')">🗑 Borrar sesión</button>
+        <button class="btn btn-sm u-danger" onclick="deleteCuentaInstance('${c.fuente}', ${inst.id})">🗑 Eliminar instancia</button>
         <span class="scraper-save-msg" id="cuenta-save-msg-${c.fuente}"></span>
       </div>
       ${totpArea}
@@ -7693,21 +7693,21 @@ function openCreateCuentaModal() {
       </div>
       <div class="scraper-field">
         <label>Tipo</label>
-        <div style="display:flex;flex-direction:column;gap:.4rem;font-size:var(--fs-md)">
-          <label style="cursor:pointer">
+        <div class="u-flex u-col u-gap-04 u-fs-md">
+          <label class="u-pointer">
             <input type="radio" name="cc-tipo" value="manual" checked
                    onchange="_onCuentaTipoChange()">
-            <strong>Manual</strong> <span style="color:var(--text-muted)">— cargo movimientos a mano</span>
+            <strong>Manual</strong> <span class="u-muted">— cargo movimientos a mano</span>
           </label>
-          <label style="cursor:pointer">
+          <label class="u-pointer">
             <input type="radio" name="cc-tipo" value="pdf"
                    onchange="_onCuentaTipoChange()">
-            <strong>PDF parser</strong> <span style="color:var(--text-muted)">— alimentada por PDFs de resumen importados</span>
+            <strong>PDF parser</strong> <span class="u-muted">— alimentada por PDFs de resumen importados</span>
           </label>
-          <label style="cursor:pointer">
+          <label class="u-pointer">
             <input type="radio" name="cc-tipo" value="scraper"
                    onchange="_onCuentaTipoChange()">
-            <strong>Scraper</strong> <span style="color:var(--text-muted)">— alimentada por un scraper (login automático)</span>
+            <strong>Scraper</strong> <span class="u-muted">— alimentada por un scraper (login automático)</span>
           </label>
         </div>
       </div>
@@ -7941,7 +7941,7 @@ async function renderCardholderMap() {
       <thead><tr><th>Titular</th><th>Persona</th></tr></thead>
       <tbody>
         ${titulares.map(ch => `<tr>
-          <td style="font-family:monospace;font-size:var(--fs-sm)">${escHtml(ch)}</td>
+          <td class="u-mono u-fs-sm">${escHtml(ch)}</td>
           <td>
             <select class="cardholder-usuario-sel" data-ch="${escHtml(ch)}"
                     onchange="saveCardholderUsuario(this.dataset.ch,this.value)">
@@ -8118,7 +8118,7 @@ function renderUserRules() {
       <div class="rule-header">
         <span class="drag-handle" title="Arrastrar para reordenar">⠿</span>
         <span class="rule-num">#${i + 1}</span>
-        <select class="user-rule-sel" data-i="${i}" style="min-width:140px">
+        <select class="user-rule-sel u-minw-140" data-i="${i}">
           <option value="">— Persona —</option>
           ${userOpts}
         </select>
@@ -8331,7 +8331,7 @@ async function renderScrapersConfig() {
       jobs.map(j => [j.name.replace(/^Scraper\s+/i, ""), j.next_run])
     );
   } catch (e) {
-    container.innerHTML = `<p style="color:var(--c-danger-text)">Error cargando configuración: ${escHtml(e.message)}</p>`;
+    container.innerHTML = `<p class="u-danger">Error cargando configuración: ${escHtml(e.message)}</p>`;
     return;
   }
 
@@ -8403,7 +8403,7 @@ function _buildScraperCard(banco, data) {
   const totpHtml = data.totp ? `
     <div class="scraper-totp-area" id="totp-area-${banco}">
       <label>Código de verificación (TOTP / email)</label>
-      <p style="font-size:var(--fs-sm);color:var(--c-warn-text);margin-bottom:.5rem">
+      <p class="u-fs-sm u-warn u-mb-05">
         Primero hacé click en "Iniciar sesión" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código de verificación aquí.
       </p>
@@ -8412,7 +8412,7 @@ function _buildScraperCard(banco, data) {
                placeholder="123456" inputmode="numeric">
         <button class="btn btn-sm btn-primary" onclick="submitTotpCode('${banco}')">Enviar código</button>
       </div>
-      <p id="totp-msg-${banco}" style="font-size:var(--fs-sm);margin-top:.4rem"></p>
+      <p class="u-fs-sm u-mt-04" id="totp-msg-${banco}"></p>
     </div>` : "";
 
   // ── Card completa ──────────────────────────────────────────────────────
@@ -8429,7 +8429,7 @@ function _buildScraperCard(banco, data) {
       </label>
       <span class="scraper-name">${escHtml(data.nombre || banco)}</span>
       <span class="scraper-status-badge ${badgeClass}">${badgeText}</span>
-      <span style="font-size:var(--fs-sm);color:var(--text-muted);margin-left:auto">▼</span>
+      <span class="u-fs-sm u-muted u-ml-auto">▼</span>
     </div>
     <div class="scraper-card-body ${enabled ? 'open' : ''}" id="scraper-body-${banco}">
       <div class="scraper-fields">
@@ -8454,17 +8454,17 @@ function _buildScraperCard(banco, data) {
                 title="Importar a Gastos todos los movimientos que no matchearon con PDFs">
           ⬆ Importar pendientes
         </button>
-        <button class="btn btn-sm" style="color:var(--c-danger-text)" onclick="deleteScraperSession('${banco}')">
+        <button class="btn btn-sm u-danger" onclick="deleteScraperSession('${banco}')">
           🗑 Borrar sesión
         </button>
         <span class="scraper-save-msg" id="save-msg-${banco}"></span>
       </div>
-      ${st.error_msg ? `<p style="font-size:var(--fs-sm);color:var(--c-danger-text);margin-top:.5rem">
+      ${st.error_msg ? `<p class="u-fs-sm u-danger u-mt-05">
         Último error: ${escHtml(st.error_msg)}</p>` : ""}
-      <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.75rem">
+      <div class="u-fs-sm u-muted u-mt-04 u-flex u-fwrap u-gap-075">
         ${st.ultimo_run ? `<span title="Cuándo arrancó el último run (puede haber sido exitoso o fallido)">▶ Último intento: ${escHtml(_fmtTs(st.ultimo_run))}</span>` : ""}
-        ${st.ultimo_ok  ? `<span title="Cuándo finalizó el último run exitoso" style="color:var(--text-ok)">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
-        ${_scraperJobs[banco] ? `<span title="Próximo run programado por el scheduler" style="color:var(--c-info)">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:var(--c-warn)" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
+        ${st.ultimo_ok  ? `<span class="u-ok" title="Cuándo finalizó el último run exitoso">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
+        ${_scraperJobs[banco] ? `<span class="u-info" title="Próximo run programado por el scheduler">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:var(--c-warn)" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
       </div>
       ${st.last_log ? `<details class="scraper-log-details">
         <summary>
@@ -8493,7 +8493,7 @@ function _buildScraperCard(banco, data) {
                   title="Actualizar lista">↻</button>
         </summary>
         <div id="movs-list-${banco}" class="scraper-movs-list">
-          <span style="font-size:var(--fs-sm);color:var(--text-muted)">Abrí para ver los registros.</span>
+          <span class="u-fs-sm u-muted">Abrí para ver los registros.</span>
         </div>
       </details>
     </div>`;
@@ -8664,7 +8664,7 @@ async function refreshScraperMovimientos(banco) {
 }
 
 async function _fetchScraperMovimientos(banco, el) {
-  el.innerHTML = '<span style="font-size:var(--fs-sm);color:var(--text-muted)">Cargando…</span>';
+  el.innerHTML = '<span class="u-fs-sm u-muted">Cargando…</span>';
   try {
     const res  = await api(`/api/scrapers/movimientos-raw?fuente=${encodeURIComponent(banco)}&limit=100`);
     const allRows = res.ok ? await res.json() : [];
@@ -8672,7 +8672,7 @@ async function _fetchScraperMovimientos(banco, el) {
     // El usuario puede borrarlos definitivamente desde acá si necesita limpiar la DB.
     const rows = allRows;
     if (!rows.length) {
-      el.innerHTML = '<span style="font-size:var(--fs-sm);color:var(--text-muted)">Sin registros guardados.</span>';
+      el.innerHTML = '<span class="u-fs-sm u-muted">Sin registros guardados.</span>';
       return;
     }
     // Detectar el scraped_at más reciente para marcar entradas "nuevas"
@@ -8760,7 +8760,7 @@ async function _fetchScraperMovimientos(banco, el) {
       </div>`;
     }).join("");
   } catch(e) {
-    el.innerHTML = `<span style="font-size:var(--fs-sm);color:var(--c-danger-text)">Error: ${escHtml(e.message)}</span>`;
+    el.innerHTML = `<span class="u-fs-sm u-danger">Error: ${escHtml(e.message)}</span>`;
   }
 }
 
@@ -8877,19 +8877,19 @@ function _renderPwaShortcutsList() {
   const container = document.getElementById("pwa-shortcuts-list");
   if (!container) return;
   if (!_pwaShortcuts.length) {
-    container.innerHTML = `<p style="color:var(--text-muted);font-style:italic;font-size:var(--fs-sm)">Sin accesos rápidos configurados.</p>`;
+    container.innerHTML = `<p class="u-muted u-italic u-fs-sm">Sin accesos rápidos configurados.</p>`;
     _renderIosGuide();
     return;
   }
   const opts = _allFuenteOptions();
   container.innerHTML = _pwaShortcuts.map((sc, idx) => `
-    <div style="display:flex;align-items:center;gap:.5rem">
-      <select onchange="_pwaShortcutChange(${idx},'fuente',this.value)" style="flex:1">
+    <div class="u-flex u-ac u-gap-05">
+      <select class="u-flex1" onchange="_pwaShortcutChange(${idx},'fuente',this.value)">
         ${opts.map(o => `<option value="${escHtml(o.fuente)}" ${o.fuente===sc.fuente?"selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
-      <input type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
+      <input class="u-flex1" type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
         oninput="_pwaShortcutChange(${idx},'label',this.value)"
-        style="flex:1">
+       >
       <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})">✕</button>
     </div>
   `).join("");
@@ -8905,19 +8905,19 @@ function _renderIosGuide() {
   const links = _pwaShortcuts.map(sc => {
     const url = `${prefix}/quick?fuente=${encodeURIComponent(sc.fuente)}&label=${encodeURIComponent(sc.label)}`;
     return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid var(--c-border-strong);border-radius:var(--r-md);font-size:var(--fs-sm);text-decoration:none;color:inherit;background:var(--c-surface-2)">
-      <span style="font-size:var(--fs-md)">↗</span> ${escHtml(sc.label)}
+      <span class="u-fs-md">↗</span> ${escHtml(sc.label)}
     </a>`;
   }).join("");
 
   el.innerHTML = `
     <div style="border:1px solid var(--c-border);border-radius:var(--r-md);padding:.85rem 1rem;margin-bottom:1.5rem;background:var(--c-surface-2)">
-      <div style="font-weight:600;font-size:var(--fs-sm);margin-bottom:.5rem">Instalar en iOS</div>
+      <div class="u-semibold u-fs-sm u-mb-05">Instalar en iOS</div>
       <p style="font-size:var(--fs-sm);color:var(--text-muted);margin-bottom:.65rem;line-height:1.5">
         Abrí el link de cada acceso rápido en Safari, luego
         <strong>Compartir → Agregar al inicio</strong>.
         Cada uno queda como ícono independiente con el nombre correcto.
       </p>
-      <div style="display:flex;flex-wrap:wrap;gap:.4rem">${links}</div>
+      <div class="u-flex u-fwrap u-gap-04">${links}</div>
     </div>`;
 }
 
@@ -9595,12 +9595,12 @@ function renderCategoriasManaged() {
     const rule        = _rules.find(r => r.categoria === c.nombre) || {palabras: [], solo_egresos: false};
     const kwCount     = rule.palabras.length;
     const kwBadge     = kwCount ? `<span style="font-size:var(--fs-xs);color:var(--text-muted);margin-left:.3rem">(${kwCount})</span>` : "";
-    const caret       = `<span class="cat-caret" style="color:var(--text-muted);font-size:var(--fs-xs);margin-right:.25rem">${expanded ? "▾" : "▸"}</span>`;
+    const caret       = `<span class="cat-caret u-muted u-fs-xs u-mr-025">${expanded ? "▾" : "▸"}</span>`;
     const nameCell = c._new
       ? `<input class="cat-name-inp" data-i="${c._i}" value="${escHtml(c.nombre||"")}" placeholder="Nombre de categoría" style="width:100%;box-sizing:border-box">`
-      : `<span class="cat-name-static" data-nombre="${escHtml(c.nombre)}" title="Click para ver/ocultar keywords · Doble clic para renombrar" style="cursor:pointer">${caret}${
+      : `<span class="cat-name-static u-pointer" data-nombre="${escHtml(c.nombre)}" title="Click para ver/ocultar keywords · Doble clic para renombrar">${caret}${
           c._isParent
-            ? `<strong style="color:var(--color-cat-parent)">${escHtml(c.nombre)}</strong>`
+            ? `<strong class="u-cat-parent">${escHtml(c.nombre)}</strong>`
             : escHtml(c.nombre)
         }</span>`;
     const indentStyle = c._indent ? "padding-left:1.6rem;color:var(--color-cat-child)" : "";
@@ -9612,8 +9612,8 @@ function renderCategoriasManaged() {
       <td data-lbl="Padre"><select class="cat-parent-sel" aria-label="Categoría padre de ${escHtml(c.nombre || '')}" data-i="${c._i}" style="width:100%;max-width:220px">
         <option value="">—</option>${opts}
       </select></td>
-      <td data-lbl="Especial" style="text-align:center"><input type="checkbox" class="cat-especial-chk" aria-label="Categoría especial: ${escHtml(c.nombre || "")}" data-i="${c._i}"${c.especial ? " checked" : ""}></td>
-      <td style="white-space:nowrap">
+      <td class="u-center" data-lbl="Especial"><input type="checkbox" class="cat-especial-chk" aria-label="Categoría especial: ${escHtml(c.nombre || "")}" data-i="${c._i}"${c.especial ? " checked" : ""}></td>
+      <td class="u-nowrap">
         ${(!c._new && !c._indent) ? `<button class="btn btn-sm cat-addsub-btn" data-parent="${escHtml(c.nombre)}" title="Agregar subcategoría">+</button>` : ""}
         ${c._new ? `<button class="btn btn-sm btn-danger" data-del="${c._i}">✕</button>` : ""}
       </td>
@@ -9632,15 +9632,15 @@ function renderCategoriasManaged() {
         <td colspan="5" class="cat-kw-cell${c._indent ? " is-child" : ""}">
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
             ${chips || '<span style="color:var(--c-border-strong);font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
-            <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
-                   placeholder="Agregar…" style="min-width:140px">
+            <input class="cat-kw-input tag-input u-minw-140" data-nombre="${escHtml(c.nombre)}"
+                   placeholder="Agregar…">
           </div>
-          <div style="margin-top:.4rem;display:flex;align-items:center;gap:1rem">
-            <label style="font-size:var(--fs-sm);color:var(--c-text-3);display:inline-flex;align-items:center;gap:.3rem;cursor:pointer">
+          <div class="u-mt-04 u-flex u-ac u-gap-1">
+            <label class="u-fs-sm u-text-3 u-iflex u-ac u-gap-03 u-pointer">
               <input type="checkbox" class="cat-solo-egresos" data-nombre="${escHtml(c.nombre)}"${rule.solo_egresos ? " checked" : ""}> Solo egresos
             </label>
             <button class="btn btn-sm cat-preview-btn" data-nombre="${escHtml(c.nombre)}">▶ Probar</button>
-            <button class="btn btn-sm btn-danger" data-del="${c._i}" style="margin-left:auto">Borrar</button>
+            <button class="btn btn-sm btn-danger u-ml-auto" data-del="${c._i}">Borrar</button>
           </div>
         </td>
       </tr>`);
@@ -9650,7 +9650,7 @@ function renderCategoriasManaged() {
   wrap.innerHTML = `<div class="table-wrap"><table class="presup-table">
     <thead><tr>
       <th>Categoría</th><th>Ícono</th><th>Categoría padre</th>
-      <th style="text-align:center">Especial</th><th></th>
+      <th class="u-center">Especial</th><th></th>
     </tr></thead>
     <tbody>${tableRows.join("")}</tbody>
   </table></div>`;
@@ -10110,16 +10110,16 @@ async function loadLogs() {
     const r = await res.json();
     const entries = r.entries || [];
     if (!entries.length) {
-      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Sin entradas</td></tr>';
+      tbody.innerHTML = '<tr><td class="u-center u-muted" colspan="4">Sin entradas</td></tr>';
       return;
     }
     // Render newest-first (API returns oldest-first; we reverse)
     const rows = [...entries].reverse().map(e => {
       const lvlCls = e.level === "ERROR" ? "log-err" : e.level === "WARNING" ? "log-warn" : "";
       return `<tr class="${lvlCls}">
-        <td style="white-space:nowrap">${escHtml(_fmtLogTs(e.ts))}</td>
+        <td class="u-nowrap">${escHtml(_fmtLogTs(e.ts))}</td>
         <td><span class="log-level log-${(e.level||"").toLowerCase()}">${escHtml(e.level||"")}</span></td>
-        <td style="word-break:break-all">${escHtml(e.source||"")}</td>
+        <td class="u-break">${escHtml(e.source||"")}</td>
         <td style="word-break:break-all;white-space:pre-wrap">${escHtml(e.message||"")}</td>
       </tr>`;
     });
