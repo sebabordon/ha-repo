@@ -491,7 +491,7 @@
         <!-- Pares PDF ↔ scraper con descripción distinta -->
         <div class="tw-zone" id="dupps-zone">
           <div class="tw-zone-title">
-            PDF ↔ scraper (mismo consumo, descripción distinta)
+            PDF ↔ scraper (mismo movimiento, descripción distinta)
             <span class="tw-col-count" id="dupps-count"></span>
           </div>
           <div class="rp-filters" style="padding:.3rem .6rem">
@@ -1377,11 +1377,14 @@
             <label>Tolerancia monto ($) <input type="number" id="dedup-pdf-tol" min="0" step="0.01" style="width:5rem"></label>
           </div>
           <p class="hint">
-            Después de cada corrida de scrapers y de cada PDF subido, busca el mismo consumo cargado
+            Después de cada corrida de scrapers y de cada PDF subido, busca el mismo movimiento (consumo o ingreso) cargado
             dos veces (resumen + scraper) con esa ventana/tolerancia, empareja uno-a-uno y deja el
             gasto del resumen. Con 0 días y 0 de tolerancia (default) solo fusiona coincidencias exactas al centavo.
+            En las cuentas, si el movimiento del resumen ya tiene otro del scraper asociado no se fusiona solo.
             Lo dudoso se revisa a mano en Gastos → Duplicados.
           </p>
+          <label class="field-label">Cuentas que se comparan <span class="hint">(valen para la fusión automática y para Duplicados)</span></label>
+          <div id="dedup-pdf-cuentas" style="display:flex;gap:.4rem 1rem;flex-wrap:wrap"></div>
         </div>
 
         <div class="u-row-actions">

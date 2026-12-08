@@ -385,7 +385,21 @@ async function loadDedupConfig() {
     const a = document.getElementById("dedup-pdf-auto");   if (a) a.checked = !!d.dedup_pdf_scraper_auto;
     const di = document.getElementById("dedup-pdf-dias");  if (di && d.dedup_pdf_scraper_dias != null) di.value = d.dedup_pdf_scraper_dias;
     const t = document.getElementById("dedup-pdf-tol");    if (t && d.dedup_pdf_scraper_tol != null) t.value = d.dedup_pdf_scraper_tol;
+    await _renderDedupCuentas(d.dedup_pdf_scraper_excluir || []);
   } catch(e) { console.warn("loadDedupConfig:", e); }
+}
+
+// Un check por cuenta no manual; se guardan las DESTILDADAS (así una cuenta nueva entra sola).
+async function _renderDedupCuentas(excluidas) {
+  const box = document.getElementById("dedup-pdf-cuentas");
+  if (!box) return;
+  const cuentas = await (await fetch(`${BASE}/api/cuentas`)).json();
+  box.replaceChildren(...cuentas.filter(c => c.tipo !== "manual").map(c => {
+    const label = document.createElement("label"), chk = document.createElement("input");
+    chk.type = "checkbox"; chk.value = c.fuente; chk.checked = !excluidas.includes(c.fuente);
+    label.append(chk, ` ${c.nombre || c.fuente}`);
+    return label;
+  }));
 }
 
 async function saveDedupConfig() {
@@ -404,7 +418,11 @@ async function saveDedupConfig() {
                              tarjeta_consumo_pago_patrones: patrones,
                              dedup_pdf_scraper_auto: !!document.getElementById("dedup-pdf-auto")?.checked,
                              dedup_pdf_scraper_dias: document.getElementById("dedup-pdf-dias")?.value || 0,
-                             dedup_pdf_scraper_tol: document.getElementById("dedup-pdf-tol")?.value || 0 }),
+                             dedup_pdf_scraper_tol: document.getElementById("dedup-pdf-tol")?.value || 0,
+                             // Si la lista no llegó a dibujarse, no pisar lo guardado.
+                             ...(document.querySelector("#dedup-pdf-cuentas input") && {
+                               dedup_pdf_scraper_excluir: [...document.querySelectorAll("#dedup-pdf-cuentas input:not(:checked)")].map(i => i.value),
+                             }) }),
     });
     if (r.ok) {
       if (msgEl) { msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
