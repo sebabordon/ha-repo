@@ -398,6 +398,13 @@ def init_db():
         # gasto que matchea/detecta el pago (ver sync_auto_montos).
         if "auto_monto" not in pcols:
             conn.execute("ALTER TABLE pagos ADD COLUMN auto_monto INTEGER NOT NULL DEFAULT 0")
+        # Migración: gasto_id = movimiento con el que se dio por pagado solo (match
+        # exacto, ver conciliar_pagos_exactos); gasto_descartado = el que el usuario
+        # rechazó al volverlo a pendiente (no se vuelve a usar para ese pago).
+        if "gasto_id" not in pcols:
+            conn.execute("ALTER TABLE pagos ADD COLUMN gasto_id INTEGER")
+        if "gasto_descartado" not in pcols:
+            conn.execute("ALTER TABLE pagos ADD COLUMN gasto_descartado INTEGER")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS gastos (
@@ -1572,9 +1579,63 @@ def generar_proximos_pagos() -> int:
     return creados
 
 
+def conciliar_pagos_exactos() -> int:
+    """
+    Da por pagado un pago manual pendiente solo cuando el match es seguro: hay
+    UN único movimiento de egreso con la misma moneda, el mismo monto al centavo,
+    dentro de ±N días del vencimiento (Config → Vencimientos), de la misma
+    categoría si el pago tiene una, y que no está usado por otro pago ni fue
+    rechazado para este. Lo que no es exacto queda como "Detectado" en Pagos,
+    para confirmar a mano. Devuelve cuántos marcó.
+    """
+    from user_config import read_user_config
+    cfg = read_user_config()
+    try:
+        dias = int(cfg.get("venc_pago_match_dias", 8) or 8)
+    except (TypeError, ValueError):
+        dias = 8
+    marcados = 0
+    with _conn() as conn:
+        pend = conn.execute(
+            "SELECT * FROM pagos WHERE estado = 'pendiente' AND monto IS NOT NULL "
+            "AND date(substr(fecha_vencimiento,1,10), ?) <= date('now','-3 hours')",
+            (f"-{dias} days",)).fetchall()
+        usados = {r[0] for r in conn.execute(
+            "SELECT gasto_id FROM pagos WHERE gasto_id IS NOT NULL").fetchall()}
+    for p in pend:
+        monto = abs(float(p["monto"]))
+        if monto <= 0:
+            continue
+        params = {"moneda": (p["moneda"] or "ARS").upper(), "monto": monto,
+                  "fecha": str(p["fecha_vencimiento"])[:10],
+                  "neg": f"-{dias} days", "pos": f"+{dias} days"}
+        cat_clause = ""
+        if (p["categoria"] or "").strip():
+            params["cat"] = p["categoria"].strip()
+            cat_clause = "AND LOWER(TRIM(categoria)) = LOWER(TRIM(:cat))"
+        with _conn() as conn:
+            rows = conn.execute(f"""
+                SELECT id FROM gastos
+                WHERE moneda = :moneda
+                  AND ABS(CAST(monto AS REAL) - :monto) < 0.005
+                  AND fecha >= date(:fecha, :neg) AND fecha <= date(:fecha, :pos)
+                  {cat_clause}
+            """, params).fetchall()
+        ids = [r[0] for r in rows if r[0] not in usados and r[0] != p["gasto_descartado"]]
+        if len(ids) != 1:
+            continue
+        with _conn() as conn:
+            conn.execute("UPDATE pagos SET gasto_id = ? WHERE id = ?", (ids[0], p["id"]))
+        mark_pago_pagado(p["id"])
+        usados.add(ids[0])
+        marcados += 1
+    return marcados
+
+
 def list_pagos(estado: str | None = None) -> list[dict]:
     """Lista pagos manuales; si estado se pasa, filtra ('pendiente'/'pagado')."""
     generar_proximos_pagos()
+    conciliar_pagos_exactos()
     q = "SELECT * FROM pagos"
     params: list = []
     if estado:
@@ -1603,6 +1664,10 @@ def update_pago(pago_id: int, fields: dict) -> None:
     cols = {"descripcion", "monto", "moneda", "fecha_vencimiento",
             "recurrencia", "estado", "categoria", "fecha_fin", "auto_monto"}
     sets, params = [], []
+    if fields.get("estado") == "pendiente":
+        # Volver a pendiente un pago que se dio por pagado solo = ese movimiento
+        # no era el pago: se descarta para que no se vuelva a marcar con él.
+        sets.append("gasto_descartado = COALESCE(gasto_id, gasto_descartado), gasto_id = NULL")
     for k, v in fields.items():
         if k in cols:
             sets.append(f"{k} = ?")

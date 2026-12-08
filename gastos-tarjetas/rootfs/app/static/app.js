@@ -1276,7 +1276,9 @@ async function loadPagos() {
     // Estado
     const tdE = document.createElement("td");
     tdE.className = "pago-col-estado";
-    if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
+    if (isPaid && p.pagado_con) tdE.appendChild(chip("estado-ok", "✓ Pagado (auto)",
+      `Se dio por pagado solo: ${p.pagado_con.descripcion} del ${_fmtDMY(p.pagado_con.fecha)} (${_cuentaShortName(p.pagado_con.fuente)}), mismo monto exacto. Si no era este pago, volvelo a pendiente.`));
+    else if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
     else if (detectado) tdE.appendChild(chip("estado-detectado", "🔍 Detectado" + (matches.length > 1 ? ` (${matches.length})` : "")));
     else if (vencido) tdE.appendChild(chip("estado-vencido", "Vencido"));
     else tdE.appendChild(chip("estado-pend", "Pendiente"));
@@ -2958,7 +2960,16 @@ async function saveSplit(quitar = false) {
 // En celular cada movimiento es una fila de lectura: la categoría se cambia en el
 // lugar y el resto se edita en un panel (tocando la fila).
 const _mqCelular = window.matchMedia("(max-width: 640px)");
-_mqCelular.addEventListener?.("change", () => { _cerrarFilaNueva(); if (_gastosPedidos) _renderGastos(); });
+// Al pasar de celular a escritorio (o al revés) se redibuja lo que cambia de forma
+// (lista + panel ↔ tabla), con los datos que ya están en memoria. Solo lo ya cargado.
+_mqCelular.addEventListener?.("change", () => {
+  _cerrarFilaNueva();
+  if (_gastosPedidos) _renderGastos();
+  const cargado = id => document.getElementById(id)?.childElementCount > 0;
+  if (cargado("categorias-managed-list")) renderCategoriasManaged();
+  if (cargado("presup-table-wrap")) renderPresupuesto();
+  if (cargado("presup-u-table-wrap")) renderPresupuestoUsuario();
+});
 
 function _fechaCorta(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
