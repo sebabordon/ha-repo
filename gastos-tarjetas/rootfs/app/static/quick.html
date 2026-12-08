@@ -5,46 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gasto Rápido</title>
   <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/static/base.css">
   <meta name="theme-color" content="#16213e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SnapBudget">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
+    /* Reset, tokens, letra base y la escala de 4 tamaños vienen de base.css.
+       El campo del monto y los iconos grandes son la excepción de esta pantalla. */
     :root {
-      --accent: #16213e;
       --accent-light: #0f3460;
-      --bg: #f0f2f5;
-      --card: #fff;
-      --text: #1a1a2e;
-      --muted: #64748b;
-      --border: #cbd5e1;
-      --success-bg: #d1fae5;
-      --success-text: #065f46;
-      --error-bg: #fee2e2;
-      --error-text: #b91c1c;
       --radius: 12px;
     }
 
-    /* Misma escala de 4 tamaños que la app. El campo del monto y los iconos
-       grandes son la excepción de esta pantalla de carga */
-    :root { --fs-xs: .75rem; --fs-sm: .85rem; --fs-md: 1rem; --fs-lg: 1.25rem; }
-    html { font-size: 15px; }
-    @media (pointer: coarse) { :root { --fs-md: max(16px, 1rem); } }
-    button, input, select, textarea { font-family: inherit; }
-
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
     }
 
     header {
-      background: var(--accent);
+      background: var(--color-accent);
       color: #fff;
       padding: max(env(safe-area-inset-top), 12px) 1rem 12px;
       display: flex;
@@ -80,7 +61,7 @@
     }
 
     .card {
-      background: var(--card);
+      background: var(--c-surface);
       border-radius: var(--radius);
       box-shadow: 0 1px 4px rgba(0,0,0,.08);
       padding: 1.5rem;
@@ -100,7 +81,7 @@
     label {
       font-size: var(--fs-xs);
       font-weight: 600;
-      color: var(--muted);
+      color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: .04em;
     }
@@ -108,11 +89,11 @@
     input, select, textarea {
       font: inherit;
       font-size: var(--fs-md);
-      border: 1.5px solid var(--border);
+      border: 1.5px solid var(--c-border-strong);
       border-radius: 8px;
       padding: .65rem .9rem;
-      background: var(--card);
-      color: var(--text);
+      background: var(--c-surface);
+      color: var(--c-text);
       width: 100%;
       -webkit-appearance: none;
       appearance: none;
@@ -121,7 +102,7 @@
     }
 
     input:focus, select:focus {
-      border-color: var(--accent);
+      border-color: var(--color-accent);
     }
 
     /* Monto row: input + save button side by side */
@@ -147,7 +128,7 @@
     .btn-check {
       flex-shrink: 0;
       width: 3.4rem;
-      background: var(--accent);
+      background: var(--color-accent);
       color: #fff;
       border: none;
       border-radius: 10px;
@@ -172,8 +153,8 @@
     }
 
     .tipo-btn {
-      border: 1.5px solid var(--border);
-      background: var(--card);
+      border: 1.5px solid var(--c-border-strong);
+      background: var(--c-surface);
       border-radius: 8px;
       padding: .55rem;
       font-size: var(--fs-sm);
@@ -181,19 +162,19 @@
       cursor: pointer;
       text-align: center;
       transition: all .15s;
-      color: var(--muted);
+      color: var(--text-muted);
     }
 
     .tipo-btn.active-egreso {
-      background: #fee2e2;
-      border-color: #fca5a5;
-      color: #b91c1c;
+      background: var(--c-danger-bg);
+      border-color: var(--c-danger-border);
+      color: var(--c-danger-text);
     }
 
     .tipo-btn.active-ingreso {
-      background: #d1fae5;
-      border-color: #6ee7b7;
-      color: #065f46;
+      background: var(--c-ok-bg);
+      border-color: var(--c-ok);
+      color: var(--text-ok);
     }
 
     /* success screen */
@@ -218,7 +199,7 @@
     }
 
     .ok-subtitle {
-      color: var(--muted);
+      color: var(--text-muted);
       font-size: var(--fs-sm);
     }
 
@@ -230,7 +211,7 @@
     }
 
     .btn-again {
-      background: var(--accent);
+      background: var(--color-accent);
       color: #fff;
       border: none;
       border-radius: 10px;
@@ -250,8 +231,8 @@
 
     .msg.err {
       display: block;
-      background: var(--error-bg);
-      color: var(--error-text);
+      background: var(--c-danger-bg);
+      color: var(--c-danger-text);
     }
 
     select {
@@ -269,8 +250,8 @@
     }
 
     .cat-chip {
-      border: 1.5px solid var(--border);
-      background: var(--card);
+      border: 1.5px solid var(--c-border-strong);
+      background: var(--c-surface);
       border-radius: 20px;
       padding: .38rem .55rem;
       font-size: var(--fs-sm);
@@ -278,7 +259,7 @@
       cursor: pointer;
       text-align: center;
       transition: all .15s;
-      color: var(--text);
+      color: var(--c-text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -290,8 +271,8 @@
     }
 
     .cat-chip.selected {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--color-accent);
+      border-color: var(--color-accent);
       color: #fff;
       font-weight: 600;
     }

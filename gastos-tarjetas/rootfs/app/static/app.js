@@ -1,20 +1,3 @@
-const BASE = window.INGRESS_PREFIX || "";
-
-// Pedidos en curso: la precarga de Gastos espera a que el resto termine.
-let _fetchPendientes = 0;
-
-// Única puerta a la API: antepone BASE (ingress), lleva la cuenta de pedidos
-// en curso y, con `json`, manda el cuerpo como JSON con su encabezado.
-// Devuelve el Response tal cual: cada llamador decide qué hacer con r.ok.
-function api(path, opts = {}) {
-  const { json, ...init } = opts;
-  if (json !== undefined) {
-    init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
-    init.body = JSON.stringify(json);
-  }
-  _fetchPendientes++;
-  return fetch(BASE + path, init).finally(() => { _fetchPendientes--; });
-}
 let _gastosPedidos = false;   // true desde el primer loadGastos()
 if (window.APP_VERSION) {
   const el = document.getElementById("app-version");
@@ -226,109 +209,6 @@ const PALETTE = [
   "#06b6d4","#a855f7","#eab308","#10b981","#f43f5e",
 ];
 
-// ── Toast / notifications ─────────────────────────────────────────────────────
-function showToast(msg, type = "ok", duration = 3500) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <button class="toast-close" onclick="this.closest('.toast').classList.remove('show')">✕</button>`;
-  el.className = `toast toast-${type} show`;
-  clearTimeout(el._t);
-  if (duration > 0) el._t = setTimeout(() => el.classList.remove("show"), duration);
-}
-
-// ── Diálogos (una sola forma de abrir y cerrar) ──────────────────────────────
-// Los fijos del HTML se muestran y ocultan; los armados en JS (_buildDialog) se
-// crean y se quitan. En todos, clic en el fondo o Esc cierran el de más arriba
-// llamando a su función de cierre (que además limpia su estado).
-const _dlgStack = [];
-function _showDialog(el, onClose) {
-  if (typeof el === "string") el = document.getElementById(el);
-  const i = _dlgStack.findIndex(d => d.el === el);
-  if (i >= 0) _dlgStack.splice(i, 1);
-  _dlgStack.push({ el, onClose });
-  el.onclick = e => { if (e.target === el) onClose(); };
-  el.style.display = "";
-  return el;
-}
-function _hideDialog(el) {
-  if (typeof el === "string") el = document.getElementById(el);
-  if (!el) return;
-  const i = _dlgStack.findIndex(d => d.el === el);
-  if (i >= 0) _dlgStack.splice(i, 1);
-  if (el.dataset.dialogJs) el.remove(); else el.style.display = "none";
-}
-function _buildDialog(id, html, onClose) {
-  _hideDialog(id);
-  const el = document.createElement("div");
-  el.id = id;
-  el.className = "modal-backdrop";
-  el.dataset.dialogJs = "1";
-  el.innerHTML = html;
-  document.body.appendChild(el);
-  return _showDialog(el, onClose);
-}
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && _dlgStack.length) _dlgStack[_dlgStack.length - 1].onClose();
-});
-
-function showConfirm(msg, onConfirm) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <button class="btn btn-sm btn-danger" id="t-ok">Confirmar</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">❌ Cancelar</button>`;
-  el.className = "toast toast-warn show";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 8000);
-  document.getElementById("t-ok").onclick = () => { el.classList.remove("show"); onConfirm(); };
-}
-
-function showPrompt(msg, placeholder, onConfirm) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <input id="t-inp" type="text" placeholder="${escHtml(placeholder)}">
-    <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
-  el.className = "toast toast-info show";
-  clearTimeout(el._t);
-  const inp = document.getElementById("t-inp");
-  const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
-  document.getElementById("t-ok").onclick = ok;
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  setTimeout(() => inp.focus(), 30);
-}
-
-function showLearnPrompt(keyword, categoria, onConfirm) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">¿Agregar keyword a "<strong>${escHtml(categoria)}</strong>"?</span>
-    <input id="t-inp" type="text" value="${escHtml(keyword)}" style="max-width:180px">
-    <button class="btn btn-sm btn-primary" id="t-ok">Agregar</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">No</button>`;
-  el.className = "toast toast-info show";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 12000);
-  const inp = document.getElementById("t-inp");
-  const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
-  document.getElementById("t-ok").onclick = ok;
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  // En celular no enfocar solo: abriría el teclado y taparía la lista
-  if (!_mqCelular.matches) setTimeout(() => { inp.focus(); inp.select(); }, 30);
-}
-
-function showSelectPrompt(msg, options, onConfirm) {
-  const el = document.getElementById("toast");
-  const opts = options.map(o => `<option value="${o.value}">${escHtml(o.label)}</option>`).join("");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <select id="t-sel">${opts}</select>
-    <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
-  el.className = "toast toast-info show";
-  clearTimeout(el._t);
-  const sel = document.getElementById("t-sel");
-  const ok  = () => { const v = sel.value; el.classList.remove("show"); onConfirm(v); };
-  document.getElementById("t-ok").onclick = ok;
-  sel.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  setTimeout(() => sel.focus(), 30);
-}
 
 // ── Main tabs ─────────────────────────────────────────────────────────────────
 // Pestañas fijas: se ubican debajo de la barra superior, y la barra de filtros de
@@ -1235,55 +1115,8 @@ document.getElementById("btn-reload-venc-mes")?.addEventListener("click", loadVe
 // ── Pagos / vencimientos manuales (b2) ───────────────────────────────────────
 let _editingPagoId = null;
 
-// Monto con símbolo: "$ 1.234" / "U$S 1.234" (decimales según Config → Interfaz)
-function _fmtMoney(n, moneda) {
-  return `${moneda === "USD" ? "U$S" : "$"} ${_fmtNum2(n)}`;
-}
-// Fila de lista (DESIGN.md → Tablas y listas): título + detalle, monto a la derecha
-function _listRow(title, detail, amount) {
-  const row = document.createElement("div"); row.className = "list-row";
-  const main = document.createElement("div"); main.className = "li-main";
-  const t = document.createElement("div"); t.className = "li-title"; t.textContent = title; t.title = title;
-  const s = document.createElement("div"); s.className = "li-sub"; s.append(...detail.filter(Boolean));
-  const a = document.createElement("div"); a.className = "li-amount"; a.textContent = amount || "—";
-  main.append(t, s); row.append(main, a);
-  return row;
-}
-function _fmtPagoMonto(p) {
-  if (p.monto == null || p.monto === "") return "";
-  return _fmtMoney(p.monto, p.moneda);
-}
-// dd/mm/aaaa (formato único de fechas en las tablas); "mm/aa" si short
-function _fmtDMY(iso, short) {
-  const m = String(iso || "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return String(iso || "");
-  return short ? `${m[2]}/${m[1].slice(2)}` : `${m[3]}/${m[2]}/${m[1]}`;
-}
-function _todayISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-}
 let _pagosShowPaid = false;
 
-// Estado vacío: mensaje + acción sugerida opcional ({label, onClick})
-function _emptyState(msg, action) {
-  const box = document.createElement("div");
-  box.className = "empty-state";
-  const p = document.createElement("p"); p.textContent = msg; box.appendChild(p);
-  if (action) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "btn btn-sm"; b.textContent = action.label;
-    b.onclick = action.onClick; box.appendChild(b);
-  }
-  return box;
-}
-function _setEmpty(el, msg, action) { el.replaceChildren(_emptyState(msg, action)); }
-function _setEmptyRow(tbody, cols, msg, action) {
-  const tr = document.createElement("tr"), td = document.createElement("td");
-  td.colSpan = cols; td.className = "empty";
-  td.appendChild(_emptyState(msg, action));
-  tr.appendChild(td); tbody.appendChild(tr);
-}
 function _focusPagoForm() {
   const el = document.getElementById("pago-desc");
   el.scrollIntoView({ block: "center" }); el.focus();
@@ -1741,10 +1574,6 @@ async function loadMonthlyChart() {
   });
 }
 
-function _fmtMes(ym) {
-  const [y,m] = ym.split("-");
-  return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][+m-1]+` ${y.slice(2)}`;
-}
 
 // Cuántos meses hacia atrás muestra el gráfico mes a mes (combo, persistido).
 function _monthlyMeses() {
@@ -1761,46 +1590,7 @@ function _monthlyMeses() {
     loadMonthlyChart();
   });
 })();
-// Etiqueta de eje de los gráficos: 4500000 → "4500k" (un solo formato para todos).
-function _tickK(v) { return v >= 1000 ? `${(v/1000).toFixed(0)}k` : v; }
-// Textos del tooltip (un solo formato): "Serie: 1.234", "Categoría: 1.234" o solo "1.234".
-function _tipSerie(c) { return ` ${c.dataset.label}: ${_fmtNum(c.raw)}`; }
-function _tipCat(c)   { return ` ${c.label}: ${_fmtNum(c.raw)}`; }
-function _tipVal(c)   { return ` ${_fmtNum(c.raw)}`; }
-function _fmtNum(n) {
-  return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:0});
-}
-function _fmtNum2(n) {
-  return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:_montoDecimals,maximumFractionDigits:_montoDecimals});
-}
-// Para inputs editables de montos: nunca redondea (preserva el valor guardado),
-// pero tampoco fuerza decimales si el número es entero. Independiente del pref.
-function _fmtAmountInput(n) {
-  return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:2});
-}
-function _fmtSaldo(n) {
-  const v = +n || 0;
-  const dec = Math.abs(v) >= 10000 ? 0 : 2;
-  return v.toLocaleString("es-AR",{minimumFractionDigits:dec,maximumFractionDigits:dec});
-}
-function _fmtTs(iso) {
-  if (!iso) return "";
-  const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
-  return d.toLocaleString("es-AR", {day:"numeric", month:"numeric", year:"numeric", hour:"2-digit", minute:"2-digit"});
-}
 
-// Timestamp del log unificado: el backend (app_log.py) guarda "YYYY-MM-DD HH:MM:SS"
-// en UTC sin sufijo. Lo interpretamos como UTC y lo mostramos en la TZ del browser,
-// manteniendo el mismo formato ordenable (con segundos).
-function _fmtLogTs(ts) {
-  if (!ts) return "";
-  const norm = String(ts).trim().replace(" ", "T");
-  const hasTz = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(norm);
-  const d = new Date(hasTz ? norm : norm + "Z");
-  if (isNaN(d.getTime())) return ts;   // formato inesperado → mostrar tal cual
-  const p = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 let _monthFilterReady = false;
 // Período que contiene hoy. Con el ciclo de cobro activo puede diferir del mes
@@ -2288,12 +2078,6 @@ async function deleteCustomChart(cid) {
   loadCharts();
 }
 
-function _destroyAndCreate(id, config) {
-  const canvas = document.getElementById(id);
-  if (!canvas) { console.warn(`_destroyAndCreate: canvas #${id} not found`); return; }
-  if (_charts[id]) { try { _charts[id].destroy(); } catch(_){} }
-  _charts[id] = new Chart(canvas.getContext("2d"), config);
-}
 
 function _drawDonut(data) {
   // Cachear los datos top-level (solo cuando no estamos ya en drill-down)
@@ -2786,27 +2570,6 @@ function _gastosParams() {
 }
 
 let _gastosData = [];
-// ── Orden de tablas (uno solo para todas) ────────────────────────────────────
-// Estado {col, dir}: dir 1 = ascendente, -1 = descendente.
-// Tocar la misma columna invierte; una nueva arranca en su dirección por defecto.
-function _toggleSort(state, col, defaultDir) {
-  if (state.col === col) state.dir *= -1;
-  else { state.col = col; state.dir = defaultDir; }
-}
-// Flecha de la columna: "▲" / "▼" si es la activa, "" si no.
-function _sortArrow(state, col) {
-  return state.col === col ? (state.dir > 0 ? "▲" : "▼") : "";
-}
-// Comparador: números se restan, textos en orden alfabético español.
-// `val(fila, col)` permite transformar el valor (p. ej. monto en absoluto).
-function _cmpBy(col, dir, val = (r, c) => r[c]) {
-  return (x, y) => {
-    const a = val(x, col), b = val(y, col);
-    if (typeof a === "string" || typeof b === "string")
-      return dir * String(a ?? "").localeCompare(String(b ?? ""), "es", { sensitivity: "base" });
-    return dir * ((a || 0) - (b || 0));
-  };
-}
 
 let _gastosSort = {col: "fecha", dir: -1};   // lo más nuevo arriba, y la flecha lo dice
 
@@ -5849,6 +5612,63 @@ async function saveTcConfig() {
   }
 }
 
+// ── Piezas comunes de las dos tablas de Presupuesto (categoría y persona) ────
+function _presupBarCls(pct) { return pct >= 100 ? "over" : pct >= 80 ? "warn" : ""; }
+function _presupSigned(n)   { return (n >= 0 ? "+" : "") + _fmtNum2(n); }
+// Resumen arriba de la tabla: presupuestado, gastado, diferencia y % usado.
+function _presupSummaryHtml(totalPresup, totalGastado, extra = "") {
+  const diff = totalPresup - totalGastado;
+  const pct  = totalPresup > 0 ? Math.round(totalGastado / totalPresup * 100) : 0;
+  return `
+    <div class="presup-summary">
+      <span>Presupuestado: <strong>${_fmtNum2(totalPresup)}</strong></span>
+      <span>Gastado: <strong>${_fmtNum2(totalGastado)}</strong></span>
+      <span class="${diff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
+        Diferencia: <strong>${_presupSigned(diff)}</strong>
+      </span>
+      ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${pct}% utilizado</span>` : ""}
+      ${extra}
+    </div>`;
+}
+// Encabezado ordenable: primera columna (Categoría/Persona) + las numéricas.
+function _presupHeadHtml(sortFn, state, firstKey, firstLabel) {
+  const th = (key, label) =>
+    `<th class="th-sort" onclick="${sortFn}('${key}')">${label} <span class="sort-ind">${_sortArrow(state, key)}</span></th>`;
+  return `<thead><tr>
+          ${th(firstKey, firstLabel)}
+          ${th("presupuesto", "Presupuesto")}
+          ${th("gastado", "Gastado")}
+          ${th("diferencia", "Diferencia")}
+          <th>Progreso</th>
+          <th></th>
+        </tr></thead>`;
+}
+// Celdas Diferencia y Progreso de una fila (o del total, con `strong`).
+function _presupDiffProgressCells(budget, gastado, diferencia, strong = false) {
+  const pct  = budget > 0 ? Math.round(gastado / budget * 100) : 0;
+  const diff = budget > 0 ? _presupSigned(diferencia) : "—";
+  const cls  = budget > 0 ? (diferencia >= 0 ? "presup-diff-pos" : "presup-diff-neg") : "";
+  return `<td class="${cls}">${strong ? `<strong>${diff}</strong>` : diff}</td>
+            <td>
+              ${budget > 0 ? `
+                <div class="progress-bar-wrap"><div class="progress-bar ${_presupBarCls(pct)}" style="width:${Math.min(pct, 100)}%"></div></div>
+                <span class="presup-pct">${pct}%</span>
+              ` : "—"}
+            </td>`;
+}
+// Fila de total al pie.
+function _presupFootHtml(totalPresup, totalGastado, presupCell) {
+  return `<tfoot>
+        <tr class="presup-total-row">
+          <td><strong>Total</strong></td>
+          <td>${presupCell}</td>
+          <td><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalGastado)}</strong></td>
+          ${_presupDiffProgressCells(totalPresup, totalGastado, totalPresup - totalGastado, true)}
+          <td></td>
+        </tr>
+      </tfoot>`;
+}
+
 function renderPresupuesto() {
   const vsActual = _presupVsActual;
   const wrap = document.getElementById("presup-table-wrap");
@@ -5940,46 +5760,19 @@ function renderPresupuesto() {
       totalGastadoUsd += r.gastado_usd || 0;
     }
   });
-  const totalDiff   = totalPresup - totalGastado;
-  const totalPct    = totalPresup > 0 ? Math.round(totalGastado / totalPresup * 100) : 0;
-  const totalBarCls = totalPct >= 100 ? "over" : totalPct >= 80 ? "warn" : "";
-
   const tcNote = hasUsdRows && _presupTcActual
     ? `<span style="color:var(--text-muted);font-size:var(--fs-sm)">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
     : "";
-  const summaryHtml = vsActual.length ? `
-    <div class="presup-summary">
-      <span>Presupuestado: <strong>${_fmtNum2(totalPresup)}</strong></span>
-      <span>Gastado: <strong>${_fmtNum2(totalGastado)}</strong></span>
-      <span class="${totalDiff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
-        Diferencia: <strong>${totalDiff >= 0 ? "+" : ""}${_fmtNum2(totalDiff)}</strong>
-      </span>
-      ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${totalPct}% utilizado</span>` : ""}
-      ${tcNote}
-    </div>` : "";
+  const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado, tcNote) : "";
 
-  const _psi = col => _sortArrow(_presupSort, col);
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
     <table class="presup-table presup-budget">
-      <thead>
-        <tr>
-          <th class="th-sort" onclick="sortPresup('categoria')">Categoría <span class="sort-ind">${_psi("categoria")}</span></th>
-          <th class="th-sort" onclick="sortPresup('presupuesto')">Presupuesto <span class="sort-ind">${_psi("presupuesto")}</span></th>
-          <th class="th-sort" onclick="sortPresup('gastado')">Gastado <span class="sort-ind">${_psi("gastado")}</span></th>
-          <th class="th-sort" onclick="sortPresup('diferencia')">Diferencia <span class="sort-ind">${_psi("diferencia")}</span></th>
-          <th>Progreso</th>
-          <th></th>
-        </tr>
-      </thead>
+      ${_presupHeadHtml("sortPresup", _presupSort, "categoria", "Categoría")}
       <tbody>
         ${rows.map(r => {
           const isUsd   = r.moneda_presup === "USD";
           const budget  = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.categoria] || 0);
-          const pct     = budget > 0 ? Math.round(r.gastado / budget * 100) : 0;
-          const barW    = Math.min(pct, 100);
-          const barCls  = pct >= 100 ? "over" : pct >= 80 ? "warn" : "";
-          const diffCls = r.diferencia >= 0 ? "presup-diff-pos" : "presup-diff-neg";
           const nameCss = r._indent
             ? "style=\"padding-left:1.6rem;color:var(--color-cat-child)\""
             : "";
@@ -6038,15 +5831,7 @@ function renderPresupuesto() {
             <td ${nameCss}>${prefix}${catCaret}${catName}</td>
             <td>${budgetCell}</td>
             <td>${gastadoCell}</td>
-            <td class="${budget > 0 ? diffCls : ""}">
-              ${budget > 0 ? (r.diferencia >= 0 ? "+" : "") + _fmtNum2(r.diferencia) : "—"}
-            </td>
-            <td>
-              ${budget > 0 ? `
-                <div class="progress-bar-wrap"><div class="progress-bar ${barCls}" style="width:${barW}%"></div></div>
-                <span class="presup-pct">${pct}%</span>
-              ` : "—"}
-            </td>
+            ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
             <td class="presup-actions">
               ${r.gastado ? `<button class="btn btn-sm presup-jump-btn" title="Ver gastos de esta categoría en la tab Gastos"
                       data-presup-jump="${escHtml(r.categoria)}">🔍</button>` : `<span class="presup-act-spacer"></span>`}
@@ -6056,23 +5841,8 @@ function renderPresupuesto() {
           </tr>`;
         }).join("")}
       </tbody>
-      <tfoot>
-        <tr class="presup-total-row">
-          <td><strong>Total</strong></td>
-          <td><span style="display:flex;align-items:center;gap:.3rem;justify-content:flex-end"><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalPresup)}</strong><span class="presup-moneda-spacer" aria-hidden="true"></span></span></td>
-          <td><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalGastado)}</strong></td>
-          <td class="${totalPresup > 0 ? (totalDiff >= 0 ? "presup-diff-pos" : "presup-diff-neg") : ""}">
-            <strong>${totalPresup > 0 ? (totalDiff >= 0 ? "+" : "") + _fmtNum2(totalDiff) : "—"}</strong>
-          </td>
-          <td>
-            ${totalPresup > 0 ? `
-              <div class="progress-bar-wrap"><div class="progress-bar ${totalBarCls}" style="width:${Math.min(totalPct,100)}%"></div></div>
-              <span class="presup-pct">${totalPct}%</span>
-            ` : "—"}
-          </td>
-          <td></td>
-        </tr>
-      </tfoot>
+      ${_presupFootHtml(totalPresup, totalGastado,
+        `<span style="display:flex;align-items:center;gap:.3rem;justify-content:flex-end"><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalPresup)}</strong><span class="presup-moneda-spacer" aria-hidden="true"></span></span>`)}
     </table>
     </div>`;
 
@@ -6251,41 +6021,15 @@ function renderPresupuestoUsuario() {
     totalPresup  += r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.usuario] || 0);
     totalGastado += r.gastado || 0;
   });
-  const totalDiff   = totalPresup - totalGastado;
-  const totalPct    = totalPresup > 0 ? Math.round(totalGastado / totalPresup * 100) : 0;
-  const totalBarCls = totalPct >= 100 ? "over" : totalPct >= 80 ? "warn" : "";
+  const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado) : "";
 
-  const summaryHtml = vsActual.length ? `
-    <div class="presup-summary">
-      <span>Presupuestado: <strong>${_fmtNum2(totalPresup)}</strong></span>
-      <span>Gastado: <strong>${_fmtNum2(totalGastado)}</strong></span>
-      <span class="${totalDiff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
-        Diferencia: <strong>${totalDiff >= 0 ? "+" : ""}${_fmtNum2(totalDiff)}</strong>
-      </span>
-      ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${totalPct}% utilizado</span>` : ""}
-    </div>` : "";
-
-  const _psi = col => _sortArrow(_presupUSort, col);
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
     <table class="presup-table presup-budget">
-      <thead>
-        <tr>
-          <th class="th-sort" onclick="sortPresupU('usuario')">Persona <span class="sort-ind">${_psi("usuario")}</span></th>
-          <th class="th-sort" onclick="sortPresupU('presupuesto')">Presupuesto <span class="sort-ind">${_psi("presupuesto")}</span></th>
-          <th class="th-sort" onclick="sortPresupU('gastado')">Gastado <span class="sort-ind">${_psi("gastado")}</span></th>
-          <th class="th-sort" onclick="sortPresupU('diferencia')">Diferencia <span class="sort-ind">${_psi("diferencia")}</span></th>
-          <th>Progreso</th>
-          <th></th>
-        </tr>
-      </thead>
+      ${_presupHeadHtml("sortPresupU", _presupUSort, "usuario", "Persona")}
       <tbody>
         ${rows.map(r => {
           const budget  = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.usuario] || 0);
-          const pct     = budget > 0 ? Math.round(r.gastado / budget * 100) : 0;
-          const barW    = Math.min(pct, 100);
-          const barCls  = pct >= 100 ? "over" : pct >= 80 ? "warn" : "";
-          const diffCls = r.diferencia >= 0 ? "presup-diff-pos" : "presup-diff-neg";
           return `<tr>
             <td>${escHtml(r.usuario)}</td>
             <td>
@@ -6295,15 +6039,7 @@ function renderPresupuestoUsuario() {
                      onchange="updatePresupUItem('${escHtml(r.usuario)}',this.value)" />
             </td>
             <td style="font-variant-numeric:tabular-nums">${_fmtNum2(r.gastado)}</td>
-            <td class="${budget > 0 ? diffCls : ""}">
-              ${budget > 0 ? (r.diferencia >= 0 ? "+" : "") + _fmtNum2(r.diferencia) : "—"}
-            </td>
-            <td>
-              ${budget > 0 ? `
-                <div class="progress-bar-wrap"><div class="progress-bar ${barCls}" style="width:${barW}%"></div></div>
-                <span class="presup-pct">${pct}%</span>
-              ` : "—"}
-            </td>
+            ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
             <td class="presup-actions">
               <button class="btn btn-sm btn-danger"
                       onclick="removePresupUItem('${escHtml(r.usuario)}')">✕</button>
@@ -6311,23 +6047,8 @@ function renderPresupuestoUsuario() {
           </tr>`;
         }).join("")}
       </tbody>
-      <tfoot>
-        <tr class="presup-total-row">
-          <td><strong>Total</strong></td>
-          <td><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalPresup)}</strong></td>
-          <td><strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalGastado)}</strong></td>
-          <td class="${totalPresup > 0 ? (totalDiff >= 0 ? "presup-diff-pos" : "presup-diff-neg") : ""}">
-            <strong>${totalPresup > 0 ? (totalDiff >= 0 ? "+" : "") + _fmtNum2(totalDiff) : "—"}</strong>
-          </td>
-          <td>
-            ${totalPresup > 0 ? `
-              <div class="progress-bar-wrap"><div class="progress-bar ${totalBarCls}" style="width:${Math.min(totalPct,100)}%"></div></div>
-              <span class="presup-pct">${totalPct}%</span>
-            ` : "—"}
-          </td>
-          <td></td>
-        </tr>
-      </tfoot>
+      ${_presupFootHtml(totalPresup, totalGastado,
+        `<strong style="font-variant-numeric:tabular-nums">${_fmtNum2(totalPresup)}</strong>`)}
     </table>
     </div>`;
 }
@@ -9015,13 +8736,6 @@ async function loadBudgetChart() {
   _drawBudgetChart();
 }
 
-// Formato compacto para el título: K/M sin decimales innecesarios.
-function _fmtCompactKM(v) {
-  const n = Math.abs(+v || 0);
-  if (n >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
-  if (n >= 1e3) return Math.round(v / 1e3) + "K";
-  return String(Math.round(v || 0));
-}
 
 // Título del chart: "Presupuesto (xxK) vs Real (xxK)" con los totales del mes
 // seleccionado en el combo (suma de categorías top-level, sin doble conteo).
@@ -9827,10 +9541,6 @@ function toggleLogAutorefresh() {
 // Cargar fuentes disponibles al abrir la sección por primera vez
 document.querySelector('.cfg-tab[data-cfgtab="log"]')?.addEventListener("click", loadLogSources, { once: true });
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function escHtml(s) {
-  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-}
 function showResult(el, msg, ok) { el.textContent = msg; el.className = ok?"ok":"err"; }
 
 

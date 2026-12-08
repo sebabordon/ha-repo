@@ -1,6 +1,6 @@
 /* SnapBudget — service worker (minimal, cache-first for statics) */
-const CACHE = "snap-budget-v0.2.42";
-const PRECACHE = ["/", "/static/app.js", "/static/a11y.js", "/static/style.css"];
+const CACHE = "snap-budget-dev";   // main.py lo reemplaza por la versión de la app
+const PRECACHE = ["/", "/static/core.js", "/static/app.js", "/static/a11y.js", "/static/base.css", "/static/style.css"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)));

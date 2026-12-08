@@ -1,6 +1,5 @@
 import io
 import os
-import re
 import json
 import sqlite3
 import tempfile
@@ -17,6 +16,7 @@ from auth import (
     list_users, delete_user, reset_password,
 )
 from config import DATA_DIR, APP_VERSION
+from pages import base_css_link, safe_prefix as _safe_prefix
 
 router = APIRouter()
 
@@ -27,47 +27,33 @@ _BACKUP_SKIP_SUFFIXES = ("-wal", "-shm", ".restore_tmp", ".tmp")
 _BACKUP_SKIP_PREFIXES = ("gastos_snap_", "gastos_backup_", "gastos_full_")
 _SQLITE_MAGIC = b"SQLite format 3\x00"
 
-_SAFE_PREFIX_RE = re.compile(r'^(/[a-zA-Z0-9_/-]*)?$')
 
-
-def _safe_prefix(request: Request) -> str:
-    prefix = request.headers.get("X-Ingress-Path", "")
-    return prefix if _SAFE_PREFIX_RE.match(prefix) else ""
-
-
+# Componentes propios del panel; reset, tokens y letra vienen de base.css.
 _STYLE = """
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  /* Misma escala de 4 tamaños que la app (DESIGN.md → Tipografía) */
-  :root{--fs-xs:.75rem;--fs-sm:.85rem;--fs-md:1rem;--fs-lg:1.25rem}
-  html{font-size:15px}
-  @media (pointer:coarse){:root{--fs-md:max(16px,1rem)}}
-  button,input,select,textarea{font-family:inherit}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-       background:#f0f2f5;font-size:var(--fs-md);min-height:100vh;padding:2rem 1rem}
-  .card{background:#fff;padding:2rem;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.1);
+  body{min-height:100vh;padding:2rem 1rem}
+  .card{background:var(--c-surface);padding:2rem;border-radius:var(--r-md);box-shadow:0 2px 12px rgba(0,0,0,.1);
         max-width:600px;margin:0 auto}
-  h2{margin-bottom:1.5rem;font-size:var(--fs-lg);color:#16213e}
-  h3{margin:1.5rem 0 .75rem;font-size:var(--fs-md);color:#16213e;border-bottom:1px solid #eee;padding-bottom:.4rem}
+  h2{margin-bottom:1.5rem;font-size:var(--fs-lg);color:var(--color-accent)}
+  h3{margin:1.5rem 0 .75rem;font-size:var(--fs-md);color:var(--color-accent);border-bottom:1px solid var(--c-border-soft);padding-bottom:.4rem}
   .row{display:flex;align-items:center;justify-content:space-between;padding:.5rem 0;
-       border-bottom:1px solid #f0f0f0}
+       border-bottom:1px solid var(--c-surface-3);flex-wrap:wrap;gap:.5rem}
   .row:last-child{border-bottom:none}
-  .badge{display:inline-block;padding:.2rem .6rem;border-radius:12px;font-size:var(--fs-xs);font-weight:600}
-  .badge-on{background:#d1fae5;color:#065f46}
-  .badge-off{background:#fee2e2;color:#991b1b}
-  .btn{padding:.5rem 1rem;border:none;border-radius:4px;font-size:var(--fs-sm);cursor:pointer;font-weight:500}
-  .btn-primary{background:#16213e;color:#fff}
+  .badge{display:inline-block;padding:.2rem .6rem;border-radius:var(--r-pill);font-size:var(--fs-xs);font-weight:600}
+  .badge-on{background:var(--c-ok-bg);color:var(--text-ok)}
+  .badge-off{background:var(--c-danger-bg);color:var(--c-danger-dark)}
+  .btn{padding:.5rem 1rem;border:none;border-radius:var(--r-sm);font-size:var(--fs-sm);cursor:pointer;font-weight:500}
+  .btn-primary{background:var(--color-accent);color:#fff}
   .btn-primary:hover{background:#0f3460}
-  .btn-danger{background:#ef4444;color:#fff}
-  .btn-danger:hover{background:#dc2626}
+  .btn-danger{background:var(--c-danger);color:#fff}
+  .btn-danger:hover{background:var(--c-danger-text)}
   .btn-sm{padding:.3rem .7rem;font-size:var(--fs-sm)}
-  .back{display:inline-block;margin-bottom:1.5rem;color:#16213e;text-decoration:none;font-size:var(--fs-sm)}
+  .back{display:inline-block;margin-bottom:1.5rem;color:var(--color-accent);text-decoration:none;font-size:var(--fs-sm)}
   .back:hover{text-decoration:underline}
-  .empty{color:#aaa;font-size:var(--fs-sm);padding:.5rem 0}
-  .hint{color:#666;font-size:var(--fs-sm);margin:.4rem 0;line-height:1.4}
-  .hint code{background:#f0f0f0;padding:.05rem .3rem;border-radius:3px;font-size:var(--fs-xs)}
+  .empty{color:var(--text-muted);font-size:var(--fs-sm);padding:.5rem 0}
+  .hint{color:var(--text-muted);font-size:var(--fs-sm);margin:.4rem 0;line-height:1.4}
+  .hint code{background:var(--c-surface-3);padding:.05rem .3rem;border-radius:var(--r-sm);font-size:var(--fs-xs)}
   a.btn{text-decoration:none;display:inline-block}
-  .row{flex-wrap:wrap;gap:.5rem}
   input[type=file]{font-size:var(--fs-sm);max-width:60%}
 </style>
 """
@@ -191,7 +177,7 @@ def _render_panel(request: Request, msg: str = "") -> HTMLResponse:
                   <input type="hidden" name="email" value="{safe_email}">
                   <input type="password" name="new_password" placeholder="Nueva contraseña"
                          minlength="8" required
-                         style="padding:.25rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-sm);width:150px">
+                         style="padding:.25rem .5rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);font-size:var(--fs-sm);width:150px">
                   <button class="btn btn-primary btn-sm" type="submit">Resetear</button>
                 </form>
                 <form method="post" action="{prefix}/admin/users/delete" style="display:inline">
@@ -205,11 +191,11 @@ def _render_panel(request: Request, msg: str = "") -> HTMLResponse:
     else:
         users_html = '<div class="empty">Sin usuarios registrados.</div>'
 
-    msg_html = f'<p style="color:#065f46;background:#d1fae5;padding:.5rem .75rem;border-radius:4px;margin-bottom:1rem;font-size:var(--fs-sm)">{msg}</p>' if msg else ""
+    msg_html = f'<p style="color:var(--text-ok);background:var(--c-ok-bg);padding:.5rem .75rem;border-radius:var(--r-sm);margin-bottom:1rem;font-size:var(--fs-sm)">{msg}</p>' if msg else ""
 
     html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin — Gastos</title>{_STYLE}</head><body>
+<title>Admin — Gastos</title>{base_css_link(prefix)}{_STYLE}</head><body>
 <div class="card">
   <a class="back" href="{prefix}/">← Volver a la app</a>
   <h2>Panel de Administración</h2>

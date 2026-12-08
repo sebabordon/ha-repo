@@ -1,5 +1,4 @@
 import os
-import re
 import secrets
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, PlainTextResponse, JSONResponse
@@ -19,6 +18,7 @@ from db import init_db
 from config import APP_VERSION
 from scraper_scheduler import start_scheduler
 import userctx
+from pages import base_css_link, safe_prefix as _safe_prefix
 
 def _load_session_secret() -> str:
     """Lee (o genera) el secreto de sesión desde /data/session_secret.
@@ -227,6 +227,8 @@ async def serve_quick(request: Request, fuente: str = "", label: str = ""):
     with open("static/quick.html") as f:
         html = f.read()
     html = html.replace("<title>Gasto Rápido</title>", f"<title>{title_html}</title>")
+    html = html.replace('<link rel="stylesheet" href="/static/base.css">',
+                        base_css_link(_safe_prefix(request)))
     html = html.replace(
         'content="SnapBudget"',
         f'content="{title_html}"',
@@ -331,20 +333,14 @@ async def serve_sw():
         content = f.read()
     # Inject the current app version so cache name changes on every release,
     # invalidating cached static assets automatically.
-    content = content.replace('"gastos-v0.2.32"', f'"gastos-v{APP_VERSION}"')
+    # (El marcador tiene que coincidir con el de sw.js: antes buscaba otro texto
+    # y el nombre del caché quedaba fijo para siempre.)
+    content = content.replace('"snap-budget-dev"', f'"snap-budget-v{APP_VERSION}"')
     return PlainTextResponse(
         content,
         media_type="application/javascript",
         headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
     )
-
-
-_SAFE_PREFIX_RE = re.compile(r'^(/[a-zA-Z0-9_/-]*)?$')
-
-
-def _safe_prefix(request: Request) -> str:
-    prefix = request.headers.get("X-Ingress-Path", "")
-    return prefix if _SAFE_PREFIX_RE.match(prefix) else ""
 
 
 def _redirect(request: Request, path: str, status_code: int = 307) -> RedirectResponse:
@@ -363,8 +359,10 @@ async def root(request: Request):
     html = html.replace('src="/static/', f'src="{prefix}/static/')
     html = html.replace('href="/auth/', f'href="{prefix}/auth/')
     # Append ?v= to the two main assets so any version bump busts the browser cache
+    html = html.replace('/static/core.js"',  f'/static/core.js?v={APP_VERSION}"')
     html = html.replace('/static/app.js"',   f'/static/app.js?v={APP_VERSION}"')
     html = html.replace('/static/a11y.js"',  f'/static/a11y.js?v={APP_VERSION}"')
+    html = html.replace('/static/base.css"',  f'/static/base.css?v={APP_VERSION}"')
     html = html.replace('/static/style.css"', f'/static/style.css?v={APP_VERSION}"')
     inject = f'<script>window.INGRESS_PREFIX="{prefix}";window.APP_VERSION="{APP_VERSION}";</script>'
     html = html.replace("</head>", inject + "</head>")
