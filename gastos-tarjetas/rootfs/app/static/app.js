@@ -2,11 +2,19 @@ const BASE = window.INGRESS_PREFIX || "";
 
 // Pedidos en curso: la precarga de Gastos espera a que el resto termine.
 let _fetchPendientes = 0;
-const _fetchNativo = window.fetch.bind(window);
-window.fetch = (...args) => {
+
+// Única puerta a la API: antepone BASE (ingress), lleva la cuenta de pedidos
+// en curso y, con `json`, manda el cuerpo como JSON con su encabezado.
+// Devuelve el Response tal cual: cada llamador decide qué hacer con r.ok.
+function api(path, opts = {}) {
+  const { json, ...init } = opts;
+  if (json !== undefined) {
+    init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
+    init.body = JSON.stringify(json);
+  }
   _fetchPendientes++;
-  return _fetchNativo(...args).finally(() => { _fetchPendientes--; });
-};
+  return fetch(BASE + path, init).finally(() => { _fetchPendientes--; });
+}
 let _gastosPedidos = false;   // true desde el primer loadGastos()
 if (window.APP_VERSION) {
   const el = document.getElementById("app-version");
@@ -401,7 +409,7 @@ document.querySelectorAll(".hs-card[data-hs]").forEach(card => {
 
 async function loadDedupConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/dedup`);
+    const r = await api(`/api/config/dedup`);
     if (!r.ok) return;
     const d = await r.json();
     const pEl = document.getElementById("dedup-prefijos");
@@ -421,7 +429,7 @@ async function loadDedupConfig() {
 async function _renderDedupCuentas(excluidas) {
   const box = document.getElementById("dedup-pdf-cuentas");
   if (!box) return;
-  const cuentas = await (await fetch(`${BASE}/api/cuentas`)).json();
+  const cuentas = await (await api(`/api/cuentas`)).json();
   box.replaceChildren(...cuentas.filter(c => c.tipo !== "manual").map(c => {
     const label = document.createElement("label"), chk = document.createElement("input");
     chk.type = "checkbox"; chk.value = c.fuente; chk.checked = !excluidas.includes(c.fuente);
@@ -439,10 +447,9 @@ async function saveDedupConfig() {
   const exactos  = (eEl?.value || "").split("\n").map(s => s.trim()).filter(Boolean);
   const patrones = (cEl?.value || "").split("\n").map(s => s.trim()).filter(Boolean);
   try {
-    const r = await fetch(`${BASE}/api/config/dedup`, {
+    const r = await api(`/api/config/dedup`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dedup_prefijos: prefijos, dedup_exactos: exactos,
+      json: { dedup_prefijos: prefijos, dedup_exactos: exactos,
                              tarjeta_consumo_pago_patrones: patrones,
                              dedup_pdf_scraper_auto: !!document.getElementById("dedup-pdf-auto")?.checked,
                              dedup_pdf_scraper_dias: document.getElementById("dedup-pdf-dias")?.value || 0,
@@ -450,7 +457,7 @@ async function saveDedupConfig() {
                              // Si la lista no llegó a dibujarse, no pisar lo guardado.
                              ...(document.querySelector("#dedup-pdf-cuentas input") && {
                                dedup_pdf_scraper_excluir: [...document.querySelectorAll("#dedup-pdf-cuentas input:not(:checked)")].map(i => i.value),
-                             }) }),
+                             }) },
     });
     if (r.ok) {
       if (msgEl) { msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -484,7 +491,7 @@ function renderPeriodoPreview() {
 
 async function loadPeriodoConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/periodo`);
+    const r = await api(`/api/config/periodo`);
     if (!r.ok) return;
     const d = await r.json();
     const act = document.getElementById("periodo-activo");
@@ -520,10 +527,9 @@ async function savePeriodoConfig() {
     overrides[m[1]] = Math.max(0, Math.min(28, parseInt(m[2], 10)));
   }
   try {
-    const r = await fetch(`${BASE}/api/config/periodo`, {
+    const r = await api(`/api/config/periodo`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ periodo_activo: activo, periodo_delta_dias: delta, periodo_overrides: overrides }),
+      json: { periodo_activo: activo, periodo_delta_dias: delta, periodo_overrides: overrides },
     });
     if (r.ok) {
       if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓ — recargá para ver los gráficos"; setTimeout(() => { msgEl.textContent = ""; }, 4000); }
@@ -547,7 +553,7 @@ function renderVencMatchState() {
 
 async function loadVencMatchConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/venc-match`);
+    const r = await api(`/api/config/venc-match`);
     const d = await r.json();
     const act = document.getElementById("venc-match-activo");
     const dias = document.getElementById("venc-match-dias");
@@ -575,17 +581,16 @@ async function saveVencMatchConfig() {
   const cats    = (document.getElementById("venc-match-categorias")?.value || "")
                     .split("\n").map(s => s.trim()).filter(Boolean);
   try {
-    const r = await fetch(`${BASE}/api/config/venc-match`, {
+    const r = await api(`/api/config/venc-match`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      json: {
         venc_pago_match_activo:  activo,
         venc_pago_match_dias:    dias,
         venc_pago_match_tol_ars: tolArs,
         venc_pago_match_tol_usd: tolUsd,
         pago_auto_monto_pct:     Math.max(0, parseFloat(document.getElementById("venc-match-auto-pct")?.value) || 0),
         venc_pago_match_categorias: cats,
-      }),
+      },
     });
     if (r.ok) {
       if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -599,7 +604,7 @@ async function saveVencMatchConfig() {
 // ── Categorización por IA (prompt + categorías) ──────────────────────────────
 async function loadCategorizacionConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/categorizacion`);
+    const r = await api(`/api/config/categorizacion`);
     if (!r.ok) return;
     const d = await r.json();
     const cEl = document.getElementById("cat-categorias");
@@ -621,10 +626,9 @@ async function saveCategorizacionConfig() {
                    .split("\n").map(s => s.trim()).filter(Boolean);
   const prompt = (document.getElementById("cat-prompt")?.value || "").trim();
   try {
-    const r = await fetch(`${BASE}/api/config/categorizacion`, {
+    const r = await api(`/api/config/categorizacion`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      json: {
         categorizer_categorias: cats, categorizer_prompt: prompt,
         ia_auto: !!document.getElementById("ia-auto")?.checked,
         ia_usar_historial: !!document.getElementById("ia-historial")?.checked,
@@ -632,7 +636,7 @@ async function saveCategorizacionConfig() {
         ia_gemini_modelo: document.getElementById("ia-modelo")?.value || "",
         ia_lote: document.getElementById("ia-lote")?.value || 30,
         ia_ejemplos: document.getElementById("ia-ejemplos")?.value || 40,
-      }),
+      },
     });
     if (r.ok) {
       if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -649,7 +653,7 @@ async function runAiCategorize() {
   if (btn) btn.disabled = true;
   if (msg) { msg.style.color = "#555"; msg.textContent = "Categorizando…"; }
   try {
-    const r = await fetch(`${BASE}/api/rules/ai-categorize`, { method: "POST" });
+    const r = await api(`/api/rules/ai-categorize`, { method: "POST" });
     const d = await r.json().catch(() => ({}));
     if (r.ok) {
       if (msg) { msg.style.color = "#16a34a";
@@ -665,7 +669,7 @@ async function runAiCategorize() {
 // ── Categorías especiales fijas ──────────────────────────────────────────────
 async function loadEspecialesConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/especiales`);
+    const r = await api(`/api/config/especiales`);
     if (!r.ok) return;
     const d = await r.json();
     const el = document.getElementById("especiales-builtin");
@@ -678,10 +682,9 @@ async function saveEspecialesConfig() {
   const names = (document.getElementById("especiales-builtin")?.value || "")
                   .split("\n").map(s => s.trim()).filter(Boolean);
   try {
-    const r = await fetch(`${BASE}/api/config/especiales`, {
+    const r = await api(`/api/config/especiales`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ categorias_especiales_builtin: names }),
+      json: { categorias_especiales_builtin: names },
     });
     if (r.ok) {
       if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -695,7 +698,7 @@ let _iconStyles = {};
 
 async function loadIconosConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/iconos`);
+    const r = await api(`/api/config/iconos`);
     if (!r.ok) return;
     const d = await r.json();
     // Mostrar siempre las fuentes default + las overrides guardadas.
@@ -760,10 +763,9 @@ async function saveIconosConfig() {
     };
   });
   try {
-    const r = await fetch(`${BASE}/api/config/iconos`, {
+    const r = await api(`/api/config/iconos`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fuente_icon_styles: styles }),
+      json: { fuente_icon_styles: styles },
     });
     if (r.ok) {
       if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
@@ -1004,15 +1006,14 @@ async function enablePush() {
     const perm = await Notification.requestPermission();
     if (perm !== "granted") return showToast("Permiso de notificaciones denegado", "err");
     const reg = await navigator.serviceWorker.ready;
-    const { public_key } = await (await fetch(`${BASE}/api/push/public-key`)).json();
+    const { public_key } = await (await api(`/api/push/public-key`)).json();
     const sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: _urlB64ToUint8Array(public_key),
     });
-    const r = await fetch(`${BASE}/api/push/subscribe`, {
+    const r = await api(`/api/push/subscribe`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(sub),
+      json: sub,
     });
     if (!r.ok) throw new Error("subscribe falló");
     showToast("Notificaciones activadas");
@@ -1029,10 +1030,9 @@ async function disablePush() {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
-      await fetch(`${BASE}/api/push/unsubscribe`, {
+      await api(`/api/push/unsubscribe`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endpoint: sub.endpoint }),
+        json: { endpoint: sub.endpoint },
       });
       await sub.unsubscribe();
     }
@@ -1043,7 +1043,7 @@ async function disablePush() {
 
 async function testPush() {
   try {
-    const r = await fetch(`${BASE}/api/push/test`, { method: "POST" });
+    const r = await api(`/api/push/test`, { method: "POST" });
     showToast(r.ok ? "Push de prueba enviado" : "No hay suscripción activa en este dispositivo",
               r.ok ? "ok" : "err");
   } catch (_) { showToast("No se pudo enviar el push de prueba", "err"); }
@@ -1058,7 +1058,7 @@ async function resetPush() {
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = reg && await reg.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
-    await fetch(`${BASE}/api/push/clear`, { method: "POST" });
+    await api(`/api/push/clear`, { method: "POST" });
     showToast("Suscripciones reseteadas, reactivando este dispositivo…");
     await enablePush();   // crea UNA limpia para este device
   } catch (e) {
@@ -1076,7 +1076,7 @@ document.getElementById("btn-push-reset")?.addEventListener("click", resetPush);
 // ── Config: aviso de vencimientos de tarjeta ─────────────────────────────────
 async function loadVencNotifConfig() {
   try {
-    const r = await fetch(`${BASE}/api/config/venc-notif`);
+    const r = await api(`/api/config/venc-notif`);
     if (!r.ok) return;
     const c = await r.json();
     const a = document.getElementById("venc-notif-activo");
@@ -1097,10 +1097,9 @@ async function saveVencNotifConfig() {
     venc_notif_hora:       parseInt(document.getElementById("venc-notif-hora")?.value, 10),
   };
   try {
-    const r = await fetch(`${BASE}/api/config/venc-notif`, {
+    const r = await api(`/api/config/venc-notif`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      json: body,
     });
     showToast(r.ok ? "Aviso de vencimientos guardado" : "Error al guardar", r.ok ? "ok" : "err");
     if (r.ok) loadVencNotifConfig();
@@ -1109,7 +1108,7 @@ async function saveVencNotifConfig() {
 
 async function testVencNotif() {
   try {
-    const r = await fetch(`${BASE}/api/config/venc-notif/test`, { method: "POST" });
+    const r = await api(`/api/config/venc-notif/test`, { method: "POST" });
     if (!r.ok) return showToast("No se pudo probar", "err");
     const { sent } = await r.json();
     showToast(sent > 0
@@ -1132,7 +1131,7 @@ async function loadVencimientosMes() {
   const tb = document.getElementById("venc-mes-tbody");
   if (!tb) return;
   let items = [];
-  try { items = (await (await fetch(`${BASE}/api/vencimientos-mes`)).json()).items || []; }
+  try { items = (await (await api(`/api/vencimientos-mes`)).json()).items || []; }
   catch (_) {}
 
   const statsEl = document.getElementById("venc-mes-stats");
@@ -1304,9 +1303,9 @@ function editPago(p) {
 
 async function toggleAutoMonto(p) {
   try {
-    const r = await fetch(`${BASE}/api/pagos/${p.id}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ auto_monto: !p.auto_monto }),
+    const r = await api(`/api/pagos/${p.id}`, {
+      method: "PUT",
+      json: { auto_monto: !p.auto_monto },
     });
     if (!r.ok) throw new Error();
     loadPagos(); loadVencimientosMes();
@@ -1317,7 +1316,7 @@ async function loadPagos() {
   const tb = document.getElementById("pagos-tbody");
   if (!tb) return;
   let pagos = [];
-  try { pagos = (await (await fetch(`${BASE}/api/pagos`)).json()).pagos || []; }
+  try { pagos = (await (await api(`/api/pagos`)).json()).pagos || []; }
   catch (_) {}
   tb.replaceChildren();
   if (!pagos.length) {
@@ -1525,10 +1524,9 @@ async function savePago() {
   };
   const editing = _editingPagoId != null;
   try {
-    const r = await fetch(`${BASE}/api/pagos${editing ? "/" + _editingPagoId : ""}`, {
+    const r = await api(`/api/pagos${editing ? "/" + _editingPagoId : ""}`, {
       method: editing ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      json: body,
     });
     if (!r.ok) throw new Error();
     showToast(editing ? "Pago actualizado" : "Pago agregado");
@@ -1539,7 +1537,7 @@ async function savePago() {
 
 async function markPagoPaid(id) {
   try {
-    const r = await fetch(`${BASE}/api/pagos/${id}/pagar`, { method: "POST" });
+    const r = await api(`/api/pagos/${id}/pagar`, { method: "POST" });
     if (!r.ok) throw new Error();
     const { siguiente } = await r.json();
     showToast(siguiente
@@ -1551,9 +1549,9 @@ async function markPagoPaid(id) {
 
 async function reabrirPago(id) {
   try {
-    const r = await fetch(`${BASE}/api/pagos/${id}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ estado: "pendiente" }),
+    const r = await api(`/api/pagos/${id}`, {
+      method: "PUT",
+      json: { estado: "pendiente" },
     });
     if (!r.ok) throw new Error();
     showToast("Reabierto como pendiente"); loadPagos(); loadVencimientosMes();
@@ -1563,7 +1561,7 @@ async function reabrirPago(id) {
 async function finalizarPago(id, desc) {
   if (!(await askConfirm(`¿Finalizar la serie de "${desc}"? No se vuelve a generar.`, { title: "Finalizar serie", confirmLabel: "■ Finalizar" }))) return;
   try {
-    const r = await fetch(`${BASE}/api/pagos/${id}/finalizar`, { method: "POST" });
+    const r = await api(`/api/pagos/${id}/finalizar`, { method: "POST" });
     if (!r.ok) throw new Error();
     showToast("Serie finalizada"); loadPagos(); loadVencimientosMes();
   } catch (_) { showToast("Error", "err"); }
@@ -1572,7 +1570,7 @@ async function finalizarPago(id, desc) {
 async function deletePago(id, desc) {
   if (!(await askConfirm(`¿Eliminar "${desc}"?`, { title: "Eliminar pago", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   try {
-    const r = await fetch(`${BASE}/api/pagos/${id}`, { method: "DELETE" });
+    const r = await api(`/api/pagos/${id}`, { method: "DELETE" });
     if (!r.ok) throw new Error();
     showToast("Pago eliminado");
     if (_editingPagoId === id) resetPagoForm();
@@ -1591,7 +1589,7 @@ document.getElementById("pago-desc")?.addEventListener("blur", async () => {
   const desc = document.getElementById("pago-desc").value.trim();
   if (!desc) return;
   try {
-    const res = await fetch(`${BASE}/api/rules/suggest?desc=${encodeURIComponent(desc)}`);
+    const res = await api(`/api/rules/suggest?desc=${encodeURIComponent(desc)}`);
     if (!res.ok) return;
     const { categoria } = await res.json();
     if (categoria) catEl.value = categoria;
@@ -1599,7 +1597,7 @@ document.getElementById("pago-desc")?.addEventListener("blur", async () => {
 });
 
 // ── User info ─────────────────────────────────────────────────────────────────
-fetch(`${BASE}/auth/me`).then(r => r.json()).then(u => {
+api(`/auth/me`).then(r => r.json()).then(u => {
   if (u.email) document.getElementById("user-email").textContent = u.email;
   if (u.is_admin) {
     const link = document.getElementById("admin-link");
@@ -1631,10 +1629,9 @@ if (_logoutLink) {
           const reg = await navigator.serviceWorker.getRegistration();
           const sub = reg && await reg.pushManager.getSubscription();
           if (sub) {
-            await fetch(`${BASE}/api/push/unsubscribe`, {
+            await api(`/api/push/unsubscribe`, {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ endpoint: sub.endpoint }),
+              json: { endpoint: sub.endpoint },
               keepalive: true,
             });
           }
@@ -1656,7 +1653,7 @@ let _monthlyChart = null;
 async function loadMonthlyChart() {
   let data;
   try {
-    const res = await fetch(`${BASE}/api/gastos/monthly`);
+    const res = await api(`/api/gastos/monthly`);
     const payload = await res.json();
     // Backward/forward compatible: el endpoint ahora devuelve {meses, actual}.
     data = Array.isArray(payload) ? payload : (payload.meses || []);
@@ -1705,7 +1702,7 @@ async function loadMonthlyChart() {
     options: { responsive:true, maintainAspectRatio:true,
       plugins:{ legend:{position:"top"},
         tooltip:{ callbacks:{ label: c => ` ${c.dataset.label}: ${_fmtNum(c.raw)}` }}},
-      scales:{ y:{ ticks:{ callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v }}}},
+      scales:{ y:{ ticks:{ callback: _tickK }}}},
   });
 }
 
@@ -1729,6 +1726,8 @@ function _monthlyMeses() {
     loadMonthlyChart();
   });
 })();
+// Etiqueta de eje de los gráficos: 4500000 → "4500k" (un solo formato para todos).
+function _tickK(v) { return v >= 1000 ? `${(v/1000).toFixed(0)}k` : v; }
 function _fmtNum(n) {
   return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:0});
 }
@@ -1901,7 +1900,7 @@ function _chartParams() {
 }
 
 async function loadCharts() {
-  const res  = await fetch(`${BASE}/api/stats?${_chartParams()}`);
+  const res  = await api(`/api/stats?${_chartParams()}`);
   const data = await res.json();
 
   // The category donut always shows ALL categories (so the gray dimming makes
@@ -1910,7 +1909,7 @@ async function loadCharts() {
   if (_crossFilterCat) {
     const p = new URLSearchParams(_chartParams().toString());
     p.delete("categoria");
-    const res2 = await fetch(`${BASE}/api/stats?${p}`);
+    const res2 = await api(`/api/stats?${p}`);
     const data2 = await res2.json();
     _drawDonut(data2.by_category);
   } else {
@@ -1953,7 +1952,7 @@ const _DEFAULT_LAYOUT_IDS = ["category", "top_desc", "monthly_cat", "fuente", "u
 
 async function loadChartLayout() {
   try {
-    const res  = await fetch(`${BASE}/api/charts/layout`);
+    const res  = await api(`/api/charts/layout`);
     const data = await res.json();
     _chartLayout = (data.layout && data.layout.length > 0) ? data.layout : [..._DEFAULT_LAYOUT_IDS];
     _customChartsMap = {};
@@ -2066,9 +2065,9 @@ function moveChart(cid, dir) {
 }
 
 function _saveLayout() {
-  return fetch(`${BASE}/api/charts/layout`, {
-    method:"PUT", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({layout: _chartLayout}),
+  return api(`/api/charts/layout`, {
+    method:"PUT",
+    json: {layout: _chartLayout},
   });
 }
 
@@ -2097,7 +2096,7 @@ async function _drawCustomChart(cid) {
   if (_crossFilterCat)   p.set("categoria", _crossFilterCat);
   p.set("excluir_especiales", excl ? "true" : "false");
 
-  const res  = await fetch(`${BASE}/api/stats/pivot?${p}`);
+  const res  = await api(`/api/stats/pivot?${p}`);
   const data = await res.json();
   const rows = data.data || [];
 
@@ -2120,7 +2119,7 @@ async function _drawCustomChart(cid) {
     responsive:true, maintainAspectRatio:true,
     plugins:{ legend:{display:false},
       tooltip:{callbacks:{label: ctx => ` ${_fmtNum(ctx.raw)}`}} },
-    scales:{ y:{ticks:{callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v}} },
+    scales:{ y:{ticks:{callback: _tickK}} },
   };
 
   const bgColors = labels.map((l, i) => _catColor(l, i));
@@ -2220,12 +2219,14 @@ async function saveChartModal() {
 
   if (_editingChartCid) {
     const id = parseInt(_editingChartCid.replace("custom_",""));
-    await fetch(`${BASE}/api/charts/custom/${id}`, {
-      method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+    await api(`/api/charts/custom/${id}`, {
+      method:"PUT",
+      json: body,
     });
   } else {
-    const res  = await fetch(`${BASE}/api/charts/custom`, {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),
+    const res  = await api(`/api/charts/custom`, {
+      method:"POST",
+      json: body,
     });
     const data = await res.json();
     const newCid = `custom_${data.id}`;
@@ -2243,7 +2244,7 @@ function editCustomChart(cid) { openChartModal(cid); }
 async function deleteCustomChart(cid) {
   if (!(await askConfirm("¿Eliminar este chart?", { title: "Eliminar chart", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   const id = parseInt(cid.replace("custom_",""));
-  await fetch(`${BASE}/api/charts/custom/${id}`, {method:"DELETE"});
+  await api(`/api/charts/custom/${id}`, {method:"DELETE"});
   _chartLayout = _chartLayout.filter(c => c !== cid);
   await _saveLayout();
   await loadChartLayout();
@@ -2330,7 +2331,7 @@ function _drawTopDesc(data) {
       responsive: true, maintainAspectRatio: false,
       plugins: { legend:{ display:false },
         tooltip:{ callbacks:{ label: c => ` ${_fmtNum(c.raw)}` }} },
-      scales: { x:{ ticks:{ callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v }},
+      scales: { x:{ ticks:{ callback: _tickK }},
                 y:{ ticks:{}} },
     },
   });
@@ -2376,7 +2377,7 @@ function _drawMonthlyCat(rows) {
       },
       scales: {
         x: { stacked: true },
-        y: { stacked: true, ticks:{ callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v } },
+        y: { stacked: true, ticks:{ callback: _tickK } },
       },
     },
   });
@@ -2407,7 +2408,7 @@ function _drawByFuente(data) {
           label: c => ` ${_fmtNum(c.raw)}`,
           footer: () => "Click para filtrar por fuente",
         }} },
-      scales:{ y:{ ticks:{callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v} } },
+      scales:{ y:{ ticks:{callback: _tickK} } },
     },
   });
 }
@@ -2454,7 +2455,7 @@ let _catParentOf  = {};   // {child_nombre: parent_nombre}
 
 async function loadHierarchy() {
   try {
-    const res = await fetch(`${BASE}/api/categorias/hierarchy`);
+    const res = await api(`/api/categorias/hierarchy`);
     _catHierarchy = res.ok ? await res.json() : {};
     _catParentOf  = {};
     for (const [parent, children] of Object.entries(_catHierarchy)) {
@@ -2464,7 +2465,7 @@ async function loadHierarchy() {
 }
 
 async function loadCategorias() {
-  const res = await fetch(`${BASE}/api/categorias`);
+  const res = await api(`/api/categorias`);
   const cats = await res.json();
   renderCatChips(cats);
 }
@@ -2530,9 +2531,9 @@ function startRenameCat(chip, oldCat) {
     if (saved) return; saved = true;
     const newCat = inp.value.trim();
     if (newCat === oldCat) { loadCategorias(); return; }
-    const res = await fetch(`${BASE}/api/categorias/rename`, {
-      method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({old: oldCat, new: newCat}),
+    const res = await api(`/api/categorias/rename`, {
+      method: "POST",
+      json: {old: oldCat, new: newCat},
     });
     const data = res.ok ? await res.json() : {};
     if (res.ok) {
@@ -2794,7 +2795,7 @@ async function loadGastos() {
   if (!_gastosPedidos) _setEmptyRow(document.getElementById("gastos-body"), 7, "Cargando movimientos…");
   _gastosPedidos = true;
   _updateFiltersBtn();
-  const res  = await fetch(`${BASE}/api/gastos?${_gastosParams()}`);
+  const res  = await api(`/api/gastos?${_gastosParams()}`);
   _gastosData = await res.json();
   _renderGastos();
 }
@@ -3010,9 +3011,9 @@ async function saveSplit(quitar = false) {
   const { g, tr } = _split;
   const partes = quitar ? [] : _splitPartes();
   const restoCat = document.getElementById("split-resto-cat").value.trim();
-  const res = await fetch(`${BASE}/api/gastos/${g.id}/partes`, {
-    method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ partes, resto_categoria: restoCat }),
+  const res = await api(`/api/gastos/${g.id}/partes`, {
+    method: "PUT",
+    json: { partes, resto_categoria: restoCat },
   });
   if (!res.ok) {
     const d = await res.json().catch(() => ({}));
@@ -3128,8 +3129,9 @@ async function saveGastoPanel() {
     return;
   }
   const { g, tr } = _panel;
-  const patch = (campo, body) => fetch(`${BASE}/api/gastos/${g.id}/${campo}`, {
-    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  const patch = (campo, body) => api(`/api/gastos/${g.id}/${campo}`, {
+    method: "PATCH",
+    json: body,
   });
   const desc = val("gp-desc"), override = desc && desc !== g.descripcion ? desc : "";
   const fecha = val("gp-fecha"), persona = val("gp-persona"), cat = document.getElementById("gp-cat").value;
@@ -3335,7 +3337,7 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
 
 async function _ensureRulesLoaded() {
   if (_rules.length > 0) return;
-  const res  = await fetch(`${BASE}/api/rules`);
+  const res  = await api(`/api/rules`);
   const data = await res.json();
   _rules = (data.reglas || []).map(r => ({
     palabras:    Array.isArray(r.palabras) ? r.palabras.map(String) : _patternToWords(r.patron || ""),
@@ -3363,9 +3365,9 @@ async function _moveKeywordBetweenRules(keyword, fromCat, toCat) {
   const reglas = _rules
     .filter(r => r.palabras.length > 0 && r.categoria.trim())
     .map(r => ({palabras: r.palabras, categoria: r.categoria, especial: !!r.especial, solo_egresos: r.solo_egresos || null, fuentes: r.fuentes || []}));
-  const res = await fetch(`${BASE}/api/rules`, {
-    method: "PUT", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({reglas}),
+  const res = await api(`/api/rules`, {
+    method: "PUT",
+    json: {reglas},
   });
   if (res.ok) {
     showToast(`✓ "${keyword}" movido de "${fromCat}" a "${toCat}"`, "ok", 2500);
@@ -3396,9 +3398,9 @@ async function saveCategoria(id, btn) {
 
 // Guarda la categoría, refresca gráficos y ofrece aprender la regla.
 async function guardarCategoria(id, categoria) {
-  const res = await fetch(`${BASE}/api/gastos/${id}/categoria`, {
-    method:"PATCH", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({categoria}),
+  const res = await api(`/api/gastos/${id}/categoria`, {
+    method:"PATCH",
+    json: {categoria},
   });
   if (res.ok) {
     // Solo gráficos: NO loadGastos (perdería ediciones en curso de otras filas).
@@ -3429,9 +3431,9 @@ async function guardarCategoria(id, categoria) {
         );
       } else {
         showLearnPrompt(kw, data.categoria, async kw2 => {
-          const lr = await fetch(`${BASE}/api/rules/learn`, {
-            method: "POST", headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({keyword: kw2, categoria: data.categoria}),
+          const lr = await api(`/api/rules/learn`, {
+            method: "POST",
+            json: {keyword: kw2, categoria: data.categoria},
           });
           const ld = await lr.json().catch(() => ({}));
           const n = ld.categorizados || 0;
@@ -3447,9 +3449,9 @@ async function guardarCategoria(id, categoria) {
 }
 
 async function saveFecha(id, input) {
-  const res = await fetch(`${BASE}/api/gastos/${id}/fecha`, {
-    method:"PATCH", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({fecha: input.value}),
+  const res = await api(`/api/gastos/${id}/fecha`, {
+    method:"PATCH",
+    json: {fecha: input.value},
   });
   if (res.ok) {
     input.classList.remove("dirty");
@@ -3461,9 +3463,9 @@ async function saveFecha(id, input) {
 }
 
 async function saveUsuario(id, sel) {
-  await fetch(`${BASE}/api/gastos/${id}/usuario`, {
-    method:"PATCH", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({usuario: sel.value}),
+  await api(`/api/gastos/${id}/usuario`, {
+    method:"PATCH",
+    json: {usuario: sel.value},
   });
 }
 
@@ -3518,9 +3520,9 @@ function _editDescripcion(cell, gastoId) {
 async function _saveDescripcion(cell, gastoId, newValue, original) {
   // Empty or identical to original → clear override (NULL in DB)
   const override = (newValue && newValue !== original) ? newValue : "";
-  const res = await fetch(`${BASE}/api/gastos/${gastoId}/descripcion`, {
-    method:"PATCH", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({descripcion_editada: override}),
+  const res = await api(`/api/gastos/${gastoId}/descripcion`, {
+    method:"PATCH",
+    json: {descripcion_editada: override},
   });
   if (res.ok) {
     _renderDescCell(cell, original, override);
@@ -3565,7 +3567,7 @@ let _nuevoRow = null;   // fila en carga (sobrevive a los re-render de la tabla)
 const _hoyLocal = () => new Date().toLocaleDateString("sv");   // YYYY-MM-DD, hora local
 
 async function _traerCuentasManuales() {
-  const cuentas = await (await fetch(`${BASE}/api/cuentas`)).json();
+  const cuentas = await (await api(`/api/cuentas`)).json();
   return cuentas.filter(c => c.tipo === "manual");
 }
 
@@ -3583,11 +3585,11 @@ async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categ
   const abs = Math.abs(_parseMonto(importe));
   if (!fuente) { showToast("Elegí una cuenta.", "err"); return false; }
   if (!fecha || !desc || !(abs > 0)) { showToast("Completá fecha, descripción y monto.", "err"); return false; }
-  const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/movimientos`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+  const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/movimientos`, {
+    method: "POST",
     // positivo = egreso, negativo = ingreso
-    body: JSON.stringify({ fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
-                           categoria: categoria || null, usuario: usuario || null }),
+    json: { fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
+            categoria: categoria || null, usuario: usuario || null },
   });
   if (!res.ok) { showToast("Error al guardar.", "err"); return false; }
   showToast("Movimiento guardado.", "ok", 1800);
@@ -3705,7 +3707,7 @@ function _twUpdateSortIndicators() {
 }
 
 async function loadTransferWorkspace() {
-  const res = await fetch(`${BASE}/api/gastos/transfer-workspace`);
+  const res = await api(`/api/gastos/transfer-workspace`);
   if (!res.ok) { showToast("Error al cargar workspace", "err"); return; }
   _twData = await res.json();
   _twSelA = null;
@@ -3789,9 +3791,9 @@ function twPairCardSuggestion(idx) {
 
 async function twIgnoreCardSuggestion(idx) {
   const [outId, inId] = _twData.card_suggestions[idx];
-  const res = await fetch(`${BASE}/api/gastos/ignore-transfer`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id_out: outId, id_in: inId }),
+  const res = await api(`/api/gastos/ignore-transfer`, {
+    method: "POST",
+    json: { id_out: outId, id_in: inId },
   });
   if (!res.ok) { showToast("Error al ignorar", "err"); return; }
   _twData.card_suggestions.splice(idx, 1);
@@ -3835,9 +3837,9 @@ function renderTwCardQueue() {
 async function twConfirmCardPayments() {
   if (!_twCardQueue.length) return;
   const pairs = _twCardQueue.map(p => [p.out.id, p.in.id]);
-  const res = await fetch(`${BASE}/api/gastos/mark-card-payments`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pairs }),
+  const res = await api(`/api/gastos/mark-card-payments`, {
+    method: "POST",
+    json: { pairs },
   });
   if (!res.ok) { showToast("Error al guardar pagos", "err"); return; }
   return res.json();
@@ -3896,9 +3898,9 @@ function twPairSuggestion(idx) {
 
 async function twIgnoreSuggestion(idx) {
   const [outId, inId] = _twData.suggestions[idx];
-  const res = await fetch(`${BASE}/api/gastos/ignore-transfer`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id_out: outId, id_in: inId }),
+  const res = await api(`/api/gastos/ignore-transfer`, {
+    method: "POST",
+    json: { id_out: outId, id_in: inId },
   });
   if (!res.ok) { showToast("Error al ignorar", "err"); return; }
   _twData.suggestions.splice(idx, 1);
@@ -4040,9 +4042,9 @@ function twCancelSelect() {
 async function twMarkSingle() {
   if (!_twSelA) return;
   if (!(await askConfirm(`¿Marcar "${(_twSelA.descripcion||"").slice(0,40)}" como transferencia sin par?`, { title: "Transferencia sin par", confirmLabel: "✓ Marcar" }))) return;
-  const res = await fetch(`${BASE}/api/gastos/mark-transfers`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pairs: [[_twSelA.id, _twSelA.id]] }),
+  const res = await api(`/api/gastos/mark-transfers`, {
+    method: "POST",
+    json: { pairs: [[_twSelA.id, _twSelA.id]] },
   });
   if (!res.ok) { showToast("Error al marcar", "err"); return; }
   showToast("Marcado como transferencia (suelto)", "ok");
@@ -4106,17 +4108,17 @@ async function twConfirm() {
   if (!_twQueue.length && !_twCardQueue.length) return;
   let total = 0;
   if (_twQueue.length) {
-    const res = await fetch(`${BASE}/api/gastos/mark-transfers`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pairs: _twQueue.map(p => [p.out.id, p.in.id]) }),
+    const res = await api(`/api/gastos/mark-transfers`, {
+      method: "POST",
+      json: { pairs: _twQueue.map(p => [p.out.id, p.in.id]) },
     });
     if (!res.ok) { showToast("Error al guardar transferencias", "err"); return; }
     total += (await res.json()).marcados;
   }
   if (_twCardQueue.length) {
-    const res = await fetch(`${BASE}/api/gastos/mark-card-payments`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pairs: _twCardQueue.map(p => [p.out.id, p.in.id]) }),
+    const res = await api(`/api/gastos/mark-card-payments`, {
+      method: "POST",
+      json: { pairs: _twCardQueue.map(p => [p.out.id, p.in.id]) },
     });
     if (!res.ok) { showToast("Error al guardar pagos de tarjeta", "err"); return; }
     total += (await res.json()).marcados;
@@ -4127,9 +4129,9 @@ async function twConfirm() {
 }
 
 async function twUnmark(ids) {
-  const res = await fetch(`${BASE}/api/gastos/unmark-transfers`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+  const res = await api(`/api/gastos/unmark-transfers`, {
+    method: "POST",
+    json: { ids },
   });
   if (!res.ok) { showToast("Error al desmarcar", "err"); return; }
   await loadTransferWorkspace();
@@ -4254,9 +4256,9 @@ function renderTwIgnored() {
 }
 
 async function twUnignore(id_out, id_in) {
-  const res = await fetch(`${BASE}/api/gastos/ignore-transfer`, {
-    method: "DELETE", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id_out, id_in }),
+  const res = await api(`/api/gastos/ignore-transfer`, {
+    method: "DELETE",
+    json: { id_out, id_in },
   });
   if (!res.ok) { showToast("Error al restaurar", "err"); return; }
   showToast("Sugerencia restaurada", "ok");
@@ -4292,7 +4294,7 @@ document.querySelectorAll(".tw-sh[data-twsort]").forEach(el => {
 let _dupData = null;
 
 async function loadDuplicates() {
-  const res = await fetch(`${BASE}/api/gastos/duplicates`);
+  const res = await api(`/api/gastos/duplicates`);
   if (!res.ok) { showToast("Error al cargar duplicados", "err"); return; }
   _dupData = await res.json();
   renderDuplicates();
@@ -4306,7 +4308,7 @@ let _duppsData = [];
 async function loadPdfScraperPairs() {
   const dias = document.getElementById("dupps-dias")?.value || 5;
   const tol  = document.getElementById("dupps-tol")?.value || 0;
-  const res = await fetch(`${BASE}/api/gastos/duplicates/pdf-scraper?dias=${dias}&tol=${tol}`);
+  const res = await api(`/api/gastos/duplicates/pdf-scraper?dias=${dias}&tol=${tol}`);
   if (!res.ok) { showToast("Error al buscar pares PDF↔scraper", "err"); return; }
   _duppsData = (await res.json()).pairs || [];
   renderPdfScraperPairs();
@@ -4351,9 +4353,9 @@ function renderPdfScraperPairs() {
 }
 
 async function mergePdfScraper(pairs) {
-  const res = await fetch(`${BASE}/api/gastos/duplicates/pdf-scraper/merge`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pairs: pairs.map(p => ({ scraper_id: p.scraper.id, pdf_id: p.pdf.id })) }),
+  const res = await api(`/api/gastos/duplicates/pdf-scraper/merge`, {
+    method: "POST",
+    json: { pairs: pairs.map(p => ({ scraper_id: p.scraper.id, pdf_id: p.pdf.id })) },
   });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) { showToast("Error al fusionar", "err"); return; }
@@ -4370,7 +4372,7 @@ function mergeAllPdfScraper() {
 // Pares provisorio ↔ liquidado (mismo scraper, descripción genérica vs específica).
 let _dupprovData = [];
 async function loadProvisionalPairs() {
-  const res = await fetch(`${BASE}/api/gastos/duplicates/provisional`);
+  const res = await api(`/api/gastos/duplicates/provisional`);
   if (!res.ok) { showToast("Error al buscar provisorios", "err"); return; }
   _dupprovData = (await res.json()).pairs || [];
   renderProvisionalPairs();
@@ -4415,9 +4417,9 @@ function renderProvisionalPairs() {
 }
 
 async function mergeProvisional(pairs) {
-  const res = await fetch(`${BASE}/api/gastos/duplicates/provisional/merge`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pairs: pairs.map(p => ({ provisorio_id: p.provisorio.id, liquidado_id: p.liquidado.id })) }),
+  const res = await api(`/api/gastos/duplicates/provisional/merge`, {
+    method: "POST",
+    json: { pairs: pairs.map(p => ({ provisorio_id: p.provisorio.id, liquidado_id: p.liquidado.id })) },
   });
   if (!res.ok) { showToast("Error al fusionar", "err"); return; }
   const j = await res.json();
@@ -4480,16 +4482,16 @@ function renderDuplicates() {
 
 function dupDeleteGasto(id) {
   showConfirm("¿Eliminar este gasto duplicado? Se elimina junto con su movimiento.", async () => {
-    const res = await fetch(`${BASE}/api/gastos/${id}`, {method:"DELETE"});
+    const res = await api(`/api/gastos/${id}`, {method:"DELETE"});
     if (res.ok) { await loadDuplicates(); refreshAfterDataChange(); }
     else showToast("No se pudo eliminar el gasto.", "err");
   });
 }
 
 async function dupIgnoreGroup(g) {
-  const res = await fetch(`${BASE}/api/gastos/duplicates/ignore`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fuente: g.fuente, fecha: g.fecha, monto: g.monto, moneda: g.moneda, descripcion: g.descripcion }),
+  const res = await api(`/api/gastos/duplicates/ignore`, {
+    method: "POST",
+    json: { fuente: g.fuente, fecha: g.fecha, monto: g.monto, moneda: g.moneda, descripcion: g.descripcion },
   });
   if (!res.ok) { showToast("Error al ignorar grupo", "err"); return; }
   showToast("Grupo marcado como no duplicado", "ok");
@@ -4497,9 +4499,9 @@ async function dupIgnoreGroup(g) {
 }
 
 async function dupUnignoreGroup(g) {
-  const res = await fetch(`${BASE}/api/gastos/duplicates/ignore`, {
-    method: "DELETE", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fuente: g.fuente, fecha: g.fecha, monto: g.monto, moneda: g.moneda, descripcion: g.descripcion }),
+  const res = await api(`/api/gastos/duplicates/ignore`, {
+    method: "DELETE",
+    json: { fuente: g.fuente, fecha: g.fecha, monto: g.monto, moneda: g.moneda, descripcion: g.descripcion },
   });
   if (!res.ok) { showToast("Error al restaurar grupo", "err"); return; }
   showToast("Grupo restaurado", "ok");
@@ -4553,7 +4555,7 @@ const _FUENTE_LABEL = {
 let _lastImportByFuente = {};
 
 async function loadImportaciones() {
-  const res  = await fetch(`${BASE}/api/importaciones`);
+  const res  = await api(`/api/importaciones`);
   const data = await res.json();
 
   // Populate _lastImportByFuente for inline parser panels in Cuentas tab
@@ -4612,14 +4614,14 @@ document.getElementById("btn-delete-all").addEventListener("click", () => {
   showConfirm(`⚠️ Eliminar movimientos: ${label}`, async () => {
     let url;
     if (val.startsWith("fuente:")) {
-      url = `${BASE}/api/gastos?fuente=${val.slice(7)}`;
+      url = `/api/gastos?fuente=${val.slice(7)}`;
     } else if (val.startsWith("import:")) {
-      url = `${BASE}/api/gastos?import_id=${val.slice(7)}`;
+      url = `/api/gastos?import_id=${val.slice(7)}`;
     } else {
       // __all__ — delete everything
-      url = `${BASE}/api/gastos`;
+      url = `/api/gastos`;
     }
-    const res  = await fetch(url, {method:"DELETE"});
+    const res  = await api(url, {method:"DELETE"});
     const data = await res.json();
     if (res.ok) {
       showToast(`✓ ${data.eliminados} movimientos eliminados`, "ok");
@@ -4645,7 +4647,7 @@ const _PARSERS = [
 let _rules = [];
 
 async function loadRules() {
-  const res  = await fetch(`${BASE}/api/rules`);
+  const res  = await api(`/api/rules`);
   const data = await res.json();
   _rules = (data.reglas||[]).map(r => ({
     palabras:    Array.isArray(r.palabras) ? r.palabras.map(String) : _patternToWords(r.patron||""),
@@ -4799,9 +4801,9 @@ async function _doSaveRules() {
       solo_egresos: r.solo_egresos || null,
       fuentes:      r.fuentes || [],
     }));
-  const res = await fetch(`${BASE}/api/rules`, {
-    method: "PUT", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({reglas}),
+  const res = await api(`/api/rules`, {
+    method: "PUT",
+    json: {reglas},
   });
   let n = 0;
   if (res.ok) { try { n = (await res.json()).categorizados || 0; } catch (_) {} }
@@ -4872,13 +4874,13 @@ async function runRulePreview() {
   try {
     let url, payload;
     if (isCat) {
-      url     = `${BASE}/api/rules/preview`;
+      url     = `/api/rules/preview`;
       payload = {regla: {palabras: rule.palabras, categoria: rule.categoria, fuentes: rule.fuentes || [], solo_egresos: !!rule.solo_egresos}, fecha_desde: desde, fecha_hasta: hasta, incluir_manuales: manuales};
     } else {
-      url     = `${BASE}/api/config/usuarios/preview`;
+      url     = `/api/config/usuarios/preview`;
       payload = {regla: {palabras: rule.palabras, usuario: rule.usuario, fuentes: rule.fuentes || []}, fecha_desde: desde, fecha_hasta: hasta};
     }
-    const res    = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+    const res    = await api(url, {method: "POST", json: payload});
     const data   = await res.json();
     const gastos = data.gastos || [];
     const results = document.getElementById("rp-results");
@@ -4930,14 +4932,14 @@ async function applySelectedPreview() {
   if (!ids.length) { showToast("No hay movimientos seleccionados", "err"); return; }
   let res;
   if (isCat) {
-    res = await fetch(`${BASE}/api/rules/apply-selected`, {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ids, categoria: rule.categoria}),
+    res = await api(`/api/rules/apply-selected`, {
+      method: "POST",
+      json: {ids, categoria: rule.categoria},
     });
   } else {
-    res = await fetch(`${BASE}/api/config/usuarios/apply-selected`, {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({ids, usuario: rule.usuario}),
+    res = await api(`/api/config/usuarios/apply-selected`, {
+      method: "POST",
+      json: {ids, usuario: rule.usuario},
     });
   }
   const data = await res.json();
@@ -4987,7 +4989,7 @@ function _populateFuenteSelects() {
 let _matchRules = [];
 
 async function loadMatchRules() {
-  const res  = await fetch(`${BASE}/api/rules/match`);
+  const res  = await api(`/api/rules/match`);
   const data = await res.json();
   _matchRules = data.reglas || [];
   renderMatchRules();
@@ -5050,9 +5052,9 @@ function _scheduleSaveMatchRules() {
   clearTimeout(_saveMatchTimer);
   _saveMatchTimer = setTimeout(async () => {
     _syncMatchRules();
-    const res = await fetch(`${BASE}/api/rules/match`, {
-      method:"PUT", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({reglas: _matchRules}),
+    const res = await api(`/api/rules/match`, {
+      method:"PUT",
+      json: {reglas: _matchRules},
     });
     showToast(res.ok ? "✓ Reglas de emparejado guardadas" : "❌ Error al guardar", res.ok ? "ok" : "err", res.ok ? 2000 : 0);
   }, 800);
@@ -5065,7 +5067,7 @@ function removeMatchRule(i) { _syncMatchRules(); _matchRules.splice(i,1); render
 let _widgetCuentas = [];
 
 async function loadSaldos() {
-  const res    = await fetch(`${BASE}/api/cuentas`);
+  const res    = await api(`/api/cuentas`);
   _widgetCuentas = await res.json();
   // Reuse the same fetch to keep fuente dropdowns up-to-date
   _cuentasData = _widgetCuentas;
@@ -5313,9 +5315,9 @@ async function saveSaldo(fuente) {
   } else {
     body.saldo = _parseNum(document.getElementById(`saldo-input-${fuente}`)?.value);
   }
-  await fetch(`${BASE}/api/cuentas/${fuente}`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify(body),
+  await api(`/api/cuentas/${fuente}`, {
+    method: "PUT",
+    json: body,
   });
   loadSaldos();
 }
@@ -5402,7 +5404,7 @@ async function loadVencimientos() {
     if (!_widgetCuentas || !_widgetCuentas.length) {
       try { await loadSaldos(); } catch(_) {}
     }
-    const res  = await fetch(`${BASE}/api/stats/vencimientos`);
+    const res  = await api(`/api/stats/vencimientos`);
     const data = await res.json();
     _vencData = data.vencimientos || [];
     renderVencimientos(_vencData);
@@ -5664,7 +5666,7 @@ async function _loadVencProximos() {
   const aviso = getUiPref("dias_pronto");
   let items = [];
   try {
-    items = (await (await fetch(`${BASE}/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`)).json()).items || [];
+    items = (await (await api(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`)).json()).items || [];
   } catch (_) { return; }
   _renderHomeAlerts(items, aviso, horizonte);
   if (!(horizonte > 0)) { box.style.display = "none"; return; }
@@ -5766,8 +5768,7 @@ function sortPresup(col) {
 
 async function loadPresupuesto() {
   const mes = document.getElementById("presup-mes").value;
-  const url = mes ? `${BASE}/api/presupuesto?mes=${mes}` : `${BASE}/api/presupuesto`;
-  const res  = await fetch(url);
+  const res  = await api(mes ? `/api/presupuesto?mes=${mes}` : `/api/presupuesto`);
   const data = await res.json();
   _presupItems    = data.items || [];
   _presupVsActual = data.vs_actual || [];
@@ -5789,7 +5790,7 @@ function _renderPresupTcRow() {
 
 async function loadTcConfig() {
   try {
-    const res  = await fetch(`${BASE}/api/config/tc-dolar`);
+    const res  = await api(`/api/config/tc-dolar`);
     const data = await res.json();
     _presupTcTipo   = data.tipo   || "tarjeta";
     _presupTcActual = data.tc     || _presupTcActual;
@@ -5800,10 +5801,9 @@ async function loadTcConfig() {
 async function saveTcConfig() {
   const tipoEl = document.getElementById("presup-tc-tipo");
   const tipo = tipoEl?.value || "tarjeta";
-  const res = await fetch(`${BASE}/api/config/tc-dolar`, {
+  const res = await api(`/api/config/tc-dolar`, {
     method: "PUT",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({tipo}),
+    json: {tipo},
   });
   if (res.ok) {
     _presupTcTipo = tipo;
@@ -6131,10 +6131,9 @@ async function savePresupuesto() {
   // presupuesto automáticamente de los hijos y no se almacenan en la tabla.
   const items = _presupItems.filter(it => !(_catHierarchy[it.categoria] || []).length);
   const mes = document.getElementById("presup-mes").value;
-  const res = await fetch(`${BASE}/api/presupuesto`, {
+  const res = await api(`/api/presupuesto`, {
     method: "PUT",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({items, mes}),
+    json: {items, mes},
   });
   if (res.ok) { showToast("✓ Presupuesto guardado", "ok"); loadPresupuesto(); }
   else showToast("Error al guardar presupuesto", "err", 0);
@@ -6193,8 +6192,7 @@ function sortPresupU(col) {
 
 async function loadPresupuestoUsuario() {
   const mes = document.getElementById("presup-mes").value;
-  const url = mes ? `${BASE}/api/presupuesto/usuario?mes=${mes}` : `${BASE}/api/presupuesto/usuario`;
-  const res  = await fetch(url);
+  const res  = await api(mes ? `/api/presupuesto/usuario?mes=${mes}` : `/api/presupuesto/usuario`);
   const data = await res.json();
   _presupUItems    = data.items || [];
   _presupUVsActual = data.vs_actual || [];
@@ -6335,10 +6333,9 @@ async function savePresupuestoUsuario() {
   });
   const items = _presupUItems.filter(it => it.monto_mensual > 0);
   const mes = document.getElementById("presup-mes").value;
-  const res = await fetch(`${BASE}/api/presupuesto/usuario`, {
+  const res = await api(`/api/presupuesto/usuario`, {
     method: "PUT",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({items, mes}),
+    json: {items, mes},
   });
   if (res.ok) { showToast("✓ Presupuesto por persona guardado", "ok"); loadPresupuestoUsuario(); }
   else showToast("Error al guardar presupuesto por persona", "err", 0);
@@ -6388,7 +6385,7 @@ function removeForecastExclude(i) {
 }
 
 async function _onForecastExcludeAdd() {
-  const cats = await fetch(`${BASE}/api/categorias`).then(r => r.json());
+  const cats = await api(`/api/categorias`).then(r => r.json());
   const available = cats.filter(c => !_forecastExcludes.includes(c));
   if (!available.length) { showToast("No hay más categorías para excluir.", "ok"); return; }
   showSelectPrompt(
@@ -6412,7 +6409,7 @@ async function loadForecast() {
   const modo      = document.getElementById("cf-forecast-modo")?.value || "regresion";
   const params    = new URLSearchParams({meses, historico, modo});
   if (_forecastExcludes.length > 0) params.set("exclude_cats", _forecastExcludes.join(","));
-  const res  = await fetch(`${BASE}/api/stats/forecast?${params}`);
+  const res  = await api(`/api/stats/forecast?${params}`);
   const data = await res.json();
   _drawForecast(data, modo);
 }
@@ -6466,7 +6463,7 @@ function _drawForecast(data, modo) {
           },
         },
       },
-      scales:{ y:{ ticks:{ callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v } } },
+      scales:{ y:{ ticks:{ callback: _tickK } } },
     },
   });
 }
@@ -6479,12 +6476,12 @@ let _cuentasData = [];
 async function loadCuentas() {
   // Cuentas + datos de scrapers + parsers en paralelo
   const [cuentasRes, instRes, typesRes, jobsRes, statusRes, parsersRes] = await Promise.all([
-    fetch(`${BASE}/api/cuentas`),
-    fetch(`${BASE}/api/scraper-instances`),
-    fetch(`${BASE}/api/scraper-types`),
-    fetch(`${BASE}/api/scrapers/jobs`),
-    fetch(`${BASE}/api/scrapers/status`),
-    fetch(`${BASE}/api/parsers`),
+    api(`/api/cuentas`),
+    api(`/api/scraper-instances`),
+    api(`/api/scraper-types`),
+    api(`/api/scrapers/jobs`),
+    api(`/api/scrapers/status`),
+    api(`/api/parsers`),
   ]);
   _cuentasData     = await cuentasRes.json();
   _scraperInstances = instRes.ok  ? await instRes.json()  : [];
@@ -6719,9 +6716,9 @@ function _renderCuentaParserInline(c) {
 
 async function saveCuentaParser(fuente, parserType) {
   try {
-    const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/parser`, {
-      method: "PUT", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({ parser_type: parserType || null }),
+    const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/parser`, {
+      method: "PUT",
+      json: { parser_type: parserType || null },
     });
     if (!res.ok) throw new Error(await res.text());
     showToast(parserType ? "Parser asignado" : "Parser desasignado", "ok");
@@ -6749,7 +6746,7 @@ async function onCuentaFileChange(fuente, inputEl) {
     pvFd.append("file", file);
     const chk = document.getElementById("chk-include-rg5617");
     pvFd.append("include_rg5617_credits", chk && chk.checked ? "true" : "false");
-    const pvRes = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/upload/preview`, {
+    const pvRes = await api(`/api/cuentas/${encodeURIComponent(fuente)}/upload/preview`, {
       method: "POST", body: pvFd,
     });
     if (pvRes.ok) {
@@ -6772,7 +6769,7 @@ async function _doActualUpload(fuente, file, msgEl) {
   const chk = document.getElementById("chk-include-rg5617");
   fd.append("include_rg5617_credits", chk && chk.checked ? "true" : "false");
   try {
-    const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/upload`, {
+    const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/upload`, {
       method: "POST", body: fd,
     });
     const data = await res.json();
@@ -6816,10 +6813,9 @@ async function confirmRcnImport() {
   await _doActualUpload(fuente, file, msgEl);
   if (orphanIds.length > 0) {
     try {
-      const dr = await fetch(`${BASE}/api/gastos/scraper-orphans`, {
+      const dr = await api(`/api/gastos/scraper-orphans`, {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: orphanIds }),
+        json: { ids: orphanIds },
       });
       const dd = await dr.json();
       if (msgEl && dr.ok && dd.eliminados > 0) {
@@ -7201,9 +7197,9 @@ async function onCuentaScraperChange(fuente, value) {
     }
   }
   try {
-    const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/scraper`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ instance_id: value || null, product_key }),
+    const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/scraper`, {
+      method: "PUT",
+      json: { instance_id: value || null, product_key },
     });
     if (!res.ok) throw new Error(await res.text());
     showToast(value ? "Scraper asignado" : "Scraper desasignado", "ok");
@@ -7229,16 +7225,16 @@ async function _createInstanceForCuenta(fuente, banco) {
     product_key = ["ARS","USD","EUR"].includes(mon) ? mon : "ARS";
   }
   try {
-    const res = await fetch(`${BASE}/api/scraper-instances`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const res = await api(`/api/scraper-instances`, {
+      method: "POST",
+      json: {
         banco, nombre,
         config: { enabled: false },   // crear deshabilitada, usuario completa credenciales después
         schedule: tdef.schedule_default || "every:4h",
         enabled: false,
         cuenta_fuente: fuente,
         product_key,
-      }),
+      },
     });
     if (!res.ok) throw new Error(await res.text());
     showToast(`Instancia "${nombre}" creada — completá las credenciales abajo`, "ok");
@@ -7275,9 +7271,9 @@ async function saveCuentaInstance(fuente, instanceId) {
   const msgEl = document.getElementById(`cuenta-save-msg-${fuente}`);
   if (msgEl) { msgEl.className = "scraper-save-msg"; msgEl.textContent = ""; }
   try {
-    const res = await fetch(`${BASE}/api/scraper-instances/${instanceId}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    const res = await api(`/api/scraper-instances/${instanceId}`, {
+      method: "PUT",
+      json: body,
     });
     if (!res.ok) throw new Error(await res.text());
     if (msgEl) { msgEl.className = "scraper-save-msg ok"; msgEl.textContent = "✓ Guardado"; }
@@ -7290,7 +7286,7 @@ async function saveCuentaInstance(fuente, instanceId) {
 // Dispara /run de una instancia de scraper y muestra el toast de resultado.
 // Compartido por el botón "▶ Ejecutar ahora" (Config → Cuentas) y el ↺ del chip.
 async function _runScraperInstanceAndToast(instanceId) {
-  const res = await fetch(`${BASE}/api/scraper-instances/${instanceId}/run`, { method: "POST" });
+  const res = await api(`/api/scraper-instances/${instanceId}/run`, { method: "POST" });
   const data = await res.json().catch(() => ({}));
   if (!data.ok) throw new Error(data.error || "Error");
   const imp = data.auto_imported ?? 0;
@@ -7314,7 +7310,7 @@ async function runCuentaInstance(fuente, instanceId) {
 async function deleteCuentaInstance(fuente, instanceId) {
   if (!(await askConfirm("¿Eliminar esta instancia de scraper?\nLas cuentas que la usaban quedan sin scraper asignado (no se borra ningún gasto).", { title: "Eliminar instancia de scraper", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   try {
-    const res = await fetch(`${BASE}/api/scraper-instances/${instanceId}`, { method: "DELETE" });
+    const res = await api(`/api/scraper-instances/${instanceId}`, { method: "DELETE" });
     if (!res.ok) throw new Error(await res.text());
     showToast("Instancia eliminada", "ok");
     loadCuentas();
@@ -7327,7 +7323,7 @@ async function importUnmatchedInst(banco, instId) {
   const btn = document.getElementById(`btn-import-inst-${instId}`);
   if (btn) { btn.disabled = true; btn.textContent = "⟳ Importando…"; }
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/importar-pendientes`, { method: "POST" });
+    const res  = await api(`/api/scrapers/${banco}/importar-pendientes`, { method: "POST" });
     const data = await res.json();
     if (res.ok) {
       showToast(
@@ -7354,7 +7350,7 @@ async function startTotpSetupInst(banco, instId) {
   const area = document.getElementById(`totp-area-inst-${instId}`);
   if (btn) { btn.disabled = true; btn.textContent = "⟳ Iniciando…"; }
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/session-setup`, { method: "POST" });
+    const res  = await api(`/api/scrapers/${banco}/session-setup`, { method: "POST" });
     const data = await res.json();
     _totpRequestIdInst[instId] = data.request_id;
     if (area) area.style.display = "";
@@ -7372,9 +7368,9 @@ async function submitTotpCodeInst(banco, instId) {
   const msgEl     = document.getElementById(`totp-msg-inst-${instId}`);
   if (!code || !requestId) { if (msgEl) msgEl.textContent = "Ingresá el código primero."; return; }
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/totp`, {
-      method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({ code, request_id: requestId }),
+    const res  = await api(`/api/scrapers/${banco}/totp`, {
+      method: "POST",
+      json: { code, request_id: requestId },
     });
     const data = await res.json();
     if (res.ok) {
@@ -7410,25 +7406,25 @@ async function saveCuentaSaldo(fuente) {
   } else {
     body.saldo = _parseNum(document.getElementById(`ce-inp-${fuente}`)?.value || "0");
   }
-  await fetch(`${BASE}/api/cuentas/${fuente}`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify(body),
+  await api(`/api/cuentas/${fuente}`, {
+    method: "PUT",
+    json: body,
   });
   loadCuentas(); loadSaldos();
 }
 
 async function saveCuentaMoneda(fuente, moneda) {
-  await fetch(`${BASE}/api/cuentas/${fuente}`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({moneda}),
+  await api(`/api/cuentas/${fuente}`, {
+    method: "PUT",
+    json: {moneda},
   });
   loadCuentas(); loadSaldos();
 }
 
 async function saveCuentaTipo(fuente, cuenta_tipo) {
-  await fetch(`${BASE}/api/cuentas/${fuente}`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({cuenta_tipo}),
+  await api(`/api/cuentas/${fuente}`, {
+    method: "PUT",
+    json: {cuenta_tipo},
   });
   loadCuentas();
   showToast(`Tipo actualizado: ${cuenta_tipo === "credit_card" ? "💳 Tarjeta" : "🏦 Banco"}`, "ok");
@@ -7441,9 +7437,9 @@ async function saveCuentaDisplay(fuente) {
   // Texto vacío = sin color propio
   const color      = hexEl.value.trim() ? colorEl.value : null;
   const short_name = snEl ? snEl.value.trim() : null;
-  const res = await fetch(`${BASE}/api/cuentas/${fuente}`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({ color, short_name: short_name || null }),
+  const res = await api(`/api/cuentas/${fuente}`, {
+    method: "PUT",
+    json: { color, short_name: short_name || null },
   });
   if (!res.ok) { showToast("No se pudo guardar la apariencia", "err"); return; }
   // loadSaldos actualiza _widgetCuentas (caché que usan los badges); debe
@@ -7466,9 +7462,9 @@ async function moveCuenta(fuente, dir) {
   renderCuentas();
   _populateFuenteSelects();
   try {
-    const res = await fetch(`${BASE}/api/cuentas/reorder`, {
-      method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({ fuentes: _cuentasData.map(c => c.fuente) }),
+    const res = await api(`/api/cuentas/reorder`, {
+      method: "POST",
+      json: { fuentes: _cuentasData.map(c => c.fuente) },
     });
     if (!res.ok) throw new Error("reorder falló");
     loadSaldos();   // refleja el nuevo orden en los chips de la home
@@ -7479,9 +7475,9 @@ async function moveCuenta(fuente, dir) {
 }
 
 async function toggleCuentaActiva(fuente, activa) {
-  await fetch(`${BASE}/api/cuentas/${fuente}`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({activa}),
+  await api(`/api/cuentas/${fuente}`, {
+    method: "PUT",
+    json: {activa},
   });
   loadCuentas(); loadSaldos();
 }
@@ -7490,7 +7486,7 @@ async function deleteCuenta(fuente) {
   // Contar gastos para mostrar warning preciso
   let gastosCount = 0;
   try {
-    const r = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/gastos-count`);
+    const r = await api(`/api/cuentas/${encodeURIComponent(fuente)}/gastos-count`);
     if (r.ok) gastosCount = (await r.json()).gastos || 0;
   } catch (_) {}
 
@@ -7502,7 +7498,7 @@ async function deleteCuenta(fuente) {
   if (!(await askConfirm(msg, { title: "Eliminar cuenta", confirmLabel: "🗑 Eliminar", danger: true }))) return;
 
   try {
-    const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}`, {method:"DELETE"});
+    const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}`, {method:"DELETE"});
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || "Error al borrar");
     showToast(`Cuenta eliminada${data.gastos_deleted ? ` (${data.gastos_deleted} gastos)` : ""}`, "ok");
@@ -7531,9 +7527,9 @@ function startRenameCuenta(fuente) {
     saved = true;
     const newName = inp.value.trim();
     if (!newName || newName === oldName) { loadCuentas(); return; }
-    const res = await fetch(`${BASE}/api/cuentas/${fuente}`, {
-      method: "PUT", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({nombre: newName}),
+    const res = await api(`/api/cuentas/${fuente}`, {
+      method: "PUT",
+      json: {nombre: newName},
     });
     if (res.ok) {
       showToast(`✓ Cuenta renombrada a "${newName}"`, "ok", 2000);
@@ -7555,7 +7551,7 @@ function startRenameCuenta(fuente) {
 }
 
 async function loadMovimientos(fuente) {
-  const res  = await fetch(`${BASE}/api/cuentas/${fuente}/movimientos`);
+  const res  = await api(`/api/cuentas/${fuente}/movimientos`);
   const movs = await res.json();
   const wrap = document.getElementById(`movs-list-${fuente}`);
   if (!movs.length) {
@@ -7585,14 +7581,14 @@ async function loadMovimientos(fuente) {
 }
 
 async function deleteMovimiento(fuente, id) {
-  await fetch(`${BASE}/api/cuentas/${fuente}/movimientos/${id}`, {method:"DELETE"});
+  await api(`/api/cuentas/${fuente}/movimientos/${id}`, {method:"DELETE"});
   loadMovimientos(fuente);
   loadCuentas(); loadSaldos();
 }
 
 async function deleteGasto(id) {
   showConfirm("¿Eliminar este gasto? Se elimina junto con su movimiento. Si es un duplicado no vuelve; si es un movimiento real, el scraper podría re-importarlo en la próxima corrida.", async () => {
-    const res = await fetch(`${BASE}/api/gastos/${id}`, {method:"DELETE"});
+    const res = await api(`/api/gastos/${id}`, {method:"DELETE"});
     if (res.ok) { refreshAfterDataChange(); }
     else showToast("No se pudo eliminar el gasto.", "err");
   });
@@ -7711,14 +7707,14 @@ async function submitCreateCuenta() {
         productKey = (moneda || "ARS").toUpperCase();
       }
       try {
-        const r = await fetch(`${BASE}/api/scraper-instances`, {
-          method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({
+        const r = await api(`/api/scraper-instances`, {
+          method: "POST",
+          json: {
             banco, nombre: instNombre,
             config: { enabled: false },
             schedule: tdef?.schedule_default || "every:4h",
             enabled: false,
-          }),
+          },
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data?.detail || "Error creando instancia");
@@ -7744,9 +7740,9 @@ async function submitCreateCuenta() {
   }
 
   try {
-    const res = await fetch(`${BASE}/api/cuentas`, {
-      method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify(body),
+    const res = await api(`/api/cuentas`, {
+      method: "POST",
+      json: body,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data?.detail || "Error al crear la cuenta");
@@ -7766,7 +7762,7 @@ let _usuariosConfig = {usuarios: ["Titular","Adicional"], fuente_usuario: {}, re
 let _userRules = [];
 
 async function loadUsuarios() {
-  const res = await fetch(`${BASE}/api/config/usuarios`);
+  const res = await api(`/api/config/usuarios`);
   _usuariosConfig = await res.json();
   _userRules = (_usuariosConfig.reglas_usuario || []).map(r => ({
     palabras: Array.isArray(r.palabras) ? r.palabras.map(String) : [],
@@ -7855,7 +7851,7 @@ async function renderCardholderMap() {
   // Cargar titulares vistos del backend una sola vez.
   if (_cardholdersSeen === null) {
     try {
-      const res = await fetch(`${BASE}/api/config/cardholders`);
+      const res = await api(`/api/config/cardholders`);
       _cardholdersSeen = (await res.json()).cardholders || [];
     } catch { _cardholdersSeen = []; }
   }
@@ -7914,9 +7910,9 @@ async function saveFuenteUsuario(fuente, usuario) {
 
 async function _saveUsuariosConfig() {
   _syncUserRules();
-  await fetch(`${BASE}/api/config/usuarios`, {
-    method: "PUT", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({..._usuariosConfig, reglas_usuario: _userRules}),
+  await api(`/api/config/usuarios`, {
+    method: "PUT",
+    json: {..._usuariosConfig, reglas_usuario: _userRules},
   });
 }
 
@@ -7991,9 +7987,9 @@ async function saveRenameUsuario(i) {
   _userRules.forEach(r => { if (r.usuario === oldName) r.usuario = newName; });
   await _saveUsuariosConfig();
   // Also rename in existing gastos rows in the DB
-  const dbRes = await fetch(`${BASE}/api/config/usuarios/rename-db`, {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({old: oldName, new: newName}),
+  const dbRes = await api(`/api/config/usuarios/rename-db`, {
+    method: "POST",
+    json: {old: oldName, new: newName},
   });
   const dbData = dbRes.ok ? await dbRes.json() : {};
   _populateUsuarioDropdowns();
@@ -8115,9 +8111,9 @@ function _scheduleSaveUserRules() {
     const reglas = _userRules
       .filter(r => r.palabras.length > 0 && r.usuario)
       .map(r => ({palabras: r.palabras, usuario: r.usuario, fuentes: r.fuentes || []}));
-    const res = await fetch(`${BASE}/api/config/usuarios`, {
-      method: "PUT", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({..._usuariosConfig, reglas_usuario: reglas}),
+    const res = await api(`/api/config/usuarios`, {
+      method: "PUT",
+      json: {..._usuariosConfig, reglas_usuario: reglas},
     });
     showToast(res.ok ? "✓ Reglas guardadas" : "❌ Error al guardar", res.ok ? "ok" : "err", res.ok ? 2000 : 0);
   }, 800);
@@ -8194,7 +8190,7 @@ document.getElementById("inp-import-backup")?.addEventListener("change", e => {
     async () => {
       const fd = new FormData();
       fd.append("file", file);
-      const res  = await fetch(`${BASE}/api/config/import-backup`, {method: "POST", body: fd});
+      const res  = await api(`/api/config/import-backup`, {method: "POST", body: fd});
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         showToast(`✓ Backup restaurado (${(data.restaurados || []).join(", ")}). Recargando…`, "ok", 2500);
@@ -8211,7 +8207,7 @@ document.getElementById("inp-import-user-rules")?.addEventListener("change", asy
   if (!file) return;
   const fd = new FormData();
   fd.append("file", file);
-  const res  = await fetch(`${BASE}/api/config/usuarios/rules/import`, {method: "POST", body: fd});
+  const res  = await api(`/api/config/usuarios/rules/import`, {method: "POST", body: fd});
   const data = await res.json();
   if (res.ok) {
     showToast(`✓ ${data.reglas} reglas importadas`, "ok", 3000);
@@ -8226,7 +8222,7 @@ document.getElementById("btn-apply-user-rules")?.addEventListener("click", async
   const btn = document.getElementById("btn-apply-user-rules");
   btn.disabled = true; btn.textContent = "Aplicando…";
   try {
-    const res  = await fetch(`${BASE}/api/config/usuarios/apply`, {method: "POST"});
+    const res  = await api(`/api/config/usuarios/apply`, {method: "POST"});
     const data = await res.json();
     if (res.ok) {
       showToast(`✓ ${data.asignados} movimientos asignados`, "ok");
@@ -8251,9 +8247,9 @@ async function renderScrapersConfig() {
   // Cargar credenciales, estado y jobs del scheduler en paralelo
   try {
     const [credsRes, statusRes, jobsRes] = await Promise.all([
-      fetch(`${BASE}/api/scrapers/credentials`),
-      fetch(`${BASE}/api/scrapers/status`),
-      fetch(`${BASE}/api/scrapers/jobs`),
+      api(`/api/scrapers/credentials`),
+      api(`/api/scrapers/status`),
+      api(`/api/scrapers/jobs`),
     ]);
     _scraperCreds    = credsRes.ok    ? await credsRes.json()    : {};
     const statuses   = statusRes.ok   ? await statusRes.json()   : [];
@@ -8464,10 +8460,9 @@ async function saveScraperConfig(banco) {
   if (msgEl) { msgEl.className = "scraper-save-msg"; msgEl.textContent = ""; }
 
   try {
-    const res = await fetch(`${BASE}/api/scrapers/credentials/${banco}`, {
+    const res = await api(`/api/scrapers/credentials/${banco}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      json: body,
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: "Error desconocido" }));
@@ -8485,7 +8480,7 @@ async function runScraperNow(banco) {
   const btn = document.getElementById(`btn-run-${banco}`);
   if (btn) { btn.disabled = true; btn.textContent = "⟳ Corriendo…"; }
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/run`, { method: "POST" });
+    const res  = await api(`/api/scrapers/${banco}/run`, { method: "POST" });
     const data = await res.json();
     if (res.ok) {
       const mov = data.movimientos ?? 0;
@@ -8510,7 +8505,7 @@ async function importUnmatched(banco) {
   const btn = document.getElementById(`btn-import-${banco}`);
   if (btn) { btn.disabled = true; btn.textContent = "⟳ Importando…"; }
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/importar-pendientes`, { method: "POST" });
+    const res  = await api(`/api/scrapers/${banco}/importar-pendientes`, { method: "POST" });
     const data = await res.json();
     if (res.ok) {
       showToast(
@@ -8537,7 +8532,7 @@ async function importUnmatched(banco) {
 
 async function deleteScraperSession(banco) {
   if (!(await askConfirm(`¿Borrar la sesión guardada de ${banco}? Se volverá a hacer login en el próximo run.`, { title: "Borrar sesión guardada", confirmLabel: "🗑 Borrar", danger: true }))) return;
-  const res  = await fetch(`${BASE}/api/scrapers/${banco}/session`, { method: "DELETE" });
+  const res  = await api(`/api/scrapers/${banco}/session`, { method: "DELETE" });
   const data = await res.json();
   showToast(data.message || "Sesión eliminada", res.ok ? "ok" : "err");
 }
@@ -8600,7 +8595,7 @@ async function refreshScraperMovimientos(banco) {
 async function _fetchScraperMovimientos(banco, el) {
   el.innerHTML = '<span style="font-size:var(--fs-sm);color:var(--text-muted)">Cargando…</span>';
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/movimientos-raw?fuente=${encodeURIComponent(banco)}&limit=100`);
+    const res  = await api(`/api/scrapers/movimientos-raw?fuente=${encodeURIComponent(banco)}&limit=100`);
     const allRows = res.ok ? await res.json() : [];
     // Mostrar todos los estados, incluyendo 'ignored' (sentinel anti-reimport).
     // El usuario puede borrarlos definitivamente desde acá si necesita limpiar la DB.
@@ -8706,7 +8701,7 @@ async function deleteMovimientoRaw(rawId, banco, isIgnored = false) {
   const msg = "¿Borrar este registro?\nSi tiene un gasto vinculado, también se borrará.\n\n⚠ Si el scraper vuelve a correr y la transacción está dentro del rango de días configurado, la va a re-importar.";
   if (!(await askConfirm(msg, { title: "Borrar registro", confirmLabel: "🗑 Borrar", danger: true }))) return;
   try {
-    const res = await fetch(`${BASE}/api/scrapers/movimientos-raw/${rawId}`, { method: "DELETE" });
+    const res = await api(`/api/scrapers/movimientos-raw/${rawId}`, { method: "DELETE" });
     if (res.ok) {
       const row = document.getElementById(`mov-row-${rawId}`);
       if (row) { row.style.opacity = "0"; setTimeout(() => row.remove(), 200); }
@@ -8726,7 +8721,7 @@ async function startTotpSetup(banco) {
   const btn = document.getElementById(`btn-totp-${banco}`);
   if (btn) { btn.disabled = true; btn.textContent = "Iniciando…"; }
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/session-setup`, { method: "POST" });
+    const res  = await api(`/api/scrapers/${banco}/session-setup`, { method: "POST" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Error");
     _totpRequestId[banco] = data.request_id;
@@ -8750,10 +8745,9 @@ async function submitTotpCode(banco) {
 
   const msgEl = document.getElementById(`totp-msg-${banco}`);
   try {
-    const res  = await fetch(`${BASE}/api/scrapers/${banco}/totp`, {
+    const res  = await api(`/api/scrapers/${banco}/totp`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ request_id: requestId, code }),
+      json: { request_id: requestId, code },
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Error");
@@ -8786,8 +8780,8 @@ let _cuentasManuales = [];  // cuentas manuales del usuario
 async function renderPwaShortcuts() {
   try {
     const [scRes, cRes] = await Promise.all([
-      fetch(`${BASE}/api/config/pwa-shortcuts`),
-      fetch(`${BASE}/api/cuentas`),
+      api(`/api/config/pwa-shortcuts`),
+      api(`/api/cuentas`),
     ]);
     _pwaShortcuts    = scRes.ok ? await scRes.json() : [];
     const allCuentas = cRes.ok ? await cRes.json() : [];
@@ -8873,10 +8867,9 @@ function addPwaShortcut() {
 }
 
 async function savePwaShortcuts() {
-  const res = await fetch(`${BASE}/api/config/pwa-shortcuts`, {
+  const res = await api(`/api/config/pwa-shortcuts`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(_pwaShortcuts),
+    json: _pwaShortcuts,
   });
   if (res.ok) showToast("Shortcuts guardados. Recargá la PWA para verlos.", "ok", 4000);
   else        showToast("Error al guardar shortcuts.", "err");
@@ -8935,7 +8928,7 @@ function _ayerDefault() {
 async function loadAyerChart() {
   let d;
   try {
-    const r = await fetch(`${BASE}/api/stats/dia` + (_ayerFecha ? `?fecha=${_ayerFecha}` : ""));
+    const r = await api(`/api/stats/dia` + (_ayerFecha ? `?fecha=${_ayerFecha}` : ""));
     if (!r.ok) return;
     d = await r.json();
   } catch (e) { console.warn("loadAyerChart:", e); return; }
@@ -8993,7 +8986,7 @@ async function loadBudgetChart() {
 
   let data;
   try {
-    const res = await fetch(`${BASE}/api/presupuesto?mes=${mes}`);
+    const res = await api(`/api/presupuesto?mes=${mes}`);
     data = await res.json();
   } catch (e) {
     console.error("loadBudgetChart error:", e);
@@ -9154,7 +9147,7 @@ let _expandedCats      = new Set();
 let _showAllKeywords   = false;
 
 async function _fetchRules() {
-  const res  = await fetch(`${BASE}/api/rules`);
+  const res  = await api(`/api/rules`);
   const data = await res.json();
   _rules = (data.reglas || []).map(r => ({
     palabras:     Array.isArray(r.palabras) ? r.palabras.map(String) : _patternToWords(r.patron || ""),
@@ -9168,7 +9161,7 @@ async function _fetchRules() {
 
 async function loadCategoriasManaged() {
   await _fetchRules();
-  const res  = await fetch(`${BASE}/api/categorias/managed`);
+  const res  = await api(`/api/categorias/managed`);
   const data = await res.json();
   _categoriasManaged = (data.categorias || []).map(c => ({...c}));
   renderCategoriasManaged();
@@ -9456,9 +9449,9 @@ function renderCategoriasManaged() {
         if (saved) return; saved = true;
         const newNombre = inp.value.trim();
         if (!newNombre || newNombre === oldNombre) { loadCategoriasManaged(); return; }
-        const res = await fetch(`${BASE}/api/categorias/rename`, {
-          method: "POST", headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({old: oldNombre, new: newNombre}),
+        const res = await api(`/api/categorias/rename`, {
+          method: "POST",
+          json: {old: oldNombre, new: newNombre},
         });
         if (res.ok) showToast(`✓ "${oldNombre}" → "${newNombre}"`, "ok", 2500);
         else showToast("Error al renombrar", "err", 0);
@@ -9483,10 +9476,9 @@ async function saveCategoriasManaged() {
     if (_categoriasManaged[i]) _categoriasManaged[i].nombre = inp.value.trim();
   });
   const items = _categoriasManaged.filter(c => (c.nombre || "").trim());
-  const res = await fetch(`${BASE}/api/categorias/managed`, {
+  const res = await api(`/api/categorias/managed`, {
     method: "PUT",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({categorias: items}),
+    json: {categorias: items},
   });
   if (res.ok) {
     showToast("✓ Categorías guardadas", "ok", 2000);
@@ -9504,7 +9496,7 @@ document.getElementById("btn-apply-rules-cat").addEventListener("click", async (
   const btn = document.getElementById("btn-apply-rules-cat");
   btn.disabled = true; btn.textContent = "Aplicando…";
   try {
-    const res  = await fetch(`${BASE}/api/rules/apply`, {method: "POST"});
+    const res  = await api(`/api/rules/apply`, {method: "POST"});
     const data = await res.json();
     if (res.ok) {
       showToast(`✓ ${data.categorizados} movimientos categorizados`, "ok", 4000);
@@ -9527,7 +9519,7 @@ document.getElementById("inp-import-rules-cat").addEventListener("change", async
   const file = e.target.files[0];
   if (!file) return;
   const fd = new FormData(); fd.append("file", file);
-  const res  = await fetch(`${BASE}/api/rules/import`, {method: "POST", body: fd});
+  const res  = await api(`/api/rules/import`, {method: "POST", body: fd});
   const data = await res.json();
   if (res.ok) { showToast(`✓ ${data.reglas} reglas importadas`, "ok", 3000); loadCategoriasManaged(); }
   else showToast(`❌ ${data.detail || "Error al importar"}`, "err", 0);
@@ -9558,7 +9550,7 @@ function _cuotasParams() {
 }
 
 async function loadCuotas() {
-  const res  = await fetch(`${BASE}/api/cuotas?${_cuotasParams()}`);
+  const res  = await api(`/api/cuotas?${_cuotasParams()}`);
   const data = await res.json();
   _renderCuotas(data);
 }
@@ -9767,7 +9759,7 @@ async function loadLogs() {
   const tbody = document.getElementById("log-tbody");
   if (!tbody) return;
   try {
-    const res = await fetch(`${BASE}/api/logs?${params}`);
+    const res = await api(`/api/logs?${params}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const r = await res.json();
     const entries = r.entries || [];
@@ -9793,7 +9785,7 @@ async function loadLogs() {
 
 async function loadLogSources() {
   try {
-    const res = await fetch(`${BASE}/api/logs/sources`);
+    const res = await api(`/api/logs/sources`);
     if (!res.ok) return;
     const r = await res.json();
     const sel = document.getElementById("log-filter-source");
@@ -9812,7 +9804,7 @@ async function loadLogSources() {
 
 async function clearLogs() {
   if (!(await askConfirm("¿Borrar todo el log unificado? Esta acción no se puede deshacer.", { title: "Borrar log", confirmLabel: "🗑 Borrar", danger: true }))) return;
-  await fetch(`${BASE}/api/logs`, { method: "DELETE" });
+  await api(`/api/logs`, { method: "DELETE" });
   loadLogs();
 }
 
