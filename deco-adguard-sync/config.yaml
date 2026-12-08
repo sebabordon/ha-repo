@@ -12,7 +12,7 @@ description: >
   for more than stale_days is removed from AdGuard. Devices listed in
   parental_exempt get Parental Control turned off on every sync, and
   devices in unfiltered_devices get every AdGuard block turned off.
-version: "1.10.1"
+version: "1.11.0"
 slug: "deco-adguard-sync"
 init: false
 arch:
@@ -26,6 +26,7 @@ options:
   # --- Deco (source of devices) ---
   deco_host: "https://10.0.2.1"
   deco_pass: ""
+  include_deco_nodes: true
   # --- General ---
   run_on_start: true
   sync_interval_minutes: 30
@@ -66,11 +67,13 @@ options:
     - "Network: airport, time capsule"
     - "Other: printer, impresora, epson, brother"
   uptime_kuma_default_category: "Other"
+  uptime_kuma_node_category: "Network"
   uptime_kuma_exclude: []
 
 schema:
   deco_host: str
   deco_pass: password
+  include_deco_nodes: bool?
   run_on_start: bool
   sync_interval_minutes: int(5,1440)?
   min_ip_suffix: int
@@ -103,5 +106,6 @@ schema:
   uptime_kuma_categories:
     - str
   uptime_kuma_default_category: str?
+  uptime_kuma_node_category: str?
   uptime_kuma_exclude:
     - str

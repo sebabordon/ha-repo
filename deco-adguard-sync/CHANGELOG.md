@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.11.0
+- The Deco mesh units are now synced too (new `include_deco_nodes`, default on), named `Deco <room>`, even below `min_ip_suffix`. In Uptime Kuma they go to `uptime_kuma_node_category` (default `Network`) and are never paused, so a unit that goes down shows as DOWN
+
 ## 1.10.1
 - New default Uptime Kuma category `Media: apple tv, tv, fire tv, wiim, chromecast, google tv, roku, sonos`. Installs that already saved their options need to add the line by hand in `uptime_kuma_categories`
 

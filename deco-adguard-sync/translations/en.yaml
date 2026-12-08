@@ -5,6 +5,9 @@ configuration:
   deco_pass:
     name: "Deco · Password"
     description: "Local admin password, set in the Deco app under More → Local Management"
+  include_deco_nodes:
+    name: "Deco · Include mesh units"
+    description: "Also sync the Deco units themselves (they are not in the client list), regardless of the minimum IP suffix. Their Uptime Kuma monitors are never paused."
   run_on_start:
     name: "General · Run on start"
     description: "Sync as soon as the add-on starts."
@@ -89,6 +92,9 @@ configuration:
   uptime_kuma_default_category:
     name: "Uptime Kuma · Default category"
     description: "Subgroup for devices that match no category (e.g. Other). Empty = they stay directly in the main group."
+  uptime_kuma_node_category:
+    name: "Uptime Kuma · Deco nodes category"
+    description: "Subgroup for the Deco units themselves. Empty = they are classified by name like any device."
   uptime_kuma_exclude:
     name: "Uptime Kuma · Exclude"
     description: "Devices (Deco name or fixed MAC) that get no monitor: phones, laptops..."
