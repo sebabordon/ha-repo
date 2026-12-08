@@ -1,3 +1,10 @@
+## 1.2.148
+
+- **En pantallas anchas (1024px o más) las solapas pasan a una barra lateral a la izquierda**, con íconos de línea y nombre: Hoy · Gastos · Pagos · Presupuesto · Gráficos · Config. La elegida es una tarjeta clara; las demás, texto gris. Con "solo íconos" queda una tira angosta; con "solo texto", los nombres solos. Entre 641 y 1023px (tablet) las solapas siguen arriba como antes, y en el celular, abajo.
+- **Hoy en escritorio, en dos columnas como en la maqueta**: arriba la fecha, el título "Hoy" grande y **+ Movimiento** (lleva a Gastos y abre la fila de alta). A la izquierda, cuánto queda del presupuesto (cifra más grande), los avisos y Ayer; a la derecha, Para pagar, Cuentas, Tarjetas y vencimientos. Las tarjetas van sueltas sobre el fondo. En celular y tablet el orden es el de siempre.
+- **Gastos en escritorio, agrupado por día** cuando se ordena por fecha: una fila por día ("AYER · LUN 7", "SÁB 5 DIC") con el total de gastos del día a la derecha. Junto al campo de categoría aparece el cuadrito de color de la categoría, que cambia al guardar.
+- DESIGN.md: nueva sección "Barra lateral", Hoy en escritorio y las variantes de escritorio del encabezado de día y del cuadrito.
+
 ## 1.2.147
 
 - **Seguridad: las subidas de archivos tienen tope de tamaño.** Antes se leía el archivo entero a memoria sin límite, y un backup .zip armado a propósito (unos KB que se descomprimen a varios GB) podía dejar sin memoria al add-on para todos los usuarios. Ahora se lee de a pedazos y se corta con un error claro ("El archivo supera el máximo permitido") al pasar el tope: 50 MB para resúmenes, 5 MB para reglas, 300 MB para el backup de un usuario y 1 GB para el backup completo del admin. Dentro de un .zip se controla lo que realmente se descomprime, no lo que dice el encabezado. Nueva pieza común `uploads.py`, usada por todas las subidas.

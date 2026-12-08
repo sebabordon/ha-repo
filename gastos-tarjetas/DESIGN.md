@@ -26,6 +26,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
 | Solapa | `.tab`, `.cfg-tab`, `.gtab` (mismo aspecto) con `.tab-icon` + `.tab-text` | navegación; en celular, icono arriba y todas a la vista | 44 | md (celular xs) |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
+| Barra lateral (escritorio) | `.tabs` en columna + `.tab-glyph` | navegación principal en ≥1024px | 44 | md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
@@ -33,7 +34,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Chip de filtro | `.cat-chip` (`.active`) | elegir categorías | 32 | sm |
 | Chip rápido | `.cat-chip` en `.gm-chips` (`#gm-chip-mes`, `#gm-chip-gastos`, `#gm-chip-sincat`) | filtros de un toque arriba de Movimientos (celular) | 32 | sm |
 | Buscador fijo | `.gm-buscar` > `#gm-q` (espeja `#filter-desc`) | buscar comercio o categoría en Movimientos (celular) | 44 | md |
-| Encabezado de día | `tr.gm-dia` (+ `.gm-dia-total`) | "Hoy", "Ayer · lun 7", "Sáb 5 dic" con subtotal de egresos | no se toca | sm |
+| Encabezado de día | `_filaDia()` → `tr.gm-dia` (+ `.gm-dia-total`) | "Hoy", "Ayer · lun 7", "Sáb 5 dic" con subtotal de egresos; en escritorio ocupa todas las columnas, en mayúsculas chicas | no se toca | sm (escritorio xs) |
 | Acciones al deslizar | `.gm-acciones` (`.gm-acc-cat`, `.gm-acc-div`) detrás de `.gm-frente` | deslizar una fila a la izquierda: Categoría / Dividir | 44 | xs |
 | Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
 | Interruptor | `input[type=checkbox].switch[role=switch]` dentro de `.gp-recordar` | "Recordar" la categoría para el comercio | 30 (fila 44) | sm |
@@ -47,7 +48,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
 | Tarjeta plegable | `.hs-card`, `.cfg-section` | Hoy y Config | 44 | |
 | Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
-| Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` | a la izquierda de una fila de lista (`_listRow(…, lead)`) | no se toca | sm |
+| Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` | a la izquierda de una fila de lista (`_listRow(…, lead)`); en la tabla de Gastos de escritorio, chico, junto al campo de categoría (`.col-cat-wrap`) y se actualiza al guardar | no se toca | sm |
 | Barra de ritmo | `.hoy-barra` (`.hoy-barra-gasto` + marca `.hoy-barra-hoy`) | % gastado vs. % del período | no se toca | xs |
 | Ver más | `.hoy-mas` | "Y N más →" al pie de una tarjeta de Hoy | 44 | sm |
 | Preferencia | `.ui-pref-row` (select/rango), `.ui-color-row` (color), `.ui-check-row` | Config | 44 | sm |
@@ -102,7 +103,17 @@ Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
 `<body>` oculta una u otra.
 
 - Las pestañas principales quedan fijas bajo la barra superior (`--navbar-h`); otra
-  barra fija debe sumar `--tabs-h` a su `top`. En celular van abajo y `--tabs-h` vale 0.
+  barra fija debe sumar `--tabs-h` a su `top`. En celular van abajo y en escritorio
+  ancho a la izquierda: en los dos casos `--tabs-h` vale 0.
+
+## Barra lateral (escritorio ancho, ≥1024px)
+- Las mismas `.tab` pasan a una columna fija a la izquierda (`.container` en grilla:
+  barra + contenido): ícono de línea (`.tab-glyph`) y nombre, sin emoji. Orden: Hoy ·
+  Gastos · Pagos · Presupuesto · Gráficos · Config.
+- La solapa activa es una tarjeta de superficie con borde fino; las demás, texto gris
+  con fondo al pasar el puntero.
+- "Solo íconos" deja una tira angosta con los íconos; "solo texto", los nombres sin ícono.
+- Entre 641 y 1023px siguen arriba, como antes.
 
 ## Barra de solapas abajo (celular, ≤640px)
 - Cinco lugares: **Hoy · Gastos · Pagos · Presup · Más**. Las solapas con `.tab-en-mas`
@@ -110,7 +121,7 @@ Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
   marcado mientras una de ellas está abierta.
 - Íconos de línea (`.tab-glyph`, SVG de trazo, `currentColor`): gris atenuado, y el
   acento con texto en negrita en la solapa activa. Siempre ícono y texto: la preferencia
-  "solo íconos / solo texto" aplica solo a escritorio, que sigue con emoji arriba.
+  "solo íconos / solo texto" aplica solo a escritorio.
 - Todo lo fijo abajo se corre `var(--tabbar-h) + env(safe-area-inset-bottom)` (el
   cuerpo de la página y `#btn-scroll-top`). Los diálogos y hojas van por encima de la barra.
 - Una solapa nueva: su `.tab` con `.tab-glyph` + `.tab-icon` + `.tab-text`; si no entra en
@@ -318,9 +329,14 @@ para esto, aunque el motor no esté todavía:
 - Estados vacíos: `_setEmpty` / `_setEmptyRow` con mensaje y, si hay un paso siguiente, una acción.
 
 ## Hoy (solapa de inicio, antes "Resumen")
-- Una columna (`.hs-stack`, máx. 760px): fecha → **cuánto queda** del presupuesto del
-  período (`#hoy-hero`) → avisos de pagos manuales vencidos (`#hs-alerts`) → **Para pagar**
-  (lo más urgente, `#hoy-pagar`) → Ayer → Cuentas → Tarjetas → Próximos vencimientos.
+- Celular y tablet, una columna (`.hs-stack`, máx. 760px): fecha → **cuánto queda** del
+  presupuesto del período (`#hoy-hero`) → avisos de pagos manuales vencidos (`#hs-alerts`)
+  → **Para pagar** (lo más urgente, `#hoy-pagar`) → Ayer → Cuentas → Tarjetas → Próximos
+  vencimientos. El orden lo dan `order` en el CSS (las `.hoy-col` son `display: contents`).
+- Escritorio ancho (≥1024px), dos columnas sobre el fondo, sin caja de solapa:
+  `.hoy-cabecera` (fecha, título "Hoy" grande y **+ Movimiento**, que lleva a Gastos y abre
+  la fila de alta) arriba; `.hoy-col-main` (cuánto queda, avisos, Ayer) y `.hoy-col-lado`
+  (Para pagar, Cuentas, Tarjetas, vencimientos).
 - La cifra grande responde una sola pregunta: cuánto se puede gastar en lo que queda del
   período (`/api/hoy`, respeta el ciclo de cobro). Debajo, por día y la barra de ritmo.
 - Ritmo: `estado-ok` "Vas bien", `estado-warn` "Vas rápido" (el % gastado supera al % del
