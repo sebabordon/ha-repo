@@ -273,6 +273,8 @@ componentes" de `style.css`. Nada de métricas en `style=""`.
   encabezados de sección, filas y botones auxiliares.
 - **Campos: dos tamaños.** Normal en formularios y filtros; compacto dentro de
   tablas y filas de edición. Radio `--r-sm`.
+- **Filtros:** la opción sin elegir nombra el filtro ("Fuentes", "Personas",
+  "Meses", "Monedas", "Flujo"), nunca "Todos/Todas" a secas.
 - **Títulos: tres niveles.** `h2` sección (`--fs-lg`), `h3` subsección (`--fs-md`),
   encabezado de tarjeta (`--fs-sm`, atenuado, sin mayúsculas forzadas).
 

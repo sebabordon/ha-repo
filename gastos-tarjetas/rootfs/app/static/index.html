@@ -146,8 +146,8 @@
       </div>
 
       <div class="chart-filters">
-        <select id="cf-fuente">
-          <option value="">Todas las fuentes</option>
+        <select id="cf-fuente" aria-label="Fuentes">
+          <option value="">Fuentes</option>
           <option value="amex">AMEX</option>
           <option value="bbva_mc">BBVA Mastercard</option>
           <option value="bbva_visa">BBVA Visa</option>
@@ -155,8 +155,8 @@
           <option value="galicia_mc">Galicia Mastercard</option>
           <option value="mercadopago">MercadoPago</option>
         </select>
-        <select id="cf-usuario">
-          <option value="">Todos</option>
+        <select id="cf-usuario" aria-label="Personas">
+          <option value="">Personas</option>
         </select>
         <select id="cf-mes">
           <option value="">Últimos</option>
@@ -277,7 +277,7 @@
         <div class="gastos-sticky">
         <div class="filter-bar">
           <div id="gastos-summary"></div>
-          <div style="display:flex;gap:.5rem">
+          <div class="gastos-acciones">
             <button id="btn-clear-filters" class="btn btn-sm" style="display:none">✕ Limpiar filtros</button>
             <button id="btn-new-mov" class="btn btn-sm">+ Movimiento</button>
             <button id="btn-toggle-filters" class="btn btn-sm" aria-expanded="false">Filtros +</button>
@@ -285,9 +285,9 @@
         </div>
 
         <div id="filter-panel" style="display:none">
-          <div class="filters">
-            <select id="filter-fuente">
-              <option value="">Todas las fuentes</option>
+          <div class="filters filtros-gastos">
+            <select id="filter-fuente" aria-label="Fuentes">
+              <option value="">Fuentes</option>
               <option value="amex">AMEX</option>
               <option value="bbva_mc">BBVA Mastercard</option>
               <option value="bbva_visa">BBVA Visa</option>
@@ -295,28 +295,28 @@
               <option value="galicia_mc">Galicia Mastercard</option>
               <option value="mercadopago">MercadoPago</option>
             </select>
-            <select id="filter-usuario">
-              <option value="">Todos</option>
+            <select id="filter-usuario" aria-label="Personas">
+              <option value="">Personas</option>
             </select>
-            <select id="filter-mes">
-              <option value="">Todos los meses</option>
+            <select id="filter-mes" aria-label="Meses">
+              <option value="">Meses</option>
             </select>
             <input type="text" id="filter-desc" placeholder="🔍 Buscar descripción...">
-            <select id="filter-moneda">
-              <option value="">Todas</option>
+            <select id="filter-moneda" aria-label="Monedas">
+              <option value="">Monedas</option>
               <option value="ARS">ARS $</option>
               <option value="USD">USD $</option>
             </select>
-            <select id="filter-tipo">
-              <option value="">Todos</option>
+            <select id="filter-tipo" aria-label="Flujo">
+              <option value="">Flujo</option>
               <option value="egreso">Egreso</option>
               <option value="ingreso">Ingreso</option>
             </select>
-            <button id="btn-load" class="btn">↺</button>
+            <button id="btn-load" class="btn" title="Recargar" aria-label="Recargar">↺</button>
             <label class="chk-especiales" title="Ocultar categorías especiales (Transferencias, Pagos de tarjeta, etc.)">
               <input type="checkbox" id="chk-excluir-especiales" checked> Sin especiales
             </label>
-            <button id="btn-toggle-import-filter" class="btn btn-sm" title="Filtrar por importación" aria-expanded="false">+</button>
+            <button id="btn-toggle-import-filter" class="btn btn-sm" title="Filtrar por importación" aria-expanded="false">Importación +</button>
           </div>
           <div id="import-filter-row" style="display:none;padding:.25rem 0 .1rem">
             <select id="filter-import" style="min-width:280px;max-width:100%">
@@ -629,8 +629,8 @@
         </div>
         <p class="rules-hint">Cuánto vas a pagar mes a mes: cuotas de tarjeta detectadas y pagos manuales. Los filtros de abajo aplican a la previsión y al detalle de cuotas; con una fuente, persona o moneda filtrada no se suman los pagos manuales.</p>
       <div class="filters">
-        <select id="cq-filter-fuente">
-          <option value="">Todas las fuentes</option>
+        <select id="cq-filter-fuente" aria-label="Fuentes">
+          <option value="">Fuentes</option>
           <option value="amex">AMEX</option>
           <option value="bbva_mc">BBVA Mastercard</option>
           <option value="bbva_visa">BBVA Visa</option>
@@ -638,11 +638,11 @@
           <option value="galicia_mc">Galicia Mastercard</option>
           <option value="mercadopago">MercadoPago</option>
         </select>
-        <select id="cq-filter-usuario">
-          <option value="">Todos</option>
+        <select id="cq-filter-usuario" aria-label="Personas">
+          <option value="">Personas</option>
         </select>
-        <select id="cq-filter-moneda">
-          <option value="">Todas</option>
+        <select id="cq-filter-moneda" aria-label="Monedas">
+          <option value="">Monedas</option>
           <option value="ARS">ARS $</option>
           <option value="USD">USD $</option>
         </select>
