@@ -2507,8 +2507,10 @@ def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
         if vinculado(scraper_id) and not vinculado(pdf_id):
             conn.execute("UPDATE transfer_pairs SET id_out=? WHERE id_out=?", (pdf_id, scraper_id))
             conn.execute("UPDATE transfer_pairs SET id_in=? WHERE id_in=?", (pdf_id, scraper_id))
-            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                         (s["categoria"], s["categoria_fuente"], pdf_id))
+            # La categoría acompaña al vínculo, pero nunca pisa una puesta a mano en el PDF.
+            if s["categoria"] and p["categoria_fuente"] != "manual":
+                conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
+                             (s["categoria"], s["categoria_fuente"], pdf_id))
         conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (scraper_id, scraper_id))
         conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                      (pdf_id, scraper_id))

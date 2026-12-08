@@ -1,3 +1,7 @@
+## 1.2.139
+
+- Arreglado: al fusionar un duplicado PDF↔scraper, si el del scraper tenía un vínculo de transferencia, su categoría pisaba la del PDF **aunque la hubieras puesto a mano**. El vínculo se sigue heredando, pero la categoría manual del PDF queda.
+
 ## 1.2.138
 
 - En iPhone, botones y solapas ya no salen en azul: usan el mismo color de texto que en la compu.
