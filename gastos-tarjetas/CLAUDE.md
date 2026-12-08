@@ -97,7 +97,9 @@ Examples of things that must NOT stay hardcoded:
 Toda UI nueva (botones, chips, iconos, toggles, colores, fechas) **debe seguir
 `DESIGN.md`** en la raíz del add-on. Antes de agregar o cambiar un botón/control,
 leer `DESIGN.md` y reusar el vocabulario de emojis y los patrones ya definidos.
-Si algo nuevo no encaja, primero actualizar `DESIGN.md` y después implementar.
+**Ningún control nuevo sin validación:** solo se usan los del catálogo de
+`DESIGN.md`. Si hace falta uno nuevo (o una variante), mostrárselo al usuario y
+esperar su OK **antes** de implementarlo; después se agrega al catálogo.
 
 ## Code conventions
 
