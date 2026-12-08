@@ -1,3 +1,9 @@
+## 1.2.141
+
+- Limpieza interna, sin cambios visibles: todas las llamadas a la API (161) pasan por una sola función `api()` en `app.js`, que agrega el prefijo de ingress, lleva la cuenta de pedidos en curso y arma el cuerpo JSON. Se quitan 68 copias del encabezado `Content-Type` y el reemplazo global de `window.fetch`.
+- Los gráficos usan una sola función (`_tickK`) para las etiquetas de eje en miles, en vez de 6 copias iguales.
+- `style.css`: se borran 49 reglas de clases que ya nada usa (tarjetas de importación y de parser, filas de transferencia viejas, saldos y resumen anteriores).
+
 ## 1.2.140
 
 - Al **importar un PDF** que coincide con movimientos del scraper ya no se pierden el nombre que hayas editado, la persona ni el vínculo de transferencia: se conserva lo mismo que en la fusión de la solapa Duplicados (una sola regla para los dos casos).
