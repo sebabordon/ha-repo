@@ -223,6 +223,12 @@ function _medirNavbar() {
 if ("ResizeObserver" in window) new ResizeObserver(_medirNavbar).observe(_navBar);
 _medirNavbar();
 
+// Hoy es lo primero que se ve: sus pedidos salen antes que el resto, y los gráficos
+// (que no se ven hasta abrir su solapa) esperan a que Hoy termine para no competir
+// con él en el servidor. No depende de los filtros de mes.
+let _ayerFecha = null;   // día que muestra "Ayer"; null = ayer (lo decide el server)
+const _hoyListo = Promise.allSettled([loadHoy(), loadAyer()]);
+
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     // Si se cambia de pestaña con la página bajada, la nueva arranca desde arriba.
@@ -1489,6 +1495,7 @@ if (_logoutLink) {
   _logoutLink.addEventListener("click", async (e) => {
     e.preventDefault();
     const dest = _logoutLink.href;  // ya viene con el prefijo de ingress
+    _borrarCacheHoy();
     try {
       if (window.caches) {
         const keys = await caches.keys();
@@ -1659,9 +1666,7 @@ function _populateMonthFilter(meses) {
     _monthFilterReady = true;
     _precargarGastos();
     _filtersReadyForCharts = true;
-    _checkInitialChartLoad();
-    loadBudgetChart();
-    loadHoy(); loadAyer();   // acá (no al top-level): _ayerFecha se declara más abajo (TDZ)
+    _hoyListo.then(() => { _checkInitialChartLoad(); loadBudgetChart(); });
   }
 }
 
@@ -1673,7 +1678,7 @@ function _checkInitialChartLoad() {
 }
 
 loadMonthlyChart(); // triggers _populateMonthFilter → loadGastos + sets _filtersReadyForCharts
-loadChartLayout();  // fetches layout, rebuilds grid, sets _layoutReady
+_hoyListo.then(loadChartLayout);  // trae el layout, arma la grilla y marca _layoutReady
 
 // ── Charts tab ────────────────────────────────────────────────────────────────
 const _charts = {};
@@ -2291,7 +2296,7 @@ async function loadHierarchy() {
   } catch { _catHierarchy = {}; _catParentOf = {}; }
   try {
     const re = await api(`/api/categorias/emojis`);
-    if (re.ok) _catEmoji = await re.json();
+    if (re.ok) { _catEmoji = await re.json(); _repintarCuadritos(); }
   } catch { /* sin emojis: el cuadrito muestra la inicial */ }
 }
 
@@ -5102,8 +5107,10 @@ function removeMatchRule(i) { _syncMatchRules(); _matchRules.splice(i,1); render
 let _widgetCuentas = [];
 
 async function loadSaldos() {
-  const res    = await api(`/api/cuentas`);
-  _widgetCuentas = await res.json();
+  await _apiConCache(`/api/cuentas`, _renderCuentasHoy);
+}
+function _renderCuentasHoy(cuentas) {
+  _widgetCuentas = cuentas;
   // Reuse the same fetch to keep fuente dropdowns up-to-date
   _cuentasData = _widgetCuentas;
   _populateFuenteSelects();
@@ -5439,10 +5446,10 @@ async function loadVencimientos() {
     if (!_widgetCuentas || !_widgetCuentas.length) {
       try { await loadSaldos(); } catch(_) {}
     }
-    const res  = await api(`/api/stats/vencimientos`);
-    const data = await res.json();
-    _vencData = data.vencimientos || [];
-    renderVencimientos(_vencData);
+    await _apiConCache(`/api/stats/vencimientos`, data => {
+      _vencData = data.vencimientos || [];
+      renderVencimientos(_vencData);
+    });
     loadVencProximos();
   } catch(e) {
     console.error("loadVencimientos error:", e);
@@ -5699,10 +5706,12 @@ async function _loadVencProximos() {
   if (!box) return;
   const horizonte = getUiPref("venc_proximos_dias");
   const aviso = getUiPref("dias_pronto");
-  let items = [];
   try {
-    items = (await (await api(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`)).json()).items || [];
-  } catch (_) { return; }
+    await _apiConCache(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`,
+                       d => _renderVencProximos(box, horizonte, d.items || []));
+  } catch (_) { /* sin red: queda lo que había */ }
+}
+function _renderVencProximos(box, horizonte, items) {
   _renderHomeAlerts(items);
   _renderHoyPagar(items);
   if (!(horizonte > 0)) { box.style.display = "none"; return; }
@@ -8978,14 +8987,12 @@ function _saveBudPrefs(patch) {
 // /api/hoy da el período en curso (respeta el ciclo de cobro) y los totales del
 // presupuesto sumados igual que la tabla de Presupuesto.
 async function loadHoy() {
+  if (!document.getElementById("hoy-hero")) return;
+  try { await _apiConCache(`/api/hoy`, _renderHoy); }
+  catch (e) { console.warn("loadHoy:", e); }
+}
+function _renderHoy(d) {
   const box = document.getElementById("hoy-hero");
-  if (!box) return;
-  let d;
-  try {
-    const r = await api(`/api/hoy`);
-    if (!r.ok) return;
-    d = await r.json();
-  } catch (e) { console.warn("loadHoy:", e); return; }
   const hoy = new Date(d.hoy + "T12:00:00");
   document.getElementById("hoy-fecha").textContent =
     hoy.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
@@ -9100,8 +9107,7 @@ function _renderHoyPagar(items) {
   }
 }
 
-// ── Ayer (día navegable, arranca en ayer) ─────────────────────────────────────
-let _ayerFecha = null;   // null = ayer (server)
+// ── Ayer (día navegable, arranca en ayer; _ayerFecha se declara arriba) ─────────
 function ayerShift(d) {
   const base = new Date((_ayerFecha || _ayerDefault()) + "T12:00:00");
   base.setDate(base.getDate() + d);
@@ -9114,12 +9120,15 @@ function _ayerDefault() {
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
 }
 async function loadAyer() {
-  let d;
   try {
-    const r = await api(`/api/stats/dia` + (_ayerFecha ? `?fecha=${_ayerFecha}` : ""));
-    if (!r.ok) return;
-    d = await r.json();
-  } catch (e) { console.warn("loadAyer:", e); return; }
+    // Solo "ayer" (sin fecha elegida) se guarda para la primera carga.
+    if (_ayerFecha) {
+      const r = await api(`/api/stats/dia?fecha=${_ayerFecha}`);
+      if (r.ok) _renderAyer(await r.json());
+    } else await _apiConCache(`/api/stats/dia`, _renderAyer);
+  } catch (e) { console.warn("loadAyer:", e); }
+}
+function _renderAyer(d) {
   _ayerFecha = d.fecha;
   const dt = new Date(d.fecha + "T12:00:00");
   const esAyer = d.fecha === _ayerDefault();
@@ -9409,8 +9418,7 @@ function _renderCategoriasLista(wrap, ordered) {
         c.especial ? "especial" : "",
       ].filter(Boolean).join(" · ")),
     ];
-    const t = _catTile(c.nombre);
-    if (c.emoji) { t.classList.add("cat-tile-emoji"); t.textContent = c.emoji; }
+    const t = _catTileEditado(c.nombre, c.emoji);
     const fila = _listRow(c.nombre, detalle, "›", t);
     fila.classList.add("cat-fila");
     if (c._indent) fila.classList.add("is-child");
@@ -9436,9 +9444,7 @@ function _panelCategoria(idx, origen) {
   const emoji = el("input", { type: "text", value: c.emoji || "", autocomplete: "off", spellcheck: false, className: "cat-emoji-inp", placeholder: _sugerirEmoji(c.nombre) });
   const muestra = el("span", { className: "cat-emoji-cell" });
   const pintar = () => {
-    const t = _catTile(nombre.value || "?");
-    const e = _primerGrafema(emoji.value);
-    if (e) { t.classList.add("cat-tile-emoji"); t.textContent = e; }
+    const t = _catTileEditado(nombre.value || "?", _primerGrafema(emoji.value));
     muestra.replaceChildren(t, emoji);
     emoji.placeholder = _sugerirEmoji(nombre.value);
   };
@@ -9653,8 +9659,7 @@ function renderCategoriasManaged() {
   wrap.querySelectorAll(".cat-emoji-cell").forEach(cell => {
     const c = _categoriasManaged[+cell.dataset.i];
     const muestra = () => {
-      const t = _catTile(c.nombre);
-      if (c.emoji) { t.classList.add("cat-tile-emoji"); t.textContent = c.emoji; }
+      const t = _catTileEditado(c.nombre, c.emoji);
       cell.querySelector(".cat-tile")?.remove();
       cell.prepend(t);
     };
