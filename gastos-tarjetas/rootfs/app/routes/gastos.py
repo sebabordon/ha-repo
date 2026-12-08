@@ -97,7 +97,24 @@ def export_gastos(
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center")
 
-    for row_i, g in enumerate(gastos, 2):
+    lineas = []
+    for g in gastos:
+        if not g.get("partes"):
+            lineas.append(g)
+            continue
+        signo = -1 if float(g["monto"]) < 0 else 1
+        inicio = len(lineas)
+        for p in g["partes"]:
+            nota = f" ({p['nota']})" if p.get("nota") else ""
+            lineas.append({**g, "monto": signo * p["monto"], "categoria": p["categoria"],
+                           "descripcion": f"{g['descripcion']} — parte{nota}"})
+        if g["resto"] > 0.005:
+            lineas.append({**g, "monto": signo * g["resto"], "descripcion": f"{g['descripcion']} — resto"})
+        if categorias:   # exportando filtrado: solo las partes de esas categorías
+            pedidas = set(_parse_categorias(categorias) or [])
+            lineas[inicio:] = [l for l in lineas[inicio:] if l.get("categoria") in pedidas]
+
+    for row_i, g in enumerate(lineas, 2):
         ws.cell(row=row_i, column=1, value=g["fecha"])
         ws.cell(row=row_i, column=2, value=g["descripcion"])
         monto_cell = ws.cell(row=row_i, column=3, value=float(g["monto"]))
@@ -348,6 +365,25 @@ def _keyword_suggestion(desc: str) -> str | None:
     tokens = [t for t in txt.split() if not _KW_NUM_TOKEN_RE.match(t)
               and t.lower() not in ("n°", "nº", "nro", "nro.", "cuota")]
     return " ".join(tokens) or None
+
+
+@router.put("/gastos/{gasto_id}/partes")
+def put_partes(gasto_id: int, body: dict, request: Request):
+    """Divide un movimiento: {partes: [{monto, categoria, nota}], resto_categoria}.
+    `partes` vacío lo deja sin dividir. El remanente no se envía: se calcula."""
+    require_auth(request)
+    from fastapi import HTTPException
+    from db import set_gasto_partes
+    try:
+        set_gasto_partes(gasto_id, list(body.get("partes") or []))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    if "resto_categoria" in body:
+        nueva = str(body.get("resto_categoria") or "").strip()
+        actual = (get_gasto(gasto_id) or {}).get("categoria") or ""
+        if nueva != actual:
+            update_categoria(gasto_id, nueva)
+    return {"ok": True}
 
 
 @router.patch("/gastos/{gasto_id}/categoria")

@@ -1,3 +1,9 @@
+## 1.2.133
+
+- **Dividir un movimiento en partes** (✂ en cada fila de Gastos): cada parte lleva monto, categoría y una nota opcional. El **resto** se calcula solo (total menos partes) y solo se le puede elegir categoría, así la suma siempre cierra. Sirve para separar un bono del sueldo o parte de una extracción.
+- Gráficos, presupuesto, proyección, filtro por categoría y exportación cuentan cada parte en su categoría. Saldos, duplicados, conciliación y transferencias siguen viendo el movimiento entero, que no se modifica.
+- Al fusionar duplicados las partes pasan al movimiento que queda.
+
 ## 1.2.132
 
 - **Gastos en celular**: la barra con el total, "+ Movimiento" y "Filtros" ahora se va con el scroll y solo quedan fijas las pestañas. En escritorio sigue fija.

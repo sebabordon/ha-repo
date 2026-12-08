@@ -1651,6 +1651,33 @@
 
   </main>
 
+  <!-- Dividir un movimiento en partes -->
+  <div id="split-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeSplit()">
+    <div class="modal-box split-box">
+      <div class="modal-header">
+        <h3 class="modal-title">✂ Dividir movimiento</h3>
+        <button class="modal-close" onclick="closeSplit()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="split-mov"><span id="split-desc"></span> · <b id="split-total"></b></p>
+        <div id="split-partes"></div>
+        <button class="btn btn-sm" onclick="addSplitParte()">➕ Parte</button>
+        <div class="split-row split-resto">
+          <output id="split-resto" aria-label="Resto"></output>
+          <input id="split-resto-cat" list="split-cats" placeholder="Categoría del resto" aria-label="Categoría del resto" autocomplete="off">
+          <span class="hint">Resto (se calcula solo)</span>
+        </div>
+        <datalist id="split-cats"></datalist>
+        <p class="split-error" id="split-error" role="alert"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="split-save" onclick="saveSplit()">💾 Guardar</button>
+        <button class="btn" onclick="closeSplit()">❌ Cancelar</button>
+        <button class="btn btn-danger" id="split-quitar" onclick="saveSplit(true)">↩ Quitar división</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Rule dry-run preview modal -->
   <div id="rule-preview-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeRulePreview()">
     <div class="modal-box">

@@ -1293,6 +1293,8 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
                 )
 
             # PDF gana: borrar gasto scraper, raw pasa a matched
+            from db import mover_partes
+            mover_partes(conn, sc["gasto_id"], pdf_gasto_id)
             conn.execute("DELETE FROM gastos WHERE id=?", (sc["gasto_id"],))
             conn.execute(
                 "UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE id=?",
