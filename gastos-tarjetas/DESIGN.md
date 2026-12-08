@@ -38,6 +38,7 @@ Todo botón de acción lleva **emoji + texto**, en ese orden: `💾 Guardar`.
 | Limpiar / resetear | 🧹 | | Movimientos | 🧾 |
 | Pagado | ✓ | | Finalizar | ■ |
 | Editar | ✎ | | Reabrir | ↺ |
+| Dividir en partes | ✂ | | | |
 
 Iconos en glifo de texto (✓ ■ ✎ ↺ ⬇ ↩ ⇄) heredan el color del botón →
 preferidos cuando el icono debe seguir el color (ej. rojo de `.btn-danger`).

@@ -147,6 +147,7 @@ def reconcile_scraper_vs_pdf(conn, fuentes=_PDF_SCRAPER_FUENTES, log=None) -> in
                 "UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                 (pdf["id"], s["id"]),
             )
+            mover_partes(conn, s["id"], pdf["id"])
             conn.execute("DELETE FROM gastos WHERE id=?", (s["id"],))
             removed += 1
             if log is not None:
@@ -432,6 +433,8 @@ def init_db():
         conn.execute("CREATE INDEX IF NOT EXISTS idx_gastos_import_id ON gastos(import_id)")
         # Listado principal: WHERE moneda=? ... ORDER BY fecha DESC
         conn.execute("CREATE INDEX IF NOT EXISTS idx_gastos_moneda_fecha ON gastos(moneda, fecha)")
+
+        _init_partes(conn)
 
         # Confirmed transfer pairs — explicit link between egreso and ingreso sides
         conn.execute("""
@@ -2051,6 +2054,97 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
     return items
 
 
+# ── Dividir un movimiento en partes ────────────────────────────────────────
+# El movimiento (tabla `gastos`) queda intacto: saldos, duplicados, conciliación
+# y transferencias lo siguen viendo entero. Las partes solo reparten su monto
+# entre categorías; lo no repartido (remanente) conserva la categoría del
+# movimiento y se calcula, así que las sumas siempre cierran. Todo lo que agrupa
+# o filtra por categoría lee la vista `gastos_lineas`.
+
+def _init_partes(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS gasto_partes (
+            id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            gasto_id  INTEGER NOT NULL,
+            monto     REAL NOT NULL CHECK (monto > 0),   -- sin signo: hereda el del movimiento
+            categoria TEXT,
+            nota      TEXT
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_gasto_partes_gasto ON gasto_partes(gasto_id)")
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_gastos_borrar_partes AFTER DELETE ON gastos
+        BEGIN DELETE FROM gasto_partes WHERE gasto_id = OLD.id; END
+    """)
+    cols = ("g.id, g.fecha, g.descripcion, {monto} AS monto, g.moneda, g.fuente, {cat} AS categoria, "
+            "g.categoria_fuente, g.archivo_origen, g.usuario, g.import_id, g.descripcion_editada, g.tc_ars")
+    total = "(SELECT SUM(t.monto) FROM gasto_partes t WHERE t.gasto_id = g.id)"
+    signo = "(CASE WHEN CAST(g.monto AS REAL) < 0 THEN -1 ELSE 1 END)"
+    # Si las partes superaran el monto, se ignoran antes que inventar un remanente negativo.
+    valido = f"{total} <= ABS(CAST(g.monto AS REAL)) + 0.005"
+    conn.execute("DROP VIEW IF EXISTS gastos_lineas")
+    conn.execute(f"""
+        CREATE VIEW gastos_lineas AS
+        SELECT {cols.format(monto="g.monto", cat="g.categoria")}
+          FROM gastos g
+         WHERE NOT EXISTS (SELECT 1 FROM gasto_partes x WHERE x.gasto_id = g.id) OR NOT ({valido})
+        UNION ALL
+        SELECT {cols.format(monto=f"{signo} * p.monto", cat="p.categoria")}
+          FROM gasto_partes p JOIN gastos g ON g.id = p.gasto_id
+         WHERE {valido}
+        UNION ALL
+        SELECT {cols.format(monto=f"ROUND(CAST(g.monto AS REAL) - {signo} * {total}, 2)", cat="g.categoria")}
+          FROM gastos g
+         WHERE g.id IN (SELECT gasto_id FROM gasto_partes)
+           AND ABS(CAST(g.monto AS REAL)) - {total} > 0.005
+    """)
+
+
+def set_gasto_partes(gasto_id: int, partes: list[dict]) -> None:
+    """Reemplaza las partes de un movimiento (lista vacía = sin dividir).
+    Lanza ValueError con un mensaje para el usuario si no son válidas."""
+    with _conn() as conn:
+        g = conn.execute("SELECT monto FROM gastos WHERE id=?", (gasto_id,)).fetchone()
+        if not g:
+            raise ValueError("El movimiento no existe.")
+        limpias = []
+        for p in partes:
+            try:
+                monto = round(abs(float(p.get("monto"))), 2)
+            except (TypeError, ValueError):
+                raise ValueError("Cada parte necesita un monto.")
+            categoria = str(p.get("categoria") or "").strip()
+            if not monto > 0:   # también descarta NaN
+                raise ValueError("Cada parte necesita un monto mayor a cero.")
+            if not categoria:
+                raise ValueError("Cada parte necesita una categoría.")
+            limpias.append((gasto_id, monto, categoria, str(p.get("nota") or "").strip() or None))
+        if sum(p[1] for p in limpias) > abs(float(g["monto"])) + 0.005:
+            raise ValueError("Las partes suman más que el movimiento.")
+        conn.execute("DELETE FROM gasto_partes WHERE gasto_id=?", (gasto_id,))
+        conn.executemany(
+            "INSERT INTO gasto_partes (gasto_id, monto, categoria, nota) VALUES (?,?,?,?)", limpias)
+
+
+def mover_partes(conn, desde_id: int, hacia_id: int) -> None:
+    """Al fusionar duplicados, las partes pasan al movimiento que queda (si no tiene propias)."""
+    if not conn.execute("SELECT 1 FROM gasto_partes WHERE gasto_id=?", (hacia_id,)).fetchone():
+        conn.execute("UPDATE gasto_partes SET gasto_id=? WHERE gasto_id=?", (hacia_id, desde_id))
+
+
+def _agregar_partes(conn, gastos: list[dict]) -> None:
+    """Completa `partes` (con `resto`) en los movimientos divididos."""
+    por_gasto: dict[int, list] = {}
+    for p in conn.execute("SELECT * FROM gasto_partes ORDER BY id"):
+        por_gasto.setdefault(p["gasto_id"], []).append(
+            {"monto": p["monto"], "categoria": p["categoria"], "nota": p["nota"]})
+    for g in gastos:
+        partes = por_gasto.get(g["id"])
+        if partes:
+            g["partes"] = partes
+            g["resto"] = round(abs(float(g["monto"])) - sum(p["monto"] for p in partes), 2)
+
+
 def list_gastos(
     fuente: Optional[str] = None,
     categorias: Optional[list] = None,
@@ -2076,17 +2170,25 @@ def list_gastos(
         query += " AND g.moneda = ?"; params.append(moneda)
     if import_id is not None:
         query += " AND g.import_id = ?"; params.append(import_id)
+    # Condiciones de categoría: se evalúan sobre las líneas (un movimiento dividido
+    # aparece si alguna de sus partes cumple).
+    conds_cat: list[str] = []
+    params_cat: list = []
     if excluir_especiales:
         specials = get_special_categorias()
         if specials:
             ph = ",".join("?" * len(specials))
-            query += f" AND (g.categoria IS NULL OR g.categoria NOT IN ({ph}))"
-            params.extend(specials)
+            conds_cat.append(f"(categoria IS NULL OR categoria NOT IN ({ph}))")
+            params_cat.extend(specials)
     if sin_categoria:
-        query += " AND (g.categoria IS NULL OR g.categoria = '')"
+        conds_cat.append("(categoria IS NULL OR categoria = '')")
     elif categorias:
         placeholders = ",".join("?" * len(categorias))
-        query += f" AND g.categoria IN ({placeholders})"; params.extend(categorias)
+        conds_cat.append(f"categoria IN ({placeholders})"); params_cat.extend(categorias)
+    filtro_cat = " AND ".join(conds_cat)
+    if filtro_cat:
+        query += f" AND g.id IN (SELECT id FROM gastos_lineas WHERE {filtro_cat})"
+        params.extend(params_cat)
     if usuario:
         query += " AND g.usuario = ?"; params.append(usuario)
     if mes:
@@ -2096,7 +2198,18 @@ def list_gastos(
         query += " LIMIT ? OFFSET ?"; params.extend([int(limit), int(offset)])
     with _conn() as conn:
         rows = conn.execute(query, params).fetchall()
-    return [dict(r) for r in rows]
+        gastos = [dict(r) for r in rows]
+        _agregar_partes(conn, gastos)
+        divididos = [g for g in gastos if g.get("partes")]
+        if filtro_cat and divididos:
+            # Para los totales: cuánto del movimiento entra en el filtro.
+            ids = ",".join(str(int(g["id"])) for g in divididos)
+            sumas = dict(conn.execute(
+                f"SELECT id, ROUND(SUM(CAST(monto AS REAL)), 2) FROM gastos_lineas "
+                f"WHERE id IN ({ids}) AND {filtro_cat} GROUP BY id", params_cat).fetchall())
+            for g in divididos:
+                g["monto_filtrado"] = sumas.get(g["id"], 0)
+    return gastos
 
 
 def delete_gasto_manual(gasto_id: int) -> bool:
@@ -2399,6 +2512,7 @@ def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
         conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (scraper_id, scraper_id))
         conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                      (pdf_id, scraper_id))
+        mover_partes(conn, scraper_id, pdf_id)
         conn.execute("DELETE FROM gastos WHERE id=?", (scraper_id,))
     return True
 
@@ -2456,6 +2570,7 @@ def merge_provisional_pair(provisorio_id: int, liquidado_id: int) -> bool:
                          (a["categoria"], a["categoria_fuente"], liquidado_id))
         conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                      (liquidado_id, provisorio_id))
+        mover_partes(conn, provisorio_id, liquidado_id)
         conn.execute("DELETE FROM gastos WHERE id=?", (provisorio_id,))
     return True
 
@@ -2520,7 +2635,7 @@ def monthly_summary(excluir_especiales: bool = True) -> list[dict]:
         SELECT {_mes_sql()} AS mes,
           ROUND(SUM(CASE WHEN CAST(monto AS REAL) > 0 THEN  CAST(monto AS REAL) ELSE 0 END), 2) AS egresos,
           ROUND(SUM(CASE WHEN CAST(monto AS REAL) < 0 THEN -CAST(monto AS REAL) ELSE 0 END), 2) AS ingresos
-        FROM gastos
+        FROM gastos_lineas
         {base}
         GROUP BY mes ORDER BY mes
     """
@@ -2800,6 +2915,8 @@ def list_categorias() -> list[str]:
             SELECT DISTINCT nombre FROM (
                 SELECT categoria AS nombre FROM gastos WHERE categoria IS NOT NULL AND categoria != ''
                 UNION
+                SELECT categoria FROM gasto_partes WHERE categoria IS NOT NULL AND categoria != ''
+                UNION
                 SELECT nombre FROM categorias WHERE nombre IS NOT NULL AND nombre != ''
             ) ORDER BY nombre
         """).fetchall()
@@ -2843,6 +2960,8 @@ def rename_categoria_in_gastos(old: str, new: Optional[str]) -> int:
             (new_val, new_cf, old_str),
         )
         count = conn.execute("SELECT changes()").fetchone()[0]
+        count += conn.execute("UPDATE gasto_partes SET categoria=? WHERE categoria=?",
+                              (new_val, old_str)).rowcount
         if new_val:
             conn.execute("UPDATE categorias SET nombre=? WHERE nombre=?", (new_val, old_str))
         else:
@@ -2899,8 +3018,8 @@ def stats_by_category(fuente=None, usuario=None, mes=None, meses=6, moneda='ARS'
     where, params = _base_where(fuente, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT COALESCE(categoria,'Sin categoría') AS cat,
               ROUND(SUM({_EGRESO_EXPR}),2) AS total,
-              COUNT(*) AS cnt
-            FROM gastos {where}
+              COUNT(DISTINCT id) AS cnt
+            FROM gastos_lineas {where}
             GROUP BY cat HAVING total > 0 ORDER BY total DESC"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
@@ -2917,17 +3036,17 @@ def stats_dia(fecha: str, moneda: str = 'ARS', excluir_especiales: bool = True) 
     with _conn() as conn:
         cats = conn.execute(
             f"""SELECT COALESCE(NULLIF(categoria,''),'Sin categoría') AS cat,
-                       ROUND(SUM({_EGRESO_EXPR}),2) AS total, COUNT(*) AS cnt
-                FROM gastos {where} GROUP BY cat ORDER BY total DESC""", params).fetchall()
+                       ROUND(SUM({_EGRESO_EXPR}),2) AS total, COUNT(DISTINCT id) AS cnt
+                FROM gastos_lineas {where} GROUP BY cat ORDER BY total DESC""", params).fetchall()
         movs = conn.execute(
             f"""SELECT id, descripcion, COALESCE(NULLIF(categoria,''),'Sin categoría') AS categoria,
                        fuente, CAST(monto AS REAL) AS monto
-                FROM gastos {where} ORDER BY monto DESC LIMIT 15""", params).fetchall()
+                FROM gastos_lineas {where} ORDER BY monto DESC LIMIT 15""", params).fetchall()
         w2, p2 = _base_where(moneda=moneda, excluir_especiales=excluir_especiales,
                              extra="substr(fecha,1,10) < ? AND substr(fecha,1,10) >= date(?, '-30 days') "
                                    "AND CAST(monto AS REAL) > 0")
         prev = conn.execute(
-            f"SELECT COALESCE(SUM({_EGRESO_EXPR}),0) AS t FROM gastos {w2}",
+            f"SELECT COALESCE(SUM({_EGRESO_EXPR}),0) AS t FROM gastos_lineas {w2}",
             p2 + [fecha, fecha]).fetchone()
     total = round(sum(float(c["total"]) for c in cats), 2)
     return {
@@ -2944,7 +3063,7 @@ def stats_by_fuente(usuario=None, mes=None, meses=6, moneda='ARS', excluir_espec
     where, params = _base_where(None, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT fuente,
               ROUND(SUM({_EGRESO_EXPR}),2) AS egreso
-            FROM gastos {where}
+            FROM gastos_lineas {where}
             GROUP BY fuente HAVING egreso > 0 ORDER BY egreso DESC"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
@@ -2955,7 +3074,7 @@ def stats_by_usuario(fuente=None, mes=None, meses=6, moneda='ARS', excluir_espec
     where, params = _base_where(fuente, None, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT COALESCE(usuario,'Sin asignar') AS usr,
               ROUND(SUM({_EGRESO_EXPR}),2) AS egreso
-            FROM gastos {where}
+            FROM gastos_lineas {where}
             GROUP BY usr HAVING egreso > 0 ORDER BY egreso DESC"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
@@ -2966,8 +3085,8 @@ def stats_top_descriptions(fuente=None, usuario=None, mes=None, meses=6, limit=1
     where, params = _base_where(fuente, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT descripcion,
               ROUND(SUM({_EGRESO_EXPR}),2) AS total,
-              COUNT(*) AS cnt
-            FROM gastos {where}
+              COUNT(DISTINCT id) AS cnt
+            FROM gastos_lineas {where}
             GROUP BY descripcion HAVING total > 0
             ORDER BY total DESC LIMIT {int(limit)}"""
     with _conn() as conn:
@@ -2980,7 +3099,7 @@ def stats_monthly_by_category(fuente=None, usuario=None, meses=6, moneda='ARS', 
     q = f"""SELECT {_mes_sql()} AS mes,
               COALESCE(categoria,'Sin categoría') AS cat,
               ROUND(SUM({_EGRESO_EXPR}),2) AS total
-            FROM gastos {where}
+            FROM gastos_lineas {where}
             GROUP BY mes, cat HAVING total > 0
             ORDER BY mes, total DESC"""
     with _conn() as conn:
@@ -3844,7 +3963,7 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
     q_actual = f"""
         SELECT COALESCE(categoria,'Sin categoría') AS cat,
                ROUND(SUM({_EGRESO_EXPR}), 2) AS gastado
-        FROM gastos {where_ars}
+        FROM gastos_lineas {where_ars}
         GROUP BY cat
     """
     with _conn() as conn:
@@ -3876,7 +3995,7 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
                                   ELSE 0 END), 2) AS gastado_ars,
                    ROUND(SUM(CASE WHEN CAST(monto AS REAL) > 0
                                   THEN CAST(monto AS REAL) ELSE 0 END), 2) AS gastado_usd
-            FROM gastos {where_usd}
+            FROM gastos_lineas {where_usd}
             GROUP BY cat
         """
         with _conn() as conn:
@@ -4061,7 +4180,7 @@ def stats_pivot(dimension="categoria", metrica="egresos", fuente=None, usuario=N
     MET_MAP = {
         "egresos":  f"ROUND(SUM({_EGRESO_EXPR}),2)",
         "ingresos": f"ROUND(SUM({_INGRESO_EXPR}),2)",
-        "cantidad": "COUNT(*)",
+        "cantidad": "COUNT(DISTINCT id)",
     }
     dim_expr = DIM_MAP.get(dimension, DIM_MAP["categoria"])
     met_expr = MET_MAP.get(metrica,   MET_MAP["egresos"])
@@ -4071,7 +4190,7 @@ def stats_pivot(dimension="categoria", metrica="egresos", fuente=None, usuario=N
         moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria,
     )
     q = f"""SELECT {dim_expr} AS dim, {met_expr} AS valor
-            FROM gastos {where}
+            FROM gastos_lineas {where}
             GROUP BY dim HAVING valor > 0 ORDER BY {order_by}"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
@@ -4084,7 +4203,7 @@ def stats_presupuesto_usuario_vs_actual(mes: str) -> list[dict]:
     q_actual = f"""
         SELECT COALESCE(usuario, 'Sin asignar') AS usr,
                ROUND(SUM({_EGRESO_EXPR}), 2) AS gastado
-        FROM gastos {where}
+        FROM gastos_lineas {where}
         GROUP BY usr
     """
     with _conn() as conn:
@@ -4155,7 +4274,7 @@ def stats_forecast(
         excl_q = f"""
             SELECT {_mes_sql()} AS mes,
               ROUND(SUM(CASE WHEN CAST(monto AS REAL) < 0 THEN -CAST(monto AS REAL) ELSE 0 END), 2) AS ingreso_excl
-            FROM gastos
+            FROM gastos_lineas
             WHERE moneda = 'ARS'
               AND categoria IN ({placeholders})
             GROUP BY mes
@@ -4232,7 +4351,7 @@ def stats_forecast_v2(
         excl_q = f"""
             SELECT {_mes_sql()} AS mes,
               ROUND(SUM(CASE WHEN CAST(monto AS REAL) < 0 THEN -CAST(monto AS REAL) ELSE 0 END), 2) AS ingreso_excl
-            FROM gastos
+            FROM gastos_lineas
             WHERE moneda = 'ARS'
               AND categoria IN ({placeholders})
             GROUP BY mes
@@ -4287,7 +4406,7 @@ def stats_forecast_v2(
         SELECT {_mes_sql()} AS mes,
                COALESCE(categoria, 'Sin categoría') AS cat,
                ROUND(SUM({_EGRESO_EXPR}), 2) AS total
-        FROM gastos
+        FROM gastos_lineas
         WHERE moneda = 'ARS'
           AND fecha >= date('now', '-{months_needed} months')
           {sp_clause}

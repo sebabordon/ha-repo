@@ -2844,7 +2844,7 @@ function _renderGastos() {
   // Normalized summary: always show egresos/ingresos as positive amounts
   let egARS = 0, inARS = 0, egUSD = 0, inUSD = 0;
   gastos.forEach(g => {
-    const abs = Math.abs(parseFloat(g.monto));
+    const abs = Math.abs(parseFloat(g.monto_filtrado ?? g.monto));   // dividido + filtro de categoría
     const eg  = _isEgreso(g.monto);
     if (g.moneda === "ARS") { if (eg) egARS += abs; else inARS += abs; }
     else if (g.moneda === "USD") { if (eg) egUSD += abs; else inUSD += abs; }
@@ -2904,6 +2904,118 @@ function _renderMoreGastos() {
   }
 }
 
+// ── Dividir un movimiento en partes ───────────────────────────────────────────
+// El resto no se carga: es total − partes, así la suma siempre cierra.
+function _splitResumen(g) {
+  if (!g.partes) return "";
+  const items = g.partes.map(p =>
+    `${escHtml(p.categoria)} ${_fmtMoney(p.monto, g.moneda)}${p.nota ? ` (${escHtml(p.nota)})` : ""}`);
+  if (g.resto > 0.005) items.push(`resto ${_fmtMoney(g.resto, g.moneda)}`);
+  return `<button type="button" class="split-resumen" title="Editar la división">✂ ${items.join(" · ")}</button>`;
+}
+
+let _split = null;   // { g, tr }
+
+// "1.200.000,50", "1200000,5", "1.200.000" o "1200000.5" → número
+function _parseMonto(v) {
+  let t = String(v).replace(/[^\d.,]/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  return Number(t) || 0;
+}
+
+function openSplit(g, tr) {
+  _split = { g, tr };
+  document.getElementById("split-desc").textContent = g.descripcion_editada || g.descripcion;
+  document.getElementById("split-total").textContent = _fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda);
+  document.getElementById("split-cats").replaceChildren(..._catList.map(c => new Option(c, c)));
+  document.getElementById("split-partes").replaceChildren();
+  document.getElementById("split-resto-cat").value = tr.querySelector(".cat-input").value;
+  document.getElementById("split-quitar").style.display = g.partes ? "" : "none";
+  (g.partes || [{}]).forEach(addSplitParte);
+  document.getElementById("split-modal").style.display = "";
+  document.querySelector("#split-partes .split-monto")?.focus();
+}
+
+function closeSplit() {
+  document.getElementById("split-modal").style.display = "none";
+  _split = null;
+}
+
+function addSplitParte(p = {}) {
+  const row = document.createElement("div");
+  row.className = "split-row";
+  const campo = (cls, ph, val, extra = {}) => {
+    const i = Object.assign(document.createElement("input"), { className: cls, placeholder: ph, value: val, autocomplete: "off" }, extra);
+    i.setAttribute("aria-label", ph);
+    i.addEventListener("input", _updateSplit);
+    row.appendChild(i);
+    return i;
+  };
+  campo("split-monto", "Monto", p.monto ? String(p.monto).replace(".", ",") : "", { inputMode: "decimal" });
+  campo("split-cat", "Categoría", p.categoria || "").setAttribute("list", "split-cats");
+  campo("split-nota", "Nota (opcional)", p.nota || "");
+  const x = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-sm", textContent: "✕", title: "Quitar parte" });
+  x.onclick = () => { row.remove(); _updateSplit(); };
+  row.appendChild(x);
+  document.getElementById("split-partes").appendChild(row);
+  _updateSplit();
+}
+
+function _splitPartes() {
+  return [...document.querySelectorAll("#split-partes .split-row")].map(r => ({
+    monto: _parseMonto(r.querySelector(".split-monto").value),
+    categoria: r.querySelector(".split-cat").value.trim(),
+    nota: r.querySelector(".split-nota").value.trim(),
+  })).filter(p => p.monto || p.categoria || p.nota);   // filas vacías no cuentan
+}
+
+function _updateSplit() {
+  if (!_split) return;
+  const total = Math.abs(parseFloat(_split.g.monto));
+  const partes = _splitPartes();
+  const resto = Math.round((total - partes.reduce((a, p) => a + p.monto, 0)) * 100) / 100;
+  const out = document.getElementById("split-resto");
+  out.textContent = _fmtMoney(resto, _split.g.moneda);
+  out.classList.toggle("negativo", resto < 0);
+  const error = resto < 0 ? "Las partes suman más que el movimiento." : "";
+  document.getElementById("split-error").textContent = error;
+  document.getElementById("split-save").disabled = !!error || !partes.length || partes.some(p => !p.monto || !p.categoria);
+}
+
+async function saveSplit(quitar = false) {
+  if (!_split) return;
+  const { g, tr } = _split;
+  const partes = quitar ? [] : _splitPartes();
+  const restoCat = document.getElementById("split-resto-cat").value.trim();
+  const res = await fetch(`${BASE}/api/gastos/${g.id}/partes`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ partes, resto_categoria: restoCat }),
+  });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    document.getElementById("split-error").textContent = d.detail || "No se pudo guardar.";
+    return;
+  }
+  closeSplit();
+  showToast(quitar ? "División quitada" : "✓ Movimiento dividido", "ok", 2500);
+  const filtraCat = _sinCat || _selectedCats.size || document.getElementById("chk-excluir-especiales")?.checked;
+  if (filtraCat) await loadGastos();
+  else {
+    // Sin filtro de categoría los totales no cambian: se redibuja solo la fila.
+    Object.assign(g, { categoria: restoCat, partes: undefined, resto: undefined });
+    if (partes.length) {
+      g.partes = partes;
+      g.resto = Math.round((Math.abs(parseFloat(g.monto)) - partes.reduce((a, p) => a + p.monto, 0)) * 100) / 100;
+    }
+    tr.replaceWith(_gastoRow(g));
+  }
+  loadMonthlyChart(); loadCharts(); loadBudgetChart(); loadAyerChart();
+  loadHierarchy().then(loadCategorias);
+}
+
+document.addEventListener("keydown", e => { if (e.key === "Escape" && _split) closeSplit(); });
+
 function _gastoRow(g) {
     const tr = document.createElement("tr");
     const u = g.usuario || "";
@@ -2912,7 +3024,7 @@ function _gastoRow(g) {
         tr.innerHTML = `
       <td class="col-fecha col-date"><input class="fecha-input" aria-label="Fecha" data-id="${g.id}" type="date" value="${g.fecha}"></td>
       <td class="desc-cell col-title" data-id="${g.id}" data-original="${escHtml(g.descripcion)}" data-edited="${escHtml(g.descripcion_editada||"")}">
-        <span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):"Click para editar descripción"}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${g.descripcion_editada?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':''}
+        <span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):"Click para editar descripción"}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${g.descripcion_editada?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':''}${_splitResumen(g)}
       </td>
       <td class="col-fuente">${_fuenteBadge(g.fuente)}${_origenBadge(g.archivo_origen)}</td>
       <td class="col-persona">
@@ -2923,13 +3035,14 @@ function _gastoRow(g) {
       </td>
       <td class="col-cat">
         <input class="cat-input" data-id="${g.id}" value="${escHtml(g.categoria||"")}"
-          title="${g.categoria_fuente?"Fuente: "+g.categoria_fuente:""}"
+          title="${g.partes?"Categoría del resto":g.categoria_fuente?"Fuente: "+g.categoria_fuente:""}"
           placeholder="Categoría"
           autocomplete="off" spellcheck="false" />
       </td>
       <td class="monto col-amount ${egreso?"egreso":"ingreso"}">${egreso?"":"+"}${_fmtMoney(displayMonto, g.moneda)}</td>
       <td class="col-act" style="white-space:nowrap">
         <button class="btn btn-sm btn-action" onclick="saveCategoria(${g.id},this)">✓</button>
+        <button class="btn btn-sm btn-action btn-split" title="Dividir en partes" aria-label="Dividir en partes">✂</button>
         <button class="btn btn-sm btn-action" title="Eliminar este gasto" style="opacity:.28" onmouseover="this.style.opacity=1;this.style.color='#b91c1c'" onmouseout="this.style.opacity=.28;this.style.color=''" onclick="deleteGasto(${g.id})">✕</button>
       </td>`;
 
@@ -2947,6 +3060,9 @@ function _gastoRow(g) {
 
     const descCell = tr.querySelector(".desc-cell");
     descCell.onclick = () => _editDescripcion(descCell, g.id);
+    tr.querySelector(".btn-split").onclick = () => openSplit(g, tr);
+    const resumen = tr.querySelector(".split-resumen");
+    if (resumen) resumen.onclick = e => { e.stopPropagation(); openSplit(g, tr); };
 
     return tr;
 }
