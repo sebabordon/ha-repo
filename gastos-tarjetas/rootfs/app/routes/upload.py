@@ -5,6 +5,7 @@ from collections import Counter
 from fastapi import APIRouter, File, Form, UploadFile, Request, HTTPException
 
 from auth import require_auth
+from uploads import leer_subida, TOPE_RESUMEN
 
 logger = logging.getLogger(__name__)
 from categorizer import categorize
@@ -48,7 +49,7 @@ async def upload_file(
             "mensaje": f"Este archivo ya fue importado anteriormente: {filename_key}",
         }
 
-    content = await file.read()
+    content = await leer_subida(file, TOPE_RESUMEN)
 
     try:
         gastos = PARSERS[fuente].parse(io.BytesIO(content), file.filename)

@@ -1,6 +1,7 @@
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form
 from auth import require_auth
+from uploads import leer_subida, TOPE_RESUMEN
 from db import (
     get_cuentas, update_cuenta, rename_cuenta,
     create_cuenta_manual, create_cuenta_auto, delete_cuenta_manual,
@@ -213,7 +214,7 @@ async def preview_cuenta_upload(
     if parser_type not in PARSERS:
         raise HTTPException(400, f"Parser desconocido: {parser_type}")
 
-    content = await file.read()
+    content = await leer_subida(file, TOPE_RESUMEN)
     try:
         gastos = PARSERS[parser_type].parse(io.BytesIO(content), file.filename)
     except Exception as e:
