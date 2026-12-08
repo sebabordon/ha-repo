@@ -1,3 +1,10 @@
+## 1.2.130
+
+- **Duplicados PDF ↔ scraper también en cuentas** (sueldos, transferencias, pagos): antes solo se comparaban Amex, BBVA Master y BBVA Visa, así que un sueldo podía quedar cargado dos veces ("SUELDOS OP…" y "PAGO HABERES DATANET…") sin aparecer en Duplicados.
+- **Fusión automática en cuentas**: con las mismas reglas de ventana y tolerancia, deja el movimiento del resumen. No fusiona sola si ese movimiento ya tiene otro del scraper asociado; esos quedan para revisar en Gastos → Duplicados. Antes de la primera fusión en cuentas guarda una copia de la base (`gastos.antes-fusion-cuentas.db`).
+- **Config → Importación → Cuentas que se comparan**: permite sacar cuentas de la comparación.
+- Al fusionar ya no se pierden el vínculo de transferencia, la descripción editada ni la persona del movimiento descartado.
+
 ## 1.2.129
 
 - **El Resumen ya no compite con la lista de movimientos**: los movimientos de Gastos se cargan en segundo plano cuando el resto de la página terminó de pedir sus datos (`app.js`, `_precargarGastos`). Si abrís Gastos antes, se cargan en el momento y se ve "Cargando movimientos…".

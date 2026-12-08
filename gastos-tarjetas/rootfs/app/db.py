@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import sqlite3
 import threading
@@ -53,8 +54,10 @@ _EGRESO_EXPR = "CASE WHEN CAST(monto AS REAL) > 0 THEN CAST(monto AS REAL) ELSE 
 # need their sign flipped (CC parsers already return positive = expense).
 _CC_FUENTES = frozenset(("amex", "bbva_mc", "bbva_visa", "galicia_mc"))
 
-# Fuentes que reciben movimientos tanto del scraper como del PDF del resumen:
-# el mismo consumo puede entrar dos veces (ver reconcile_scraper_vs_pdf).
+# Tarjetas con resumen PDF: además de la fusión configurable (ver
+# find_pdf_scraper_pairs), al importar del scraper se descarta con ±5 días lo que
+# el PDF ya cubre (ver reconcile_scraper_vs_pdf). Las cuentas NO entran en esa
+# regla: repiten montos entre días y se perderían movimientos reales.
 _PDF_SCRAPER_FUENTES = ("amex", "bbva_mc", "bbva_visa")
 # Ventana de fechas (±días) para emparejar un gasto del scraper con el del PDF;
 # misma que usa scrapers_db.consolidate_scraper_duplicates.
@@ -2204,7 +2207,8 @@ def find_duplicate_gastos() -> list[dict]:
     ]
 
 
-def find_pdf_scraper_pairs(dias: int = 5, tol: float = 0.0) -> list[dict]:
+def find_pdf_scraper_pairs(dias: int = 5, tol: float = 0.0,
+                           automatico: bool = False) -> list[dict]:
     """
     Pares sospechosos "gasto del resumen PDF" ↔ "gasto del scraper" que son el
     mismo consumo con descripción distinta (ej. PDF 'TIENDASOFICIA 01/12' vs
@@ -2218,27 +2222,36 @@ def find_pdf_scraper_pairs(dias: int = 5, tol: float = 0.0) -> list[dict]:
       - es solo lectura: el usuario confirma cada fusión.
     Emparejamiento uno-a-uno, greedy por (|Δmonto|, |Δdías|, similitud).
     Respeta duplicate_ignores (clave del gasto del scraper).
+
+    Entran todas las cuentas salvo las excluidas en Config → Importación.
+    `automatico=True` (fusión sin confirmación): fuera de las tarjetas no se usa
+    un gasto-PDF que ya tiene otro movimiento del scraper asociado — ahí puede
+    haber dos movimientos reales iguales, y lo decide el usuario.
     """
     import difflib
+    from user_config import read_user_config
+    excluidas = set(read_user_config().get("dedup_pdf_scraper_excluir") or [])
     from datetime import datetime
     cuota_re = re.compile(r"\b(\d{1,2}/\d{1,3})\b")
     dias = max(0, min(31, int(dias)))
     tol = max(0.0, float(tol))   # 0 = mismo monto al centavo (+0,005 de ruido de float)
-    ph = ",".join("?" * len(_PDF_SCRAPER_FUENTES))
     with _conn() as conn:
         scr = conn.execute(
-            f"""SELECT g.* FROM gastos g
+            """SELECT g.* FROM gastos g
                 LEFT JOIN duplicate_ignores di
                   ON di.fuente=g.fuente AND di.fecha=g.fecha AND di.monto=g.monto
                  AND di.moneda=g.moneda AND di.descripcion=g.descripcion
-                WHERE g.archivo_origen='scraper' AND g.fuente IN ({ph}) AND di.fuente IS NULL""",
-            _PDF_SCRAPER_FUENTES).fetchall()
+                WHERE g.archivo_origen='scraper' AND di.fuente IS NULL""").fetchall()
         pdf = conn.execute(
-            f"""SELECT * FROM gastos WHERE archivo_origen IS NOT NULL
-                AND archivo_origen NOT IN ('scraper','manual') AND fuente IN ({ph})""",
-            _PDF_SCRAPER_FUENTES).fetchall()
+            """SELECT * FROM gastos WHERE archivo_origen IS NOT NULL
+               AND archivo_origen NOT IN ('scraper','manual')""").fetchall()
+        usados = {r[0] for r in conn.execute(
+            "SELECT gasto_id FROM movimientos_raw WHERE estado='matched' AND gasto_id IS NOT NULL")}
+    scr = [g for g in scr if g["fuente"] not in excluidas]
     by_key: dict[tuple, list] = {}
     for p in pdf:
+        if automatico and p["fuente"] not in _PDF_SCRAPER_FUENTES and p["id"] in usados:
+            continue
         by_key.setdefault((p["fuente"], p["moneda"]), []).append(p)
 
     def _d(x):
@@ -2312,10 +2325,18 @@ def auto_merge_pdf_scraper_exact() -> int:
         return 0
     try:
         pairs = find_pdf_scraper_pairs(dias=int(g("dedup_pdf_scraper_dias")),
-                                       tol=float(g("dedup_pdf_scraper_tol")))
+                                       tol=float(g("dedup_pdf_scraper_tol")),
+                                       automatico=True)
     except Exception as exc:
         logger.warning("[dedup-auto] no pude buscar pares PDF↔scraper: %s", exc)
         return 0
+    if any(pr["pdf"]["fuente"] not in _PDF_SCRAPER_FUENTES for pr in pairs):
+        try:
+            _backup_antes_de_fusionar_cuentas()
+        except Exception as exc:
+            logger.warning("[dedup-auto] no pude guardar la copia previa (%s): "
+                           "no fusiono movimientos de cuentas", exc)
+            pairs = [pr for pr in pairs if pr["pdf"]["fuente"] in _PDF_SCRAPER_FUENTES]
     merged = 0
     for pr in pairs:
         if merge_pdf_scraper_pair(pr["scraper"]["id"], pr["pdf"]["id"]):
@@ -2325,6 +2346,23 @@ def auto_merge_pdf_scraper_exact() -> int:
                         pr["scraper"]["id"], (pr["scraper"]["descripcion"] or "")[:30],
                         pr["pdf"]["id"], (pr["pdf"]["descripcion"] or "")[:30])
     return merged
+
+
+def _backup_antes_de_fusionar_cuentas() -> None:
+    """Copia única de la base antes de la primera fusión automática en cuentas,
+    para poder recuperar movimientos si alguna fusión no correspondía."""
+    destino = os.path.join(os.path.dirname(get_db_path()), "gastos.antes-fusion-cuentas.db")
+    if os.path.exists(destino):
+        return
+    temporal = destino + ".tmp"
+    with _conn() as conn:
+        copia = sqlite3.connect(temporal)
+        try:
+            conn.backup(copia)
+        finally:
+            copia.close()
+    os.replace(temporal, destino)
+    logger.info("[dedup-auto] copia previa de la base guardada en %s", destino)
 
 
 def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
@@ -2345,6 +2383,20 @@ def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
         ):
             conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
                          (s["categoria"], s["categoria_fuente"], pdf_id))
+        # Lo que el usuario cargó sobre el gasto del scraper pasa al del PDF.
+        conn.execute(
+            "UPDATE gastos SET descripcion_editada=COALESCE(NULLIF(descripcion_editada,''), ?), "
+            "usuario=COALESCE(NULLIF(usuario,''), ?) WHERE id=?",
+            (s["descripcion_editada"], s["usuario"], pdf_id))
+        # Vínculo de transferencia: se hereda si el del PDF no tenía uno propio.
+        vinculado = lambda gid: conn.execute(
+            "SELECT 1 FROM transfer_pairs WHERE id_out=? OR id_in=?", (gid, gid)).fetchone()
+        if vinculado(scraper_id) and not vinculado(pdf_id):
+            conn.execute("UPDATE transfer_pairs SET id_out=? WHERE id_out=?", (pdf_id, scraper_id))
+            conn.execute("UPDATE transfer_pairs SET id_in=? WHERE id_in=?", (pdf_id, scraper_id))
+            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
+                         (s["categoria"], s["categoria_fuente"], pdf_id))
+        conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (scraper_id, scraper_id))
         conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                      (pdf_id, scraper_id))
         conn.execute("DELETE FROM gastos WHERE id=?", (scraper_id,))
