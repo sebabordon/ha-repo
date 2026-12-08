@@ -71,13 +71,28 @@ def set_registration_enabled(val: bool):
 # cookie lleva su token (`stoken`); en cada request validamos que el token siga
 # en el set. El logout quita el token de ESTE dispositivo; reset de password y
 # borrado de usuario quitan TODOS (cierran sesión en todos lados).
+# En el archivo se guarda el SHA-256 de cada token, no el token: quien lea
+# session_tokens.json (un backup, una copia de /data) no puede armar una cookie
+# válida con eso. Los tokens viejos guardados en claro se convierten al leer.
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _es_hash(v: str) -> bool:
+    return len(v) == 64 and all(c in "0123456789abcdef" for c in v)
+
 
 def _load_session_tokens() -> dict:
     try:
         with open(SESSION_TOKENS_FILE) as f:
-            return json.load(f)
+            d = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
+    if any(not _es_hash(t) for tokens in d.values() for t in tokens):
+        d = {email: [t if _es_hash(t) else _hash_token(t) for t in tokens] for email, tokens in d.items()}
+        _save_session_tokens(d)
+    return d
 
 
 def _save_session_tokens(d: dict):
@@ -90,7 +105,7 @@ def issue_session_token(email: str) -> str:
     d = _load_session_tokens()
     tokens = d.get(email, [])
     token = secrets.token_urlsafe(32)
-    tokens.append(token)
+    tokens.append(_hash_token(token))
     if len(tokens) > _MAX_TOKENS_PER_USER:
         tokens = tokens[-_MAX_TOKENS_PER_USER:]
     d[email] = tokens
@@ -105,8 +120,9 @@ def revoke_session_token(email: str, token: str) -> None:
     email = email.lower()
     d = _load_session_tokens()
     tokens = d.get(email, [])
-    if token in tokens:
-        tokens.remove(token)
+    h = _hash_token(token)
+    if h in tokens:
+        tokens.remove(h)
         d[email] = tokens
         _save_session_tokens(d)
 
@@ -127,7 +143,8 @@ def is_session_token_valid(email: str, token: str) -> bool:
     if not email or not token:
         return False
     d = _load_session_tokens()
-    return token in d.get(email.lower(), [])
+    h = _hash_token(token)
+    return any(hmac.compare_digest(h, t) for t in d.get(email.lower(), []))
 
 
 # ── Users ──────────────────────────────────────────────────────────────────────

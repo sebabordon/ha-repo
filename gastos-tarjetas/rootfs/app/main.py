@@ -115,6 +115,33 @@ app.add_middleware(
     https_only=False,  # ingress termina TLS; el acceso directo por LAN puede ser HTTP
     max_age=14 * 24 * 3600,
 )
+# Cookie de sesión con "Secure" cuando el pedido llegó por HTTPS (el dominio
+# público detrás del proxy). No se puede poner fijo (https_only) porque el acceso
+# directo por la LAN es HTTP y ahí el navegador descartaría la cookie.
+class _CookieSegura:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        hdrs = dict(scope.get("headers") or [])
+        https = scope.get("scheme") == "https" or \
+            hdrs.get(b"x-forwarded-proto", b"").split(b",")[0].strip().lower() == b"https"
+        if not https:
+            return await self.app(scope, receive, send)
+
+        async def send_seguro(msg):
+            if msg["type"] == "http.response.start":
+                msg["headers"] = [
+                    (k, v + b"; secure") if k.lower() == b"set-cookie" and b"secure" not in v.lower() else (k, v)
+                    for k, v in msg.get("headers", [])
+                ]
+            await send(msg)
+        return await self.app(scope, receive, send_seguro)
+
+
+app.add_middleware(_CookieSegura)
 # Comprime JS, CSS y JSON (el Resumen baja más de 1 MB sin esto). Nivel 5: casi
 # el mismo tamaño que el 9 por defecto, con bastante menos CPU en el servidor.
 app.add_middleware(GZipMiddleware, compresslevel=5)

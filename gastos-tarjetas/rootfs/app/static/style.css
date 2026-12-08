@@ -2397,12 +2397,10 @@ body.pago-btns-icons .btn.pago-action {
 .hoja-item.active { font-weight: 700; }
 
 /* ── Utilidades (reemplazan estilos inline repetidos en index.html) ─────────── */
-.u-mb-1 { margin-bottom: 1rem; }
 .u-mb-075 { margin-bottom: .75rem; }
 .u-mt-2 { margin-top: 2rem; }
 .u-mt-15 { margin-top: 1.5rem; }
 .u-mt-125 { margin-top: 1.25rem; }
-.u-pointer { cursor: pointer; }
 .u-code-area { width: 100%; font-family: monospace; font-size: var(--fs-sm); }
 .u-msg-ok { color: var(--text-ok); font-size: var(--fs-sm); }
 .u-row-actions { margin-top: 1rem; display: flex; gap: .5rem; align-items: center; }
@@ -2450,7 +2448,6 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .cq-sec-head > .btn:not(.btn-sm), .cq-sec-head > #btn-cq-load { margin-left: 0; }
 .th-sortable { cursor: pointer; user-select: none; }
 .th-sortable::after { content: attr(data-arrow); color: var(--c-focus); }
-.u-nowrap { white-space: nowrap; }
 
 .estado-chip { display: inline-block; font-size: var(--fs-sm); font-weight: 600; padding: .15rem .5rem; border-radius: var(--r-sm); white-space: nowrap; }
 .estado-tipo { background: var(--c-surface-3); color: var(--c-text-2); font-weight: 500; }
@@ -2954,3 +2951,65 @@ input.cuenta-nombre-edit { border: 1px solid var(--c-border-strong); border-radi
 .presup-lista .presup-fila.is-parent .li-title { font-weight: 700; color: var(--color-cat-parent); }
 .presup-lista .li-main .progress-bar-wrap { display: block; width: 100%; height: 6px; margin-top: .3rem; }
 .presup-lista .progress-bar { display: block; }
+
+/* ── Utilidades de una sola propiedad (reemplazan estilos en línea) ─────────────
+   Con !important para que pesen lo mismo que el style="…" que reemplazan. Para
+   un componente nuevo, mejor una clase propia; estas son para ajustes sueltos. */
+.u-flex { display: flex !important; }
+.u-iflex { display: inline-flex !important; }
+.u-col { flex-direction: column !important; }
+.u-ac { align-items: center !important; }
+.u-fwrap { flex-wrap: wrap !important; }
+.u-jend { justify-content: flex-end !important; }
+.u-self-center { align-self: center !important; }
+.u-flex1 { flex: 1 !important; }
+.u-gap-02 { gap: .2rem !important; }
+.u-gap-025 { gap: .25rem !important; }
+.u-gap-03 { gap: .3rem !important; }
+.u-gap-035 { gap: .35rem !important; }
+.u-gap-04 { gap: .4rem !important; }
+.u-gap-05 { gap: .5rem !important; }
+.u-gap-06 { gap: .6rem !important; }
+.u-gap-075 { gap: .75rem !important; }
+.u-gap-1 { gap: 1rem !important; }
+.u-gap-15 { gap: 1.5rem !important; }
+.u-fs-xs { font-size: var(--fs-xs) !important; }
+.u-fs-sm { font-size: var(--fs-sm) !important; }
+.u-fs-md { font-size: var(--fs-md) !important; }
+.u-semibold { font-weight: 600 !important; }
+.u-italic { font-style: italic !important; }
+.u-mono { font-family: monospace !important; }
+.u-num { font-variant-numeric: tabular-nums !important; }
+.u-muted { color: var(--text-muted) !important; }
+.u-text-3 { color: var(--c-text-3) !important; }
+.u-danger { color: var(--c-danger-text) !important; }
+.u-ok { color: var(--text-ok) !important; }
+.u-info { color: var(--c-info) !important; }
+.u-warn { color: var(--c-warn-text) !important; }
+.u-cat-parent { color: var(--color-cat-parent) !important; }
+.u-mt-03 { margin-top: .3rem !important; }
+.u-mt-04 { margin-top: .4rem !important; }
+.u-mt-05 { margin-top: .5rem !important; }
+.u-mt-1 { margin-top: 1rem !important; }
+.u-mb-05 { margin-bottom: .5rem !important; }
+.u-mb-06 { margin-bottom: .6rem !important; }
+.u-mb-065 { margin-bottom: .65rem !important; }
+.u-mb-1 { margin-bottom: 1rem !important; }
+.u-mb-175 { margin-bottom: 1.75rem !important; }
+.u-ml-auto { margin-left: auto !important; }
+.u-ml-025 { margin-left: .25rem !important; }
+.u-ml-04 { margin-left: .4rem !important; }
+.u-ml-05 { margin-left: .5rem !important; }
+.u-mr-025 { margin-right: .25rem !important; }
+.u-w-26 { width: 26px !important; }
+.u-w-80 { width: 80px !important; }
+.u-w-90 { width: 90px !important; }
+.u-w-110 { width: 110px !important; }
+.u-w-4r { width: 4rem !important; }
+.u-w-45r { width: 4.5rem !important; }
+.u-minw-140 { min-width: 140px !important; }
+.u-center { text-align: center !important; }
+.u-nowrap { white-space: nowrap !important; }
+.u-pointer { cursor: pointer !important; }
+.u-break { word-break: break-all !important; }
+.u-rel { position: relative !important; }
