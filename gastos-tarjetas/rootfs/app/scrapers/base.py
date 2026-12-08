@@ -178,6 +178,61 @@ class BaseScraper(ABC):
             return self._create_remote_driver()
         return self._create_local_driver()
 
+    def _attach_remote_driver(self, remote_url: str, attach: str):
+        """
+        Se engancha a un Chrome que YA está abierto en la Mac (lanzado a mano con
+        --remote-debugging-port), en vez de que chromedriver lo lance. Akamai
+        marca el Chrome que arranca chromedriver (ni el login a mano pasa en esa
+        ventana), pero no uno abierto por la persona aunque tenga el puerto de
+        depuración: probado en AMEX, ahí el login entra. Se trabaja en una
+        solapa nueva que se cierra al final; el Chrome queda abierto para el
+        próximo run. Perfil y headless no aplican (los define quien abrió Chrome).
+        """
+        from selenium import webdriver
+        from selenium.webdriver.chrome.options import Options
+
+        opts = Options()
+        opts.debugger_address = attach
+        logger.info("[%s] WebDriver REMOTO: %s → enganchado al Chrome abierto en %s",
+                    self.fuente, remote_url, attach)
+        try:
+            driver = webdriver.Remote(command_executor=remote_url, options=opts)
+        except Exception as exc:
+            raise RuntimeError(
+                f"No pude engancharme al Chrome de la Mac en {attach}: ¿está abierto "
+                f"con --remote-debugging-port? ({str(exc).splitlines()[0][:200]})"
+            ) from exc
+        driver.set_page_load_timeout(60)
+        driver.implicitly_wait(0)
+        self._attached_home = driver.current_window_handle
+        driver.switch_to.new_window("tab")
+        self._attached_tab = driver.current_window_handle
+        try:
+            bver = (driver.capabilities or {}).get("browserVersion", "?")
+            logger.info("[%s] Chrome remoto (Mac, ya abierto) versión %s", self.fuente, bver)
+        except Exception:
+            pass
+        return driver
+
+    def _close_driver(self, driver) -> None:
+        """Cierra el WebDriver. Si estaba enganchado a un Chrome ya abierto,
+        cierra solo las solapas que abrió el scraper y deja el Chrome vivo."""
+        if getattr(self, "_remote_attach", ""):
+            home = getattr(self, "_attached_home", None)
+            try:
+                for h in list(driver.window_handles):
+                    if h != home:
+                        driver.switch_to.window(h)
+                        driver.close()
+                if home:
+                    driver.switch_to.window(home)
+            except Exception:
+                pass
+        try:
+            driver.quit()
+        except Exception:
+            pass
+
     def _create_remote_driver(self):
         """
         Crea un WebDriver.Remote contra un Selenium server corriendo en una Mac
@@ -193,6 +248,9 @@ class BaseScraper(ABC):
         from selenium.webdriver.chrome.options import Options
 
         remote_url = self._remote_url
+        attach = getattr(self, "_remote_attach", "")
+        if attach:
+            return self._attach_remote_driver(remote_url, attach)
         opts = Options()
         opts.add_argument("--window-size=1280,800")
         # Abrir la ventana FUERA del área visible (en headful, para no tapar la
@@ -411,6 +469,7 @@ class BaseScraper(ABC):
         # (scraper_credentials.py) — quedan como string/False vacíos.
         self._remote_url      = (config.get("webdriver_remote_url") or "").strip()
         self._remote_profile  = (config.get("webdriver_profile_dir") or "").strip()
+        self._remote_attach   = (config.get("webdriver_attach") or "").strip() if self._remote_url else ""
         self._remote_headless = str(config.get("webdriver_headless", "")).strip().lower() in (
             "1", "true", "on", "yes", "sí", "si",
         )
@@ -533,10 +592,7 @@ class BaseScraper(ABC):
             return ScraperResult(fuente=self.fuente, error=str(exc), log_lines=log)
         finally:
             if driver:
-                try:
-                    driver.quit()
-                except Exception:
-                    pass
+                self._close_driver(driver)
 
     # ── Persistencia de saldos ────────────────────────────────────────────────
 
