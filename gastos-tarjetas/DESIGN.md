@@ -147,6 +147,8 @@ bajar de `--fs-xs`; los iconos pueden usar `em` relativo a su texto. En pantalla
 táctiles `--fs-md` sube a 16px para que iOS no haga zoom en los campos.
 **Una sola familia:** la del `body`; botones y campos la heredan (monoespaciada
 solo para códigos y logs). Los gráficos usan la misma familia en `--fs-xs`.
+**Páginas aparte** (ingreso, administración, carga rápida) repiten la misma escala.
+Única excepción: el campo del monto de la carga rápida y sus iconos grandes.
 
 ## Accesibilidad: contraste y objetivos táctiles
 - **Contraste (WCAG 2.2 AA, ≥4.5:1 en texto chico):** el texto atenuado usa
@@ -322,9 +324,19 @@ atenuado (`.row-paid`), nunca `opacity`.
 - Motor i18n (ver arriba).
 - Más selectores de color globales en Interfaz (a definir cuáles).
 
+## Alta y edición: donde está el dato
+- **Agregar usa el mismo lugar que editar.** Nunca abrir un formulario suelto
+  arriba de la lista ni en otra zona de la pantalla.
+- **Escritorio (tabla):** el alta es la **primera fila** de la tabla, con los mismos
+  campos y en las mismas columnas; ✓ o Enter guardan, ✕ o Esc cancelan.
+- **Celular:** el alta abre **el mismo panel** que la edición, con los campos que
+  solo hacen falta al crear (cuenta, tipo, monto, moneda) y sin Dividir ni Borrar.
+
 ## Gastos en celular (fila de lectura + panel)
 - La fila no tiene campos: descripción (16 px) y monto; debajo, categoría como chip y
   fecha · cuenta · persona.
 - El chip de categoría abre el selector nativo (`select` transparente encima); tocar la
   fila abre el panel con todos los campos, del mismo tamaño.
 - No usar campos editables en línea en listas de celular.
+- **Pie de panel o diálogo:** 💾 Guardar a la derecha y, si borra o deshace algo,
+  `.btn-aparte` (chico, sin relleno) solo en la punta izquierda. Nunca pegado a Guardar.

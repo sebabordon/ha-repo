@@ -1,3 +1,12 @@
+## 1.2.137
+
+- **+ Movimiento** ya no abre un formulario arriba de la lista: en celular usa el mismo panel con el que se edita un gasto, y en escritorio agrega la primera fila de la tabla (✓/Enter guardan, ✕/Esc cancelan). Ahora también se puede elegir la persona.
+- Arreglado (desde la 1.2.134): si la persona de un movimiento no estaba en la lista configurada, el panel la mostraba vacía y **Guardar la borraba**.
+- En celular el texto "Importación +" ya no se sale del botón.
+- La fecha propuesta al cargar usa la hora local (de noche proponía el día siguiente).
+- **Borrar** y **Quitar división** quedan solos, chicos y en la punta izquierda, lejos de Guardar.
+- Auditoría de letras: ingreso, administración y carga rápida usan ahora la misma tipografía y los mismos 4 tamaños que la app.
+
 ## 1.2.136
 
 - **Una sola tipografía**: botones, pestañas y gráficos salían en Arial/Helvetica y ahora usan la misma letra que el resto.

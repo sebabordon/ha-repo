@@ -3805,7 +3805,7 @@ def get_movimientos_cuenta(fuente: str) -> list[dict]:
 
 def insert_movimiento_manual(
     fuente: str, fecha: str, descripcion: str,
-    monto: float, moneda: str, categoria: str = None,
+    monto: float, moneda: str, categoria: str = None, usuario: str = None,
 ) -> int:
     with _conn() as conn:
         conn.execute(
@@ -3813,7 +3813,7 @@ def insert_movimiento_manual(
             "(fecha,descripcion,monto,moneda,fuente,categoria,categoria_fuente,archivo_origen,usuario) "
             "VALUES (?,?,?,?,?,?,?,?,?)",
             (fecha, descripcion.strip(), str(monto), moneda, fuente,
-             categoria or None, "manual" if categoria else None, "manual", None),
+             categoria or None, "manual" if categoria else None, "manual", usuario or None),
         )
         new_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
     recalc_cuenta_saldo(fuente)

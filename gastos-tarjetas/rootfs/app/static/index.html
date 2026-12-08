@@ -326,27 +326,6 @@
         </div>
         </div>
 
-        <div id="new-mov-panel" style="display:none">
-          <div class="mov-add-form u-mb-075">
-            <select id="nm-cuenta" style="min-width:130px">
-              <option value="">— Cuenta manual —</option>
-            </select>
-            <input id="nm-fecha" class="f-fecha" type="date">
-            <input id="nm-desc"  class="f-desc"  type="text" placeholder="Descripción">
-            <select id="nm-tipo" class="f-tipo">
-              <option value="egreso">Egreso (−)</option>
-              <option value="ingreso">Ingreso (+)</option>
-            </select>
-            <input id="nm-monto" class="f-monto" type="number" placeholder="Monto" min="0" step="0.01">
-            <input id="nm-cat"   class="f-cat"   type="text"   placeholder="Categoría" list="cat-datalist" autocomplete="off">
-            <select id="nm-mon">
-              <option value="ARS">ARS</option>
-              <option value="USD">USD</option>
-            </select>
-            <button id="btn-save-new-mov" class="btn btn-sm btn-primary">💾 Guardar</button>
-          </div>
-        </div>
-
         <!-- Categorías: siempre visibles (fuera del panel colapsable de filtros) -->
         <div class="cat-slicer">
           <span class="cat-label">Categorías:</span>
@@ -1659,15 +1638,22 @@
         <button class="modal-close" onclick="closeGastoPanel()" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body gp-body">
+        <label class="gp-solo-nuevo">Cuenta <select id="gp-cuenta"></select></label>
         <label>Descripción <input type="text" id="gp-desc"></label>
+        <div class="gp-importe gp-solo-nuevo">
+          <label>Tipo <select id="gp-tipo"><option value="egreso">Egreso</option><option value="ingreso">Ingreso</option></select></label>
+          <label>Monto <input type="text" inputmode="decimal" id="gp-importe" autocomplete="off"></label>
+          <label>Moneda <select id="gp-moneda"><option value="ARS">ARS</option><option value="USD">USD</option></select></label>
+        </div>
         <label><span id="gp-cat-lbl">Categoría</span> <select id="gp-cat"></select></label>
         <label>Persona <select id="gp-persona"></select></label>
         <label>Fecha <input type="date" id="gp-fecha"></label>
       </div>
       <div class="modal-footer gp-footer">
+        <!-- Borrar va solo, chico y en la otra punta: no se toca queriendo guardar -->
+        <button class="btn-aparte gp-solo-editar" onclick="deleteDesdePanel()">🗑 Borrar</button>
+        <button class="btn gp-solo-editar" onclick="splitDesdePanel()">✂ Dividir</button>
         <button class="btn btn-primary" onclick="saveGastoPanel()">💾 Guardar</button>
-        <button class="btn" onclick="splitDesdePanel()">✂ Dividir</button>
-        <button class="btn btn-danger" onclick="deleteDesdePanel()">🗑 Borrar</button>
       </div>
     </div>
   </div>
@@ -1692,9 +1678,9 @@
         <p class="split-error" id="split-error" role="alert"></p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" id="split-save" onclick="saveSplit()">💾 Guardar</button>
+        <button class="btn-aparte" id="split-quitar" onclick="saveSplit(true)">↩ Quitar división</button>
         <button class="btn" onclick="closeSplit()">❌ Cancelar</button>
-        <button class="btn btn-danger" id="split-quitar" onclick="saveSplit(true)">↩ Quitar división</button>
+        <button class="btn btn-primary" id="split-save" onclick="saveSplit()">💾 Guardar</button>
       </div>
     </div>
   </div>

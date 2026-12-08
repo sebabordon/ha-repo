@@ -60,18 +60,23 @@ router = APIRouter()
 _STYLE = """
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
+  /* Misma escala de 4 tamaños que la app (DESIGN.md → Tipografía) */
+  :root{--fs-xs:.75rem;--fs-sm:.85rem;--fs-md:1rem;--fs-lg:1.25rem}
+  html{font-size:15px}
+  @media (pointer:coarse){:root{--fs-md:max(16px,1rem)}}
+  button,input,select,textarea{font-family:inherit}
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-       background:#f0f2f5;display:flex;justify-content:center;align-items:center;min-height:100vh}
+       background:#f0f2f5;font-size:var(--fs-md);display:flex;justify-content:center;align-items:center;min-height:100vh}
   .card{background:#fff;padding:2rem;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.1);width:340px}
-  h2{margin-bottom:1.5rem;text-align:center;font-size:1.2rem;color:#16213e}
+  h2{margin-bottom:1.5rem;text-align:center;font-size:var(--fs-lg);color:#16213e}
   .field{margin-bottom:1rem}
-  input{width:100%;padding:.6rem .8rem;border:1px solid #ccc;border-radius:4px;font-size:.95rem}
+  input{width:100%;padding:.6rem .8rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-md)}
   input:focus{outline:none;border-color:#16213e}
   .btn{width:100%;padding:.75rem;background:#16213e;color:#fff;border:none;
-       border-radius:4px;font-size:1rem;cursor:pointer;margin-top:.25rem}
+       border-radius:4px;font-size:var(--fs-md);cursor:pointer;margin-top:.25rem}
   .btn:hover{background:#0f3460}
-  .err{color:#c00;font-size:.88rem;margin-bottom:1rem;padding:.5rem;background:#fff0f0;border-radius:4px}
-  .link{text-align:center;margin-top:1rem;font-size:.88rem;color:#666}
+  .err{color:#c00;font-size:var(--fs-sm);margin-bottom:1rem;padding:.5rem;background:#fff0f0;border-radius:4px}
+  .link{text-align:center;margin-top:1rem;font-size:var(--fs-sm);color:#666}
   .link a{color:#16213e;text-decoration:none;font-weight:500}
 </style>
 """
