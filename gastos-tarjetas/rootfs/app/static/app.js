@@ -30,6 +30,7 @@ function _cssVar(name, fallback) {
 const UI_PREF_DEFAULTS = {
   dias_urgente:          3,
   dias_pronto:           7,
+  hoy_margen_ritmo:      10,           // Hoy: puntos de % de gasto por encima del % del mes para avisar "Vas rápido"
   chart_anim:            false,        // animación de los gráficos
   venc_proximos_dias:    30,           // horizonte de la lista "Próximos vencimientos" de la home (0 = ocultar)
   graf_meses:            "6",
@@ -94,7 +95,7 @@ window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",
   if (getUiPref("theme") === "auto") { applyTheme(); _reloadCharts(); }
 });
 function _reloadCharts() {
-  try { loadCharts(); loadBudgetChart(); loadAyerChart(); loadMonthlyChart(); } catch (_) {}
+  try { loadCharts(); loadBudgetChart(); loadMonthlyChart(); } catch (_) {}
 }
 
 function applyUiPrefs() {
@@ -241,7 +242,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
-    if (tab.dataset.tab === "resumen")     { loadAyerChart(); loadSaldos(); loadVencimientos(); }
+    if (tab.dataset.tab === "resumen")     { loadHoy(); loadAyer(); loadSaldos(); loadVencimientos(); }
     if (tab.dataset.tab === "gastos" && !_gastosPedidos) loadGastos();   // se abrió antes que la precarga
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencimientosMes(); }
@@ -713,6 +714,7 @@ function renderUiSettings() {
   setVal("ui-theme", p.theme);
   setVal("ui-dias-urgente",  p.dias_urgente);
   setVal("ui-dias-pronto",   p.dias_pronto);
+  setVal("ui-hoy-margen-ritmo", p.hoy_margen_ritmo);
   setVal("ui-venc-proximos-dias", p.venc_proximos_dias);
   setChk("ui-chart-anim", p.chart_anim);
   setChk("ui-venc-show-proximos", p.venc_show_proximos);
@@ -822,6 +824,7 @@ function _getUiPrefInputs() {
   return {
     dias_urgente:       num("ui-dias-urgente",  UI_PREF_DEFAULTS.dias_urgente),
     dias_pronto:        num("ui-dias-pronto",   UI_PREF_DEFAULTS.dias_pronto),
+    hoy_margen_ritmo:   (() => { const el = document.getElementById("ui-hoy-margen-ritmo"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.hoy_margen_ritmo : Math.max(0, n); })(),
     venc_proximos_dias: (() => { const el = document.getElementById("ui-venc-proximos-dias"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.venc_proximos_dias : n; })(),
     graf_meses:         sel("ui-graf-meses",    UI_PREF_DEFAULTS.graf_meses),
     graf_moneda:        sel("ui-graf-moneda",   UI_PREF_DEFAULTS.graf_moneda),
@@ -858,6 +861,7 @@ function saveUiSettings() {
   applyUiPrefs();
   _applyChartMode(p.chart_home_mode);
   loadVencimientos();   // refresh widget with new thresholds & visibility prefs
+  loadHoy();            // margen de "Vas rápido"
   loadMonthlyChart();   // re-render con los colores nuevos (egreso/ingreso)
   loadBudgetChart();    // ídem (presupuesto/real)
   _restartBgRefresh();  // aplica el nuevo intervalo de refresco de widgets
@@ -1655,7 +1659,7 @@ function _populateMonthFilter(meses) {
     _filtersReadyForCharts = true;
     _checkInitialChartLoad();
     loadBudgetChart();
-    loadAyerChart();   // acá (no al top-level): _ayerFecha se declara más abajo (TDZ)
+    loadHoy(); loadAyer();   // acá (no al top-level): _ayerFecha se declara más abajo (TDZ)
   }
 }
 
@@ -2592,6 +2596,8 @@ function refreshAfterDataChange() {
   loadCharts();
   loadBudgetChart();
   loadSaldos();
+  loadHoy();
+  loadAyer();
   loadHierarchy().then(loadCategorias);
   loadImportaciones();
   loadVencimientos?.();
@@ -2849,7 +2855,7 @@ async function saveSplit(quitar = false) {
     }
     tr.replaceWith(_gastoRow(g));
   }
-  loadMonthlyChart(); loadCharts(); loadBudgetChart(); loadAyerChart();
+  loadMonthlyChart(); loadCharts(); loadBudgetChart(); loadHoy(); loadAyer();
   loadHierarchy().then(loadCategorias);
 }
 
@@ -5466,7 +5472,8 @@ async function _loadVencProximos() {
   try {
     items = (await (await api(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`)).json()).items || [];
   } catch (_) { return; }
-  _renderHomeAlerts(items, aviso, horizonte);
+  _renderHomeAlerts(items);
+  _renderHoyPagar(items);
   if (!(horizonte > 0)) { box.style.display = "none"; return; }
   items = items.filter(it => it.dias <= horizonte);
   box.replaceChildren();
@@ -5495,8 +5502,9 @@ async function _loadVencProximos() {
   }
 }
 
-// Avisos arriba del Resumen. El umbral es "días pronto" (Config → Interfaz).
-function _renderHomeAlerts(items, dias, horizonte) {
+// Avisos de la solapa Hoy: pagos manuales vencidos sin marcar. Lo próximo a
+// vencer ya lo muestra la tarjeta "Para pagar".
+function _renderHomeAlerts(items) {
   const box = document.getElementById("hs-alerts");
   if (!box) return;
   box.replaceChildren();
@@ -5511,14 +5519,6 @@ function _renderHomeAlerts(items, dias, horizonte) {
     const l = document.createElement("span"); l.className = "hs-alert-link"; l.textContent = link + " →";
     b.append(t, l); box.appendChild(b);
   };
-  const prox = items.filter(i => i.dias >= 0 && i.dias <= dias);
-  if (prox.length) {
-    const ars = prox.reduce((a, i) => a + (i.monto_ars || 0), 0);
-    const usd = prox.reduce((a, i) => a + (i.monto_usd || 0), 0);
-    const montos = [ars ? _fmtMoney(ars, "ARS") : "", usd ? _fmtMoney(usd, "USD") : ""].filter(Boolean).join(" · ");
-    add("warn", `📅 ${prox.length} vence${prox.length === 1 ? "" : "n"} en los próximos ${dias} días${montos ? " · " + montos : ""}`,
-        "Ver vencimientos", horizonte > 0 ? ir("resumen", "venc-proximos-list") : ir("cuotas", "venc-mes-table"));
-  }
   const venc = items.filter(i => i.dias < 0 && i.tipo !== "tarjeta").length;
   if (venc) add("danger", `⚠ ${venc} pago${venc === 1 ? "" : "s"} manual${venc === 1 ? "" : "es"} vencido${venc === 1 ? "" : "s"} sin marcar`,
                 "Revisar", ir("cuotas", "pagos-table"));
@@ -8644,71 +8644,187 @@ function _saveBudPrefs(patch) {
   localStorage.setItem("bud_prefs", JSON.stringify({ ..._getBudPrefs(), ...patch }));
 }
 
-// ── Chart "Ayer" (día navegable, arranca en ayer) ─────────────────────────────
+// ── Solapa Hoy: presupuesto del período y a qué ritmo ─────────────────────────
+// /api/hoy da el período en curso (respeta el ciclo de cobro) y los totales del
+// presupuesto sumados igual que la tabla de Presupuesto.
+async function loadHoy() {
+  const box = document.getElementById("hoy-hero");
+  if (!box) return;
+  let d;
+  try {
+    const r = await api(`/api/hoy`);
+    if (!r.ok) return;
+    d = await r.json();
+  } catch (e) { console.warn("loadHoy:", e); return; }
+  const hoy = new Date(d.hoy + "T12:00:00");
+  document.getElementById("hoy-fecha").textContent =
+    hoy.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const hasta = new Date(d.hasta + "T12:00:00");
+  const mes = new Date(d.periodo + "-15T12:00:00").toLocaleDateString("es-AR", { month: "long" });
+  box.replaceChildren();
+  box.hidden = false;
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const head = el("div", "hoy-card-head");
+  const titulo = el("h2", "hoy-card-title");
+  head.appendChild(titulo);
+  box.appendChild(head);
+
+  if (!(d.presupuesto > 0)) {
+    titulo.textContent = `Presupuesto de ${mes}`;
+    box.appendChild(el("p", "hoy-frase", `Gastaste ${_fmtMoney(d.gastado, "ARS")} y todavía no hay presupuesto cargado para comparar.`));
+    const b = el("button", "btn btn-sm", "➕ Cargar presupuesto");
+    b.type = "button";
+    b.onclick = () => document.querySelector('.tab[data-tab="presupuesto"]')?.click();
+    const fila = el("div"); fila.appendChild(b); box.appendChild(fila);
+    return;
+  }
+
+  const restante = d.presupuesto - d.gastado;
+  const pctGasto = d.gastado / d.presupuesto * 100;
+  const pctMes = d.dias_transcurridos / d.dias_total * 100;
+  const diasQuedan = d.dias_total - d.dias_transcurridos + 1;   // con hoy
+  const margen = getUiPref("hoy_margen_ritmo");
+  const estado = restante < 0 ? "danger" : pctGasto > pctMes + margen ? "warn" : "ok";
+  const chip = el("span", "estado-chip " + { ok: "estado-ok", warn: "estado-warn", danger: "estado-vencido" }[estado],
+                  { ok: "Vas bien", warn: "Vas rápido", danger: "Te pasaste" }[estado]);
+  head.appendChild(chip);
+  titulo.textContent = restante < 0 ? `Te pasaste en ${mes}` : `Te quedan en ${mes}`;
+  box.appendChild(el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS")));
+  if (restante >= 0) {
+    const porDia = restante / diasQuedan;
+    const redondeo = porDia >= 10000 ? Math.round(porDia / 1000) * 1000 : Math.round(porDia);
+    const fin = hasta.toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+    box.appendChild(el("p", "hoy-frase",
+      diasQuedan === 1 ? `Es el último día del período.` : `Unos ${_fmtMoney(redondeo, "ARS")} por día hasta el ${fin}.`));
+  } else {
+    box.appendChild(el("p", "hoy-frase", diasQuedan === 1 ? `Queda 1 día del período.` : `Quedan ${diasQuedan} días del período.`));
+  }
+  const barra = el("div", "hoy-barra");
+  barra.setAttribute("role", "img");
+  barra.setAttribute("aria-label", `Gastado ${Math.round(pctGasto)}% del presupuesto con ${Math.round(pctMes)}% del período transcurrido`);
+  const marca = el("span", "hoy-barra-hoy", "hoy");
+  marca.setAttribute("aria-hidden", "true");
+  marca.style.setProperty("--pos", `${Math.min(pctMes, 100)}%`);
+  const pista = el("div", "hoy-barra-pista");
+  const gasto = el("div", "hoy-barra-gasto" + (estado === "ok" ? "" : " " + estado));
+  gasto.style.setProperty("--pct", `${Math.min(pctGasto, 100)}%`);
+  pista.appendChild(gasto);
+  barra.append(marca, pista);
+  box.appendChild(barra);
+  const pie = el("div", "hoy-pie");
+  pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")} · ${Math.round(pctGasto)}%`),
+             el("span", null, `de ${_fmtMoney(d.presupuesto, "ARS")}`));
+  box.appendChild(pie);
+}
+
+// "Para pagar": lo más urgente de los vencimientos próximos (tarjetas y pagos
+// manuales). Lo llama _loadVencProximos con la misma lista.
+function _renderHoyPagar(items) {
+  const box = document.getElementById("hoy-pagar");
+  if (!box) return;
+  box.replaceChildren();
+  const pend = items.slice().sort((a, b) => a.dias - b.dias);
+  if (!pend.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const it = pend[0];
+  const head = document.createElement("div"); head.className = "hoy-card-head";
+  const h = document.createElement("h2"); h.className = "hoy-card-title"; h.textContent = "Para pagar";
+  head.appendChild(h); box.appendChild(head);
+
+  const fila = document.createElement("div"); fila.className = "hoy-pagar-fila";
+  const nombre = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : (it.descripcion || "Pago");
+  const tile = _catTile(nombre);
+  const main = document.createElement("div"); main.className = "li-main";
+  const t = document.createElement("div"); t.className = "li-title"; t.textContent = nombre; t.title = nombre;
+  const fecha = new Date(it.fecha + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+  const cuando = document.createElement("div");
+  const tUrg = getUiPref("dias_urgente"), tPro = getUiPref("dias_pronto");
+  cuando.className = "hoy-pagar-cuando" + (it.dias <= tUrg ? " urgente" : it.dias <= tPro ? " pronto" : "");
+  cuando.textContent = it.dias < 0 ? `Venció hace ${-it.dias} día${it.dias === -1 ? "" : "s"}, ${fecha}`
+                     : it.dias === 0 ? `Vence hoy, ${fecha}`
+                     : it.dias === 1 ? `Vence mañana, ${fecha}`
+                     : `Vence en ${it.dias} días, ${fecha}`;
+  main.append(t, cuando);
+  const monto = document.createElement("div"); monto.className = "hoy-pagar-monto";
+  if (it.monto_ars) { const s = document.createElement("span"); s.className = "ars-val"; s.textContent = _fmtMoney(it.monto_ars, "ARS"); monto.appendChild(s); }
+  if (it.monto_usd) { const s = document.createElement("span"); s.className = "usd-val"; s.textContent = _fmtMoney(it.monto_usd, "USD"); monto.appendChild(s); }
+  if (!monto.childElementCount) monto.textContent = "—";
+  fila.append(tile, main, monto);
+  box.appendChild(fila);
+
+  if (pend.length > 1) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "hoy-mas";
+    b.textContent = `Y ${pend.length - 1} más →`;
+    b.onclick = () => {
+      const lista = document.getElementById("venc-proximos-list");
+      if (lista && lista.style.display !== "none") lista.scrollIntoView({ block: "start", behavior: "smooth" });
+      else document.querySelector('.tab[data-tab="cuotas"]')?.click();
+    };
+    box.appendChild(b);
+  }
+}
+
+// ── Ayer (día navegable, arranca en ayer) ─────────────────────────────────────
 let _ayerFecha = null;   // null = ayer (server)
 function ayerShift(d) {
   const base = new Date((_ayerFecha || _ayerDefault()) + "T12:00:00");
   base.setDate(base.getDate() + d);
   _ayerFecha = base.toISOString().slice(0, 10);
-  loadAyerChart();
+  loadAyer();
 }
 function _ayerDefault() {
   const d = new Date(); d.setDate(d.getDate() - 1);
   const p = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
 }
-async function loadAyerChart() {
+async function loadAyer() {
   let d;
   try {
     const r = await api(`/api/stats/dia` + (_ayerFecha ? `?fecha=${_ayerFecha}` : ""));
     if (!r.ok) return;
     d = await r.json();
-  } catch (e) { console.warn("loadAyerChart:", e); return; }
+  } catch (e) { console.warn("loadAyer:", e); return; }
   _ayerFecha = d.fecha;
   const dt = new Date(d.fecha + "T12:00:00");
   const esAyer = d.fecha === _ayerDefault();
   const label = dt.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "short" });
-  document.getElementById("ayer-title").textContent = (esAyer ? "Ayer — " : "") + label;
+  document.getElementById("ayer-title").textContent = esAyer ? "Ayer" : label.charAt(0).toUpperCase() + label.slice(1);
   document.getElementById("ayer-next").disabled = d.fecha >= _ayerDefault();
-  const kp = document.getElementById("ayer-kpis");
+  const resumen = document.getElementById("ayer-resumen");
   const empty = document.getElementById("ayer-empty");
-  const canvas = document.getElementById("ayer-chart");
   const list = document.getElementById("ayer-list");
-  kp.innerHTML = ""; list.innerHTML = "";
-  if (_charts.ayer) { _charts.ayer.destroy(); _charts.ayer = null; }
-  const chartBox = document.getElementById("ayer-chart-box");
-  if (!d.count) { empty.style.display = ""; chartBox.style.display = "none"; return; }
-  empty.style.display = "none"; chartBox.style.display = "";
-  const diff = d.promedio_30d > 0 ? Math.round((d.total / d.promedio_30d - 1) * 100) : null;
-  const mk = (txt, big, color) => {
-    const el = document.createElement("div");
-    const b = document.createElement("div");
-    b.style.cssText = `font-size:var(--fs-lg);font-weight:700;${color ? "color:" + color : ""}`;
-    b.textContent = big;
-    const t = document.createElement("div");
-    t.style.cssText = "font-size:var(--fs-xs);color:var(--text-muted)";
-    t.textContent = txt;
-    el.append(b, t); kp.appendChild(el);
-  };
-  mk("gastado", "$" + _fmtNum2(d.total));
-  mk("movimientos", String(d.count));
-  if (diff !== null) mk("vs promedio diario 30d ($" + _fmtNum2(d.promedio_30d) + ")",
-                        (diff >= 0 ? "+" : "") + diff + "%", diff > 25 ? "#dc2626" : diff < -25 ? "#16a34a" : "");
-  // Mitad del alto de un gráfico estándar (4:1), con un piso por categoría
-  // para que en pantallas angostas no se pierdan etiquetas.
-  const box = document.getElementById("ayer-chart-box");
-  box.style.height = Math.max(Math.round(box.clientWidth / 4), d.by_category.length * 20 + 30) + "px";
-  _charts.ayer = new Chart(canvas, {
-    type: "bar",
-    data: { labels: d.by_category.map(c => c.categoria),
-            datasets: [{ data: d.by_category.map(c => c.total),
-                         backgroundColor: d.by_category.map((_, i) => PALETTE[i % PALETTE.length]) }] },
-    options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } },
-               scales: { y: { ticks: { autoSkip: false } } } }
+  list.replaceChildren();
+  if (!d.count) { empty.hidden = false; resumen.textContent = ""; return; }
+  empty.hidden = true;
+  const partes = [_fmtMoney(d.total, "ARS"), `${d.count} movimiento${d.count === 1 ? "" : "s"}`];
+  if (d.promedio_30d > 0) {
+    const diff = Math.round((d.total / d.promedio_30d - 1) * 100);
+    partes.push(diff === 0 ? "igual que tu promedio" : `${Math.abs(diff)}% ${diff > 0 ? "más" : "menos"} que tu promedio diario`);
+  }
+  resumen.textContent = partes.join(" · ");
+  // Mismo comercio y categoría en el día: una sola fila ("3 movimientos").
+  const grupos = new Map();
+  d.movimientos.forEach(m => {
+    const k = m.descripcion + "\u0000" + m.categoria;
+    const g = grupos.get(k) || { ...m, monto: 0, n: 0 };
+    g.monto += m.monto; g.n += 1;
+    grupos.set(k, g);
   });
-  d.movimientos.slice(0, 8).forEach(m => {
-    list.appendChild(_listRow(m.descripcion, [m.categoria], _fmtMoney(m.monto, "ARS")));
+  [...grupos.values()].sort((a, b) => b.monto - a.monto).forEach(g => {
+    const detalle = [g.categoria, g.n > 1 ? `${g.n} movimientos` : _cuentaShortName(g.fuente)];
+    list.appendChild(_listRow(g.descripcion, [detalle.join(" · ")], _fmtMoney(g.monto, "ARS"), _catTile(g.categoria)));
   });
+  if (d.count > d.movimientos.length) {
+    const p = document.createElement("p"); p.className = "hoy-card-meta";
+    p.textContent = `Se muestran los ${d.movimientos.length} más grandes.`;
+    list.appendChild(p);
+  }
 }
 
 async function loadBudgetChart() {

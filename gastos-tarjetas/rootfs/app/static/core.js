@@ -193,14 +193,29 @@ function _fmtLogTs(ts) {
 
 // ── Listas y estados vacíos ───────────────────────────────────────────────────
 // Fila de lista (DESIGN.md → Tablas y listas): título + detalle, monto a la derecha
-function _listRow(title, detail, amount) {
+// lead (opcional): elemento a la izquierda, p. ej. el cuadrito de categoría.
+function _listRow(title, detail, amount, lead) {
   const row = document.createElement("div"); row.className = "list-row";
   const main = document.createElement("div"); main.className = "li-main";
   const t = document.createElement("div"); t.className = "li-title"; t.textContent = title; t.title = title;
   const s = document.createElement("div"); s.className = "li-sub"; s.append(...detail.filter(Boolean));
   const a = document.createElement("div"); a.className = "li-amount"; a.textContent = amount || "—";
-  main.append(t, s); row.append(main, a);
+  main.append(t, s);
+  if (lead) { row.classList.add("has-lead"); row.append(lead); }
+  row.append(main, a);
   return row;
+}
+// Cuadrito de categoría: inicial sobre un color fijo por nombre (el mismo
+// nombre siempre da el mismo tono, sin lista de colores que mantener).
+function _catTile(categoria) {
+  const nombre = (categoria || "Sin categoría").trim();
+  let h = 0;
+  for (const ch of nombre) h = (h * 31 + ch.codePointAt(0)) % 360;
+  const el = document.createElement("span");
+  el.className = "cat-tile"; el.setAttribute("aria-hidden", "true");
+  el.style.setProperty("--h", String(h));
+  el.textContent = nombre.charAt(0).toUpperCase();
+  return el;
 }
 // Estado vacío: mensaje + acción sugerida opcional ({label, onClick})
 function _emptyState(msg, action) {
