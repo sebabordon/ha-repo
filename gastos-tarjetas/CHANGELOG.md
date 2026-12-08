@@ -1,3 +1,11 @@
+## 1.2.151
+
+- **iPad y ventanas angostas: la navegación pasa a la izquierda, igual que en escritorio.** Entre 641 y 1023 px las solapas son una tira de íconos (ícono arriba y nombre chico abajo); desde 1024 px, la barra lateral de siempre. Se terminan las solapas de arriba con emoji a color, que eran lo único que quedaba del diseño viejo: ahora hay un solo diseño que se angosta (barra abajo en el celular, a la izquierda en el resto).
+- **Hoy en dos columnas desde 900 px** (antes desde 1024), así el iPad horizontal y las ventanas medianas aprovechan el ancho. Desde 641 px lleva el título "Hoy" y "+ Movimiento" arriba.
+- **"Para pagar" en la columna angosta**: el monto baja debajo del nombre, así "BBVA Visa" y "Vence mañana, 9 dic" entran en un renglón cada uno (antes se cortaba el nombre y la fecha ocupaba tres renglones). En el celular sigue a la derecha.
+- Las flechas ↑ ↓ del teclado también recorren las solapas (la barra es vertical).
+- Limpieza: se borró el estilo de las solapas de arriba, el cálculo de su alto y la sombra al quedar pegadas, reglas de CSS que otras pisaban o estaban repetidas, y los emoji ocultos de las solapas principales. DESIGN.md ordena la sección de navegación.
+
 ## 1.2.150
 
 - **Config → Categorías en el celular: lista de lectura + panel.** Cada categoría es una fila con su cuadrito (las subcategorías sangradas debajo); al tocarla se abre un panel con nombre, ícono, categoría padre, especial, palabras clave y "solo egresos", con 🗑 Borrar, ▶ Probar y 💾 Guardar. "+ Categoría" abre el mismo panel vacío. Las acciones secundarias (Sugerir íconos, Reaplicar reglas, Exportar, Importar, Recargar) pasaron al botón "⋯ Más". En escritorio sigue la tabla.

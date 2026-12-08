@@ -90,28 +90,16 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 
 /* ── Tabs ────────────────────────────────────────────────────────────────────*/
 
-/* Fijas debajo de la barra superior al hacer scroll. Las alturas las mide app.js. */
-.tabs { display: flex; gap: 0; margin-bottom: 0; position: sticky; top: var(--navbar-h, 52px); z-index: 30; background: var(--c-bg); }
-.tabs.stuck { box-shadow: 0 3px 6px rgba(0,0,0,.12); }
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  padding: .6rem 1.4rem;
-  border: 1px solid var(--c-border);
-  border-bottom: none;
-  background: var(--c-surface-3);
-  cursor: pointer;
-  font-size: var(--fs-md);
-  border-radius: 6px 6px 0 0;
-}
-.tab.active { background: var(--c-surface); font-weight: 600; }
+/* Solapas principales: abajo en celular (≤640px) y a la izquierda desde 641px.
+   El aspecto de cada una está en "Celular: solapas abajo" y "Navegación a la izquierda". */
+.tabs { display: flex; }
+.tab { font: inherit; color: inherit; cursor: pointer; }
 
 .tab-content {
   display: none;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
-  border-radius: 0 6px 6px 6px;
+  border-radius: var(--r-md);
   padding: 1.25rem 1.5rem;
 }
 .tab-content.active { display: block; }
@@ -142,7 +130,7 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
   border-bottom: 1px solid var(--c-border);
   padding: .65rem 1.1rem 0;
 }
-/* Mismo aspecto que .tab */
+/* Sub-solapas (Gastos y Config) */
 .cfg-tab, .gtab { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; border: 1px solid var(--c-border); border-bottom: none; background: var(--c-surface-3); color: var(--c-text); cursor: pointer; }
 .cfg-tab.active, .gtab.active { background: var(--c-surface); font-weight: 600; }
 .cfg-tab-content          { display: none; padding: 1.25rem 1.5rem; }
@@ -1359,10 +1347,7 @@ tbody tr:hover { background: var(--c-surface-2); }
   .charts-grid { grid-template-columns: 1fr; }
   .chart-box-full { grid-column: 1; }
 
-  .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
-  .tab  { white-space: nowrap; padding: .55rem 1rem; font-size: var(--fs-sm); }
-
-  .tab-content { padding: .9rem .75rem; border-radius: 0 0 6px 6px; }
+  .tab-content { padding: .9rem .75rem; }
 
   .filter-bar { flex-direction: column; align-items: flex-start; gap: .4rem; }
 
@@ -1447,7 +1432,7 @@ tbody tr:hover { background: var(--c-surface-2); }
   /* Áreas táctiles más cómodas (Apple recomienda ~44px) */
   .btn.btn-action { min-width: 40px; min-height: 38px; }
   .usuario-select, .cat-input, .fecha-input { min-height: 38px; }
-  .tab, .gtab, .cfg-tab { min-height: 42px; }
+  .gtab, .cfg-tab { min-height: 42px; }
   .cat-chip, .tag { min-height: 32px; }
 }
 
@@ -2355,18 +2340,10 @@ body.pago-btns-icons .btn.pago-action {
 .confirm-msg { white-space: pre-line; color: var(--c-text-2); font-size: var(--fs-md); line-height: 1.45; }
 .cfg-section-header[role="button"] { cursor: pointer; }
 
-/* ── Celular: barras de solapas ──────────────────────────────────────────────
-   Todas igual: columnas iguales con ícono arriba y texto abajo, y todas a la
-   vista (sin desplazamiento horizontal). Config tiene 7: van en dos renglones. */
+/* ── Celular: sub-solapas (Gastos y Config) ──────────────────────────────────
+   Columnas iguales con ícono arriba y texto abajo, todas a la vista (sin
+   desplazamiento horizontal). Config tiene 7: van en dos renglones. */
 @media (max-width: 640px) {
-  .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: visible; }
-  .tabs .tab {
-    flex-direction: column; justify-content: center; gap: .2rem;
-    padding: .45rem .15rem; min-width: 0; text-align: center;
-    font-size: var(--fs-xs); border-radius: var(--r-sm) var(--r-sm) 0 0;
-  }
-  .tabs .tab-icon { font-size: var(--fs-lg); }
-  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cfg-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem 0; padding: .5rem .5rem 0; }
   .gtabs    { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cfg-tab, .gtab { flex-direction: column; gap: .2rem; min-width: 0; text-align: center; }
@@ -2375,29 +2352,28 @@ body.pago-btns-icons .btn.pago-action {
 
 /* ── Celular: solapas abajo (estilo iOS) ─────────────────────────────────────
    Hoy · Gastos · Pagos · Presup · Más. Gráficos y Config (.tab-en-mas) se abren
-   desde la hoja de "Más". Íconos de línea (.tab-glyph); en escritorio, los emoji. */
+   desde la hoja de "Más". Íconos de línea (.tab-glyph), igual que a la izquierda. */
 .tab-glyph, .tab-mas { display: none; }
 .tab-glyph { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 640px) {
   :root { --tabbar-h: 54px; }
   body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   .tabs {
-    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 50;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     padding: 0 max(.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.25rem, env(safe-area-inset-left));
     background: var(--c-surface); border-top: 1px solid var(--c-border); box-shadow: none;
   }
-  .tabs.stuck { box-shadow: none; }
   .tabs .tab.tab-en-mas { display: none; }
   .tabs .tab, .tab-mas {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    min-width: 0; min-height: var(--tap); padding: 0; border: 0; border-radius: 0; background: none;
+    min-width: 0; min-height: var(--tap); padding: 0 .1rem; border: 0; border-radius: 0; background: none; overflow: hidden;
     font: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--text-muted); cursor: pointer;
   }
+  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tabs .tab.active, .tab-mas.active { background: none; color: var(--color-accent); font-weight: 700; }
   html[data-theme-resolved="dark"] :is(.tabs .tab.active, .tab-mas.active) { background: none; color: var(--c-text); }
-  .tabs .tab-icon { display: none; }
   .tab-glyph { display: block; }
   /* En la barra de abajo van siempre ícono y texto (ignora "solo íconos/solo texto"). */
   body.tab-mode-icons .tabs .tab-text, body.tab-mode-text .tabs .tab-glyph { display: block; }
@@ -2406,7 +2382,6 @@ body.pago-btns-icons .btn.pago-action {
     width: calc((100vw - max(.25rem, env(safe-area-inset-left)) - max(.25rem, env(safe-area-inset-right))) / 5);
     height: var(--tabbar-h);
   }
-  .tab-content { border-radius: var(--r-md); }
   #btn-scroll-top { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + .75rem); }
 }
 
@@ -2456,7 +2431,6 @@ body.pago-btns-icons .btn.pago-action {
    claro / oscuro / automático según el sistema). Solo redefine tokens: ningún
    componente debería llevar colores propios. Ver DESIGN.md → Color. */
 html[data-theme-resolved="dark"] body { background: var(--c-bg); color: var(--c-text); }
-html[data-theme-resolved="dark"] .tab.active,
 html[data-theme-resolved="dark"] .tab-content { background: var(--c-surface); }
 html[data-theme-resolved="dark"] canvas { filter: none; }
 html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
@@ -2510,7 +2484,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 /* ── Estados vacíos y barra fija de Gastos ───────────────────────────────── */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.5rem .5rem; color: var(--text-muted); text-align: center; }
 .empty-state p { margin: 0; }
-.gastos-sticky { position: sticky; top: calc(var(--navbar-h, 52px) + var(--tabs-h, 0px)); z-index: 15; background: var(--c-surface); padding: .25rem 0; }
+.gastos-sticky { position: sticky; top: var(--navbar-h, 52px); z-index: 15; background: var(--c-surface); padding: .25rem 0; }
 /* En celular se va con el scroll: sumada a las pestañas ocupaba demasiado alto. */
 @media (max-width: 640px) {
   .gastos-sticky { position: static; }
@@ -2591,6 +2565,13 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hoy-pagar-cuando.pronto { color: var(--c-warn-text); }
 .hoy-pagar-monto { text-align: right; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hoy-pagar-monto > span { display: block; }
+/* En una columna angosta (la de la derecha en escritorio) el monto baja debajo del
+   nombre, así el nombre y "Vence…" entran en un renglón. */
+#hoy-pagar { container-type: inline-size; }
+@container (max-width: 19rem) {
+  .hoy-pagar-fila { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .hoy-pagar-monto { grid-column: 2; text-align: left; }
+}
 .hoy-mas { display: block; margin-top: var(--gap-ctl); min-height: var(--tap); width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border-soft); padding: 0; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--color-accent); text-align: left; cursor: pointer; }
 html[data-theme-resolved="dark"] .hoy-mas { color: var(--c-text-2); }
 /* Cuadrito de categoría: color fijo por nombre (--h = tono), inicial adentro */
@@ -2608,9 +2589,6 @@ html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); 
 .hs-head-info { margin-left: auto; font-weight: 600; color: var(--c-text); font-variant-numeric: tabular-nums; display: none; }
 .hs-card.collapsed .hs-head-info { display: inline; }
 
-@media (max-width: 640px) {
-  .tabs .tab { padding-left: .1rem; padding-right: .1rem; font-size: var(--fs-xs); overflow: hidden; }
-}
 @media (max-width: 640px) { :is(.tabs, .cfg-tabs) .tab-extra { display: none; } }   /* “Presupuesto” → “Presup”, “Procesamiento” → “Proces” */
 
 /* ═══ Sistema de componentes — única fuente de métricas (ver DESIGN.md) ═══
@@ -2649,7 +2627,6 @@ html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); 
 /* Tarjetas / contenedores */
 .chart-card, .chart-box, .hs-card, .hoy-card, .vp-list { padding: var(--card-pad); border-radius: var(--r-md); }
 .chart-card, .vp-list, .cfg-section { margin-bottom: var(--gap-block); }
-.hs-stack > * { margin: 0; }
 .charts-grid { gap: var(--gap-block); }
 .cfg-section-header { padding: var(--card-pad); }
 .cfg-section-body, .cfg-tab-content { padding: var(--card-pad); }
@@ -2887,32 +2864,45 @@ html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2p
 .col-cat-wrap .cat-tile { width: 1.75rem; height: 1.75rem; border-radius: var(--r-sm); font-size: var(--fs-xs); }
 .col-cat-wrap .cat-input { flex: 1; min-width: 0; }
 
-/* ── Escritorio ancho (≥1024px): barra lateral y Hoy en dos columnas ──────────
-   Las solapas pasan a una columna fija a la izquierda, con el ícono de línea y el
-   nombre (en "solo íconos" queda una tira angosta). La solapa elegida es una
-   tarjeta de superficie. */
-@media (min-width: 1024px) {
-  .container { max-width: 1480px; display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); column-gap: 1.75rem; align-items: start; }
-  body.tab-mode-icons .container { grid-template-columns: 3.75rem minmax(0, 1fr); }
-  .tabs { grid-column: 1; grid-row: 1; flex-direction: column; gap: 2px; top: calc(var(--navbar-h, 52px) + 1.5rem); z-index: 5; background: none; }
-  .tabs.stuck { box-shadow: none; }
-  .tabs .tab { gap: .75rem; min-height: var(--tap); padding: .55rem .8rem; border: 0; border-radius: var(--r-md); background: none; color: var(--c-text-2); font-weight: 500; text-align: left; }
+/* ── Navegación a la izquierda (≥641px: tablet y escritorio) ──────────────────
+   Un solo diseño, que se angosta: 641–1023px tira de íconos (ícono arriba y nombre
+   chico abajo); ≥1024px barra lateral (ícono y nombre en línea). En "solo íconos"
+   la barra lateral también queda como tira. La solapa elegida es una tarjeta. */
+@media (min-width: 641px) {
+  :root { --nav-w: 5rem; }
+  .container { max-width: 1480px; display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); column-gap: 1.25rem; align-items: start; }
+  .tabs { grid-column: 1; grid-row: 1; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--navbar-h, 52px) + 1.5rem); z-index: 5; }
+  .tabs .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; min-height: 3.5rem; padding: .45rem .2rem; border: 0; border-radius: var(--r-md); background: none; color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 500; cursor: pointer; }
   .tabs .tab:hover { background: var(--c-surface-3); }
   .tabs .tab.active { background: var(--c-surface); color: var(--c-text); font-weight: 700; box-shadow: 0 0 0 1px var(--c-border); }
-  .tabs .tab-icon { display: none; }
-  .tabs .tab-glyph { display: block; width: 20px; height: 20px; flex: none; }
-  body.tab-mode-text .tabs .tab-glyph { display: none; }
-  body.tab-mode-icons .tabs .tab { justify-content: center; padding: .55rem 0; }
+  .tabs .tab-glyph { display: block; width: 22px; height: 22px; flex: none; }
+  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .tab-extra { display: none; }                       /* "Presupuesto" → "Presup" en la tira */
+  body.tab-mode-text .tabs .tab-glyph, body.tab-mode-icons .tabs .tab-text { display: none; }
   .tabs .tab[data-tab="graficos"] { order: 5; }
   .tabs .tab[data-tab="config"] { order: 6; }
-  .tab-content { grid-column: 2; grid-row: 1; min-width: 0; border-radius: var(--r-md); }
+  .tab-content { grid-column: 2; grid-row: 1; min-width: 0; }
 
-  /* Hoy: las tarjetas van sueltas sobre el fondo, en dos columnas */
+  /* Hoy: tarjetas sueltas sobre el fondo, con título y "+ Movimiento" arriba */
   #tab-resumen { padding: 0; border: 0; background: none; }
-  .hs-stack { display: grid; grid-template-columns: minmax(0, 2fr) minmax(17.5rem, 1fr); gap: 1.25rem; max-width: none; align-items: start; }
-  .hoy-cabecera { grid-column: 1 / -1; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-block); }
+  .hs-stack { max-width: none; }
+  .hoy-cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-block); }
   .hoy-titulo { display: block; margin: .1rem 0 0; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
   #hoy-nuevo { display: inline-flex; }
+}
+@media (min-width: 1024px) {
+  :root { --nav-w: 13.5rem; }
+  .container { column-gap: 1.75rem; }
+  body.tab-mode-icons { --nav-w: 5rem; }
+  .tabs .tab { flex-direction: row; justify-content: flex-start; gap: .75rem; min-height: var(--tap); padding: .55rem .8rem; font-size: var(--fs-md); text-align: left; }
+  .tabs .tab-glyph { width: 20px; height: 20px; }
+  .tabs .tab-extra { display: inline; }
+  body.tab-mode-icons .tabs .tab { flex-direction: column; justify-content: center; padding: .55rem 0; }
+}
+/* Hoy en dos columnas cuando entran (la de la derecha, de 17.5rem como mínimo) */
+@media (min-width: 900px) {
+  .hs-stack { display: grid; grid-template-columns: minmax(0, 2fr) minmax(17.5rem, 1fr); gap: 1.25rem; align-items: start; }
+  .hoy-cabecera { grid-column: 1 / -1; }
   .hoy-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
   .hoy-hero .hoy-monto { font-size: 2.75rem; }
 }
