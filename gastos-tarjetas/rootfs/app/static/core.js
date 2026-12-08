@@ -68,6 +68,34 @@ function _buildDialog(id, html, onClose) {
   document.body.appendChild(el);
   return _showDialog(el, onClose);
 }
+// Hoja inferior con una lista de opciones (celular). items: [{label, glyph
+// (elemento opcional), active, onClick}]. Esc, tocar afuera o elegir la cierran;
+// el foco vuelve a `origen`.
+function _abrirHoja(id, titulo, items, origen, onClose) {
+  const cerrar = () => { _hideDialog(id); onClose?.(); origen?.focus({ preventScroll: true }); };
+  const fondo = _buildDialog(id, "", cerrar);
+  fondo.classList.add("hoja-fondo");
+  const hoja = document.createElement("div");
+  hoja.className = "hoja";
+  hoja.setAttribute("role", "dialog");
+  hoja.setAttribute("aria-modal", "true");
+  hoja.setAttribute("aria-label", titulo);
+  const h = document.createElement("p"); h.className = "hoja-titulo"; h.textContent = titulo;
+  hoja.appendChild(h);
+  items.forEach(it => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "hoja-item" + (it.active ? " active" : "");
+    if (it.active) b.setAttribute("aria-current", "page");
+    if (it.glyph) b.appendChild(it.glyph);
+    const t = document.createElement("span"); t.textContent = it.label;
+    b.appendChild(t);
+    b.onclick = () => { _hideDialog(id); onClose?.(); it.onClick(); origen?.focus({ preventScroll: true }); };
+    hoja.appendChild(b);
+  });
+  fondo.appendChild(hoja);
+  hoja.querySelector(".hoja-item")?.focus();
+  return fondo;
+}
 function showConfirm(msg, onConfirm) {
   const el = document.getElementById("toast");
   el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>

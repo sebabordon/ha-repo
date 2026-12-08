@@ -364,7 +364,7 @@ body.tab-mode-text  .tab-icon  { display: none; }
 table { width: 100%; border-collapse: collapse; }
 thead th { background: var(--c-surface-2); text-align: left; border-bottom: 2px solid var(--c-border); white-space: nowrap; }
 tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; }
-tbody tr:hover { background: #fafbff; }
+tbody tr:hover { background: var(--c-surface-2); }
 
 .badge {
   display: inline-block;
@@ -2372,6 +2372,54 @@ body.pago-btns-icons .btn.pago-action {
   .cfg-tab, .gtab { flex-direction: column; gap: .2rem; min-width: 0; text-align: center; }
   :is(.cfg-tab, .gtab) .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* ── Celular: solapas abajo (estilo iOS) ─────────────────────────────────────
+   Hoy · Gastos · Pagos · Presup · Más. Gráficos y Config (.tab-en-mas) se abren
+   desde la hoja de "Más". Íconos de línea (.tab-glyph); en escritorio, los emoji. */
+.tab-glyph, .tab-mas { display: none; }
+.tab-glyph { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) {
+  :root { --tabbar-h: 54px; }
+  body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  .tabs {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 50;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    padding: 0 max(.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.25rem, env(safe-area-inset-left));
+    background: var(--c-surface); border-top: 1px solid var(--c-border); box-shadow: none;
+  }
+  .tabs.stuck { box-shadow: none; }
+  .tabs .tab.tab-en-mas { display: none; }
+  .tabs .tab, .tab-mas {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-width: 0; min-height: var(--tap); padding: 0; border: 0; border-radius: 0; background: none;
+    font: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--text-muted); cursor: pointer;
+  }
+  .tabs .tab.active, .tab-mas.active { background: none; color: var(--color-accent); font-weight: 700; }
+  html[data-theme-resolved="dark"] :is(.tabs .tab.active, .tab-mas.active) { background: none; color: var(--c-text); }
+  .tabs .tab-icon { display: none; }
+  .tab-glyph { display: block; }
+  /* En la barra de abajo van siempre ícono y texto (ignora "solo íconos/solo texto"). */
+  body.tab-mode-icons .tabs .tab-text, body.tab-mode-text .tabs .tab-glyph { display: block; }
+  .tab-mas {
+    position: fixed; right: max(.25rem, env(safe-area-inset-right)); bottom: env(safe-area-inset-bottom); z-index: 51;
+    width: calc((100vw - max(.25rem, env(safe-area-inset-left)) - max(.25rem, env(safe-area-inset-right))) / 5);
+    height: var(--tabbar-h);
+  }
+  .tab-content { border-radius: var(--r-md); }
+  #btn-scroll-top { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + .75rem); }
+}
+
+/* Hoja inferior (celular): sube desde abajo sobre un fondo oscuro. Se abre con
+   _abrirHoja(); se cierra con Esc, tocando afuera o eligiendo una opción. */
+.modal-backdrop.hoja-fondo { align-items: flex-end; padding: 0; }
+.hoja { width: 100%; max-width: 520px; background: var(--c-surface); border-radius: 14px 14px 0 0; padding: .5rem 1rem calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 -8px 32px rgba(0,0,0,.2); }
+.hoja::before { content: ""; display: block; width: 38px; height: 5px; margin: 0 auto .5rem; border-radius: var(--r-pill); background: var(--c-border-strong); }
+.hoja-titulo { margin: 0 0 .25rem; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
+.hoja-item { display: flex; align-items: center; gap: var(--gap-block); width: 100%; min-height: var(--tap); padding: .5rem 0; border: 0; border-top: 1px solid var(--c-border-soft); background: none; font: inherit; font-size: var(--fs-md); color: var(--c-text); text-align: left; cursor: pointer; }
+.hoja-item:first-of-type { border-top: 0; }
+.hoja-item .tab-glyph { display: block; color: var(--text-muted); }
+.hoja-item.active { font-weight: 700; }
 
 /* ── Utilidades (reemplazan estilos inline repetidos en index.html) ─────────── */
 .u-mb-1 { margin-bottom: 1rem; }

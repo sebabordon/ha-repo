@@ -25,6 +25,8 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
 | Solapa | `.tab`, `.cfg-tab`, `.gtab` (mismo aspecto) con `.tab-icon` + `.tab-text` | navegación; en celular, icono arriba y todas a la vista | 44 | md (celular xs) |
+| Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
+| Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
 | Casilla | `input[type=checkbox]` dentro de un `label` | opciones | 24 (fila 44) | |
@@ -95,7 +97,19 @@ Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
 `<body>` oculta una u otra.
 
 - Las pestañas principales quedan fijas bajo la barra superior (`--navbar-h`); otra
-  barra fija debe sumar `--tabs-h` a su `top`.
+  barra fija debe sumar `--tabs-h` a su `top`. En celular van abajo y `--tabs-h` vale 0.
+
+## Barra de solapas abajo (celular, ≤640px)
+- Cinco lugares: **Hoy · Gastos · Pagos · Presup · Más**. Las solapas con `.tab-en-mas`
+  (Gráficos, Config) no van en la barra: se abren desde la hoja de **Más**, que queda
+  marcado mientras una de ellas está abierta.
+- Íconos de línea (`.tab-glyph`, SVG de trazo, `currentColor`): gris atenuado, y el
+  acento con texto en negrita en la solapa activa. Siempre ícono y texto: la preferencia
+  "solo íconos / solo texto" aplica solo a escritorio, que sigue con emoji arriba.
+- Todo lo fijo abajo se corre `var(--tabbar-h) + env(safe-area-inset-bottom)` (el
+  cuerpo de la página y `#btn-scroll-top`). Los diálogos y hojas van por encima de la barra.
+- Una solapa nueva: su `.tab` con `.tab-glyph` + `.tab-icon` + `.tab-text`; si no entra en
+  la barra, `.tab-en-mas`.
 - **Pestañas de navegación**: `.tab-icon` / `.tab-text` + `body.tab-mode-icons` /
   `body.tab-mode-text`. Pref: `ui_prefs.tab_icon_mode`.
 - **Botones de acción de Pagos**: `.pa-icon` / `.pa-text` + `body.pago-btns-icons`
@@ -384,8 +398,7 @@ moneda". El estado se muestra con `.estado-chip`; lo pagado o terminado usa text
 atenuado (`.row-paid`), nunca `opacity`.
 
 ## Pendientes / roadmap de UI
-- **Aprobados en la maqueta (dic 2026), sin implementar todavía:** barra de solapas abajo en
-  celular, Movimientos agrupados por día con subtotal, deslizar una fila para Categoría /
+- **Aprobados en la maqueta (dic 2026), sin implementar todavía:** Movimientos agrupados por día con subtotal, deslizar una fila para Categoría /
   Dividir, edición en hoja inferior con interruptor "Recordar" (reemplaza `showLearnPrompt`),
   chips de filtro rápido arriba de Movimientos, nombres de comercio limpios
   ("Merpago*dieteticadulci" → "Dietética Dulci") e icono propio por categoría (hoy, inicial).
