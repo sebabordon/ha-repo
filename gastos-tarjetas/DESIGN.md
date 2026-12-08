@@ -47,6 +47,8 @@ Emojis a color (💾 🗑 🔔…) para el resto.
 Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
 `<body>` oculta una u otra.
 
+- Las pestañas principales quedan fijas bajo la barra superior (`--navbar-h`); otra
+  barra fija debe sumar `--tabs-h` a su `top`.
 - **Pestañas de navegación**: `.tab-icon` / `.tab-text` + `body.tab-mode-icons` /
   `body.tab-mode-text`. Pref: `ui_prefs.tab_icon_mode`.
 - **Botones de acción de Pagos**: `.pa-icon` / `.pa-text` + `body.pago-btns-icons`

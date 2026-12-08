@@ -153,7 +153,9 @@ body {
 
 /* ── Tabs ────────────────────────────────────────────────────────────────────*/
 
-.tabs { display: flex; gap: 0; margin-bottom: 0; }
+/* Fijas debajo de la barra superior al hacer scroll. Las alturas las mide app.js. */
+.tabs { display: flex; gap: 0; margin-bottom: 0; position: sticky; top: var(--navbar-h, 52px); z-index: 30; background: var(--c-bg); }
+.tabs.stuck { box-shadow: 0 3px 6px rgba(0,0,0,.12); }
 .tab {
   display: inline-flex;
   align-items: center;
@@ -2671,7 +2673,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 /* ── Estados vacíos y barra fija de Gastos ───────────────────────────────── */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.5rem .5rem; color: var(--text-muted); text-align: center; }
 .empty-state p { margin: 0; }
-.gastos-sticky { position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 15; background: var(--c-surface); padding: .25rem 0; }
+.gastos-sticky { position: sticky; top: calc(var(--navbar-h, 52px) + var(--tabs-h, 0px)); z-index: 15; background: var(--c-surface); padding: .25rem 0; }
 @media (max-width: 640px) {
   .gastos-sticky #filter-panel { max-height: 45vh; overflow-y: auto; }
 }

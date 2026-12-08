@@ -284,8 +284,32 @@ function showSelectPrompt(msg, options, onConfirm) {
 }
 
 // ── Main tabs ─────────────────────────────────────────────────────────────────
+// Pestañas fijas: se ubican debajo de la barra superior, y la barra de filtros de
+// Gastos debajo de ellas. Las alturas cambian con pantalla, fuente y modo de ícono.
+const _tabsBar = document.querySelector(".tabs"), _navBar = document.querySelector(".navbar");
+function _medirBarras() {
+  document.documentElement.style.setProperty("--navbar-h", `${_navBar.offsetHeight}px`);
+  document.documentElement.style.setProperty("--tabs-h", `${_tabsBar.offsetHeight}px`);
+}
+// Scroll a partir del cual las pestañas quedan pegadas arriba.
+function _scrollPestanas() {
+  const main = _tabsBar.parentElement;
+  return main.getBoundingClientRect().top + window.scrollY - _navBar.offsetHeight;
+}
+if ("ResizeObserver" in window) {
+  const ro = new ResizeObserver(_medirBarras);
+  ro.observe(_navBar); ro.observe(_tabsBar);
+}
+_medirBarras();
+window.addEventListener("scroll", () => {
+  _tabsBar.classList.toggle("stuck", window.scrollY > _scrollPestanas() + 1);
+}, { passive: true });
+
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
+    // Si se cambia de pestaña con la página bajada, la nueva arranca desde arriba.
+    const tope = _scrollPestanas();
+    if (window.scrollY > tope) window.scrollTo(0, tope);
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
