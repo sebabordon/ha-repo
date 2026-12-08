@@ -1,3 +1,8 @@
+## 1.2.131
+
+- **Pestañas siempre visibles**: Resumen, Gráficos, Gastos, Pagos, Presupuesto y Config quedan fijas debajo de la barra superior al bajar. Al cambiar de pestaña con la página bajada, la nueva se muestra desde el principio.
+- En Gastos, la barra de filtros queda fija debajo de las pestañas (en celular ya no se mete detrás de la barra superior).
+
 ## 1.2.130
 
 - **Duplicados PDF ↔ scraper también en cuentas** (sueldos, transferencias, pagos): antes solo se comparaban Amex, BBVA Master y BBVA Visa, así que un sueldo podía quedar cargado dos veces ("SUELDOS OP…" y "PAGO HABERES DATANET…") sin aparecer en Duplicados.
