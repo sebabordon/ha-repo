@@ -1,3 +1,7 @@
+## 1.2.140
+
+- Al **importar un PDF** que coincide con movimientos del scraper ya no se pierden el nombre que hayas editado, la persona ni el vínculo de transferencia: se conserva lo mismo que en la fusión de la solapa Duplicados (una sola regla para los dos casos).
+
 ## 1.2.139
 
 - Arreglado: al fusionar un duplicado PDF↔scraper, si el del scraper tenía un vínculo de transferencia, su categoría pisaba la del PDF **aunque la hubieras puesto a mano**. El vínculo se sigue heredando, pero la categoría manual del PDF queda.
