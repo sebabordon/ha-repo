@@ -24,9 +24,9 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas | 44 | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
-| Solapa | `.tab`, `.cfg-tab`, `.gtab` (mismo aspecto) con `.tab-icon` + `.tab-text` | navegación; en celular, icono arriba y todas a la vista | 44 | md (celular xs) |
+| Sub-solapa | `.cfg-tab`, `.gtab` con `.tab-icon` + `.tab-text` | secciones de Gastos y Config; en celular, icono arriba y todas a la vista | 44 | sm (celular xs) |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
-| Barra lateral (escritorio) | `.tabs` en columna + `.tab-glyph` | navegación principal en ≥1024px | 44 | md |
+| Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
@@ -107,34 +107,42 @@ Emojis a color (💾 🗑 🔔…) para el resto.
 Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
 `<body>` oculta una u otra.
 
-- Las pestañas principales quedan fijas bajo la barra superior (`--navbar-h`); otra
-  barra fija debe sumar `--tabs-h` a su `top`. En celular van abajo y en escritorio
-  ancho a la izquierda: en los dos casos `--tabs-h` vale 0.
+- **Solapas principales**: `.tab-glyph` / `.tab-text` + `body.tab-mode-icons` /
+  `body.tab-mode-text`. Pref: `ui_prefs.tab_icon_mode`. Aplica a la navegación de la
+  izquierda; la barra de abajo del celular lleva siempre ícono y texto. Las
+  sub-solapas (Gastos, Config) usan `.tab-icon` (emoji) / `.tab-text`.
+- **Botones de acción de Pagos**: `.pa-icon` / `.pa-text` + `body.pago-btns-icons`
+  / `body.pago-btns-text`. Pref: `ui_prefs.pago_btn_mode`.
 
-## Barra lateral (escritorio ancho, ≥1024px)
-- Las mismas `.tab` pasan a una columna fija a la izquierda (`.container` en grilla:
-  barra + contenido): ícono de línea (`.tab-glyph`) y nombre, sin emoji. Orden: Hoy ·
-  Gastos · Pagos · Presupuesto · Gráficos · Config.
+## Navegación: un solo diseño que se angosta
+Las mismas `.tab` (ícono de línea `.tab-glyph` + nombre, nunca emoji) en tres anchos.
+Ninguna ocupa alto arriba: las barras fijas se pegan debajo de `--navbar-h`, sin más.
+
+| Ancho | Dónde | Cómo |
+|---|---|---|
+| ≤ 640px (celular) | barra fija abajo | ver "Barra de solapas abajo" |
+| 641–1023px (iPad, ventana angosta) | tira de íconos a la izquierda (`--nav-w` 5rem) | ícono arriba y nombre chico abajo ("Presup") |
+| ≥ 1024px (escritorio) | barra lateral (`--nav-w` 13.5rem) | ícono y nombre en línea; "solo íconos" la deja como tira |
+
+- `.container` es una grilla: navegación + contenido. Orden: Hoy · Gastos · Pagos ·
+  Presupuesto · Gráficos · Config.
 - La solapa activa es una tarjeta de superficie con borde fino; las demás, texto gris
-  con fondo al pasar el puntero.
-- "Solo íconos" deja una tira angosta con los íconos; "solo texto", los nombres sin ícono.
-- Entre 641 y 1023px siguen arriba, como antes.
+  con fondo al pasar el puntero. Flechas ↑↓ (y ←→) recorren las solapas.
+- **Hoy** desde 641px: título "Hoy" y "+ Movimiento" arriba, tarjetas sueltas sobre el
+  fondo; en dos columnas desde 900px (la de la derecha, 17.5rem como mínimo).
+- Una tarjeta que puede caer en la columna angosta acomoda su contenido con
+  `@container` (ej. "Para pagar": el monto baja debajo del nombre en menos de 19rem).
 
 ## Barra de solapas abajo (celular, ≤640px)
 - Cinco lugares: **Hoy · Gastos · Pagos · Presup · Más**. Las solapas con `.tab-en-mas`
   (Gráficos, Config) no van en la barra: se abren desde la hoja de **Más**, que queda
   marcado mientras una de ellas está abierta.
 - Íconos de línea (`.tab-glyph`, SVG de trazo, `currentColor`): gris atenuado, y el
-  acento con texto en negrita en la solapa activa. Siempre ícono y texto: la preferencia
-  "solo íconos / solo texto" aplica solo a escritorio.
+  acento con texto en negrita en la solapa activa. Siempre ícono y texto.
 - Todo lo fijo abajo se corre `var(--tabbar-h) + env(safe-area-inset-bottom)` (el
   cuerpo de la página y `#btn-scroll-top`). Los diálogos y hojas van por encima de la barra.
-- Una solapa nueva: su `.tab` con `.tab-glyph` + `.tab-icon` + `.tab-text`; si no entra en
-  la barra, `.tab-en-mas`.
-- **Pestañas de navegación**: `.tab-icon` / `.tab-text` + `body.tab-mode-icons` /
-  `body.tab-mode-text`. Pref: `ui_prefs.tab_icon_mode`.
-- **Botones de acción de Pagos**: `.pa-icon` / `.pa-text` + `body.pago-btns-icons`
-  / `body.pago-btns-text`. Pref: `ui_prefs.pago_btn_mode`.
+- Una solapa nueva: su `.tab` con `.tab-glyph` + `.tab-text`; si no entra en la barra,
+  `.tab-en-mas`.
 
 > **Pendiente (estructural):** unificar TODOS los botones de acción bajo una
 > convención global `.btn-icon` / `.btn-text` + `body.btns-icons|text` con su

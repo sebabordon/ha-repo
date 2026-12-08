@@ -42,8 +42,9 @@
       const i = tabs.indexOf(document.activeElement);
       if (i < 0) return;
       let n = null;
-      if (e.key === "ArrowRight") n = (i + 1) % tabs.length;
-      else if (e.key === "ArrowLeft") n = (i - 1 + tabs.length) % tabs.length;
+      // Derecha/abajo y izquierda/arriba: la barra principal es vertical desde 641px.
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") n = (i + 1) % tabs.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") n = (i - 1 + tabs.length) % tabs.length;
       else if (e.key === "Home") n = 0;
       else if (e.key === "End") n = tabs.length - 1;
       if (n === null) return;

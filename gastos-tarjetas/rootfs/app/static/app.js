@@ -212,40 +212,21 @@ const PALETTE = [
 
 
 // ── Main tabs ─────────────────────────────────────────────────────────────────
-// Pestañas fijas: se ubican debajo de la barra superior, y la barra de filtros de
-// Gastos debajo de ellas. Las alturas cambian con pantalla, fuente y modo de ícono.
-// En celular las solapas van en una barra fija abajo (no suman alto arriba).
-const _tabsBar = document.querySelector(".tabs"), _navBar = document.querySelector(".navbar");
-const _mqBarraAbajo = window.matchMedia("(max-width: 640px)");
-const _mqLateral    = window.matchMedia("(min-width: 1024px)");   // escritorio ancho: solapas en barra lateral
+// Las solapas van abajo en celular y a la izquierda desde 641px: nunca ocupan alto
+// arriba. Solo se mide la barra superior, debajo de la cual se pegan la barra
+// lateral y la barra de filtros de Gastos.
+const _navBar = document.querySelector(".navbar");
 const _tabMas = document.getElementById("tab-mas");   // "Más" de la barra de abajo
-function _medirBarras() {
+function _medirNavbar() {
   document.documentElement.style.setProperty("--navbar-h", `${_navBar.offsetHeight}px`);
-  // Celular (barra abajo) y escritorio ancho (barra lateral): las solapas no ocupan alto arriba.
-  const sinAlto = _mqBarraAbajo.matches || _mqLateral.matches;
-  document.documentElement.style.setProperty("--tabs-h", `${sinAlto ? 0 : _tabsBar.offsetHeight}px`);
 }
-_mqBarraAbajo.addEventListener?.("change", _medirBarras);
-_mqLateral.addEventListener?.("change", _medirBarras);
-// Scroll a partir del cual las pestañas quedan pegadas arriba.
-function _scrollPestanas() {
-  const main = _tabsBar.parentElement;
-  return main.getBoundingClientRect().top + window.scrollY - _navBar.offsetHeight;
-}
-if ("ResizeObserver" in window) {
-  const ro = new ResizeObserver(_medirBarras);
-  ro.observe(_navBar); ro.observe(_tabsBar);
-}
-_medirBarras();
-window.addEventListener("scroll", () => {
-  _tabsBar.classList.toggle("stuck", window.scrollY > _scrollPestanas() + 1);
-}, { passive: true });
+if ("ResizeObserver" in window) new ResizeObserver(_medirNavbar).observe(_navBar);
+_medirNavbar();
 
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     // Si se cambia de pestaña con la página bajada, la nueva arranca desde arriba.
-    const tope = _mqBarraAbajo.matches ? 0 : _scrollPestanas();
-    if (window.scrollY > tope) window.scrollTo(0, tope);
+    if (window.scrollY > 0) window.scrollTo(0, 0);
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
