@@ -1802,6 +1802,21 @@ def list_vencimientos() -> list[dict]:
 
     with _conn() as conn:
         rows = conn.execute(f"""
+            WITH i AS MATERIALIZED (
+                SELECT imp.*,
+                       -- Saldos del resumen usados para reconocer su pago.
+                       (SELECT COALESCE(SUM(CASE WHEN ga.moneda='ARS'
+                                                      AND UPPER(ga.descripcion) NOT LIKE '%5617%'
+                                                 THEN CAST(ga.monto AS REAL) ELSE 0 END), 0)
+                          FROM gastos ga WHERE ga.import_id = imp.id) AS saldo_ars,
+                       (SELECT COALESCE(SUM(CASE WHEN gu.moneda='USD'
+                                                 THEN CAST(gu.monto AS REAL) ELSE 0 END), 0)
+                          FROM gastos gu WHERE gu.import_id = imp.id) AS saldo_usd
+                  FROM importaciones imp
+                 WHERE imp.fecha_venc IS NOT NULL
+                 ORDER BY imp.fecha_venc DESC, imp.id
+                 LIMIT 20
+            )
             SELECT i.id, i.fuente, i.archivo, i.mes_resumen, i.fecha_venc,
                    i.total_ars, i.total_usd, i.proximo_cierre, i.proximo_venc,
                    COALESCE(ROUND(SUM(CASE WHEN g.moneda='ARS' AND CAST(g.monto AS REAL) > 0
@@ -1843,11 +1858,7 @@ def list_vencimientos() -> list[dict]:
                              -- días) confirmaba como pagado un resumen posterior
                              -- distinto todavía impago.
                              AND (
-                                 ABS(ABS(CAST(gp.monto AS REAL)) - (
-                                     SELECT COALESCE(SUM(CASE WHEN ga.moneda='ARS'
-                                                                   AND UPPER(ga.descripcion) NOT LIKE '%5617%'
-                                                              THEN CAST(ga.monto AS REAL) ELSE 0 END), 0)
-                                       FROM gastos ga WHERE ga.import_id = i.id)
+                                 ABS(ABS(CAST(gp.monto AS REAL)) - i.saldo_ars
                                      ) <= :tol_ars
                                  OR (i.total_ars IS NOT NULL
                                      AND ABS(ABS(CAST(gp.monto AS REAL)) - i.total_ars) <= :tol_ars)
@@ -1862,11 +1873,7 @@ def list_vencimientos() -> list[dict]:
                              AND pa.fecha >= date(i.fecha_venc, :dias_neg)
                              AND pa.fecha <= date(i.fecha_venc, :dias_pos)
                              AND (
-                                 ABS(ABS(CAST(pa.monto AS REAL)) - (
-                                     SELECT COALESCE(SUM(CASE WHEN ga.moneda='ARS'
-                                                                   AND UPPER(ga.descripcion) NOT LIKE '%5617%'
-                                                              THEN CAST(ga.monto AS REAL) ELSE 0 END), 0)
-                                       FROM gastos ga WHERE ga.import_id = i.id)
+                                 ABS(ABS(CAST(pa.monto AS REAL)) - i.saldo_ars
                                      ) <= :tol_ars
                                  OR (i.total_ars IS NOT NULL
                                      AND ABS(ABS(CAST(pa.monto AS REAL)) - i.total_ars) <= :tol_ars)
@@ -1895,11 +1902,7 @@ def list_vencimientos() -> list[dict]:
                          AND pa.fecha <= date(i.fecha_venc, :dias_pos)
                          AND (
                              -- (a) coincide con el saldo computado sin RG 5617, o
-                             ABS(ABS(CAST(pa.monto AS REAL)) - (
-                                 SELECT COALESCE(SUM(CASE WHEN ga.moneda='ARS'
-                                                               AND UPPER(ga.descripcion) NOT LIKE '%5617%'
-                                                          THEN CAST(ga.monto AS REAL) ELSE 0 END), 0)
-                                   FROM gastos ga WHERE ga.import_id = i.id)
+                             ABS(ABS(CAST(pa.monto AS REAL)) - i.saldo_ars
                                  ) <= :tol_ars
                              -- (b) coincide con el TOTAL A PAGAR del PDF (i.total_ars).
                              -- Necesario cuando el saldo computado difiere del total
@@ -1910,9 +1913,7 @@ def list_vencimientos() -> list[dict]:
                    ) AND (
                        -- Lado USD: sólo exigido cuando el resumen tiene saldo en dólares
                        -- (ya sea en el computado o en el total del PDF).
-                       ((SELECT COALESCE(SUM(CASE WHEN gu.moneda='USD'
-                                                 THEN CAST(gu.monto AS REAL) ELSE 0 END), 0)
-                          FROM gastos gu WHERE gu.import_id = i.id) <= 0.5
+                       (i.saldo_usd <= 0.5
                         AND (i.total_usd IS NULL OR i.total_usd <= 0.5))
                        OR EXISTS (
                            SELECT 1 FROM gastos pu
@@ -1922,39 +1923,20 @@ def list_vencimientos() -> list[dict]:
                              AND pu.fecha >= date(i.fecha_venc, :dias_neg)
                              AND pu.fecha <= date(i.fecha_venc, :dias_pos)
                              AND (
-                                 ABS(ABS(CAST(pu.monto AS REAL)) - (
-                                     SELECT COALESCE(SUM(CASE WHEN gu2.moneda='USD'
-                                                              THEN CAST(gu2.monto AS REAL) ELSE 0 END), 0)
-                                       FROM gastos gu2 WHERE gu2.import_id = i.id)
+                                 ABS(ABS(CAST(pu.monto AS REAL)) - i.saldo_usd
                                      ) <= :tol_usd
                                  OR (i.total_usd IS NOT NULL
                                      AND ABS(ABS(CAST(pu.monto AS REAL)) - i.total_usd) <= :tol_usd)
                              )
                        )
                    ) THEN 1 ELSE 0 END AS pago_probable
-            FROM importaciones i
+            FROM i
             LEFT JOIN gastos g ON g.import_id = i.id
-            WHERE i.fecha_venc IS NOT NULL
             GROUP BY i.id
-            ORDER BY i.fecha_venc DESC
-            LIMIT 20
+            ORDER BY i.fecha_venc DESC, i.id
         """, params).fetchall()
 
-    result = [dict(r) for r in rows]
-    # Log diagnóstico de cada vencimiento — visible en Config → Log (filtrar source=db)
-    logger.info(
-        "[venc] cfg: dias=±%d  tol_ars=$%.0f  cats=%s",
-        dias, tol_ars, cats,
-    )
-    for r in result:
-        logger.info(
-            "[venc] %s  venc=%s  sum_ars=%.2f  total_ars=%s  "
-            "pago_confirmado=%s  pago_probable=%s",
-            r["fuente"], r["fecha_venc"],
-            r["sum_ars"], r.get("total_ars"),
-            bool(r["pago_confirmado"]), bool(r["pago_probable"]),
-        )
-    return result
+    return [dict(r) for r in rows]
 
 
 def list_vencimientos_mes() -> list[dict]:

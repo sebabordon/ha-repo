@@ -4,6 +4,7 @@ import secrets
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, PlainTextResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from routes import upload, gastos, rules, stats, auth, cuentas, presupuesto, admin, config_route, charts, cuotas
@@ -113,6 +114,9 @@ app.add_middleware(
     https_only=False,  # ingress termina TLS; el acceso directo por LAN puede ser HTTP
     max_age=14 * 24 * 3600,
 )
+# Comprime JS, CSS y JSON (el Resumen baja más de 1 MB sin esto). Nivel 5: casi
+# el mismo tamaño que el 9 por defecto, con bastante menos CPU en el servidor.
+app.add_middleware(GZipMiddleware, compresslevel=5)
 # Nota: NO se habilita CORS. La app es una PWA same-origin (ingress / puerto
 # propio); no hay consumidor cross-origin legítimo. Un `allow_origins=["*"]` con
 # `allow_credentials=True` permitiría a cualquier sitio web hacer requests con la

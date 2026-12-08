@@ -1,3 +1,9 @@
+## 1.2.128
+
+- **Resumen y Pagos más rápidos**: el cálculo de vencimientos de tarjeta ahora suma el saldo de cada resumen una sola vez (antes lo recalculaba por cada movimiento candidato a ser su pago) y solo procesa los 20 resúmenes que devuelve (`db.py`, `list_vencimientos`). Mismos resultados, unas 12 veces menos tiempo en las pruebas.
+- **El log ya no se llena de líneas `[venc]`**: se quitó el diagnóstico que se grababa en la base cada vez que se consultaban los vencimientos (unas 20 escrituras por consulta) y que desplazaba del log, en Config → Log, los mensajes de los scrapers.
+- **Respuestas comprimidas**: la app envía comprimidos (gzip) el código, los estilos y los datos (`main.py`), para que cargue antes en el celular y fuera de casa.
+
 ## 1.2.127
 
 - **Colores de cuentas que no se guardaban** (error de la 1.2.126): al pegar un hex podía sumarse al valor anterior, quedar inválido y guardarse el color viejo sin aviso. Ahora pegar reemplaza todo el campo, un valor inválido se avisa y un error al guardar ya no muestra "Apariencia guardada".
