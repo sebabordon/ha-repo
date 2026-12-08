@@ -2413,7 +2413,7 @@ body.pago-btns-icons .btn.pago-action {
 /* Hoja inferior (celular): sube desde abajo sobre un fondo oscuro. Se abre con
    _abrirHoja(); se cierra con Esc, tocando afuera o eligiendo una opción. */
 .modal-backdrop.hoja-fondo { align-items: flex-end; padding: 0; }
-.hoja { width: 100%; max-width: 520px; background: var(--c-surface); border-radius: 14px 14px 0 0; padding: .5rem 1rem calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 -8px 32px rgba(0,0,0,.2); }
+.hoja { width: 100%; max-width: 520px; max-height: 80vh; overflow-y: auto; overscroll-behavior: contain; background: var(--c-surface); border-radius: 14px 14px 0 0; padding: .5rem 1rem calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 -8px 32px rgba(0,0,0,.2); }
 .hoja::before { content: ""; display: block; width: 38px; height: 5px; margin: 0 auto .5rem; border-radius: var(--r-pill); background: var(--c-border-strong); }
 .hoja-titulo { margin: 0 0 .25rem; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
 .hoja-item { display: flex; align-items: center; gap: var(--gap-block); width: 100%; min-height: var(--tap); padding: .5rem 0; border: 0; border-top: 1px solid var(--c-border-soft); background: none; font: inherit; font-size: var(--fs-md); color: var(--c-text); text-align: left; cursor: pointer; }
@@ -2730,22 +2730,37 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .pago-form .pago-field-btns .btn { flex: 1; }
   #pagos-table .pago-row-vencido td:first-child { box-shadow: none; }
   #pagos-table tr.pago-row-vencido { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--gap-ctl); }
-  /* Gastos: fila de lectura (descripción + monto / categoría + datos) */
-  #gastos-table tbody tr.gm-row { display: block; padding: .7rem 0; border-bottom: 1px solid var(--c-border); cursor: pointer; }
+  /* Gastos: fila de lectura (cuadrito · descripción / categoría · cuenta · monto) */
+  #gastos-table tbody tr.gm-row { display: block; padding: 0; border-bottom: 1px solid var(--c-border-soft); cursor: pointer; }
   #gastos-table tbody tr.gm-row::before { display: none; }
-  #gastos-table tbody tr.gm-row > td.gm { display: block; color: var(--c-text); }
-  .gm-main { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap-ctl); width: 100%; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-md); color: inherit; text-align: left; cursor: pointer; }
-  .gm-desc { min-width: 0; overflow-wrap: anywhere; }
-  .gm-monto { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #gastos-table tbody tr.gm-row > td.gm { display: block; position: relative; overflow: hidden; padding: 0; color: var(--c-text); }
+  .gm-frente { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap-block); padding: .6rem 0; background: var(--c-surface); touch-action: pan-y; transition: transform .2s ease; }
+  .gm-frente.moviendo { transition: none; }
+  .gm-frente .split-resumen { flex-basis: 100%; margin-left: calc(2.25rem + var(--gap-block)); }
+  .gm-main { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: var(--gap-ctl); min-height: var(--tap); background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .gm-txt { display: flex; flex-direction: column; min-width: 0; }
+  .gm-desc { font-size: var(--fs-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gm-sub { font-size: var(--fs-sm); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gm-sub.vacia { color: var(--c-warn-text); }
+  .gm-monto { white-space: nowrap; font-size: var(--fs-md); font-weight: 600; font-variant-numeric: tabular-nums; }
   .gm-monto.egreso  { color: var(--color-egreso, var(--c-danger)); }
   .gm-monto.ingreso { color: var(--color-ingreso, var(--c-ok)); }
-  .gm-info { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem var(--gap-ctl); margin-top: .35rem; }
-  .gm-meta { font-size: var(--fs-xs); color: var(--text-muted); }
-  .gm-cat { position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 .75rem; border: 1px solid var(--c-border-strong); border-radius: 999px; background: var(--c-surface-2); font-size: var(--fs-sm); }
-  .gm-cat.vacia { border-style: dashed; color: var(--text-muted); }
-  .gm-cat::after { content: "▾"; margin-left: .35rem; color: var(--text-muted); }
-  /* El selector nativo va transparente encima del chip: un toque y se elige. */
-  .gm-cat select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  /* Acciones al deslizar: detrás de la fila, a la derecha */
+  .gm-acciones { position: absolute; top: 0; right: 0; bottom: 0; width: 148px; display: flex; }
+  .gm-acc { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: #fff; cursor: pointer; }
+  .gm-acc .tab-glyph { display: block; width: 20px; height: 20px; }
+  .gm-acc-cat { background: var(--c-info-strong); }
+  .gm-acc-div { background: var(--c-text-3); }
+  /* En oscuro los tokens de info/texto son claros: fondo fijo para el texto blanco */
+  html[data-theme-resolved="dark"] .gm-acc-cat { background: #1d4ed8; }
+  html[data-theme-resolved="dark"] .gm-acc-div { background: #475569; }
+  tr.gm-row:not(.abierta) .gm-acciones { visibility: hidden; }
+  tr.gm-row:has(.gm-frente.moviendo) .gm-acciones { visibility: visible; }
+  /* Encabezado de día con el subtotal de egresos */
+  #gastos-table tbody tr.gm-dia { display: block; padding: 0; border-bottom: 0; }
+  #gastos-table tbody tr.gm-dia::before { display: none; }
+  #gastos-table tbody tr.gm-dia > td { display: flex; justify-content: space-between; gap: var(--gap-ctl); padding: 1rem 0 .3rem; border-bottom: 1px solid var(--c-border); font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
+  .gm-dia-total { font-variant-numeric: tabular-nums; }
 }
 
 /* Panel de edición de un movimiento */
@@ -2754,6 +2769,29 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
 .gp-body label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--text-muted); }
 .gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: var(--fs-md); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
 .gp-body input[type="date"] { -webkit-appearance: none; appearance: none; }
+.gp-original { margin: -.4rem 0 0; font-size: var(--fs-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+.gp-original[hidden], .gp-cats[hidden], .gp-recordar[hidden] { display: none; }
+/* Categorías frecuentes: cuadrito + nombre, de un toque */
+.gp-cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-ctl); }
+.gp-cat-btn { display: flex; flex-direction: column; align-items: center; gap: .3rem; min-width: 0; min-height: var(--tap); padding: .5rem .2rem; border: 0; border-radius: var(--r-md); background: var(--c-surface-2); font: inherit; font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-2); cursor: pointer; }
+.gp-cat-btn > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-cat-btn.active { box-shadow: inset 0 0 0 2px var(--color-accent); color: var(--c-text); }
+html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2px var(--c-text-2); }
+/* Interruptor (casilla con role="switch"): Recordar la categoría como regla */
+.gp-body label.gp-recordar { flex-direction: row; align-items: center; gap: var(--gap-block); padding: .6rem .75rem; border-radius: var(--r-md); background: var(--c-surface-2); font-size: var(--fs-sm); color: var(--c-text); }
+.gp-recordar > span { flex: 1; }
+.gp-body input.switch { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 50px; height: 30px; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--c-border-strong); cursor: pointer; transition: background .15s; }
+.gp-body input.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.gp-body input.switch:checked { background: var(--c-ok); }
+.gp-body input.switch:checked::after { transform: translateX(20px); }
+/* Celular: el panel sube desde abajo, como hoja */
+@media (max-width: 640px) {
+  #gasto-panel { align-items: flex-end; padding: 0; }
+  #gasto-panel .gp-box { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; }
+  #gasto-panel .gp-box::before { content: ""; display: block; flex: none; width: 38px; height: 5px; margin: .5rem auto 0; border-radius: var(--r-pill); background: var(--c-border-strong); }
+  #gasto-panel .modal-title { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+  #gasto-panel .gp-footer { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+}
 .gp-importe { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap-ctl); }
 /* Alta de un movimiento: primera fila de la tabla */
 .fila-nueva td { background: var(--c-info-bg); }
@@ -2771,6 +2809,22 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .toast { flex-wrap: wrap; }
   .toast .toast-msg { flex: 1 0 100%; }
   .toast input, .toast select { flex: 1 1 0; min-width: 0; max-width: none !important; }
+}
+
+/* ── Movimientos en celular: buscador fijo + chips rápidos ─────────────────── */
+.gm-buscar { display: none; }
+@media (max-width: 640px) {
+  .gm-buscar { display: flex; flex-direction: column; gap: var(--gap-ctl); position: sticky; top: var(--navbar-h, 46px); z-index: 16; margin: 0 -.75rem var(--gap-ctl); padding: .5rem .75rem; background: var(--c-surface); }
+  .gm-buscar-campo { display: flex; align-items: center; gap: var(--gap-ctl); min-height: var(--tap); padding: 0 .75rem; border-radius: var(--r-md); background: var(--c-surface-3); color: var(--text-muted); }
+  .gm-buscar-campo .tab-glyph { display: block; flex: none; width: 18px; height: 18px; }
+  .gm-buscar-campo input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; color: var(--c-text); }
+  .gm-buscar-campo input:focus-visible { outline: none; }
+  .gm-buscar-campo:focus-within { box-shadow: 0 0 0 2px var(--c-focus); }
+  .gm-chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
+  .gm-chips .cat-chip { flex: none; min-height: 32px; border-style: solid; font: inherit; font-size: var(--fs-sm); }
+  /* El buscador del panel, las categorías y el orden quedan dentro de "Filtros" */
+  .filtros-gastos #filter-desc { display: none; }
+  #gtab-movimientos:not(.filtros-abiertos) :is(.cat-slicer, .gastos-sort-mobile) { display: none; }
 }
 
 /* ── Filtros de Gastos en celular ─────────────────────────────────────────── */

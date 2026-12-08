@@ -285,6 +285,19 @@
       <!-- Sub-tab: Movimientos -->
       <div id="gtab-movimientos" class="gtab-content active">
 
+        <!-- Celular: buscador fijo arriba y filtros rápidos (el resto, en "Filtros") -->
+        <div class="gm-buscar">
+          <label class="gm-buscar-campo">
+            <svg class="tab-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="gm-q" placeholder="Buscar comercio o categoría" aria-label="Buscar movimientos" autocomplete="off" enterkeyhint="search">
+          </label>
+          <div class="gm-chips">
+            <button type="button" class="cat-chip" id="gm-chip-mes" aria-haspopup="dialog">Meses</button>
+            <button type="button" class="cat-chip" id="gm-chip-gastos" aria-pressed="false">Solo gastos</button>
+            <button type="button" class="cat-chip" id="gm-chip-sincat" aria-pressed="false">Sin categoría</button>
+          </div>
+        </div>
+
         <div class="gastos-sticky">
         <div class="filter-bar">
           <div id="gastos-summary"></div>
@@ -1663,12 +1676,18 @@
       <div class="modal-body gp-body">
         <label class="gp-solo-nuevo">Cuenta <select id="gp-cuenta"></select></label>
         <label>Descripción <input type="text" id="gp-desc"></label>
+        <p class="gp-original gp-solo-editar" id="gp-original"></p>
         <div class="gp-importe gp-solo-nuevo">
           <label>Tipo <select id="gp-tipo"><option value="egreso">Egreso</option><option value="ingreso">Ingreso</option></select></label>
           <label>Monto <input type="text" inputmode="decimal" id="gp-importe" autocomplete="off"></label>
           <label>Moneda <select id="gp-moneda"><option value="ARS">ARS</option><option value="USD">USD</option></select></label>
         </div>
+        <div class="gp-cats gp-solo-editar" id="gp-cats" role="group" aria-label="Categorías frecuentes"></div>
         <label><span id="gp-cat-lbl">Categoría</span> <select id="gp-cat"></select></label>
+        <label class="gp-recordar" id="gp-recordar-row" hidden>
+          <span id="gp-recordar-txt"></span>
+          <input type="checkbox" role="switch" class="switch" id="gp-recordar" checked>
+        </label>
         <label>Persona <select id="gp-persona"></select></label>
         <label>Fecha <input type="date" id="gp-fecha"></label>
       </div>

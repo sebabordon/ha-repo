@@ -31,7 +31,12 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
 | Casilla | `input[type=checkbox]` dentro de un `label` | opciones | 24 (fila 44) | |
 | Chip de filtro | `.cat-chip` (`.active`) | elegir categorías | 32 | sm |
-| Chip selector | `.gm-cat` (select transparente) | categoría en la lista de Gastos | 32 | sm |
+| Chip rápido | `.cat-chip` en `.gm-chips` (`#gm-chip-mes`, `#gm-chip-gastos`, `#gm-chip-sincat`) | filtros de un toque arriba de Movimientos (celular) | 32 | sm |
+| Buscador fijo | `.gm-buscar` > `#gm-q` (espeja `#filter-desc`) | buscar comercio o categoría en Movimientos (celular) | 44 | md |
+| Encabezado de día | `tr.gm-dia` (+ `.gm-dia-total`) | "Hoy", "Ayer · lun 7", "Sáb 5 dic" con subtotal de egresos | no se toca | sm |
+| Acciones al deslizar | `.gm-acciones` (`.gm-acc-cat`, `.gm-acc-div`) detrás de `.gm-frente` | deslizar una fila a la izquierda: Categoría / Dividir | 44 | xs |
+| Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
+| Interruptor | `input[type=checkbox].switch[role=switch]` dentro de `.gp-recordar` | "Recordar" la categoría para el comercio | 30 (fila 44) | sm |
 | Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | `.badge` | origen de un movimiento | no se toca | xs |
@@ -398,10 +403,9 @@ moneda". El estado se muestra con `.estado-chip`; lo pagado o terminado usa text
 atenuado (`.row-paid`), nunca `opacity`.
 
 ## Pendientes / roadmap de UI
-- **Aprobados en la maqueta (dic 2026), sin implementar todavía:** Movimientos agrupados por día con subtotal, deslizar una fila para Categoría /
-  Dividir, edición en hoja inferior con interruptor "Recordar" (reemplaza `showLearnPrompt`),
-  chips de filtro rápido arriba de Movimientos, nombres de comercio limpios
-  ("Merpago*dieteticadulci" → "Dietética Dulci") e icono propio por categoría (hoy, inicial).
+- **Aprobados en la maqueta (dic 2026), sin implementar todavía:** nombres de comercio
+  limpios ("Merpago*dieteticadulci" → "Dietética Dulci"; necesita reglas editables en
+  Config) e icono propio por categoría (hoy, inicial).
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
 - Motor i18n (ver arriba).
@@ -416,10 +420,19 @@ atenuado (`.row-paid`), nunca `opacity`.
   solo hacen falta al crear (cuenta, tipo, monto, moneda) y sin Dividir ni Borrar.
 
 ## Gastos en celular (fila de lectura + panel)
-- La fila no tiene campos: descripción (16 px) y monto; debajo, categoría como chip y
-  fecha · cuenta · persona.
-- El chip de categoría abre el selector nativo (`select` transparente encima); tocar la
-  fila abre el panel con todos los campos, del mismo tamaño.
+- **Fila:** `.cat-tile` + descripción (16 px) y abajo "categoría · cuenta · persona";
+  el monto a la derecha. Sin chips ni campos en la fila.
+- **Agrupada por día** (solo si se ordena por fecha): encabezado `tr.gm-dia` con el
+  subtotal de egresos del día (ARS y U$S). Con otro orden, sin encabezados y la fecha
+  va en la línea de abajo.
+- **Deslizar a la izquierda** muestra Categoría (abre una hoja con todas) y Dividir; una
+  sola fila abierta a la vez; tocar otra fila la cierra.
+- **Tocar la fila** abre el panel, que en celular es hoja inferior: categorías
+  frecuentes arriba del selector, "En el resumen: …" si la descripción fue editada, y
+  el interruptor "Recordar «cat»" cuando se cambia la categoría (prendido aprende la
+  palabra clave sin preguntar; apagado no pregunta).
+- **Arriba:** buscador fijo y chips rápidos (Mes, Solo gastos, Sin categoría); el resto
+  de los filtros, las categorías y el orden quedan detrás de "Filtros".
 - No usar campos editables en línea en listas de celular.
 - **Pie de panel o diálogo:** 💾 Guardar a la derecha y, si borra o deshace algo,
   `.btn-aparte` (chico, sin relleno) solo en la punta izquierda. Nunca pegado a Guardar.
