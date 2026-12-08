@@ -3,6 +3,8 @@ Endpoints de scrapers y conciliación.
 
 GET  /api/scrapers/status                 → estado de todos los scrapers
 GET  /api/scrapers/{banco}/error-screenshot → captura del último error (Akamai/captcha)
+GET  /api/scrapers/{banco}/visor          → si hay navegador en vivo y si pide verificación
+WS   /api/scrapers/{banco}/visor-ws       → relay websocket ↔ VNC del navegador en vivo
 GET  /api/scrapers/jobs                   → jobs programados del scheduler
 POST /api/scrapers/{banco}/run            → trigger manual de un scraper
 GET  /api/scrapers/pendientes             → movimientos_raw 'unmatched'
@@ -20,7 +22,7 @@ POST /api/scrapers/scheduler/reload       → recargar el scheduler tras guardar
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, WebSocket
 from pydantic import BaseModel
 
 from auth import require_auth
@@ -91,6 +93,84 @@ def get_error_screenshot(banco: str, request: Request):
     if not os.path.exists(path):
         raise HTTPException(404, "Sin captura disponible.")
     return FileResponse(path, media_type="image/png")
+
+
+def _visor_de(banco: str, data_dir: str):
+    from scrapers.base import VISORES
+    return VISORES.get((data_dir, banco))
+
+
+@router.get("/scrapers/{banco}/visor")
+def get_visor(banco: str, request: Request):
+    """Navegador en vivo de un scraper que corre con "Chrome local abierto
+    aparte": activo mientras dura el run; captcha=True si pide verificación."""
+    require_auth(request)
+    from userctx import get_data_dir
+    v = _visor_de(banco, get_data_dir())
+    return {"activo": v is not None, "captcha": bool(v and v.get("captcha"))}
+
+
+@router.websocket("/scrapers/{banco}/visor-ws")
+async def visor_ws(websocket: WebSocket, banco: str):
+    """
+    Relay entre noVNC (navegador del usuario) y el x11vnc del run, que escucha
+    solo en 127.0.0.1. Exige la sesión de la app y solo conecta al visor del
+    MISMO usuario (la clave del registro es su dir de datos).
+    """
+    import asyncio
+    import userctx
+    from auth import is_session_token_valid
+
+    user = websocket.session.get("user") if "session" in websocket.scope else None
+    if not user or not is_session_token_valid(user.get("email", ""), user.get("stoken", "")):
+        await websocket.close(code=4401)
+        return
+    tok = userctx.set_user_context(user["email"])
+    try:
+        data_dir = userctx.get_data_dir()
+    finally:
+        userctx.reset_user_context(tok)
+    v = _visor_de(banco, data_dir)
+    if not v:
+        await websocket.close(code=4404)
+        return
+
+    sub = websocket.scope.get("subprotocols") or []
+    await websocket.accept(subprotocol="binary" if "binary" in sub else None)
+    try:
+        reader, writer = await asyncio.open_connection("127.0.0.1", v["port"])
+    except OSError:
+        await websocket.close(code=4502)
+        return
+
+    async def vnc_a_ws():
+        while True:
+            data = await reader.read(65536)
+            if not data:
+                break
+            await websocket.send_bytes(data)
+
+    async def ws_a_vnc():
+        while True:
+            msg = await websocket.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
+            data = msg.get("bytes") or (msg.get("text") or "").encode()
+            if data:
+                writer.write(data)
+                await writer.drain()
+
+    tareas = [asyncio.create_task(vnc_a_ws()), asyncio.create_task(ws_a_vnc())]
+    try:
+        await asyncio.wait(tareas, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in tareas:
+            t.cancel()
+        writer.close()
+        try:
+            await websocket.close()
+        except Exception:
+            pass
 
 
 @router.get("/scrapers/jobs")

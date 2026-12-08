@@ -172,6 +172,18 @@ app.include_router(admin.router,            prefix="/admin", tags=["admin"])
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+# Navegador en vivo de los scrapers (noVNC, ver Dockerfile y routes/scrapers.py).
+_NOVNC_DIR = os.environ.get("NOVNC_DIR", "/opt/novnc")
+if os.path.isdir(_NOVNC_DIR):
+    app.mount("/novnc", StaticFiles(directory=_NOVNC_DIR), name="novnc")
+
+
+@app.get("/visor/{banco}", include_in_schema=False)
+def visor_page(banco: str):
+    """Página del navegador en vivo (pantalla completa o dentro del panel). No
+    tiene datos: la conexión la autoriza el websocket con la sesión."""
+    return FileResponse("static/visor.html", headers={"Cache-Control": "no-cache"})
+
 
 @app.get("/health")
 async def health():

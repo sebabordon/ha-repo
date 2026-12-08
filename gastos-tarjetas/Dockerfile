@@ -14,6 +14,7 @@ FROM $BUILD_FROM
 #
 # Xvfb: pantalla virtual para correr Chrome CON ventana en el contenedor (modo
 # "Chrome local abierto aparte"): el headless lo detecta Akamai en el login frío.
+# x11vnc + noVNC: "Navegador en vivo" del panel, para resolver a mano un captcha.
 #
 # La base cambia de Alpine (apk) a la Debian oficial de HA (con bashio/s6
 # intactos) porque el .deb de Chrome no instala en Alpine (musl, no apt/dpkg).
@@ -23,6 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     fonts-freefont-ttf \
     xvfb \
+    x11vnc \
     curl \
  && ARCH="$(dpkg --print-architecture)" \
  && curl -fsSL -o /tmp/chrome.deb \
@@ -39,6 +41,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -f /tmp/chromedriver.zip \
  && echo "Chrome $(google-chrome-stable --version) | chromedriver ${DRV_VER}" \
  && rm -rf /var/lib/apt/lists/*
+
+# noVNC (cliente VNC web), versión fija. Solo se sirven core/ y vendor/ como
+# archivos estáticos en /novnc; el websocket lo hace la app (routes/scrapers.py).
+ARG NOVNC_VERSION=1.7.0
+RUN mkdir -p /opt/novnc \
+ && curl -fsSL "https://github.com/novnc/noVNC/archive/refs/tags/v${NOVNC_VERSION}.tar.gz" \
+    | tar -xz -C /opt/novnc --strip-components=1 \
+ && rm -rf /opt/novnc/docs /opt/novnc/tests /opt/novnc/snap /opt/novnc/utils
+ENV NOVNC_DIR=/opt/novnc
 
 # Rutas de los binarios del sistema para Selenium
 ENV CHROMIUM_BIN=/usr/bin/google-chrome-stable
