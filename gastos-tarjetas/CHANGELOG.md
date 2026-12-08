@@ -1,3 +1,7 @@
+## 1.2.155
+
+- **Chrome local (en el Pi) vuelve a arrancar.** El chromedriver de Debian (v156) quedó atrás del Chrome instalado (v158) y Selenium no podía abrir la sesión ("This version of ChromeDriver only supports Chrome version 156"). Ahora el chromedriver se baja de Chrome for Testing de Google, que ya publica arm64, y siempre del mismo build que el Chrome de la imagen. Se sacó el paquete `chromium-driver` (y el Chromium que arrastraba): la imagen queda más chica. Solo afecta a los scrapers que corren con Chrome local; con WebDriver remoto (Mac) no cambia nada.
+
 ## 1.2.154
 
 - **Pagos manuales se dan por pagados solos si hay un movimiento con el monto exacto.** Cuando un pago pendiente (con monto) está a `venc_pago_match_dias` días o menos del vencimiento, se busca un gasto con la misma moneda, el mismo monto al centavo, fecha dentro de ese margen y la misma categoría si el pago la tiene. Solo si hay **uno** se marca pagado (y se genera el del mes siguiente si es recurrente); si hay dos iguales o la diferencia es de un peso, queda pendiente. En la lista aparece "✓ Pagado (auto)" con el movimiento usado en el tooltip. Si no era ese, volverlo a pendiente lo descarta y no se vuelve a usar para ese pago.

@@ -7,18 +7,16 @@ FROM $BUILD_FROM
 # render por software) aunque el login sea manual. Chrome pasa porque es el
 # mismo binario que corre en una PC/Mac real.
 #
-# Google recién liberó builds arm64 de Chrome (jul 2026), pero todavía no hay
-# chromedriver arm64 oficial de Google (Chrome for Testing solo publica linux64
-# x86). Usamos el chromedriver que empaqueta Debian (`chromium-driver`), que
-# para trixie está en ~v150 — un solo major de diferencia contra el Chrome
-# ~v151 recién liberado, dentro de lo que Selenium tolera.
+# El chromedriver sale de Chrome for Testing (Google), que ya publica
+# linux-arm64: se baja el del MISMO build que el Chrome instalado (major.minor.build).
+# Antes se usaba `chromium-driver` de Debian, que quedó atrás (v156 contra
+# Chrome 158) y Selenium no levantaba la sesión.
 #
 # La base cambia de Alpine (apk) a la Debian oficial de HA (con bashio/s6
 # intactos) porque el .deb de Chrome no instala en Alpine (musl, no apt/dpkg).
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
-    chromium-driver \
     ca-certificates \
     fonts-freefont-ttf \
     curl \
@@ -27,6 +25,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     "https://dl.google.com/linux/direct/google-chrome-stable_current_${ARCH}.deb" \
  && apt-get install -y --no-install-recommends /tmp/chrome.deb \
  && rm -f /tmp/chrome.deb \
+ && BUILD="$(google-chrome-stable --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" \
+ && DRV_VER="$(curl -fsSL "https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_${BUILD}")" \
+ && case "$ARCH" in arm64) PLAT=linux-arm64 ;; amd64) PLAT=linux64 ;; *) echo "arch $ARCH sin chromedriver" && exit 1 ;; esac \
+ && curl -fsSL -o /tmp/chromedriver.zip \
+    "https://storage.googleapis.com/chrome-for-testing-public/${DRV_VER}/${PLAT}/chromedriver-${PLAT}.zip" \
+ && python3 -c "import zipfile,sys; z=zipfile.ZipFile('/tmp/chromedriver.zip'); open('/usr/bin/chromedriver','wb').write(z.read('chromedriver-${PLAT}/chromedriver'))" \
+ && chmod 755 /usr/bin/chromedriver \
+ && rm -f /tmp/chromedriver.zip \
+ && echo "Chrome $(google-chrome-stable --version) | chromedriver ${DRV_VER}" \
  && rm -rf /var/lib/apt/lists/*
 
 # Rutas de los binarios del sistema para Selenium
