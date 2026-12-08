@@ -114,6 +114,9 @@ function applyUiPrefs() {
   const fs = getUiPref("font_size");
   document.documentElement.style.fontSize = fs + "px";
   if (window.Chart) {
+    // Gráficos con la misma letra que el resto (tamaño --fs-xs)
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.font.size   = Math.round(fs * .75);
     if (window._chartAnimDefault === undefined) window._chartAnimDefault = Chart.defaults.animation;
     Chart.defaults.animation = getUiPref("chart_anim") ? window._chartAnimDefault : false;
   }
@@ -2128,7 +2131,7 @@ async function _drawCustomChart(cid) {
       data: { labels, datasets:[{ data:values,
         backgroundColor:bgColors, borderWidth:2, borderColor:"#fff" }] },
       options:{ responsive:true, maintainAspectRatio:true,
-        plugins:{ legend:{position:"right",labels:{boxWidth:12,font:{size:11}}},
+        plugins:{ legend:{position:"right",labels:{boxWidth:12}},
           tooltip:{callbacks:{label: ctx => ` ${ctx.label}: ${_fmtNum(ctx.raw)}`}} } },
     });
   } else if (tipo === "line") {
@@ -2293,7 +2296,7 @@ function _drawDonut(data) {
         }
       },
       plugins: {
-        legend: { position: "right", labels: { boxWidth: 12, font: { size: 11 } } },
+        legend: { position: "right", labels: { boxWidth: 12 } },
         tooltip: {
           callbacks: {
             label: c => ` ${c.label}: ${_fmtNum(c.raw)}`,
@@ -2328,7 +2331,7 @@ function _drawTopDesc(data) {
       plugins: { legend:{ display:false },
         tooltip:{ callbacks:{ label: c => ` ${_fmtNum(c.raw)}` }} },
       scales: { x:{ ticks:{ callback: v => v>=1000?`${(v/1000).toFixed(0)}k`:v }},
-                y:{ ticks:{ font:{ size:10 } }} },
+                y:{ ticks:{}} },
     },
   });
 }
@@ -2360,7 +2363,7 @@ function _drawMonthlyCat(rows) {
       },
       plugins: {
         legend: {
-          position:"top", labels:{ boxWidth:12, font:{size:11} },
+          position:"top", labels:{ boxWidth:12 },
           onClick: (e, item) => { setCrossFilter(item.text); },
         },
         tooltip: {
@@ -6379,7 +6382,7 @@ function _drawForecast(data, modo) {
       responsive:true, maintainAspectRatio:true,
       spanGaps: false,
       plugins:{
-        legend:{ position:"top", labels:{ boxWidth:12, font:{size:11} } },
+        legend:{ position:"top", labels:{ boxWidth:12 } },
         tooltip:{
           callbacks:{
             label: c => c.raw != null ? ` ${c.dataset.label}: ${_fmtNum(c.raw)}` : null,
@@ -8888,7 +8891,7 @@ async function loadAyerChart() {
   const mk = (txt, big, color) => {
     const el = document.createElement("div");
     const b = document.createElement("div");
-    b.style.cssText = `font-size:var(--fs-xl);font-weight:700;${color ? "color:" + color : ""}`;
+    b.style.cssText = `font-size:var(--fs-lg);font-weight:700;${color ? "color:" + color : ""}`;
     b.textContent = big;
     const t = document.createElement("div");
     t.style.cssText = "font-size:var(--fs-xs);color:var(--text-muted)";
