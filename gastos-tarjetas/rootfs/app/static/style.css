@@ -2674,8 +2674,9 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.5rem .5rem; color: var(--text-muted); text-align: center; }
 .empty-state p { margin: 0; }
 .gastos-sticky { position: sticky; top: calc(var(--navbar-h, 52px) + var(--tabs-h, 0px)); z-index: 15; background: var(--c-surface); padding: .25rem 0; }
+/* En celular se va con el scroll: sumada a las pestañas ocupaba demasiado alto. */
 @media (max-width: 640px) {
-  .gastos-sticky #filter-panel { max-height: 45vh; overflow-y: auto; }
+  .gastos-sticky { position: static; }
 }
 
 /* ── Resumen: avisos + columnas Cuentas / Tarjetas ───────────────────────── */
