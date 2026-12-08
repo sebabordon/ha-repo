@@ -1651,6 +1651,27 @@
 
   </main>
 
+  <!-- Editar un movimiento (celular) -->
+  <div id="gasto-panel" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeGastoPanel()">
+    <div class="modal-box gp-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="gp-monto"></h3>
+        <button class="modal-close" onclick="closeGastoPanel()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body gp-body">
+        <label>Descripción <input type="text" id="gp-desc"></label>
+        <label><span id="gp-cat-lbl">Categoría</span> <select id="gp-cat"></select></label>
+        <label>Persona <select id="gp-persona"></select></label>
+        <label>Fecha <input type="date" id="gp-fecha"></label>
+      </div>
+      <div class="modal-footer gp-footer">
+        <button class="btn btn-primary" onclick="saveGastoPanel()">💾 Guardar</button>
+        <button class="btn" onclick="splitDesdePanel()">✂ Dividir</button>
+        <button class="btn btn-danger" onclick="deleteDesdePanel()">🗑 Borrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Dividir un movimiento en partes -->
   <div id="split-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeSplit()">
     <div class="modal-box split-box">

@@ -1,3 +1,11 @@
+## 1.2.134
+
+- **Gastos en celular, más fácil de leer**: cada movimiento muestra descripción y monto, y debajo la categoría y los datos (fecha, cuenta, persona), con una separación clara entre uno y otro. Ya no hay campos ni botones en cada fila.
+- La **categoría** se cambia tocándola. Tocando el resto de la fila se abre un panel para editar descripción, categoría, persona y fecha, dividir o borrar; así el texto ya no cambia de tamaño al editar.
+- Arreglado: al editar la descripción de un movimiento dividido, la línea de la división desaparecía hasta recargar.
+- En escritorio la tabla queda como estaba.
+- En celular, el aviso "¿Agregar keyword?" ya no queda cortado (se acomoda en dos renglones) y no abre el teclado solo.
+
 ## 1.2.133
 
 - **Dividir un movimiento en partes** (✂ en cada fila de Gastos): cada parte lleva monto, categoría y una nota opcional. El **resto** se calcula solo (total menos partes) y solo se le puede elegir categoría, así la suma siempre cierra. Sirve para separar un bono del sueldo o parte de una extracción.

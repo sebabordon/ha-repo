@@ -318,3 +318,10 @@ atenuado (`.row-paid`), nunca `opacity`.
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
 - Motor i18n (ver arriba).
 - Más selectores de color globales en Interfaz (a definir cuáles).
+
+## Gastos en celular (fila de lectura + panel)
+- La fila no tiene campos: descripción (16 px) y monto; debajo, categoría como chip y
+  fecha · cuenta · persona.
+- El chip de categoría abre el selector nativo (`select` transparente encima); tocar la
+  fila abre el panel con todos los campos, del mismo tamaño.
+- No usar campos editables en línea en listas de celular.
