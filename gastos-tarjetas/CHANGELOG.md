@@ -1,3 +1,9 @@
+## 1.2.142
+
+- Los **diálogos** (gráfico propio, editar movimiento, dividir, probar regla, conciliación del PDF y crear cuenta) se abren y cierran con una sola función. Ahora **todos** se cierran con Esc o tocando afuera; antes, Esc solo cerraba el panel de edición y el de dividir.
+- Las **tablas ordenables** (Movimientos, Transferencias, Presupuesto por categoría y por persona, Cuotas) comparten la misma lógica de orden y de flecha ▲▼, en vez de seis copias distintas.
+- Los **gráficos** usan las mismas funciones para el texto del tooltip y la etiqueta de los ejes, y los gráficos propios se crean por la misma vía que el resto.
+
 ## 1.2.141
 
 - Limpieza interna, sin cambios visibles: todas las llamadas a la API (161) pasan por una sola función `api()` en `app.js`, que agrega el prefijo de ingress, lleva la cuenta de pedidos en curso y arma el cuerpo JSON. Se quitan 68 copias del encabezado `Content-Type` y el reemplazo global de `window.fetch`.

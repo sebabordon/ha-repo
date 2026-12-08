@@ -236,6 +236,41 @@ function showToast(msg, type = "ok", duration = 3500) {
   if (duration > 0) el._t = setTimeout(() => el.classList.remove("show"), duration);
 }
 
+// ── Diálogos (una sola forma de abrir y cerrar) ──────────────────────────────
+// Los fijos del HTML se muestran y ocultan; los armados en JS (_buildDialog) se
+// crean y se quitan. En todos, clic en el fondo o Esc cierran el de más arriba
+// llamando a su función de cierre (que además limpia su estado).
+const _dlgStack = [];
+function _showDialog(el, onClose) {
+  if (typeof el === "string") el = document.getElementById(el);
+  const i = _dlgStack.findIndex(d => d.el === el);
+  if (i >= 0) _dlgStack.splice(i, 1);
+  _dlgStack.push({ el, onClose });
+  el.onclick = e => { if (e.target === el) onClose(); };
+  el.style.display = "";
+  return el;
+}
+function _hideDialog(el) {
+  if (typeof el === "string") el = document.getElementById(el);
+  if (!el) return;
+  const i = _dlgStack.findIndex(d => d.el === el);
+  if (i >= 0) _dlgStack.splice(i, 1);
+  if (el.dataset.dialogJs) el.remove(); else el.style.display = "none";
+}
+function _buildDialog(id, html, onClose) {
+  _hideDialog(id);
+  const el = document.createElement("div");
+  el.id = id;
+  el.className = "modal-backdrop";
+  el.dataset.dialogJs = "1";
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  return _showDialog(el, onClose);
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && _dlgStack.length) _dlgStack[_dlgStack.length - 1].onClose();
+});
+
 function showConfirm(msg, onConfirm) {
   const el = document.getElementById("toast");
   el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
@@ -1701,7 +1736,7 @@ async function loadMonthlyChart() {
     ]},
     options: { responsive:true, maintainAspectRatio:true,
       plugins:{ legend:{position:"top"},
-        tooltip:{ callbacks:{ label: c => ` ${c.dataset.label}: ${_fmtNum(c.raw)}` }}},
+        tooltip:{ callbacks:{ label: _tipSerie }}},
       scales:{ y:{ ticks:{ callback: _tickK }}}},
   });
 }
@@ -1728,6 +1763,10 @@ function _monthlyMeses() {
 })();
 // Etiqueta de eje de los gráficos: 4500000 → "4500k" (un solo formato para todos).
 function _tickK(v) { return v >= 1000 ? `${(v/1000).toFixed(0)}k` : v; }
+// Textos del tooltip (un solo formato): "Serie: 1.234", "Categoría: 1.234" o solo "1.234".
+function _tipSerie(c) { return ` ${c.dataset.label}: ${_fmtNum(c.raw)}`; }
+function _tipCat(c)   { return ` ${c.label}: ${_fmtNum(c.raw)}`; }
+function _tipVal(c)   { return ` ${_fmtNum(c.raw)}`; }
 function _fmtNum(n) {
   return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:0});
 }
@@ -2111,30 +2150,28 @@ async function _drawCustomChart(cid) {
   const titleSpan = canvas.closest(".chart-box")?.querySelector(".chart-total");
   if (titleSpan) titleSpan.textContent = ttl ? ` — ${_fmtNum2(ttl)}` : "";
 
-  if (_charts[canvasId]) { try { _charts[canvasId].destroy(); } catch(_){} }
-
   const MET = {egresos:"Egresos", ingresos:"Ingresos", cantidad:"Cantidad"};
   const tipo = c.tipo || "bar";
   const baseOpts = {
     responsive:true, maintainAspectRatio:true,
     plugins:{ legend:{display:false},
-      tooltip:{callbacks:{label: ctx => ` ${_fmtNum(ctx.raw)}`}} },
+      tooltip:{callbacks:{label: _tipVal}} },
     scales:{ y:{ticks:{callback: _tickK}} },
   };
 
   const bgColors = labels.map((l, i) => _catColor(l, i));
 
   if (tipo === "doughnut" || tipo === "pie") {
-    _charts[canvasId] = new Chart(canvas.getContext("2d"), {
+    _destroyAndCreate(canvasId, {
       type: tipo,
       data: { labels, datasets:[{ data:values,
         backgroundColor:bgColors, borderWidth:2, borderColor:"#fff" }] },
       options:{ responsive:true, maintainAspectRatio:true,
         plugins:{ legend:{position:"right",labels:{boxWidth:12}},
-          tooltip:{callbacks:{label: ctx => ` ${ctx.label}: ${_fmtNum(ctx.raw)}`}} } },
+          tooltip:{callbacks:{label: _tipCat}} } },
     });
   } else if (tipo === "line") {
-    _charts[canvasId] = new Chart(canvas.getContext("2d"), {
+    _destroyAndCreate(canvasId, {
       type:"line",
       data:{ labels, datasets:[{ label:MET[c.metrica]||c.metrica, data:values,
         borderColor:PALETTE[0], backgroundColor:PALETTE[0]+"33",
@@ -2142,7 +2179,7 @@ async function _drawCustomChart(cid) {
       options:{...baseOpts, plugins:{...baseOpts.plugins, legend:{display:false}}},
     });
   } else {
-    _charts[canvasId] = new Chart(canvas.getContext("2d"), {
+    _destroyAndCreate(canvasId, {
       type:"bar",
       data:{ labels, datasets:[{ label:MET[c.metrica]||c.metrica, data:values,
         backgroundColor:bgColors, borderRadius:4 }] },
@@ -2188,11 +2225,11 @@ function openChartModal(cid) {
   document.getElementById("cm-fuente").value   = f.fuente   || "";
   document.getElementById("cm-usuario").value  = f.usuario  || "";
   document.getElementById("cm-categoria").value = f.categoria || "";
-  document.getElementById("chart-modal").style.display = "";
+  _showDialog("chart-modal", closeChartModal);
 }
 
 function closeChartModal() {
-  document.getElementById("chart-modal").style.display = "none";
+  _hideDialog("chart-modal");
   _editingChartCid = null;
 }
 
@@ -2300,7 +2337,7 @@ function _drawDonut(data) {
         legend: { position: "right", labels: { boxWidth: 12 } },
         tooltip: {
           callbacks: {
-            label: c => ` ${c.label}: ${_fmtNum(c.raw)}`,
+            label: _tipCat,
             footer: () => "Click para filtrar",
           },
         },
@@ -2330,7 +2367,7 @@ function _drawTopDesc(data) {
       indexAxis: "y",
       responsive: true, maintainAspectRatio: false,
       plugins: { legend:{ display:false },
-        tooltip:{ callbacks:{ label: c => ` ${_fmtNum(c.raw)}` }} },
+        tooltip:{ callbacks:{ label: _tipVal }} },
       scales: { x:{ ticks:{ callback: _tickK }},
                 y:{ ticks:{}} },
     },
@@ -2370,7 +2407,7 @@ function _drawMonthlyCat(rows) {
         tooltip: {
           mode:"index",
           callbacks:{
-            label: c => ` ${c.dataset.label}: ${_fmtNum(c.raw)}`,
+            label: _tipSerie,
             footer: () => "Click para filtrar",
           },
         },
@@ -2405,7 +2442,7 @@ function _drawByFuente(data) {
       },
       plugins:{ legend:{display:false},
         tooltip:{callbacks:{
-          label: c => ` ${_fmtNum(c.raw)}`,
+          label: _tipVal,
           footer: () => "Click para filtrar por fuente",
         }} },
       scales:{ y:{ ticks:{callback: _tickK} } },
@@ -2436,7 +2473,7 @@ function _drawByUsuario(data) {
       },
       plugins:{ legend:{position:"bottom"},
         tooltip:{callbacks:{
-          label: c => ` ${c.label}: ${_fmtNum(c.raw)}`,
+          label: _tipCat,
           footer: () => "Click para filtrar por persona",
         }} },
     },
@@ -2749,11 +2786,32 @@ function _gastosParams() {
 }
 
 let _gastosData = [];
+// ── Orden de tablas (uno solo para todas) ────────────────────────────────────
+// Estado {col, dir}: dir 1 = ascendente, -1 = descendente.
+// Tocar la misma columna invierte; una nueva arranca en su dirección por defecto.
+function _toggleSort(state, col, defaultDir) {
+  if (state.col === col) state.dir *= -1;
+  else { state.col = col; state.dir = defaultDir; }
+}
+// Flecha de la columna: "▲" / "▼" si es la activa, "" si no.
+function _sortArrow(state, col) {
+  return state.col === col ? (state.dir > 0 ? "▲" : "▼") : "";
+}
+// Comparador: números se restan, textos en orden alfabético español.
+// `val(fila, col)` permite transformar el valor (p. ej. monto en absoluto).
+function _cmpBy(col, dir, val = (r, c) => r[c]) {
+  return (x, y) => {
+    const a = val(x, col), b = val(y, col);
+    if (typeof a === "string" || typeof b === "string")
+      return dir * String(a ?? "").localeCompare(String(b ?? ""), "es", { sensitivity: "base" });
+    return dir * ((a || 0) - (b || 0));
+  };
+}
+
 let _gastosSort = {col: "fecha", dir: -1};   // lo más nuevo arriba, y la flecha lo dice
 
 function sortGastos(col) {
-  if (_gastosSort.col === col) _gastosSort.dir *= -1;
-  else { _gastosSort.col = col; _gastosSort.dir = col === "monto" ? -1 : 1; }
+  _toggleSort(_gastosSort, col, col === "monto" ? -1 : 1);
   _renderGastos();
 }
 
@@ -2815,20 +2873,15 @@ function _renderGastos() {
 
   // Sort client-side
   if (_gastosSort.col) {
-    const col = _gastosSort.col, dir = _gastosSort.dir;
-    gastos = [...gastos].sort((a, b) => {
-      let va = a[col], vb = b[col];
-      if (col === "monto") { va = Math.abs(parseFloat(va)||0); vb = Math.abs(parseFloat(vb)||0); }
-      if (typeof va === "string" || typeof vb === "string")
-        return dir * (va||"").localeCompare(vb||"", "es");
-      return dir * ((va||0) - (vb||0));
-    });
+    const col = _gastosSort.col;
+    gastos = [...gastos].sort(_cmpBy(col, _gastosSort.dir,
+      (r, c) => c === "monto" ? Math.abs(parseFloat(r.monto) || 0) : r[c]));
   }
 
   // Update sort indicators (header on desktop)
   ["fecha","descripcion","monto","usuario","categoria"].forEach(c => {
     const el = document.getElementById(`gsort-${c}`);
-    if (el) el.textContent = _gastosSort.col === c ? (_gastosSort.dir > 0 ? "▲" : "▼") : "";
+    if (el) el.textContent = _sortArrow(_gastosSort, c);
   });
   // Keep the mobile sort bar in sync with current sort state
   const _gsSel = document.getElementById("gastos-sort-sel");
@@ -2956,12 +3009,12 @@ function openSplit(g, tr) {
   document.getElementById("split-resto-cat").value = tr.querySelector(".cat-input")?.value ?? g.categoria ?? "";
   document.getElementById("split-quitar").style.display = g.partes ? "" : "none";
   (g.partes || [{}]).forEach(addSplitParte);
-  document.getElementById("split-modal").style.display = "";
+  _showDialog("split-modal", closeSplit);
   document.querySelector("#split-partes .split-monto")?.focus();
 }
 
 function closeSplit() {
-  document.getElementById("split-modal").style.display = "none";
+  _hideDialog("split-modal");
   _split = null;
 }
 
@@ -3037,11 +3090,6 @@ async function saveSplit(quitar = false) {
   loadHierarchy().then(loadCategorias);
 }
 
-document.addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
-  if (_split) closeSplit();
-  if (_panel) closeGastoPanel();
-});
 
 // En celular cada movimiento es una fila de lectura: la categoría se cambia en el
 // lugar y el resto se edita en un panel (tocando la fila).
@@ -3109,11 +3157,11 @@ function openGastoPanel(g, tr) {
   el("gp-cat").replaceChildren(..._catOptions(g.categoria));
   el("gp-cat").value = g.categoria || "";
   el("gp-cat-lbl").textContent = g.partes ? "Categoría del resto" : "Categoría";
-  el("gasto-panel").style.display = "";
+  _showDialog("gasto-panel", closeGastoPanel);
 }
 
 function closeGastoPanel() {
-  document.getElementById("gasto-panel").style.display = "none";
+  _hideDialog("gasto-panel");
   _panel = null;
 }
 
@@ -3661,7 +3709,7 @@ function _abrirPanelNuevo(cuentas) {
   el("gp-cat").value = "";
   el("gp-cat-lbl").textContent = "Categoría";
   _llenarCuentas(el("gp-cuenta"), el("gp-moneda"), cuentas);
-  el("gasto-panel").style.display = "";
+  _showDialog("gasto-panel", closeGastoPanel);
 }
 
 document.getElementById("btn-new-mov").addEventListener("click", async () => {
@@ -3677,32 +3725,20 @@ let _twData      = null;
 let _twSelA      = null;          // selected egreso (full object), or null
 let _twQueue     = [];            // [{out: {...}, in: {...}}]
 let _twQueuedIds = new Set();     // IDs already in the queue
-let _twSortField = 'monto';
-let _twSortDir   = 'desc';
+let _twSort = {col: "monto", dir: -1};
 
 function _twSortItems(items) {
-  return [...items].sort((a, b) => {
-    let va, vb;
-    if (_twSortField === 'monto') {
-      va = Math.abs(parseFloat(a.monto));
-      vb = Math.abs(parseFloat(b.monto));
-    } else {
-      va = (a[_twSortField] || '').toLowerCase();
-      vb = (b[_twSortField] || '').toLowerCase();
-    }
-    if (va < vb) return _twSortDir === 'asc' ? -1 : 1;
-    if (va > vb) return _twSortDir === 'asc' ?  1 : -1;
-    return 0;
-  });
+  return [...items].sort(_cmpBy(_twSort.col, _twSort.dir,
+    (r, c) => c === "monto" ? Math.abs(parseFloat(r.monto)) : (r[c] || "")));
 }
 
 function _twUpdateSortIndicators() {
   const labels = { fecha: 'Fecha', descripcion: 'Descripción', monto: 'Monto' };
   document.querySelectorAll('.tw-sh[data-twsort]').forEach(el => {
     const field    = el.dataset.twsort;
-    const isActive = field === _twSortField;
-    el.classList.toggle('active', isActive);
-    el.textContent = labels[field] + (isActive ? (' ' + (_twSortDir === 'asc' ? '▲' : '▼')) : '');
+    const arrow = _sortArrow(_twSort, field);
+    el.classList.toggle('active', !!arrow);
+    el.textContent = labels[field] + (arrow ? ' ' + arrow : '');
   });
 }
 
@@ -4284,8 +4320,7 @@ document.getElementById("chk-tw-show-all").addEventListener("change", renderTwCa
 document.querySelectorAll(".tw-sh[data-twsort]").forEach(el => {
   el.addEventListener("click", () => {
     const field = el.dataset.twsort;
-    if (_twSortField === field) _twSortDir = _twSortDir === 'desc' ? 'asc' : 'desc';
-    else { _twSortField = field; _twSortDir = 'desc'; }
+    _toggleSort(_twSort, field, -1);
     if (_twData) renderTwCandidates();
   });
 });
@@ -4841,7 +4876,7 @@ function openRulePreview(i) {
   document.getElementById("rp-manuales-row").style.display = "";
   document.getElementById("rp-results").innerHTML    = "";
   document.getElementById("rp-footer").style.display = "none";
-  document.getElementById("rule-preview-modal").style.display = "flex";
+  _showDialog("rule-preview-modal", closeRulePreview);
 }
 
 function openUserRulePreview(i) {
@@ -4855,11 +4890,11 @@ function openUserRulePreview(i) {
   document.getElementById("rp-manuales-row").style.display = "none";
   document.getElementById("rp-results").innerHTML    = "";
   document.getElementById("rp-footer").style.display = "none";
-  document.getElementById("rule-preview-modal").style.display = "flex";
+  _showDialog("rule-preview-modal", closeRulePreview);
 }
 
 function closeRulePreview() {
-  document.getElementById("rule-preview-modal").style.display = "none";
+  _hideDialog("rule-preview-modal");
 }
 
 async function runRulePreview() {
@@ -5761,8 +5796,7 @@ let _presupTcActual = null;   // TC USD actual (del servidor)
 let _presupTcTipo   = "tarjeta";
 
 function sortPresup(col) {
-  if (_presupSort.col === col) _presupSort.dir *= -1;
-  else { _presupSort.col = col; _presupSort.dir = col === "categoria" ? 1 : -1; }
+  _toggleSort(_presupSort, col, col === "categoria" ? 1 : -1);
   renderPresupuesto();
 }
 
@@ -5877,12 +5911,8 @@ function renderPresupuesto() {
   });
 
   // Sort top-level rows by user-chosen column
-  const sc = _presupSort.col, sd = _presupSort.dir;
   const topLevel = rawRows.filter(r => !r.parent);
-  topLevel.sort((a, b) => {
-    if (sc === "categoria") return sd * (a.categoria||"").localeCompare(b.categoria||"", "es");
-    return sd * ((a[sc]||0) - (b[sc]||0));
-  });
+  topLevel.sort(_cmpBy(_presupSort.col, _presupSort.dir));
 
   // Flatten: each top-level row followed by its children (always sorted by gastado desc)
   const rows = [];
@@ -5928,7 +5958,7 @@ function renderPresupuesto() {
       ${tcNote}
     </div>` : "";
 
-  const _psi = col => _presupSort.col === col ? (_presupSort.dir > 0 ? "▲" : "▼") : "";
+  const _psi = col => _sortArrow(_presupSort, col);
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
     <table class="presup-table presup-budget">
@@ -6185,8 +6215,7 @@ let _presupUVsActual = [];
 let _presupUSort     = {col: "gastado", dir: -1};
 
 function sortPresupU(col) {
-  if (_presupUSort.col === col) _presupUSort.dir *= -1;
-  else { _presupUSort.col = col; _presupUSort.dir = col === "usuario" ? 1 : -1; }
+  _toggleSort(_presupUSort, col, col === "usuario" ? 1 : -1);
   renderPresupuestoUsuario();
 }
 
@@ -6215,11 +6244,7 @@ function renderPresupuestoUsuario() {
   }));
 
   // Sort
-  const sc = _presupUSort.col, sd = _presupUSort.dir;
-  rows = [...rows].sort((a, b) => {
-    if (sc === "usuario") return sd * (a.usuario||"").localeCompare(b.usuario||"", "es");
-    return sd * ((a[sc]||0) - (b[sc]||0));
-  });
+  rows = [...rows].sort(_cmpBy(_presupUSort.col, _presupUSort.dir));
 
   let totalPresup = 0, totalGastado = 0;
   rows.forEach(r => {
@@ -6240,7 +6265,7 @@ function renderPresupuestoUsuario() {
       ${totalPresup > 0 ? `<span style="color:var(--text-muted)">${totalPct}% utilizado</span>` : ""}
     </div>` : "";
 
-  const _psi = col => _presupUSort.col === col ? (_presupUSort.dir > 0 ? "▲" : "▼") : "";
+  const _psi = col => _sortArrow(_presupUSort, col);
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
     <table class="presup-table presup-budget">
@@ -6789,18 +6814,12 @@ async function _doActualUpload(fuente, file, msgEl) {
 let _rcnPending = null;
 
 function showUploadReconciliationModal(data, fuente, file, msgEl) {
-  document.getElementById("rcn-modal")?.remove();
   _rcnPending = { fuente, file, msgEl };
-  const modal = document.createElement("div");
-  modal.id = "rcn-modal";
-  modal.className = "modal-backdrop";
-  modal.onclick = (ev) => { if (ev.target === modal) closeRcnModal(); };
-  modal.innerHTML = _rcnBuildModal(data);
-  document.body.appendChild(modal);
+  _buildDialog("rcn-modal", _rcnBuildModal(data), closeRcnModal);
 }
 
 function closeRcnModal() {
-  document.getElementById("rcn-modal")?.remove();
+  _hideDialog("rcn-modal");
   _rcnPending = null;
 }
 
@@ -7597,9 +7616,6 @@ async function deleteGasto(id) {
 document.getElementById("btn-add-cuenta").addEventListener("click", () => openCreateCuentaModal());
 
 function openCreateCuentaModal() {
-  // Estado del modal — cerramos cualquier instancia previa
-  document.getElementById("create-cuenta-modal")?.remove();
-
   // Lista de scrapers disponibles (instancias actuales + tipos para crear nuevas)
   const instOpts = (_scraperInstances || []).map(i =>
     `<option value="${i.id}">${escHtml(i.banco)} — ${escHtml(i.nombre)}</option>`
@@ -7608,11 +7624,7 @@ function openCreateCuentaModal() {
     `<option value="__new__:${t.banco}">+ Nueva instancia ${escHtml(t.nombre)}</option>`
   ).join("");
 
-  const modal = document.createElement("div");
-  modal.id = "create-cuenta-modal";
-  modal.className = "modal-backdrop";
-  modal.onclick = (ev) => { if (ev.target === modal) closeCreateCuentaModal(); };
-  modal.innerHTML = `
+  _buildDialog("create-cuenta-modal", `
     <div class="modal" style="max-width:480px">
       <h3>Crear nueva cuenta</h3>
       <div class="scraper-field">
@@ -7663,13 +7675,12 @@ function openCreateCuentaModal() {
         <button class="btn" onclick="closeCreateCuentaModal()">❌ Cancelar</button>
         <button class="btn btn-primary" onclick="submitCreateCuenta()">Crear cuenta</button>
       </div>
-    </div>`;
-  document.body.appendChild(modal);
+    </div>`, closeCreateCuentaModal);
   setTimeout(() => document.getElementById("cc-nombre")?.focus(), 50);
 }
 
 function closeCreateCuentaModal() {
-  document.getElementById("create-cuenta-modal")?.remove();
+  _hideDialog("create-cuenta-modal");
 }
 
 function _onCuentaTipoChange() {
@@ -9128,11 +9139,11 @@ function _drawBudgetChart() {
       aspectRatio: window.innerWidth <= 600 ? 1 : 2,
       plugins: {
         legend: { position: "top" },
-        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${_fmtNum(c.raw)}` } },
+        tooltip: { callbacks: { label: _tipSerie } },
       },
       scales: {
         x: { ticks: { maxRotation: 45, autoSkip: false } },
-        y: { ticks: { callback: v => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v } },
+        y: { ticks: { callback: _tickK } },
       },
     },
   });
@@ -9555,7 +9566,7 @@ async function loadCuotas() {
   _renderCuotas(data);
 }
 
-let _cuotasData = null, _cuotasSort = { key: "total_adeudado", dir: -1 }, _cuotasShowDone = false;
+let _cuotasData = null, _cuotasSort = { col: "total_adeudado", dir: -1 }, _cuotasShowDone = false;
 function _renderCuotas(data) {
   _cuotasData = data;
   // ── Tarjetas de resumen ───────────────────────────────────────────────────
@@ -9631,11 +9642,11 @@ function _renderCuotasDetalle() {
   const all = data.cuotas || [];
   // Encabezados ordenables
   document.querySelectorAll("#cuotas-table th[data-sort]").forEach(th => {
-    const k = th.dataset.sort, on = _cuotasSort.key === k;
+    const arrow = _sortArrow(_cuotasSort, th.dataset.sort);
     th.classList.add("th-sortable");
-    th.setAttribute("aria-sort", on ? (_cuotasSort.dir > 0 ? "ascending" : "descending") : "none");
+    th.setAttribute("aria-sort", arrow ? (_cuotasSort.dir > 0 ? "ascending" : "descending") : "none");
     th.tabIndex = 0;
-    th.dataset.arrow = on ? (_cuotasSort.dir > 0 ? " ▲" : " ▼") : "";
+    th.dataset.arrow = arrow ? " " + arrow : "";
   });
   if (!all.length) {
     const filtrado = ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].some(id => document.getElementById(id).value);
@@ -9643,13 +9654,7 @@ function _renderCuotasDetalle() {
       filtrado ? { label: "✕ Limpiar filtros", onClick: () => { ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].forEach(id => document.getElementById(id).value = ""); loadCuotas(); } } : null);
     return;
   }
-  const k = _cuotasSort.key, dir = _cuotasSort.dir;
-  const cmp = (x, y) => {
-    const a = x[k], b = y[k];
-    const r = (typeof a === "number" && typeof b === "number")
-      ? a - b : String(a ?? "").localeCompare(String(b ?? ""), "es", { sensitivity: "base" });
-    return r * dir;
-  };
+  const cmp = _cmpBy(_cuotasSort.col, _cuotasSort.dir);
   const activas = all.filter(c => !c.terminada).sort(cmp);
   const hechas  = all.filter(c => c.terminada).sort(cmp);
   const mkRow = c => {
@@ -9697,7 +9702,7 @@ function _renderCuotasDetalle() {
     if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     const k = h.dataset.sort;
-    _cuotasSort = _cuotasSort.key === k ? { key: k, dir: -_cuotasSort.dir } : { key: k, dir: (k === "descripcion" || k === "fuente" || k === "usuario" || k === "categoria" || k === "moneda") ? 1 : -1 };
+    _toggleSort(_cuotasSort, k, ["descripcion", "fuente", "usuario", "categoria", "moneda"].includes(k) ? 1 : -1);
     _renderCuotasDetalle();
   };
   th.addEventListener("click", act); th.addEventListener("keydown", act);
