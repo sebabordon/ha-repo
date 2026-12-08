@@ -31,6 +31,7 @@ from .base import BaseScraper, MovimientoRaw, ScraperResult
 logger = logging.getLogger(__name__)
 
 _LOGIN_URL = "https://www.americanexpress.com/es-ar/account/login"
+_HOME_URL = "https://www.americanexpress.com/es-ar/"
 
 _ACCOUNT_SUMMARY = (
     "https://global.americanexpress.com/myca/intl/acctsumm/canlac/"
@@ -91,8 +92,8 @@ class AmexScraper(BaseScraper):
     # save_session = True (default): se cachean las cookies entre runs. Si la
     # sesión sigue viva, check_session la detecta y se SALTEA el login entero
     # (camino "tibio") — esto es lo que hace que headless funcione, porque no hay
-    # challenge de login que resolver. La doble navegación se evita en do_login
-    # (no re-navega si check_session ya dejó el browser en la página de login).
+    # challenge de login que resolver. Sin sesión, do_login entra siempre por
+    # la home y el botón "Ingresar" (ver _login_via_home).
 
     # ── WebDriver remoto (Mac) ────────────────────────────────────────────────
     # AMEX usa Akamai Bot Manager, que rechaza el fingerprint del Chromium de
@@ -232,6 +233,63 @@ class AmexScraper(BaseScraper):
         except Exception:
             driver.execute_script("arguments[0].click();", el)
 
+    def _login_via_home(self, driver) -> bool:
+        """Abre la home de AMEX AR, se queda unos segundos (mouse + scroll) y
+        hace clic en "Ingresar". Devuelve True si quedó en la página de login;
+        False si no encontró el botón (el que llama navega directo)."""
+        import random
+        from selenium.webdriver.common.by import By
+        try:
+            logger.info("[amex] do_login: entrando por la home %s", _HOME_URL)
+            driver.get(_HOME_URL)
+            time.sleep(random.uniform(3.5, 5.5))
+            # Pasear el puntero por el menú y bajar/subir un poco la página.
+            menu = driver.find_elements(By.CSS_SELECTOR, "header a, nav a")[:6]
+            self._wiggle_mouse(driver, menu)
+            for dy in (random.randint(250, 450), -random.randint(250, 450)):
+                driver.execute_script("window.scrollBy(0, arguments[0]);", dy)
+                time.sleep(random.uniform(0.8, 1.6))
+
+            # El botón "Ingresar" de la barra de arriba (id estable en la home);
+            # después, cualquier link visible a /account/login que no sea @Work.
+            boton = self._find_visible(driver, "a#gnav_login, a#gnav_login_mobile") \
+                or self._find_visible(driver, "a[href*='/es-ar/account/login']")
+            if boton is None:
+                for el in driver.find_elements(
+                    By.XPATH,
+                    "//a[normalize-space()='Ingresar' or normalize-space()='Iniciar sesión']"
+                    " | //button[normalize-space()='Ingresar' or normalize-space()='Iniciar sesión']",
+                ):
+                    try:
+                        if el.is_displayed():
+                            boton = el
+                            break
+                    except Exception:
+                        pass
+            if boton is None:
+                logger.info("[amex] do_login: no encontré 'Ingresar' en la home (URL=%s)",
+                            (driver.current_url or "")[:80])
+                return False
+            logger.info("[amex] do_login: clic en 'Ingresar' de la home")
+            self._human_click(driver, boton)
+            # Esperar a llegar al login (puede abrir un menú en vez de navegar:
+            # en ese caso, buscar el link de login que apareció y clickearlo).
+            deadline = time.time() + 12
+            while time.time() < deadline:
+                if "account/login" in (driver.current_url or ""):
+                    logger.info("[amex] do_login: en login vía home")
+                    return True
+                if self._find_visible(driver, "input#eliloUserID, input[name='eliloUserID']"):
+                    logger.info("[amex] do_login: formulario de login visible vía home")
+                    return True
+                time.sleep(0.5)
+            logger.info("[amex] do_login: el clic en 'Ingresar' no llevó al login (URL=%s)",
+                        (driver.current_url or "")[:80])
+            return False
+        except Exception as exc:
+            logger.info("[amex] do_login: entrada por la home falló (%s)", exc)
+            return False
+
     @staticmethod
     def _wiggle_mouse(driver, elements) -> None:
         """Pasea el puntero por varios elementos con pausas para alimentar el
@@ -362,14 +420,13 @@ class AmexScraper(BaseScraper):
         """
         from selenium.common.exceptions import TimeoutException
 
-        # Evitar la navegación redundante: check_session (cuando no hay sesión
-        # tibia) ya redirige el browser a la página de login. Si ya estamos ahí,
-        # no re-navegamos (esa era la "doble navegación").
-        cur_url = (driver.current_url or "")
-        if "account/login" in cur_url:
-            logger.info("[amex] do_login: ya en login (%s) — no re-navego", cur_url[:80])
-        else:
-            logger.info("[amex] do_login: navegando a %s", _LOGIN_URL)
+        # Entrar por la home y llegar al login con el botón "Ingresar", como una
+        # persona. Si el primer contacto con el sitio es el formulario y el envío
+        # llega a los pocos segundos, Akamai bloquea en silencio ("Acceso seguro"
+        # no reacciona) — pasó igual en la Mac y en el Pi. Entrando por la home,
+        # el sensor junta señales (tiempo, mouse, scroll) antes del login.
+        if not self._login_via_home(driver):
+            logger.info("[amex] do_login: navegando directo a %s", _LOGIN_URL)
             driver.get(_LOGIN_URL)
 
         # ── Usuario ───────────────────────────────────────────────────────────
