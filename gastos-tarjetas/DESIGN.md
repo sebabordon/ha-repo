@@ -189,7 +189,7 @@ bajar de `--fs-xs`; los iconos pueden usar `em` relativo a su texto. En pantalla
 táctiles `--fs-md` sube a 16px para que iOS no haga zoom en los campos.
 **Una sola familia:** la del `body`; botones y campos la heredan (monoespaciada
 solo para códigos y logs). Los gráficos usan la misma familia en `--fs-xs`.
-**Páginas aparte** (ingreso, administración, carga rápida) repiten la misma escala.
+**Páginas aparte** (ingreso, administración, carga rápida) cargan `static/base.css`, igual que la app: ahí viven el reset, los tokens, la letra y el tema oscuro. Nunca se redefinen en cada página.
 Única excepción: el campo del monto de la carga rápida y sus iconos grandes.
 
 ## Accesibilidad: contraste y objetivos táctiles
@@ -298,6 +298,16 @@ para esto, aunque el motor no esté todavía:
 - Cada `.hs-card[data-hs]` se colapsa por separado y colapsada muestra su dato clave en el encabezado.
 - Lo impago va primero y destacado; lo pagado, en una línea. Cuentas en cero colapsadas.
 - Gráficos sin animación por defecto (`ui_prefs.chart_anim`).
+
+## Dónde vive cada cosa (front)
+- `static/base.css`: reset, tokens de `:root`, letra base y tema oscuro. Común a todas las páginas.
+- `static/style.css`: componentes de la app.
+- `static/core.js`: lo común a todas las solapas: `api()` (única puerta a la API), avisos y
+  diálogos (`showToast`, `_showDialog`/`_hideDialog`/`_buildDialog`), formatos (`_fmt*`),
+  listas y vacíos (`_listRow`, `_setEmpty*`), orden de tablas (`_toggleSort`, `_sortArrow`,
+  `_cmpBy`) y gráficos (`_tickK`, `_tip*`, `_destroyAndCreate`). Antes de escribir una función
+  de este tipo, buscarla acá.
+- `static/app.js`: el código de cada solapa.
 
 ## Espaciado y componentes (única fuente de métricas)
 Regla general: **un componente nuevo no define relleno, tipografía ni radio
