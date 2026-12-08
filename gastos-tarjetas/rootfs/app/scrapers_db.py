@@ -1160,7 +1160,8 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
 
     Resultado de cada match:
       - Gana el gasto-PDF (queda como 'Conciliado').
-      - Se preserva la categoría del scraper (regla de herencia).
+      - Hereda del scraper según db.heredar_del_scraper (categoría, nombre
+        editado, persona, vínculo de transferencia y partes).
       - Si la descripción del PDF es genérica y la del scraper es específica, se
         copia la específica al gasto-PDF (la mejor descripción gana).
       - Se borra el gasto-scraper y su movimiento_raw pasa a 'matched'.
@@ -1214,8 +1215,6 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
             if not pdf_gasto:
                 continue
             pdf_gasto_id   = pdf_gasto["id"]
-            pdf_cat        = pdf_gasto["categoria"]
-            pdf_cat_fuente = pdf_gasto["categoria_fuente"]
             pdf_desc_raw   = str(pdf_gasto["descripcion"] or "").strip()
 
             # Gastos con archivo_origen='scraper' que matcheen la misma transacción
@@ -1255,27 +1254,10 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
             used_pdf_ids.add(pdf_gasto_id)
             used_scraper_ids.add(sc["gasto_id"])
 
-            # Preservar categoría del gasto-scraper en el gasto-PDF si corresponde.
-            # Regla: la categoría 'manual' del scraper siempre gana sobre la del PDF
-            # (salvo que el PDF también sea 'manual'). Una categoría por 'regla'
-            # del scraper se copia solo si el PDF no tiene ninguna.
-            sc_cat        = sc["categoria"]
-            sc_cat_fuente = sc["categoria_fuente"]
-            if sc_cat:
-                inherit = False
-                if sc_cat_fuente == "manual" and pdf_cat_fuente != "manual":
-                    inherit = True
-                elif sc_cat_fuente != "manual" and not pdf_cat:
-                    inherit = True
-                if inherit:
-                    conn.execute(
-                        "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                        (sc_cat, sc_cat_fuente, pdf_gasto_id),
-                    )
-                    logger.info(
-                        "[consolidate] %s: categoría '%s' (%s) copiada del scraper al PDF gasto id=%d",
-                        fuente, sc_cat, sc_cat_fuente, pdf_gasto_id,
-                    )
+            # Categoría, nombre editado, persona, vínculo y partes: la misma regla
+            # que la fusión de la solapa Duplicados.
+            from db import heredar_del_scraper
+            heredar_del_scraper(conn, sc["gasto_id"], pdf_gasto_id)
 
             # La mejor descripción gana: si la del PDF es genérica/temporal y la del
             # scraper es específica, se copia la del scraper al gasto-PDF.
@@ -1293,8 +1275,6 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
                 )
 
             # PDF gana: borrar gasto scraper, raw pasa a matched
-            from db import mover_partes
-            mover_partes(conn, sc["gasto_id"], pdf_gasto_id)
             conn.execute("DELETE FROM gastos WHERE id=?", (sc["gasto_id"],))
             conn.execute(
                 "UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE id=?",

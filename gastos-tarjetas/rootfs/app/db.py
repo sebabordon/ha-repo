@@ -2478,6 +2478,42 @@ def _backup_antes_de_fusionar_cuentas() -> None:
     logger.info("[dedup-auto] copia previa de la base guardada en %s", destino)
 
 
+def heredar_del_scraper(conn, scraper_id: int, pdf_id: int) -> None:
+    """
+    Pasa al gasto del PDF lo que valga la pena conservar del gasto del scraper que
+    se va a borrar: categoría, nombre editado, persona, vínculo de transferencia y
+    división en partes. Única regla para toda unificación PDF↔scraper: lo que el
+    PDF ya tiene cargado a mano nunca se pisa. No borra el gasto del scraper.
+    """
+    s = conn.execute("SELECT * FROM gastos WHERE id=?", (scraper_id,)).fetchone()
+    p = conn.execute("SELECT * FROM gastos WHERE id=?", (pdf_id,)).fetchone()
+    if not s or not p:
+        return
+    if s["categoria"] and (
+        (s["categoria_fuente"] == "manual" and p["categoria_fuente"] != "manual")
+        or (s["categoria_fuente"] != "manual" and not p["categoria"])
+    ):
+        conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
+                     (s["categoria"], s["categoria_fuente"], pdf_id))
+    # Lo que el usuario cargó sobre el gasto del scraper pasa al del PDF.
+    conn.execute(
+        "UPDATE gastos SET descripcion_editada=COALESCE(NULLIF(descripcion_editada,''), ?), "
+        "usuario=COALESCE(NULLIF(usuario,''), ?) WHERE id=?",
+        (s["descripcion_editada"], s["usuario"], pdf_id))
+    # Vínculo de transferencia: se hereda si el del PDF no tenía uno propio.
+    vinculado = lambda gid: conn.execute(
+        "SELECT 1 FROM transfer_pairs WHERE id_out=? OR id_in=?", (gid, gid)).fetchone()
+    if vinculado(scraper_id) and not vinculado(pdf_id):
+        conn.execute("UPDATE transfer_pairs SET id_out=? WHERE id_out=?", (pdf_id, scraper_id))
+        conn.execute("UPDATE transfer_pairs SET id_in=? WHERE id_in=?", (pdf_id, scraper_id))
+        # La categoría acompaña al vínculo, pero nunca pisa una puesta a mano en el PDF.
+        if s["categoria"] and p["categoria_fuente"] != "manual":
+            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
+                         (s["categoria"], s["categoria_fuente"], pdf_id))
+    conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (scraper_id, scraper_id))
+    mover_partes(conn, scraper_id, pdf_id)
+
+
 def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
     """Fusiona un par confirmado: gana el gasto del PDF (hereda categoría manual
     del scraper si corresponde), el raw del scraper queda 'matched' al PDF y se
@@ -2490,31 +2526,9 @@ def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
             "AND archivo_origen NOT IN ('scraper','manual')", (pdf_id,)).fetchone()
         if not s or not p:
             return False
-        if s["categoria"] and (
-            (s["categoria_fuente"] == "manual" and p["categoria_fuente"] != "manual")
-            or (s["categoria_fuente"] != "manual" and not p["categoria"])
-        ):
-            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                         (s["categoria"], s["categoria_fuente"], pdf_id))
-        # Lo que el usuario cargó sobre el gasto del scraper pasa al del PDF.
-        conn.execute(
-            "UPDATE gastos SET descripcion_editada=COALESCE(NULLIF(descripcion_editada,''), ?), "
-            "usuario=COALESCE(NULLIF(usuario,''), ?) WHERE id=?",
-            (s["descripcion_editada"], s["usuario"], pdf_id))
-        # Vínculo de transferencia: se hereda si el del PDF no tenía uno propio.
-        vinculado = lambda gid: conn.execute(
-            "SELECT 1 FROM transfer_pairs WHERE id_out=? OR id_in=?", (gid, gid)).fetchone()
-        if vinculado(scraper_id) and not vinculado(pdf_id):
-            conn.execute("UPDATE transfer_pairs SET id_out=? WHERE id_out=?", (pdf_id, scraper_id))
-            conn.execute("UPDATE transfer_pairs SET id_in=? WHERE id_in=?", (pdf_id, scraper_id))
-            # La categoría acompaña al vínculo, pero nunca pisa una puesta a mano en el PDF.
-            if s["categoria"] and p["categoria_fuente"] != "manual":
-                conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                             (s["categoria"], s["categoria_fuente"], pdf_id))
-        conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (scraper_id, scraper_id))
+        heredar_del_scraper(conn, scraper_id, pdf_id)
         conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                      (pdf_id, scraper_id))
-        mover_partes(conn, scraper_id, pdf_id)
         conn.execute("DELETE FROM gastos WHERE id=?", (scraper_id,))
     return True
 
