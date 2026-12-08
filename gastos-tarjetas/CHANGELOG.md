@@ -1,3 +1,10 @@
+## 1.2.149
+
+- **Cada categoría puede tener su emoji, dibujado en un solo color** (el de su cuadrito), en vez de la inicial: en Gastos (celular y escritorio), Ayer, la hoja de categorías y el panel de edición. Se usa la fuente Noto Emoji guardada dentro del add-on (licencia libre OFL, ~550 KB partida en pedazos: el navegador baja solo los que necesita y la app la guarda para usarla sin conexión).
+- **Config → Categorías: nueva columna Ícono** con el cuadrito de muestra y un campo para el emoji (en el iPhone, con el teclado de emoji). Se guarda al salir del campo; si se escribe más de uno, queda el primero. Vacío, vuelve la inicial. En gris se ve la sugerencia según el nombre.
+- **Nuevo botón "🏷️ Sugerir íconos"**: pone el emoji sugerido (🛒 Supermercado, 🍽 Restaurante, 🚌 Transporte…) solo a las categorías que no tienen uno; los que ya elegiste no se tocan.
+- Base de datos: nueva columna `emoji` en `categorias` (migración automática) y `/api/categorias/emojis`.
+
 ## 1.2.148
 
 - **En pantallas anchas (1024px o más) las solapas pasan a una barra lateral a la izquierda**, con íconos de línea y nombre: Hoy · Gastos · Pagos · Presupuesto · Gráficos · Config. La elegida es una tarjeta clara; las demás, texto gris. Con "solo íconos" queda una tira angosta; con "solo texto", los nombres solos. Entre 641 y 1023px (tablet) las solapas siguen arriba como antes, y en el celular, abajo.

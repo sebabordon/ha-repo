@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 from auth import require_auth
-from db import get_categorias_flat, save_categorias, _get_categorias_children_map
+from db import get_categorias_flat, save_categorias, _get_categorias_children_map, get_categorias_emojis
 
 router = APIRouter()
 
@@ -17,6 +17,13 @@ def put_categorias_managed(body: dict, request: Request):
     items = body.get("categorias", [])
     save_categorias(items)
     return {"ok": True, "guardadas": len(items)}
+
+
+@router.get("/categorias/emojis")
+def get_emojis(request: Request):
+    """{nombre: emoji} para dibujar el cuadrito de cada categoría."""
+    require_auth(request)
+    return get_categorias_emojis()
 
 
 @router.get("/categorias/hierarchy")

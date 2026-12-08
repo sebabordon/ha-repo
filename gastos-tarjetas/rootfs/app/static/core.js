@@ -238,6 +238,9 @@ function _listRow(title, detail, amount, lead) {
 }
 // Cuadrito de categoría: inicial sobre un color fijo por nombre (el mismo
 // nombre siempre da el mismo tono, sin lista de colores que mantener).
+// Emoji elegido por categoría ({nombre: emoji}, de /api/categorias/emojis). Se dibuja
+// con Noto Emoji (monocromático) y toma el color del cuadrito.
+let _catEmoji = {};
 function _catTile(categoria) {
   const nombre = (categoria || "Sin categoría").trim();
   let h = 0;
@@ -245,8 +248,59 @@ function _catTile(categoria) {
   const el = document.createElement("span");
   el.className = "cat-tile"; el.setAttribute("aria-hidden", "true");
   el.style.setProperty("--h", String(h));
-  el.textContent = nombre.charAt(0).toUpperCase();
+  const emoji = _catEmoji[nombre];
+  if (emoji) { el.classList.add("cat-tile-emoji"); el.textContent = emoji; }
+  else el.textContent = nombre.charAt(0).toUpperCase();
   return el;
+}
+
+// Primer carácter visible de lo que se escribió (un emoji puede ocupar varios
+// códigos: banderas, tonos de piel, familias).
+function _primerGrafema(txt) {
+  const t = String(txt || "").trim();
+  if (!t) return "";
+  if (window.Intl && Intl.Segmenter) {
+    for (const s of new Intl.Segmenter("es", { granularity: "grapheme" }).segment(t)) return s.segment;
+  }
+  return Array.from(t)[0];
+}
+
+// Emoji sugerido según el nombre de la categoría (solo una propuesta: el que vale
+// es el que se guarda en Config → Categorías).
+const _EMOJI_SUGERIDO = [
+  [/restaur|comida|delivery|almuerzo|cena|bar\b|caf[eé]/i, "🍽"],
+  [/super|almac[eé]n|verduler|carnicer|mercado/i, "🛒"],
+  [/ropa|indumentaria|calzado|zapat/i, "👕"],
+  [/streaming|netflix|spotify|suscrip/i, "📺"],
+  [/transporte|colectivo|subte|tren|uber|taxi|cabify/i, "🚌"],
+  [/nafta|combustible|auto|estacionamiento|cochera/i, "🚗"],
+  [/peaje/i, "🛣"],
+  [/gas|luz|electric|agua|servicios|expensas/i, "⚡"],
+  [/internet|celular|tel[eé]fon|wifi|cable/i, "📶"],
+  [/seguro/i, "🛡"],
+  [/reparaci|bazar|mejora|arreglo|plomer|electricista/i, "🔧"],
+  [/alquiler|casa|hogar|mueble|ferreter/i, "🏠"],
+  [/salud|m[eé]dic|farmacia|prepaga|obra social|dentista/i, "💊"],
+  [/gimnasio|deporte|club/i, "🏋"],
+  [/educaci|colegio|escuela|curso|libro|facultad/i, "📚"],
+  [/vacaciones|viaje|hotel|vuelo|turismo/i, "✈"],
+  [/regalo/i, "🎁"],
+  [/mascota|veterinari|perro|gato/i, "🐾"],
+  [/tecnolog|computa|electr[oó]nic/i, "💻"],
+  [/entreten|cine|teatro|juego|salida/i, "🎬"],
+  [/cuidado personal|peluquer|belleza|cosm[eé]t/i, "💇"],
+  [/impuesto|afip|arba|abl|patente/i, "🏛"],
+  [/tarjeta|cr[eé]dito|pago de/i, "💳"],
+  [/efectivo|extracci|cajero/i, "💵"],
+  [/ingreso|sueldo|salario|cobro|honorario/i, "💰"],
+  [/transferencia/i, "🔁"],
+  [/inversi|ahorro|plazo fijo|d[oó]lar/i, "📈"],
+  [/familia|hijo|hija|ni[nñ]/i, "👪"],
+  [/varios|otros/i, "📦"],
+];
+function _sugerirEmoji(nombre) {
+  for (const [re, e] of _EMOJI_SUGERIDO) if (re.test(nombre || "")) return e;
+  return "";
 }
 // Estado vacío: mensaje + acción sugerida opcional ({label, onClick})
 function _emptyState(msg, action) {

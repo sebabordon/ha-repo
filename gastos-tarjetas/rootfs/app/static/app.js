@@ -2308,6 +2308,10 @@ async function loadHierarchy() {
       for (const child of children) _catParentOf[child] = parent;
     }
   } catch { _catHierarchy = {}; _catParentOf = {}; }
+  try {
+    const re = await api(`/api/categorias/emojis`);
+    if (re.ok) _catEmoji = await re.json();
+  } catch { /* sin emojis: el cuadrito muestra la inicial */ }
 }
 
 async function loadCategorias() {
@@ -9386,6 +9390,7 @@ function renderCategoriasManaged() {
 
     tableRows.push(`<tr${c._indent ? ' class="presup-child-row"' : ""}>
       <td style="${indentStyle}">${prefix}${nameCell}${!c._new ? kwBadge : ""}</td>
+      <td data-lbl="Ícono"><span class="cat-emoji-cell" data-i="${c._i}"><input class="cat-emoji-inp" data-i="${c._i}" value="${escHtml(c.emoji || "")}" placeholder="${escHtml(_sugerirEmoji(c.nombre))}" aria-label="Emoji de ${escHtml(c.nombre || "la categoría")}" autocomplete="off" spellcheck="false"></span></td>
       <td data-lbl="Padre"><select class="cat-parent-sel" aria-label="Categoría padre de ${escHtml(c.nombre || '')}" data-i="${c._i}" style="width:100%;max-width:220px">
         <option value="">—</option>${opts}
       </select></td>
@@ -9406,7 +9411,7 @@ function renderCategoriasManaged() {
         </span>`;
       }).join("");
       tableRows.push(`<tr class="presup-child-row">
-        <td colspan="4" style="padding:.4rem .75rem .6rem ${c._indent ? "2.6rem" : "1rem"};background:#f8f9fa">
+        <td colspan="5" style="padding:.4rem .75rem .6rem ${c._indent ? "2.6rem" : "1rem"};background:#f8f9fa">
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
             ${chips || '<span style="color:var(--c-border-strong);font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
             <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
@@ -9426,12 +9431,32 @@ function renderCategoriasManaged() {
 
   wrap.innerHTML = `<div class="table-wrap"><table class="presup-table">
     <thead><tr>
-      <th>Categoría</th><th>Categoría padre</th>
+      <th>Categoría</th><th>Ícono</th><th>Categoría padre</th>
       <th style="text-align:center">Especial</th><th></th>
     </tr></thead>
     <tbody>${tableRows.join("")}</tbody>
   </table></div>`;
 
+  // Ícono: cuadrito de muestra + campo para el emoji (vacío = inicial; el gris es la sugerencia)
+  wrap.querySelectorAll(".cat-emoji-cell").forEach(cell => {
+    const c = _categoriasManaged[+cell.dataset.i];
+    const muestra = () => {
+      const t = _catTile(c.nombre);
+      if (c.emoji) { t.classList.add("cat-tile-emoji"); t.textContent = c.emoji; }
+      cell.querySelector(".cat-tile")?.remove();
+      cell.prepend(t);
+    };
+    muestra();
+    const inp = cell.querySelector(".cat-emoji-inp");
+    inp.addEventListener("change", () => {
+      const e = _primerGrafema(inp.value);
+      inp.value = e;
+      if ((c.emoji || "") === e) return;
+      c.emoji = e || null;
+      muestra();
+      if (!c._new) saveCategoriasManaged();
+    });
+  });
   // Parent selector
   wrap.querySelectorAll(".cat-parent-sel").forEach(sel => {
     sel.addEventListener("change", () => {
@@ -9577,6 +9602,17 @@ async function saveCategoriasManaged() {
 }
 
 document.getElementById("btn-reload-categorias").addEventListener("click", loadCategoriasManaged);
+// Completa con la sugerencia el ícono de las categorías que no tienen uno (no pisa los elegidos).
+document.getElementById("btn-sugerir-emojis").addEventListener("click", () => {
+  let n = 0;
+  _categoriasManaged.forEach(c => {
+    if (c._new || c.emoji) return;
+    const e = _sugerirEmoji(c.nombre);
+    if (e) { c.emoji = e; n++; }
+  });
+  if (!n) { showToast("No hay sugerencias para las categorías sin ícono.", "ok", 2500); return; }
+  saveCategoriasManaged();
+});
 document.getElementById("btn-toggle-all-keywords").addEventListener("click", toggleAllCatsKeywords);
 
 document.getElementById("btn-apply-rules-cat").addEventListener("click", async () => {

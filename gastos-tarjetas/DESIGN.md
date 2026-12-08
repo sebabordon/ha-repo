@@ -37,6 +37,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Encabezado de día | `_filaDia()` → `tr.gm-dia` (+ `.gm-dia-total`) | "Hoy", "Ayer · lun 7", "Sáb 5 dic" con subtotal de egresos; en escritorio ocupa todas las columnas, en mayúsculas chicas | no se toca | sm (escritorio xs) |
 | Acciones al deslizar | `.gm-acciones` (`.gm-acc-cat`, `.gm-acc-div`) detrás de `.gm-frente` | deslizar una fila a la izquierda: Categoría / Dividir | 44 | xs |
 | Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
+| Emoji de categoría | `.cat-emoji-inp` dentro de `.cat-emoji-cell` (con cuadrito de muestra) | columna Ícono de Config → Categorías; guarda un solo carácter (`_primerGrafema`); el gris es la sugerencia (`_sugerirEmoji`) | 44 | lg |
 | Interruptor | `input[type=checkbox].switch[role=switch]` dentro de `.gp-recordar` | "Recordar" la categoría para el comercio | 30 (fila 44) | sm |
 | Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
@@ -48,7 +49,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
 | Tarjeta plegable | `.hs-card`, `.cfg-section` | Hoy y Config | 44 | |
 | Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
-| Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` | a la izquierda de una fila de lista (`_listRow(…, lead)`); en la tabla de Gastos de escritorio, chico, junto al campo de categoría (`.col-cat-wrap`) y se actualiza al guardar | no se toca | sm |
+| Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` (+ `.cat-tile-emoji` si la categoría tiene emoji: Noto Emoji monocromático, del color del cuadrito; si no, la inicial) | a la izquierda de una fila de lista (`_listRow(…, lead)`); en la tabla de Gastos de escritorio, chico, junto al campo de categoría (`.col-cat-wrap`) y se actualiza al guardar | no se toca | sm |
 | Barra de ritmo | `.hoy-barra` (`.hoy-barra-gasto` + marca `.hoy-barra-hoy`) | % gastado vs. % del período | no se toca | xs |
 | Ver más | `.hoy-mas` | "Y N más →" al pie de una tarjeta de Hoy | 44 | sm |
 | Preferencia | `.ui-pref-row` (select/rango), `.ui-color-row` (color), `.ui-check-row` | Config | 44 | sm |
@@ -170,6 +171,14 @@ siempre `--color-ars` y `--color-usd`; la urgencia o el estado se comunican con
 fondo, borde o chip, no recoloreando el monto. Excepción: listas de datos
 (tablas y listados de movimientos o vencimientos), donde el monto puede ir en el
 color del texto. Un saldo negativo en Cuentas sigue en rojo.
+
+## Íconos de categoría (emoji monocromático)
+- Cada categoría puede tener un emoji (`categorias.emoji`, `/api/categorias/emojis` →
+  `_catEmoji`). Se dibuja con **Noto Emoji** (fuente local en `static/fonts/noto-emoji/`,
+  partida por rangos: solo se bajan los pedazos que se usan), en un solo color: el del
+  cuadrito. No usar emoji a color en los cuadritos.
+- Sin emoji, el cuadrito muestra la inicial. "🏷️ Sugerir íconos" completa solo las
+  categorías vacías según el nombre; nunca pisa uno elegido.
 
 ## Fechas y horas
 - Se **guardan en UTC** en la DB.
@@ -419,9 +428,10 @@ moneda". El estado se muestra con `.estado-chip`; lo pagado o terminado usa text
 atenuado (`.row-paid`), nunca `opacity`.
 
 ## Pendientes / roadmap de UI
-- **Aprobados en la maqueta (dic 2026), sin implementar todavía:** nombres de comercio
-  limpios ("Merpago*dieteticadulci" → "Dietética Dulci"; necesita reglas editables en
-  Config) e icono propio por categoría (hoy, inicial).
+- **Descartado (dic 2026):** nombres de comercio limpios ("Merpago*xxx" → legible): es
+  cosmético y con reglas manuales no rinde.
+- Más adelante: llevar este catálogo (listas, hojas, cuadritos) a Config, Presupuesto y
+  Categorías.
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
 - Motor i18n (ver arriba).
