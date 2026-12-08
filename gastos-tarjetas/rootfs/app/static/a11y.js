@@ -34,7 +34,6 @@
       // Con el modo "solo íconos" el nombre accesible sigue siendo el texto.
       const txt = t.querySelector(".tab-text")?.textContent.trim();
       if (txt) t.setAttribute("aria-label", txt);
-      t.querySelectorAll(".tab-icon").forEach(i => i.setAttribute("aria-hidden", "true"));
       new MutationObserver(sync).observe(t, { attributes: true, attributeFilter: ["class"] });
     });
     sync();

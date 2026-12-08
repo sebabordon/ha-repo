@@ -24,7 +24,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas | 44 | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
-| Sub-solapa | `.cfg-tab`, `.gtab` con `.tab-icon` + `.tab-text` | secciones de Gastos y Config; en celular, icono arriba y todas a la vista | 44 | sm (celular xs) |
+| Sub-solapa | `.cfg-tab`, `.gtab` (solo texto) | secciones de Gastos y Config; la elegida en negrita con subrayado; un renglón que en celular se desliza de costado | 44 | md |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
 | Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
@@ -110,7 +110,7 @@ Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
 - **Solapas principales**: `.tab-glyph` / `.tab-text` + `body.tab-mode-icons` /
   `body.tab-mode-text`. Pref: `ui_prefs.tab_icon_mode`. Aplica a la navegación de la
   izquierda; la barra de abajo del celular lleva siempre ícono y texto. Las
-  sub-solapas (Gastos, Config) usan `.tab-icon` (emoji) / `.tab-text`.
+  sub-solapas (Gastos, Config) son solo texto, no tienen modo ícono.
 - **Botones de acción de Pagos**: `.pa-icon` / `.pa-text` + `body.pago-btns-icons`
   / `body.pago-btns-text`. Pref: `ui_prefs.pago_btn_mode`.
 

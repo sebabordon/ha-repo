@@ -45,8 +45,15 @@ def get_pagos(request: Request, estado: str = ""):
     require_auth(request)
     from db import list_pagos, find_pago_gasto_matches, sync_auto_montos
     pagos = list_pagos(estado or None)
+    from db import _conn
     for p in pagos:
         p["matches"] = find_pago_gasto_matches(p) if p.get("estado") == "pendiente" else []
+        # Pagado solo (match exacto): con qué movimiento, para mostrarlo.
+        if p.get("estado") == "pagado" and p.get("gasto_id"):
+            with _conn() as conn:
+                g = conn.execute("SELECT fecha, descripcion, fuente FROM gastos WHERE id = ?",
+                                 (p["gasto_id"],)).fetchone()
+            p["pagado_con"] = dict(g) if g else None
     sync_auto_montos(pagos)
     return {"pagos": pagos}
 

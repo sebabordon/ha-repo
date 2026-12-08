@@ -1,3 +1,9 @@
+## 1.2.154
+
+- **Pagos manuales se dan por pagados solos si hay un movimiento con el monto exacto.** Cuando un pago pendiente (con monto) está a `venc_pago_match_dias` días o menos del vencimiento, se busca un gasto con la misma moneda, el mismo monto al centavo, fecha dentro de ese margen y la misma categoría si el pago la tiene. Solo si hay **uno** se marca pagado (y se genera el del mes siguiente si es recurrente); si hay dos iguales o la diferencia es de un peso, queda pendiente. En la lista aparece "✓ Pagado (auto)" con el movimiento usado en el tooltip. Si no era ese, volverlo a pendiente lo descarta y no se vuelve a usar para ese pago.
+- **Sub-solapas de Gastos y Config: solo texto con subrayado** en la elegida (opción A), sin emoji. En celular quedan en un renglón que se desliza de costado, en vez de la grilla de cuadritos. Se borraron las reglas viejas (`.tab-icon`, grilla del celular, alturas sueltas).
+- Categorías y Presupuesto se vuelven a dibujar al pasar de celular a escritorio (o al revés) sin recargar; antes quedaba el diseño de la carga inicial.
+
 ## 1.2.153
 
 - **Seguridad: los tokens de sesión se guardan hasheados** (SHA-256) en `session_tokens.json`. Quien lea ese archivo (un backup, una copia de /data) ya no puede armar una cookie válida. Las sesiones abiertas se convierten solas al leerlas: nadie queda deslogueado.
