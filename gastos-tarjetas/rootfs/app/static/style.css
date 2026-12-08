@@ -23,8 +23,7 @@
   --fs-xs: .75rem;   /* badges, tags, hints, fechas, metadata (mínimo)     */
   --fs-sm: .85rem;   /* labels, headers y cuerpo de tabla, botones, tabs   */
   --fs-md: 1rem;     /* texto principal, inputs, títulos de sección        */
-  --fs-lg: 1.1rem;   /* títulos de página, importes destacados             */
-  --fs-xl: 1.25rem;  /* cifras principales (saldo)                         */
+  --fs-lg: 1.25rem;  /* títulos de sección y cifras destacadas             */
   /* ── Tokens de color (roles, no valores) ─────────────────────────────────
      Usar el rol, no el hex. Ver DESIGN.md → Color. */
   --c-border:        #e2e8f0;   /* bordes y separadores                      */
@@ -66,11 +65,14 @@
 
 }
 
+/* Los controles no heredan la letra solos: sin esto salen en Arial */
+button, input, select, textarea { font-family: inherit; }
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: var(--c-bg);
   color: var(--c-text);
-  font-size: 1rem;
+  font-size: var(--fs-md);
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
 }
@@ -121,7 +123,7 @@ body {
   top: 0;
   z-index: 400;
 }
-.brand { font-size: var(--fs-lg); font-weight: 600; }
+.brand { font-size: var(--fs-md); font-weight: 600; }
 .app-version { font-size: var(--fs-xs); font-weight: 400; color: var(--c-border-strong); margin-left: .4rem; vertical-align: middle; }
 .nav-right { display: flex; gap: 1rem; align-items: center; }
 .nav-right a { color: #c4c9d6; text-decoration: none; }
@@ -226,7 +228,7 @@ body.tab-mode-text  .tab-icon  { display: none; }
 /* Emoji icons: slightly larger than text; both spans must have line-height:1
    so the FLEX ITEM heights are determined by font-size alone (not browser
    defaults) — this is what makes tab heights equal in Edge, Safari, iOS. */
-.tab-icon { font-size: 1.15em; line-height: 1; }
+.tab-icon { font-size: var(--fs-lg); line-height: 1; }
 .tab-text  { line-height: 1; }
 
 /* ── UI color settings (Interfaz sub-tab) ───────────────────────────────────*/
@@ -769,7 +771,7 @@ tbody tr:hover { background: #fafbff; }
 }
 .modal-title { font-size: var(--fs-md); font-weight: 700; margin: 0; }
 .modal-close {
-  background: none; border: none; font-size: var(--fs-xl);
+  background: none; border: none; font-size: var(--fs-lg);
   cursor: pointer; color: var(--text-muted); padding: 0 .25rem;
 }
 .modal-close:hover { color: #111; }
@@ -883,7 +885,7 @@ tbody tr:hover { background: #fafbff; }
 .match-side input, .match-side select { border: 1px solid var(--c-border-strong); background: var(--c-surface); }
 .match-arrow-col {
   display: flex; align-items: center; justify-content: center;
-  font-size: var(--fs-xl); color: var(--text-muted); padding-top: 1.4rem;
+  font-size: var(--fs-lg); color: var(--text-muted); padding-top: 1.4rem;
 }
 .match-rule-footer {
   display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap;
@@ -1006,7 +1008,7 @@ tbody tr:hover { background: #fafbff; }
 .saldo-nombre.ars-label { color: var(--color-ars); }
 .saldo-nombre.usd-label { color: var(--color-usd); }
 .saldo-monto {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--c-text);
@@ -1541,7 +1543,6 @@ tbody tr:hover { background: #fafbff; }
 /* ── Responsive (mobile) ─────────────────────────────────────────────────────*/
 
 @media (max-width: 640px) {
-  body { font-size: .93rem; }
 
   .navbar { padding: 0 .75rem; height: 46px; }
   .brand  { font-size: var(--fs-md); }
@@ -1644,7 +1645,7 @@ tbody tr:hover { background: #fafbff; }
   input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: var(--fs-md) !important;
   }
 
   /* Áreas táctiles más cómodas (Apple recomienda ~44px) */
@@ -2576,7 +2577,7 @@ body.pago-btns-icons .btn.pago-action {
     padding: .45rem .15rem; min-width: 0; text-align: center;
     font-size: var(--fs-xs); border-radius: var(--r-sm) var(--r-sm) 0 0;
   }
-  .tabs .tab-icon { font-size: 1.25rem; }
+  .tabs .tab-icon { font-size: var(--fs-lg); }
   .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cfg-tabs, .gtabs {
     background:
@@ -2707,7 +2708,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: .75rem; align-items: start; }
 .hs-card { background: var(--c-surface); border: 1px solid var(--c-border); min-width: 0; }
 
-.hs-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: .4rem; font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--fs-xl); }
+.hs-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: .4rem; font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--fs-lg); }
 .ayer-chart-box { position: relative; }
 .hs-card .ars-val { color: var(--color-ars); }
 .hs-card .usd-val { color: var(--color-usd); }
@@ -2731,7 +2732,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hs-card .venc-chip-badge { color: inherit; }
 .hs-card .venc-chip-badge.paid { color: var(--text-ok); }
 .hs-due { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
-.hs-card .hs-due .venc-chip-monto { font-size: var(--fs-xl); color: inherit; }
+.hs-card .hs-due .venc-chip-monto { font-size: var(--fs-lg); color: inherit; }
 .hs-card-sub { font-size: var(--fs-xs); font-weight: 500; }
 .hs-card .venc-chip.paid .hs-card-sub, .hs-card .venc-chip.ok .hs-card-sub { color: var(--text-muted); }
 .hs-card-sub .ars-val, .hs-card-sub .usd-val { font-weight: 600; }
@@ -2897,7 +2898,7 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
 .gp-box { max-width: 440px; }
 .gp-body { display: flex; flex-direction: column; gap: .75rem; }
 .gp-body label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--text-muted); }
-.gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: 16px; border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
+.gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: var(--fs-md); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
 .gp-body input[type="date"] { -webkit-appearance: none; appearance: none; }
 .gp-footer { flex-wrap: wrap; gap: var(--gap-ctl); }
 
@@ -2925,10 +2926,25 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .filtros-gastos #filter-fuente, .filtros-gastos #filter-usuario { grid-column: span 3; }
   .filtros-gastos .chk-especiales { grid-column: span 3; }
   .filtros-gastos #btn-load { grid-column: span 1; order: 1; }
+  /* Botones y casilla de este bloque, con la misma letra que sus campos */
+  :is(.gastos-acciones, .filtros-gastos) .btn, .filtros-gastos .chk-especiales { font-size: var(--fs-md); }
 
   /* Categorías: los chips se explican solos, sin rótulo y más juntos */
   #tab-gastos .cat-slicer { margin-bottom: .6rem; }
   #tab-gastos .cat-slicer .cat-label { display: none; }
   #cat-chips { gap: .3rem; }
   #cat-chips .cat-chip { padding: .15rem .6rem; }
+}
+
+/* Táctil: el texto base llega a 16px (iOS hace zoom en campos más chicos), así
+   campos y texto comparten un mismo tamaño */
+@media (pointer: coarse) { :root { --fs-md: max(16px, 1rem); } }
+
+/* Barra superior en celular: letra secundaria y sin partir "⚙ Admin" */
+@media (max-width: 640px) {
+  .navbar { gap: .6rem; }
+  .nav-right { min-width: 0; }
+  .navbar .brand { white-space: nowrap; flex-shrink: 0; }
+  .navbar :is(#user-email, a) { font-size: var(--fs-sm); white-space: nowrap; }
+  .navbar #user-email { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }

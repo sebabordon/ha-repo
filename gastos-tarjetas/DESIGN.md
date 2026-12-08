@@ -139,13 +139,14 @@ Interfaz (`html { font-size }`, default 15px); `body` es `--fs-md`.
 |---|---|---|
 | `--fs-xs` | .75rem | badges, tags, hints, fechas, metadata (mínimo permitido) |
 | `--fs-sm` | .85rem | labels, headers y cuerpo de tabla, botones, tabs |
-| `--fs-md` | 1rem | texto principal, inputs, títulos de sección |
-| `--fs-lg` | 1.1rem | títulos de página, importes destacados |
-| `--fs-xl` | 1.25rem | cifras principales (saldo) |
+| `--fs-md` | 1rem (táctil: mínimo 16px) | texto principal, inputs |
+| `--fs-lg` | 1.25rem | títulos de sección, cifras destacadas |
 
-Reglas: mismo rol = mismo token; no bajar de `--fs-xs`; no agregar tokens
-nuevos sin actualizar esta tabla; los iconos pueden usar `em` relativo a su
-texto. En pantallas táctiles los inputs se fuerzan a 16px (iOS).
+Son **cuatro tamaños** y no se agregan más. Reglas: mismo rol = mismo token; no
+bajar de `--fs-xs`; los iconos pueden usar `em` relativo a su texto. En pantallas
+táctiles `--fs-md` sube a 16px para que iOS no haga zoom en los campos.
+**Una sola familia:** la del `body`; botones y campos la heredan (monoespaciada
+solo para códigos y logs). Los gráficos usan la misma familia en `--fs-xs`.
 
 ## Accesibilidad: contraste y objetivos táctiles
 - **Contraste (WCAG 2.2 AA, ≥4.5:1 en texto chico):** el texto atenuado usa

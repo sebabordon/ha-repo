@@ -1,3 +1,9 @@
+## 1.2.136
+
+- **Una sola tipografía**: botones, pestañas y gráficos salían en Arial/Helvetica y ahora usan la misma letra que el resto.
+- **De 8 tamaños de letra a 4**: chico, secundario, normal y grande. En el celular el texto normal y los campos miden lo mismo.
+- En los filtros de Gastos en celular, botones y campos comparten tamaño.
+
 ## 1.2.135
 
 - **Filtros de Gastos en celular, más ordenados**: buscador arriba, fuentes y personas en un renglón, meses, moneda y flujo en otro. El botón de recargar ya no ocupa media pantalla y el "+" suelto ahora dice "Importación".
