@@ -1,3 +1,11 @@
+## 1.2.146
+
+- **Movimientos en el celular, rediseñado**: cada fila tiene el cuadrito de la categoría, la descripción y abajo "categoría · cuenta · persona", con el monto a la derecha. Ordenada por fecha, la lista se agrupa por día ("Hoy", "Ayer · lun 7", "Sáb 5 dic") con el total de gastos de ese día (pesos y dólares). Con otro orden no hay grupos y la fecha vuelve a la línea de abajo.
+- **Deslizar una fila a la izquierda** muestra dos acciones: **Categoría** (abre una hoja desde abajo con todas las categorías) y **Dividir**. Solo una fila queda abierta a la vez; tocar otra la cierra. Se quitó el chip de categoría dentro de la fila.
+- **Buscador fijo arriba** ("Buscar comercio o categoría", busca también en la descripción original y la categoría) y **chips rápidos**: Mes (hoja con los meses), Solo gastos y Sin categoría. Las categorías y el orden quedan detrás de "Filtros".
+- **El panel de edición sale desde abajo** (hoja inferior) con las 8 categorías más usadas como botones arriba del selector, "En el resumen: …" cuando la descripción fue editada y un interruptor **"Recordar «categoría» la próxima vez que aparezca este comercio"** que aparece al cambiar la categoría: prendido aprende la palabra clave sin preguntar; apagado no pregunta nada.
+- En escritorio no cambia nada. DESIGN.md suma al catálogo el encabezado de día, las acciones al deslizar, el buscador fijo, los chips rápidos, las categorías frecuentes y el interruptor.
+
 ## 1.2.145
 
 - **En el celular las solapas pasan abajo, como en las apps de iOS**: Hoy · Gastos · Pagos · Presup · Más, al alcance del pulgar, con íconos de línea (gris; la activa en el color de acento y en negrita) y siempre con texto. **Más** abre una hoja desde abajo con Gráficos y Config, y queda marcado mientras una de ellas está abierta; se cierra con Esc, tocando afuera o eligiendo. Respeta el borde inferior del iPhone (zona del gesto de inicio).

@@ -93,7 +93,10 @@ function _abrirHoja(id, titulo, items, origen, onClose) {
     hoja.appendChild(b);
   });
   fondo.appendChild(hoja);
-  hoja.querySelector(".hoja-item")?.focus();
+  // Arranca en la opción elegida (listas largas, como las categorías).
+  const actual = hoja.querySelector(".hoja-item.active") || hoja.querySelector(".hoja-item");
+  actual?.focus({ preventScroll: true });
+  actual?.scrollIntoView({ block: "center" });
   return fondo;
 }
 function showConfirm(msg, onConfirm) {

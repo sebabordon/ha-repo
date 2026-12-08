@@ -2511,6 +2511,7 @@ function _setGastosFilters(open) {
   const btn   = document.getElementById("btn-toggle-filters");
   panel.style.display = open ? "" : "none";
   btn.setAttribute("aria-expanded", String(open));
+  document.getElementById("gtab-movimientos")?.classList.toggle("filtros-abiertos", open);
   _updateFiltersBtn();
   // Al cerrar, también ocultar la sub-fila de filtro por importación
   if (!open) {
@@ -2536,7 +2537,42 @@ function _updateFiltersBtn() {
   let any = n > 0;
   try { any = _gastosFiltrados(); } catch (_) {}   // _selectedCats aún no inicializado al cargar
   document.getElementById("btn-clear-filters").style.display = any ? "" : "none";
+  _syncChipsRapidos();
 }
+// Celular: buscador y chips rápidos reflejan los filtros de siempre (filter-desc,
+// filter-mes, filter-tipo y "Sin categoría"); no tienen estado propio.
+function _syncChipsRapidos() {
+  const q = document.getElementById("gm-q"), desc = document.getElementById("filter-desc");
+  if (q && document.activeElement !== q) q.value = desc.value;
+  const mesSel = document.getElementById("filter-mes");
+  const mes = document.getElementById("gm-chip-mes");
+  if (mes) {
+    mes.textContent = (mesSel.value ? mesSel.selectedOptions[0]?.textContent : "Meses") + " ▾";
+    mes.classList.toggle("active", !!mesSel.value);
+  }
+  const marcar = (id, on) => { const b = document.getElementById(id); if (b) { b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); } };
+  marcar("gm-chip-gastos", document.getElementById("filter-tipo").value === "egreso");
+  try { marcar("gm-chip-sincat", _sinCat); } catch (_) {}
+}
+document.getElementById("gm-q").addEventListener("input", e => {
+  document.getElementById("filter-desc").value = e.target.value;
+  _renderGastos();
+});
+document.getElementById("gm-chip-gastos").addEventListener("click", () => {
+  const t = document.getElementById("filter-tipo");
+  t.value = t.value === "egreso" ? "" : "egreso";
+  _renderGastos();
+});
+document.getElementById("gm-chip-sincat").addEventListener("click", () => toggleSinCat());
+document.getElementById("gm-chip-mes").addEventListener("click", e => {
+  const sel = document.getElementById("filter-mes");
+  const items = [...sel.options].map(o => ({
+    label: o.value ? o.textContent : "Todos los meses",
+    active: sel.value === o.value,
+    onClick: () => { sel.value = o.value; loadGastos(); },
+  }));
+  _abrirHoja("hoja-mes", "Mes", items, e.currentTarget);
+});
 function clearGastosFilters() {
   _GASTOS_FILTER_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
   toggleAllCats();   // limpia categorías y recarga
@@ -2655,7 +2691,8 @@ function _renderGastos() {
 
   // Filter by descripción (texto libre) client-side
   const q = document.getElementById("filter-desc").value.trim().toLowerCase();
-  if (q) gastos = gastos.filter(g => (g.descripcion_editada || g.descripcion || "").toLowerCase().includes(q));
+  if (q) gastos = gastos.filter(g => [g.descripcion_editada, g.descripcion, g.categoria]
+                                     .some(t => (t || "").toLowerCase().includes(q)));
 
   // Sort client-side
   if (_gastosSort.col) {
@@ -2701,6 +2738,9 @@ function _renderGastos() {
   // Se muestran GASTOS_PAGE filas y el resto se agrega al llegar al final.
   _gastosRows = gastos;
   _gastosShown = 0;
+  _gastosDiaPrev = null;
+  // Celular, ordenado por fecha: la lista va agrupada por día con su subtotal.
+  _gastosPorDia = _mqCelular.matches && _gastosSort.col === "fecha" ? _subtotalesPorDia(gastos) : null;
   _renderMoreGastos();
 }
 
@@ -2726,6 +2766,41 @@ function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
 
 const GASTOS_PAGE = 100;
 let _gastosRows = [], _gastosShown = 0, _gastosMoreObs = null;
+let _gastosPorDia = null, _gastosDiaPrev = null;   // celular: subtotales por día y último día dibujado
+
+// Egresos por día y moneda (lo que muestra el encabezado de cada día).
+function _subtotalesPorDia(gastos) {
+  const m = new Map();
+  gastos.forEach(g => {
+    const dia = String(g.fecha).slice(0, 10);
+    const t = m.get(dia) || { ARS: 0, USD: 0, ingresos: 0 };
+    const abs = Math.abs(parseFloat(g.monto_filtrado ?? g.monto)) || 0;
+    if (_isEgreso(g.monto)) t[g.moneda === "USD" ? "USD" : "ARS"] += abs; else t.ingresos++;
+    m.set(dia, t);
+  });
+  return m;
+}
+// "Hoy", "Ayer · dom 7", "Vie 5 dic" (con año si no es el actual).
+function _etiquetaDia(iso) {
+  const d = new Date(iso + "T12:00:00");
+  const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+  const dias = Math.round((hoy - d) / 86400000);
+  const sem = d.toLocaleDateString("es-AR", { weekday: "short" }).replace(".", "");
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return `Ayer · ${sem} ${d.getDate()}`;
+  const txt = `${sem} ${_fechaCorta(iso)}`;
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+function _filaDia(dia, t) {
+  const tr = document.createElement("tr");
+  tr.className = "gm-dia";
+  const td = document.createElement("td");
+  const a = document.createElement("span"); a.textContent = _etiquetaDia(dia);
+  const b = document.createElement("span"); b.className = "gm-dia-total";
+  b.textContent = t ? [t.ARS ? _fmtMoney(t.ARS, "ARS") : "", t.USD ? _fmtMoney(t.USD, "USD") : ""].filter(Boolean).join(" · ") : "";
+  td.append(a, b); tr.appendChild(td);
+  return tr;
+}
 
 function _userOptsHtml(sel) {
   let users = _usuariosConfig.usuarios || ["Titular", "Adicional"];
@@ -2741,7 +2816,14 @@ function _renderMoreGastos() {
   document.getElementById("gastos-more")?.remove();
   const frag = document.createDocumentFragment();
   const end = Math.min(_gastosShown + GASTOS_PAGE, _gastosRows.length);
-  for (let i = _gastosShown; i < end; i++) frag.appendChild(_gastoRow(_gastosRows[i]));
+  for (let i = _gastosShown; i < end; i++) {
+    const g = _gastosRows[i];
+    if (_gastosPorDia) {
+      const dia = String(g.fecha).slice(0, 10);
+      if (dia !== _gastosDiaPrev) { frag.appendChild(_filaDia(dia, _gastosPorDia.get(dia))); _gastosDiaPrev = dia; }
+    }
+    frag.appendChild(_gastoRow(g));
+  }
   _gastosShown = end;
   tbody.appendChild(frag);
 
@@ -2898,35 +2980,120 @@ function _catOptions(actual) {
   return opts;
 }
 
+// Fila de celular: cuadrito de categoría, descripción y "categoría · cuenta",
+// monto. Deslizando hacia la izquierda aparecen Categoría y Dividir; tocándola se
+// abre la hoja de edición.
 function _gastoRowCelular(g) {
   const tr = document.createElement("tr");
   tr.className = "gm-row";
+  tr.dataset.id = g.id;
   const egreso = _isEgreso(g.monto);
+  const sub = [g.categoria || "Sin categoría", _cuentaShortName(g.fuente)];
+  if (g.usuario) sub.push(g.usuario);
+  if (!_gastosPorDia) sub.push(_fechaCorta(g.fecha));
   tr.innerHTML = `<td class="gm">
-    <button type="button" class="gm-main">
-      <span class="gm-desc">${escHtml(g.descripcion_editada || g.descripcion)}</span>
-      <span class="gm-monto ${egreso ? "egreso" : "ingreso"}">${egreso ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}</span>
-    </button>
-    <div class="gm-info">
-      <label class="gm-cat${g.categoria ? "" : " vacia"}"><span>${escHtml(g.categoria || "Sin categoría")}</span><select aria-label="Categoría"></select></label>
-      <span class="gm-meta">${escHtml(_fechaCorta(g.fecha))} ${_fuenteBadge(g.fuente)}${_origenBadge(g.archivo_origen)}${g.usuario ? " " + escHtml(g.usuario) : ""}</span>
+    <div class="gm-acciones">
+      <button type="button" class="gm-acc gm-acc-cat" tabindex="-1">${_GLIFO_CAT}<span>Categoría</span></button>
+      <button type="button" class="gm-acc gm-acc-div" tabindex="-1">${_GLIFO_DIV}<span>Dividir</span></button>
     </div>
-    ${_splitResumen(g)}
+    <div class="gm-frente">
+      <button type="button" class="gm-main">
+        <span class="gm-txt">
+          <span class="gm-desc">${escHtml(g.descripcion_editada || g.descripcion)}</span>
+          <span class="gm-sub${g.categoria ? "" : " vacia"}">${sub.map(escHtml).join(" · ")}${_origenBadge(g.archivo_origen)}</span>
+        </span>
+        <span class="gm-monto ${egreso ? "egreso" : "ingreso"}">${egreso ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}</span>
+      </button>
+      ${_splitResumen(g)}
+    </div>
   </td>`;
-  const sel = tr.querySelector("select");
-  sel.replaceChildren(..._catOptions(g.categoria));
-  sel.value = g.categoria || "";
-  sel.onchange = async () => {
-    if (!await guardarCategoria(g.id, sel.value)) { sel.value = g.categoria || ""; return; }
-    g.categoria = sel.value;
-    tr.replaceWith(_gastoRow(g));
+  tr.querySelector(".gm-frente").prepend(_catTile(g.categoria));
+  tr.querySelector(".gm-acc-cat").onclick = () => { _cerrarDeslizada(); _elegirCategoria(g, tr); };
+  tr.querySelector(".gm-acc-div").onclick = () => { _cerrarDeslizada(); openSplit(g, tr); };
+  tr.querySelector(".gm-main").onclick = () => {
+    if (_deslizada) { _cerrarDeslizada(); return; }
+    openGastoPanel(g, tr);
   };
-  // Toda la fila abre el panel, salvo la categoría y la división.
-  tr.onclick = e => { if (!e.target.closest(".gm-cat, .split-resumen")) openGastoPanel(g, tr); };
   const resumen = tr.querySelector(".split-resumen");
   if (resumen) resumen.onclick = () => openSplit(g, tr);
   return tr;
 }
+const _GLIFO_CAT = '<svg class="tab-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h7v7l-9 9z"/><circle cx="15.5" cy="8.5" r="1.3"/></svg>';
+const _GLIFO_DIV = '<svg class="tab-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/></svg>';
+
+// Hoja con todas las categorías (deslizar → Categoría).
+function _elegirCategoria(g, tr) {
+  const items = [{ label: "Sin categoría", value: "" }, ..._orderedCatTree().map(t => ({ label: (t.depth ? "└ " : "") + t.name, value: t.name }))]
+    .map(o => ({
+      label: o.label, active: (g.categoria || "") === o.value,
+      glyph: o.value ? _catTile(o.value) : null,
+      onClick: async () => {
+        if (o.value === (g.categoria || "")) return;
+        if (!await guardarCategoria(g.id, o.value)) return;
+        g.categoria = o.value;
+        tr.replaceWith(_gastoRow(g));
+      },
+    }));
+  _abrirHoja("hoja-categoria", g.descripcion_editada || g.descripcion, items, tr.querySelector(".gm-main"));
+}
+
+// ── Deslizar una fila (celular) ───────────────────────────────────────────────
+// touch-action: pan-y en la fila deja el desplazamiento vertical al navegador;
+// el horizontal lo maneja esto. Una sola fila abierta a la vez.
+const _ANCHO_ACCIONES = 148;
+let _deslizada = null, _toque = null;
+function _cerrarDeslizada() {
+  if (!_deslizada) return;
+  _deslizada.style.transform = "";
+  _deslizada.closest("tr")?.classList.remove("abierta");
+  _deslizada = null;
+}
+(function _activarDeslizar() {
+  const tbody = document.getElementById("gastos-body");
+  if (!tbody) return;
+  tbody.addEventListener("touchstart", e => {
+    const frente = e.target.closest(".gm-frente");
+    if (_deslizada && _deslizada !== frente && !e.target.closest(".gm-acciones")) _cerrarDeslizada();
+    if (!frente || e.touches.length !== 1) { _toque = null; return; }
+    const t = e.touches[0];
+    _toque = { frente, x0: t.clientX, y0: t.clientY, base: frente === _deslizada ? -_ANCHO_ACCIONES : 0, horiz: null, x: 0 };
+  }, { passive: true });
+  tbody.addEventListener("touchmove", e => {
+    if (!_toque) return;
+    const t = e.touches[0], dx = t.clientX - _toque.x0, dy = t.clientY - _toque.y0;
+    if (_toque.horiz === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      _toque.horiz = Math.abs(dx) > Math.abs(dy);
+      if (_toque.horiz) _toque.frente.classList.add("moviendo");
+    }
+    if (!_toque.horiz) return;
+    _toque.x = Math.max(-_ANCHO_ACCIONES - 24, Math.min(0, _toque.base + dx));
+    _toque.frente.style.transform = `translateX(${_toque.x}px)`;
+  }, { passive: true });
+  const fin = () => {
+    if (!_toque) return;
+    const { frente, horiz, x } = _toque;
+    _toque = null;
+    frente.classList.remove("moviendo");
+    if (!horiz) return;
+    if (x < -_ANCHO_ACCIONES / 2) {
+      if (_deslizada && _deslizada !== frente) _cerrarDeslizada();
+      frente.style.transform = `translateX(${-_ANCHO_ACCIONES}px)`;
+      frente.closest("tr").classList.add("abierta");
+      _deslizada = frente;
+    } else if (frente === _deslizada) _cerrarDeslizada();
+    else frente.style.transform = "";
+    // El toque que terminó un deslizamiento no cuenta como "abrir la fila".
+    frente.dataset.recienDeslizada = "1";
+    setTimeout(() => delete frente.dataset.recienDeslizada, 350);
+  };
+  tbody.addEventListener("touchend", fin);
+  tbody.addEventListener("touchcancel", fin);
+  tbody.addEventListener("click", e => {
+    const frente = e.target.closest(".gm-frente");
+    if (frente?.dataset.recienDeslizada) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
 
 // ── Panel de edición (celular) ────────────────────────────────────────────────
 let _panel = null;   // { g, tr }
@@ -2943,8 +3110,48 @@ function openGastoPanel(g, tr) {
   el("gp-cat").replaceChildren(..._catOptions(g.categoria));
   el("gp-cat").value = g.categoria || "";
   el("gp-cat-lbl").textContent = g.partes ? "Categoría del resto" : "Categoría";
+  const orig = el("gp-original");
+  orig.textContent = g.descripcion_editada && g.descripcion_editada !== g.descripcion ? `En el resumen: ${g.descripcion}` : "";
+  orig.hidden = !orig.textContent;
+  _gpCatsFrecuentes(g.categoria);
+  el("gp-recordar").checked = true;
+  _gpCatCambio();
   _showDialog("gasto-panel", closeGastoPanel);
 }
+
+// Las categorías más usadas en la lista cargada (la actual primero), para
+// elegir de un toque. El selector de abajo sigue teniendo todas.
+function _gpCatsFrecuentes(actual) {
+  const n = new Map();
+  (_gastosData || []).forEach(x => { if (x.categoria) n.set(x.categoria, (n.get(x.categoria) || 0) + 1); });
+  const top = [...n.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  const cats = [...new Set([actual, ...top].filter(Boolean))].slice(0, 8);
+  const box = document.getElementById("gp-cats");
+  box.replaceChildren(...cats.map(c => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "gp-cat-btn"; b.dataset.cat = c;
+    const t = document.createElement("span"); t.textContent = c;
+    b.append(_catTile(c), t);
+    b.onclick = () => { document.getElementById("gp-cat").value = c; _gpCatCambio(); };
+    return b;
+  }));
+  box.hidden = !cats.length;
+}
+// Al cambiar la categoría: marca el botón elegido y ofrece "Recordar" (aprender
+// la regla) solo si es una categoría distinta de la que tenía.
+function _gpCatCambio() {
+  const cat = document.getElementById("gp-cat").value;
+  document.querySelectorAll("#gp-cats .gp-cat-btn").forEach(b => {
+    const on = b.dataset.cat === cat;
+    b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on));
+  });
+  const row = document.getElementById("gp-recordar-row");
+  const ofrecer = !!_panel && !_panel.nuevo && !!cat && cat !== (_panel.g.categoria || "");
+  row.hidden = !ofrecer;
+  if (ofrecer) document.getElementById("gp-recordar-txt").textContent =
+    `Recordar «${cat}» la próxima vez que aparezca este comercio`;
+}
+document.getElementById("gp-cat").addEventListener("change", _gpCatCambio);
 
 function closeGastoPanel() {
   _hideDialog("gasto-panel");
@@ -2976,7 +3183,7 @@ async function saveGastoPanel() {
   if (persona !== (g.usuario || "")) pedidos.push(patch("usuario", { usuario: persona }).then(r => { if (r.ok) g.usuario = persona; return r.ok; }));
   const oks = await Promise.all(pedidos);
   if (cat !== (g.categoria || "")) {
-    const ok = await guardarCategoria(g.id, cat);
+    const ok = await guardarCategoria(g.id, cat, { recordar: !!cat && document.getElementById("gp-recordar").checked });
     if (ok) g.categoria = cat;
     oks.push(ok);
   }
@@ -3231,7 +3438,9 @@ async function saveCategoria(id, btn) {
 }
 
 // Guarda la categoría, refresca gráficos y ofrece aprender la regla.
-async function guardarCategoria(id, categoria) {
+// opts.recordar: true = aprender la regla sin preguntar; false = no proponerla;
+// sin indicar = preguntar (aviso con el keyword editable).
+async function guardarCategoria(id, categoria, opts = {}) {
   const res = await api(`/api/gastos/${id}/categoria`, {
     method:"PATCH",
     json: {categoria},
@@ -3240,7 +3449,7 @@ async function guardarCategoria(id, categoria) {
     // Solo gráficos: NO loadGastos (perdería ediciones en curso de otras filas).
     loadMonthlyChart(); loadCharts(); loadBudgetChart();
     const data = await res.json();
-    if (data.sugerencia_keyword && data.categoria) {
+    if (data.sugerencia_keyword && data.categoria && opts.recordar !== false) {
       const kw      = data.sugerencia_keyword.split(/\s+/).slice(0, 3).join(" ").toLowerCase();
       const kwWords = kw.split(/\s+/);
       await _ensureRulesLoaded();
@@ -3264,7 +3473,7 @@ async function guardarCategoria(id, categoria) {
           () => _moveKeywordBetweenRules(conflictKeyword, conflictRule.categoria, data.categoria)
         );
       } else {
-        showLearnPrompt(kw, data.categoria, async kw2 => {
+        const aprender = async kw2 => {
           const lr = await api(`/api/rules/learn`, {
             method: "POST",
             json: {keyword: kw2, categoria: data.categoria},
@@ -3275,7 +3484,9 @@ async function guardarCategoria(id, categoria) {
                     (n ? ` · ${n} gastos sin categoría actualizados` : ""), "ok", 3000);
           _fetchRules();
           if (n) { try { loadGastos(); } catch (_) {} }
-        });
+        };
+        if (opts.recordar === true) await aprender(kw);
+        else showLearnPrompt(kw, data.categoria, aprender);
       }
     }
   }
@@ -3495,6 +3706,7 @@ function _abrirPanelNuevo(cuentas) {
   el("gp-cat").value = "";
   el("gp-cat-lbl").textContent = "Categoría";
   _llenarCuentas(el("gp-cuenta"), el("gp-moneda"), cuentas);
+  _gpCatCambio();
   _showDialog("gasto-panel", closeGastoPanel);
 }
 
