@@ -214,11 +214,15 @@ const PALETTE = [
 // ── Main tabs ─────────────────────────────────────────────────────────────────
 // Pestañas fijas: se ubican debajo de la barra superior, y la barra de filtros de
 // Gastos debajo de ellas. Las alturas cambian con pantalla, fuente y modo de ícono.
+// En celular las solapas van en una barra fija abajo (no suman alto arriba).
 const _tabsBar = document.querySelector(".tabs"), _navBar = document.querySelector(".navbar");
+const _mqBarraAbajo = window.matchMedia("(max-width: 640px)");
+const _tabMas = document.getElementById("tab-mas");   // "Más" de la barra de abajo
 function _medirBarras() {
   document.documentElement.style.setProperty("--navbar-h", `${_navBar.offsetHeight}px`);
-  document.documentElement.style.setProperty("--tabs-h", `${_tabsBar.offsetHeight}px`);
+  document.documentElement.style.setProperty("--tabs-h", `${_mqBarraAbajo.matches ? 0 : _tabsBar.offsetHeight}px`);
 }
+_mqBarraAbajo.addEventListener?.("change", _medirBarras);
 // Scroll a partir del cual las pestañas quedan pegadas arriba.
 function _scrollPestanas() {
   const main = _tabsBar.parentElement;
@@ -236,11 +240,12 @@ window.addEventListener("scroll", () => {
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     // Si se cambia de pestaña con la página bajada, la nueva arranca desde arriba.
-    const tope = _scrollPestanas();
+    const tope = _mqBarraAbajo.matches ? 0 : _scrollPestanas();
     if (window.scrollY > tope) window.scrollTo(0, tope);
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
+    _tabMas.classList.toggle("active", tab.classList.contains("tab-en-mas"));
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
     if (tab.dataset.tab === "resumen")     { loadHoy(); loadAyer(); loadSaldos(); loadVencimientos(); }
     if (tab.dataset.tab === "gastos" && !_gastosPedidos) loadGastos();   // se abrió antes que la precarga
@@ -249,6 +254,18 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
     if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
   });
+});
+
+// "Más" (celular): hoja con las solapas que no entran en la barra de abajo.
+_tabMas.addEventListener("click", () => {
+  const items = [...document.querySelectorAll(".tab.tab-en-mas")].map(t => ({
+    label: t.querySelector(".tab-text").textContent.trim(),
+    glyph: t.querySelector(".tab-glyph")?.cloneNode(true),
+    active: t.classList.contains("active"),
+    onClick: () => t.click(),
+  }));
+  _tabMas.setAttribute("aria-expanded", "true");
+  _abrirHoja("hoja-mas", "Más", items, _tabMas, () => _tabMas.setAttribute("aria-expanded", "false"));
 });
 
 // ── Gastos sub-tabs ────────────────────────────────────────────────────────────

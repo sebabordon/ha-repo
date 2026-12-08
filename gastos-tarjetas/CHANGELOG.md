@@ -1,3 +1,11 @@
+## 1.2.145
+
+- **En el celular las solapas pasan abajo, como en las apps de iOS**: Hoy · Gastos · Pagos · Presup · Más, al alcance del pulgar, con íconos de línea (gris; la activa en el color de acento y en negrita) y siempre con texto. **Más** abre una hoja desde abajo con Gráficos y Config, y queda marcado mientras una de ellas está abierta; se cierra con Esc, tocando afuera o eligiendo. Respeta el borde inferior del iPhone (zona del gesto de inicio).
+- El botón "Volver arriba" sube para no quedar tapado por la barra, y al cambiar de solapa en el celular la página vuelve al principio.
+- En escritorio no cambia nada: las solapas siguen arriba con sus emoji, y la preferencia "solo íconos / solo texto" sigue aplicando ahí.
+- Nueva pieza común `_abrirHoja()` (en `core.js`) para hojas inferiores con opciones; la va a usar también la edición de movimientos.
+- Arreglado: en tema oscuro, la fila de una tabla bajo el puntero se pintaba casi blanca (color fijo); ahora usa el token de superficie.
+
 ## 1.2.144
 
 - **Resumen pasa a llamarse Hoy y arranca respondiendo una sola pregunta: cuánto podés gastar en lo que queda del período.** Arriba, la cifra grande de lo que queda del presupuesto, cuánto da por día hasta el cierre y una barra que compara el % gastado con el % del período que ya pasó, con un estado: "Vas bien", "Vas rápido" o "Te pasaste". Respeta el ciclo de cobro y suma igual que la tabla de Presupuesto (nuevo `/api/hoy`). Sin presupuesto cargado, lo dice y ofrece cargarlo.
