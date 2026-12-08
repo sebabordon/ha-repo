@@ -1,3 +1,11 @@
+## 1.2.150
+
+- **Config → Categorías en el celular: lista de lectura + panel.** Cada categoría es una fila con su cuadrito (las subcategorías sangradas debajo); al tocarla se abre un panel con nombre, ícono, categoría padre, especial, palabras clave y "solo egresos", con 🗑 Borrar, ▶ Probar y 💾 Guardar. "+ Categoría" abre el mismo panel vacío. Las acciones secundarias (Sugerir íconos, Reaplicar reglas, Exportar, Importar, Recargar) pasaron al botón "⋯ Más". En escritorio sigue la tabla.
+- **Presupuesto en el celular: lista con barra de avance.** Cada categoría muestra "gastado de presupuesto · %", la diferencia a la derecha y la barra a todo el ancho; al tocarla se edita el monto y la moneda en un panel (con 🔍 Ver gastos y 🗑 Quitar). Lo mismo para el presupuesto por persona. En escritorio sigue la tabla con guardado automático.
+- **Mensajes de estado con los colores del tema**: los textos de "guardado" / "error" junto a los botones de Config ya no usan colores fijos y se leen bien en modo oscuro. También el error de carga del Log, que usaba una variable de color inexistente.
+- **Gráficos**: el borde de las tortas y barras toma el color de fondo del tema (antes blanco fijo, se notaba en oscuro).
+- **Detalles de diseño**: botón de quitar fila de categorías con aria-label y rojo solo al pasar el mouse; chips de subcategoría, etiqueta de pago en tarjetas y campo de nombre de cuenta pasaron de estilos en línea a clases del catálogo. DESIGN.md suma el panel genérico, "⋯ Más", mensajes de estado y el patrón de Categorías y Presupuesto en celular.
+
 ## 1.2.149
 
 - **Cada categoría puede tener su emoji, dibujado en un solo color** (el de su cuadrito), en vez de la inicial: en Gastos (celular y escritorio), Ayer, la hoja de categorías y el panel de edición. Se usa la fuente Noto Emoji guardada dentro del add-on (licencia libre OFL, ~550 KB partida en pedazos: el navegador baja solo los que necesita y la app la guarda para usarla sin conexión).

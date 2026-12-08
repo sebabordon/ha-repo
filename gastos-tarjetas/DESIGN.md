@@ -43,6 +43,10 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | `.badge` | origen de un movimiento | no se toca | xs |
 | Diálogo / panel | `.modal-overlay` > `.modal-box` (header, body, footer) | editar, dividir, crear | | |
+| Panel genérico | `_abrirPanel(id, título, cuerpo, acciones, origen)` → `.panel-hoja` > `.gp-box` (✕ arriba, `.gp-body`, `.gp-footer`); campos con `_campoPanel(texto, control)` e interruptores con `_switchPanel(texto, prendido)` | editar o crear una fila en celular (Categorías, Presupuesto); centrado en escritorio, hoja inferior en celular; el foco va a la caja, no a un campo (no abre el teclado) | 44 | sm / md |
+| Más acciones (celular) | `.btn.solo-celular` "⋯ Más" → `_abrirHoja` | acciones secundarias de una barra (importar, exportar, reaplicar…) que en celular se esconden | 44 | sm |
+| Quitar en fila | `.btn.btn-action.btn-quitar` (con `aria-label`) | borrar una fila de tabla en escritorio; rojo solo al pasar o enfocar | 44 | sm |
+| Mensaje de estado | `_msgTipo(el, "ok"/"err"/"")` → `.u-msg-ok` / `.u-msg-err` / `.u-msg` | resultado de una acción junto al botón; nunca `style.color` | | sm |
 | Campos de panel | `.gp-body label` | etiqueta arriba, campo a todo el ancho | 44 | sm / md |
 | Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
@@ -430,8 +434,10 @@ atenuado (`.row-paid`), nunca `opacity`.
 ## Pendientes / roadmap de UI
 - **Descartado (dic 2026):** nombres de comercio limpios ("Merpago*xxx" → legible): es
   cosmético y con reglas manuales no rinde.
-- Más adelante: llevar este catálogo (listas, hojas, cuadritos) a Config, Presupuesto y
-  Categorías.
+- **Hecho (1.2.150):** catálogo llevado a Categorías y Presupuesto (fila de lectura +
+  panel en celular), mensajes de estado y colores fijos de Config/Gráficos. Quedan
+  estilos en línea de maquetación (márgenes, anchos) en tablas de escritorio: se van
+  pasando a clases cuando se toca cada pantalla.
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
 - Motor i18n (ver arriba).
@@ -462,3 +468,15 @@ atenuado (`.row-paid`), nunca `opacity`.
 - No usar campos editables en línea en listas de celular.
 - **Pie de panel o diálogo:** 💾 Guardar a la derecha y, si borra o deshace algo,
   `.btn-aparte` (chico, sin relleno) solo en la punta izquierda. Nunca pegado a Guardar.
+
+## Categorías y Presupuesto en celular (fila de lectura + panel)
+- **Categorías:** lista `.cat-lista` de filas `_listRow` con `.cat-tile`; las
+  subcategorías van sangradas debajo de su padre. Tocar abre `_panelCategoria`
+  (nombre, ícono, padre, especial, palabras clave, solo egresos); pie con 🗑 Borrar
+  aparte, ▶ Probar y 💾 Guardar. "+ Categoría" abre el mismo panel vacío. Las acciones
+  secundarias de la barra van en "⋯ Más".
+- **Presupuesto:** lista `.presup-lista`: "gastado de presupuesto · %" abajo del nombre,
+  la diferencia con signo a la derecha y la barra de avance a todo el ancho. Tocar abre
+  el panel (monto mensual y moneda; 🗑 Quitar aparte, 🔍 Ver gastos, 💾 Guardar). En
+  una categoría padre el panel solo explica que su presupuesto es la suma de las hijas.
+- En escritorio siguen las tablas con edición en línea.
