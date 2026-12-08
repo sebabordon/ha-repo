@@ -1,0 +1,259 @@
+/* core.js — piezas comunes de la interfaz de SnapBudget, usadas por todas las
+   solapas: llamadas a la API, avisos y diálogos, formatos, listas, orden de
+   tablas y gráficos. Se carga antes que app.js (script clásico: todo lo que
+   define acá queda global). No ejecuta nada al cargar salvo el atajo Esc de los
+   diálogos. */
+
+// ── API ─────────────────────────────────────────────────────────────────────
+const BASE = window.INGRESS_PREFIX || "";
+
+// Pedidos en curso: la precarga de Gastos espera a que el resto termine.
+let _fetchPendientes = 0;
+
+// Única puerta a la API: antepone BASE (ingress), lleva la cuenta de pedidos
+// en curso y, con `json`, manda el cuerpo como JSON con su encabezado.
+// Devuelve el Response tal cual: cada llamador decide qué hacer con r.ok.
+function api(path, opts = {}) {
+  const { json, ...init } = opts;
+  if (json !== undefined) {
+    init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
+    init.body = JSON.stringify(json);
+  }
+  _fetchPendientes++;
+  return fetch(BASE + path, init).finally(() => { _fetchPendientes--; });
+}
+
+// ── Texto seguro ──────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+// ── Avisos y diálogos ─────────────────────────────────────────────────────────
+// Diálogos (una sola forma de abrir y cerrar).
+// Los fijos del HTML se muestran y ocultan; los armados en JS (_buildDialog) se
+// crean y se quitan. En todos, clic en el fondo o Esc cierran el de más arriba
+// llamando a su función de cierre (que además limpia su estado).
+const _dlgStack = [];
+function showToast(msg, type = "ok", duration = 3500) {
+  const el = document.getElementById("toast");
+  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
+    <button class="toast-close" onclick="this.closest('.toast').classList.remove('show')">✕</button>`;
+  el.className = `toast toast-${type} show`;
+  clearTimeout(el._t);
+  if (duration > 0) el._t = setTimeout(() => el.classList.remove("show"), duration);
+}
+function _showDialog(el, onClose) {
+  if (typeof el === "string") el = document.getElementById(el);
+  const i = _dlgStack.findIndex(d => d.el === el);
+  if (i >= 0) _dlgStack.splice(i, 1);
+  _dlgStack.push({ el, onClose });
+  el.onclick = e => { if (e.target === el) onClose(); };
+  el.style.display = "";
+  return el;
+}
+function _hideDialog(el) {
+  if (typeof el === "string") el = document.getElementById(el);
+  if (!el) return;
+  const i = _dlgStack.findIndex(d => d.el === el);
+  if (i >= 0) _dlgStack.splice(i, 1);
+  if (el.dataset.dialogJs) el.remove(); else el.style.display = "none";
+}
+function _buildDialog(id, html, onClose) {
+  _hideDialog(id);
+  const el = document.createElement("div");
+  el.id = id;
+  el.className = "modal-backdrop";
+  el.dataset.dialogJs = "1";
+  el.innerHTML = html;
+  document.body.appendChild(el);
+  return _showDialog(el, onClose);
+}
+function showConfirm(msg, onConfirm) {
+  const el = document.getElementById("toast");
+  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
+    <button class="btn btn-sm btn-danger" id="t-ok">Confirmar</button>
+    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">❌ Cancelar</button>`;
+  el.className = "toast toast-warn show";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 8000);
+  document.getElementById("t-ok").onclick = () => { el.classList.remove("show"); onConfirm(); };
+}
+function showPrompt(msg, placeholder, onConfirm) {
+  const el = document.getElementById("toast");
+  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
+    <input id="t-inp" type="text" placeholder="${escHtml(placeholder)}">
+    <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
+    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
+  el.className = "toast toast-info show";
+  clearTimeout(el._t);
+  const inp = document.getElementById("t-inp");
+  const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
+  document.getElementById("t-ok").onclick = ok;
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
+  setTimeout(() => inp.focus(), 30);
+}
+function showLearnPrompt(keyword, categoria, onConfirm) {
+  const el = document.getElementById("toast");
+  el.innerHTML = `<span class="toast-msg">¿Agregar keyword a "<strong>${escHtml(categoria)}</strong>"?</span>
+    <input id="t-inp" type="text" value="${escHtml(keyword)}" style="max-width:180px">
+    <button class="btn btn-sm btn-primary" id="t-ok">Agregar</button>
+    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">No</button>`;
+  el.className = "toast toast-info show";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 12000);
+  const inp = document.getElementById("t-inp");
+  const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
+  document.getElementById("t-ok").onclick = ok;
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
+  // En celular no enfocar solo: abriría el teclado y taparía la lista
+  if (!_mqCelular.matches) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+function showSelectPrompt(msg, options, onConfirm) {
+  const el = document.getElementById("toast");
+  const opts = options.map(o => `<option value="${o.value}">${escHtml(o.label)}</option>`).join("");
+  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
+    <select id="t-sel">${opts}</select>
+    <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
+    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
+  el.className = "toast toast-info show";
+  clearTimeout(el._t);
+  const sel = document.getElementById("t-sel");
+  const ok  = () => { const v = sel.value; el.classList.remove("show"); onConfirm(v); };
+  document.getElementById("t-ok").onclick = ok;
+  sel.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
+  setTimeout(() => sel.focus(), 30);
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && _dlgStack.length) _dlgStack[_dlgStack.length - 1].onClose();
+});
+
+// ── Formatos de números, montos y fechas ──────────────────────────────────────
+function _fmtNum(n) {
+  return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+function _fmtNum2(n) {
+  return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:_montoDecimals,maximumFractionDigits:_montoDecimals});
+}
+// Para inputs editables de montos: nunca redondea (preserva el valor guardado),
+// pero tampoco fuerza decimales si el número es entero. Independiente del pref.
+function _fmtAmountInput(n) {
+  return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:2});
+}
+function _fmtSaldo(n) {
+  const v = +n || 0;
+  const dec = Math.abs(v) >= 10000 ? 0 : 2;
+  return v.toLocaleString("es-AR",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+}
+// Monto con símbolo: "$ 1.234" / "U$S 1.234" (decimales según Config → Interfaz)
+function _fmtMoney(n, moneda) {
+  return `${moneda === "USD" ? "U$S" : "$"} ${_fmtNum2(n)}`;
+}
+function _fmtPagoMonto(p) {
+  if (p.monto == null || p.monto === "") return "";
+  return _fmtMoney(p.monto, p.moneda);
+}
+// Formato compacto para el título: K/M sin decimales innecesarios.
+function _fmtCompactKM(v) {
+  const n = Math.abs(+v || 0);
+  if (n >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return Math.round(v / 1e3) + "K";
+  return String(Math.round(v || 0));
+}
+// dd/mm/aaaa (formato único de fechas en las tablas); "mm/aa" si short
+function _fmtDMY(iso, short) {
+  const m = String(iso || "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso || "");
+  return short ? `${m[2]}/${m[1].slice(2)}` : `${m[3]}/${m[2]}/${m[1]}`;
+}
+function _fmtMes(ym) {
+  const [y,m] = ym.split("-");
+  return ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][+m-1]+` ${y.slice(2)}`;
+}
+function _todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function _fmtTs(iso) {
+  if (!iso) return "";
+  const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
+  return d.toLocaleString("es-AR", {day:"numeric", month:"numeric", year:"numeric", hour:"2-digit", minute:"2-digit"});
+}
+// Timestamp del log unificado: el backend (app_log.py) guarda "YYYY-MM-DD HH:MM:SS"
+// en UTC sin sufijo. Lo interpretamos como UTC y lo mostramos en la TZ del browser,
+// manteniendo el mismo formato ordenable (con segundos).
+function _fmtLogTs(ts) {
+  if (!ts) return "";
+  const norm = String(ts).trim().replace(" ", "T");
+  const hasTz = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(norm);
+  const d = new Date(hasTz ? norm : norm + "Z");
+  if (isNaN(d.getTime())) return ts;   // formato inesperado → mostrar tal cual
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+// ── Listas y estados vacíos ───────────────────────────────────────────────────
+// Fila de lista (DESIGN.md → Tablas y listas): título + detalle, monto a la derecha
+function _listRow(title, detail, amount) {
+  const row = document.createElement("div"); row.className = "list-row";
+  const main = document.createElement("div"); main.className = "li-main";
+  const t = document.createElement("div"); t.className = "li-title"; t.textContent = title; t.title = title;
+  const s = document.createElement("div"); s.className = "li-sub"; s.append(...detail.filter(Boolean));
+  const a = document.createElement("div"); a.className = "li-amount"; a.textContent = amount || "—";
+  main.append(t, s); row.append(main, a);
+  return row;
+}
+// Estado vacío: mensaje + acción sugerida opcional ({label, onClick})
+function _emptyState(msg, action) {
+  const box = document.createElement("div");
+  box.className = "empty-state";
+  const p = document.createElement("p"); p.textContent = msg; box.appendChild(p);
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-sm"; b.textContent = action.label;
+    b.onclick = action.onClick; box.appendChild(b);
+  }
+  return box;
+}
+function _setEmpty(el, msg, action) { el.replaceChildren(_emptyState(msg, action)); }
+function _setEmptyRow(tbody, cols, msg, action) {
+  const tr = document.createElement("tr"), td = document.createElement("td");
+  td.colSpan = cols; td.className = "empty";
+  td.appendChild(_emptyState(msg, action));
+  tr.appendChild(td); tbody.appendChild(tr);
+}
+
+// ── Orden de tablas ───────────────────────────────────────────────────────────
+// Estado {col, dir}: dir 1 = ascendente, -1 = descendente.
+// Tocar la misma columna invierte; una nueva arranca en su dirección por defecto.
+function _toggleSort(state, col, defaultDir) {
+  if (state.col === col) state.dir *= -1;
+  else { state.col = col; state.dir = defaultDir; }
+}
+// Flecha de la columna: "▲" / "▼" si es la activa, "" si no.
+function _sortArrow(state, col) {
+  return state.col === col ? (state.dir > 0 ? "▲" : "▼") : "";
+}
+// Comparador: números se restan, textos en orden alfabético español.
+// `val(fila, col)` permite transformar el valor (p. ej. monto en absoluto).
+function _cmpBy(col, dir, val = (r, c) => r[c]) {
+  return (x, y) => {
+    const a = val(x, col), b = val(y, col);
+    if (typeof a === "string" || typeof b === "string")
+      return dir * String(a ?? "").localeCompare(String(b ?? ""), "es", { sensitivity: "base" });
+    return dir * ((a || 0) - (b || 0));
+  };
+}
+
+// ── Gráficos ──────────────────────────────────────────────────────────────────
+// Etiqueta de eje de los gráficos: 4500000 → "4500k" (un solo formato para todos).
+function _tickK(v) { return v >= 1000 ? `${(v/1000).toFixed(0)}k` : v; }
+// Textos del tooltip (un solo formato): "Serie: 1.234", "Categoría: 1.234" o solo "1.234".
+function _tipSerie(c) { return ` ${c.dataset.label}: ${_fmtNum(c.raw)}`; }
+function _tipCat(c)   { return ` ${c.label}: ${_fmtNum(c.raw)}`; }
+function _tipVal(c)   { return ` ${_fmtNum(c.raw)}`; }
+function _destroyAndCreate(id, config) {
+  const canvas = document.getElementById(id);
+  if (!canvas) { console.warn(`_destroyAndCreate: canvas #${id} not found`); return; }
+  if (_charts[id]) { try { _charts[id].destroy(); } catch(_){} }
+  _charts[id] = new Chart(canvas.getContext("2d"), config);
+}

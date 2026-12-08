@@ -7,7 +7,6 @@ está caído). El primer login SSO de un email @ALLOWED_DOMAIN auto-provisiona
 el usuario local (ver ensure_sso_user en auth.py); el rol admin se decide con
 el mismo criterio que el login local: email == ADMIN_EMAIL.
 """
-import re
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
@@ -15,10 +14,10 @@ from fastapi.responses import RedirectResponse
 from auth import ADMIN_EMAIL, ensure_sso_user, issue_session_token
 from config import ALLOWED_DOMAIN
 from sso_config import SSO_ENABLED, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_ADMIN_GROUP
+from pages import safe_prefix as _safe_prefix
 
 router = APIRouter()
 
-_SAFE_PREFIX_RE = re.compile(r'^(/[a-zA-Z0-9_/-]*)?$')
 
 _oauth = None
 if SSO_ENABLED:
@@ -31,11 +30,6 @@ if SSO_ENABLED:
         client_secret=OIDC_CLIENT_SECRET,
         client_kwargs={"scope": "openid email profile"},
     )
-
-
-def _safe_prefix(request: Request) -> str:
-    prefix = request.headers.get("X-Ingress-Path", "")
-    return prefix if _SAFE_PREFIX_RE.match(prefix) else ""
 
 
 def _external_base(request: Request) -> str:

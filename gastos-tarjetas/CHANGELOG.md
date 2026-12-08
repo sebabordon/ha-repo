@@ -1,3 +1,11 @@
+## 1.2.143
+
+- **Un solo juego de estilos base para todas las pantallas.** El nuevo `static/base.css` tiene el reset, los tokens de color, la letra y el tema oscuro; lo cargan la app, la carga rápida, el ingreso/registro y la administración, que antes repetían cada uno su propia copia. Los colores sueltos de esas páginas pasan a los tokens oficiales (algunos grises y verdes cambian apenas, al tono con buen contraste que ya usa la app).
+- `app.js` se parte: lo común a todas las solapas (llamadas a la API, avisos y diálogos, formatos de montos y fechas, listas, orden de tablas y gráficos) pasa a `static/core.js`, que se carga antes.
+- Las dos tablas de **Presupuesto** (por categoría y por persona) comparten encabezado, resumen, diferencia, barra de progreso y total, en vez de tener cada una su copia.
+- El prefijo de ingress se valida en un solo lugar (`pages.py`), en vez de cuatro copias iguales.
+- Arreglado: el nombre del caché del service worker nunca cambiaba con la versión (el servidor buscaba otro texto), así que los archivos viejos se acumulaban en el teléfono. Ahora cada versión arranca con un caché nuevo y borra el anterior.
+
 ## 1.2.142
 
 - Los **diálogos** (gráfico propio, editar movimiento, dividir, probar regla, conciliación del PDF y crear cuenta) se abren y cierran con una sola función. Ahora **todos** se cierran con Esc o tocando afuera; antes, Esc solo cerraba el panel de edición y el de dividir.

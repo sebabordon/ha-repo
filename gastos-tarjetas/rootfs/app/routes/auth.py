@@ -1,4 +1,3 @@
-import re
 import time
 from collections import defaultdict
 
@@ -11,6 +10,7 @@ from auth import (
 )
 from config import ALLOWED_DOMAIN
 from sso_config import SSO_ENABLED, LOCAL_LOGIN_DISABLED
+from pages import base_css_link, safe_prefix as _safe_prefix
 
 _SSO_ERRORS = {
     "sso": "No se pudo completar el inicio de sesión con SSO.",
@@ -21,13 +21,6 @@ _SSO_ERRORS = {
 _login_failures: dict[str, list[float]] = defaultdict(list)
 _MAX_FAILURES  = 10
 _WINDOW_SECS   = 900  # 15 minutos
-
-_SAFE_PREFIX_RE = re.compile(r'^(/[a-zA-Z0-9_/-]*)?$')
-
-
-def _safe_prefix(request: Request) -> str:
-    prefix = request.headers.get("X-Ingress-Path", "")
-    return prefix if _SAFE_PREFIX_RE.match(prefix) else ""
 
 
 def _client_ip(request: Request) -> str:
@@ -57,29 +50,29 @@ def _record_failure(ip: str) -> None:
 
 router = APIRouter()
 
+# Componentes propios de estas pantallas; reset, tokens y letra vienen de base.css.
 _STYLE = """
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  /* Misma escala de 4 tamaños que la app (DESIGN.md → Tipografía) */
-  :root{--fs-xs:.75rem;--fs-sm:.85rem;--fs-md:1rem;--fs-lg:1.25rem}
-  html{font-size:15px}
-  @media (pointer:coarse){:root{--fs-md:max(16px,1rem)}}
-  button,input,select,textarea{font-family:inherit}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-       background:#f0f2f5;font-size:var(--fs-md);display:flex;justify-content:center;align-items:center;min-height:100vh}
-  .card{background:#fff;padding:2rem;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.1);width:340px}
-  h2{margin-bottom:1.5rem;text-align:center;font-size:var(--fs-lg);color:#16213e}
+  body{display:flex;justify-content:center;align-items:center;min-height:100vh}
+  .card{background:var(--c-surface);padding:2rem;border-radius:var(--r-md);box-shadow:0 2px 12px rgba(0,0,0,.1);width:340px}
+  h2{margin-bottom:1.5rem;text-align:center;font-size:var(--fs-lg);color:var(--color-accent)}
   .field{margin-bottom:1rem}
-  input{width:100%;padding:.6rem .8rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-md)}
-  input:focus{outline:none;border-color:#16213e}
-  .btn{width:100%;padding:.75rem;background:#16213e;color:#fff;border:none;
-       border-radius:4px;font-size:var(--fs-md);cursor:pointer;margin-top:.25rem}
+  input{width:100%;padding:.6rem .8rem;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);font-size:var(--fs-md)}
+  input:focus{outline:none;border-color:var(--color-accent)}
+  .btn{width:100%;padding:.75rem;background:var(--color-accent);color:#fff;border:none;
+       border-radius:var(--r-sm);font-size:var(--fs-md);cursor:pointer;margin-top:.25rem}
   .btn:hover{background:#0f3460}
-  .err{color:#c00;font-size:var(--fs-sm);margin-bottom:1rem;padding:.5rem;background:#fff0f0;border-radius:4px}
-  .link{text-align:center;margin-top:1rem;font-size:var(--fs-sm);color:#666}
-  .link a{color:#16213e;text-decoration:none;font-weight:500}
+  .btn-sso{display:block;text-align:center;text-decoration:none}
+  .btn-sso-alt{background:var(--c-surface);color:var(--color-accent);border:1px solid var(--color-accent);margin-top:.5rem}
+  .err{color:var(--c-danger-text);font-size:var(--fs-sm);margin-bottom:1rem;padding:.5rem;background:var(--c-danger-bg);border-radius:var(--r-sm)}
+  .link{text-align:center;margin-top:1rem;font-size:var(--fs-sm);color:var(--text-muted)}
+  .link a{color:var(--color-accent);text-decoration:none;font-weight:500}
 </style>
 """
+
+
+def _style(prefix: str) -> str:
+    return base_css_link(prefix) + _STYLE
 
 _LOGIN_HTML = """<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -102,7 +95,7 @@ _SSO_ONLY_HTML = """<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
 <div class="card">
   <h2>SnapBudget</h2>
   {error}
-  <a class="btn" style="display:block;text-align:center;text-decoration:none"
+  <a class="btn btn-sso"
      href="{prefix}/auth/sso/login">Iniciar sesión con SSO</a>
 </div></body></html>"""
 
@@ -129,13 +122,12 @@ def _render(template: str, error: str = "", ingress_prefix: str = "", **kwargs) 
         if get_registration_enabled() else ""
     )
     sso_html = (
-        f'<a class="btn" style="display:block;text-align:center;text-decoration:none;'
-        f'background:#fff;color:#16213e;border:1px solid #16213e;margin-top:.5rem" '
+        f'<a class="btn btn-sso btn-sso-alt" '
         f'href="{ingress_prefix}/auth/sso/login">Iniciar sesión con SSO</a>'
         if SSO_ENABLED else ""
     )
     return HTMLResponse(template.format(
-        style=_STYLE, error=err_html, domain=ALLOWED_DOMAIN,
+        style=_style(ingress_prefix), error=err_html, domain=ALLOWED_DOMAIN,
         prefix=ingress_prefix, register_link=register_link, sso_html=sso_html, **kwargs
     ))
 
@@ -153,7 +145,7 @@ async def login_get(request: Request):
     error = _SSO_ERRORS.get(request.query_params.get("error", ""), "")
     if LOCAL_LOGIN_DISABLED:
         err_html = f'<div class="err">{error}</div>' if error else ""
-        return HTMLResponse(_SSO_ONLY_HTML.format(style=_STYLE, error=err_html, prefix=prefix))
+        return HTMLResponse(_SSO_ONLY_HTML.format(style=_style(prefix), error=err_html, prefix=prefix))
     return _render(_LOGIN_HTML, error, ingress_prefix=prefix)
 
 

@@ -9,6 +9,7 @@
       document.documentElement.dataset.themeResolved =
         (_p === "dark" || (_p === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) ? "dark" : "light"; } catch (e) {}
   </script>
+  <link rel="stylesheet" href="/static/base.css" />
   <link rel="stylesheet" href="/static/style.css" />
   <!-- Favicon & PWA -->
   <link rel="icon" type="image/x-icon" href="/static/icono-sb.ico">
@@ -1712,6 +1713,7 @@
     </div>
   </div>
 
+  <script src="/static/core.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/a11y.js"></script>
   <!-- Shared datalist for category autocomplete (populated by renderCatChips) -->
