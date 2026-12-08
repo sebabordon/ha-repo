@@ -428,6 +428,7 @@ body.tab-mode-text  .tab-icon  { display: none; }
 /* ── Gastos summary ──────────────────────────────────────────────────────────*/
 
 #gastos-summary { color: var(--c-text-3); font-size: var(--fs-md); }
+.gastos-acciones { display: flex; gap: .5rem; }
 
 /* ── Table ───────────────────────────────────────────────────────────────────*/
 
@@ -2906,4 +2907,28 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .toast { flex-wrap: wrap; }
   .toast .toast-msg { flex: 1 0 100%; }
   .toast input, .toast select { flex: 1 1 0; min-width: 0; max-width: none !important; }
+}
+
+/* ── Filtros de Gastos en celular ─────────────────────────────────────────── */
+@media (max-width: 640px) {
+  #gastos-summary, .gastos-acciones { align-self: stretch; }
+  .gastos-acciones .btn { flex: 1; }
+  .gs-n { font-size: var(--fs-sm); color: var(--text-muted); margin-bottom: .2rem; }
+  .gs-totales { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .75rem; }
+  .gs-totales .monto { text-align: left; font-weight: 600; }
+  .gs-lbl { font-size: var(--fs-xs); color: var(--text-muted); }
+
+  /* Buscador arriba; fuentes y personas; meses, moneda y flujo; opciones */
+  .filters.filtros-gastos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .filtros-gastos > * { grid-column: span 2; width: 100%; min-width: 0; }
+  .filtros-gastos #filter-desc { grid-column: 1 / -1; order: -1; }
+  .filtros-gastos #filter-fuente, .filtros-gastos #filter-usuario { grid-column: span 3; }
+  .filtros-gastos .chk-especiales { grid-column: span 3; }
+  .filtros-gastos #btn-load { grid-column: span 1; order: 1; }
+
+  /* Categorías: los chips se explican solos, sin rótulo y más juntos */
+  #tab-gastos .cat-slicer { margin-bottom: .6rem; }
+  #tab-gastos .cat-slicer .cat-label { display: none; }
+  #cat-chips { gap: .3rem; }
+  #cat-chips .cat-chip { padding: .15rem .6rem; }
 }

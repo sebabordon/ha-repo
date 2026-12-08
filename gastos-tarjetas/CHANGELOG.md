@@ -1,3 +1,11 @@
+## 1.2.135
+
+- **Filtros de Gastos en celular, más ordenados**: buscador arriba, fuentes y personas en un renglón, meses, moneda y flujo en otro. El botón de recargar ya no ocupa media pantalla y el "+" suelto ahora dice "Importación".
+- Los totales se ven en dos columnas (egresos e ingresos) en vez de un párrafo corrido.
+- Los chips de categoría quedan, un poco más juntos.
+- Los filtros muestran su nombre (Fuentes, Personas, Meses, Monedas, Flujo) en lugar de "Todos/Todas", también en Gráficos y Cuotas.
+- Arreglado: la flecha de orden indicaba ascendente cuando la lista mostraba lo más nuevo primero.
+
 ## 1.2.134
 
 - **Gastos en celular, más fácil de leer**: cada movimiento muestra descripción y monto, y debajo la categoría y los datos (fecha, cuenta, persona), con una separación clara entre uno y otro. Ya no hay campos ni botones en cada fila.

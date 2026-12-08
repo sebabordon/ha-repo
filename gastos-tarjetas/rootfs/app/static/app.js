@@ -1781,15 +1781,15 @@ function _populateMonthFilter(meses) {
     if (!sel) return;
     const current = sel.value;
     while (sel.options.length > 1) sel.remove(1);
-    // Solapa Gastos: el mes más reciente arriba (justo debajo de "Todos").
+    // Solapa Gastos: el mes más reciente arriba (justo debajo de "Meses").
     (id === "filter-mes" ? [...meses].reverse() : meses).forEach(m => {
       const opt = document.createElement("option");
       opt.value = m; opt.textContent = _fmtMes(m);
       sel.appendChild(opt);
     });
-    // After first load: always restore whatever the user had (including "" = Todos).
+    // After first load: always restore whatever the user had (including "" = todos).
     // On first load only: auto-select the appropriate default per selector.
-    // filter-mes arranca en "Todos los meses" (""); cf-mes/presup-mes conservan su default de mes activo/cerrado.
+    // filter-mes arranca sin mes elegido (""); cf-mes/presup-mes conservan su default de mes activo/cerrado.
     if (_monthFilterReady) sel.value = current;
     else if (current)      sel.value = current;
     else if (id === "filter-mes") sel.value = "";
@@ -2671,7 +2671,7 @@ function _setGastosFilters(open) {
     const importRow = document.getElementById("import-filter-row");
     const importBtn = document.getElementById("btn-toggle-import-filter");
     if (importRow) importRow.style.display = "none";
-    if (importBtn) { importBtn.textContent = "+"; importBtn.setAttribute("aria-expanded", "false"); }
+    if (importBtn) { importBtn.textContent = "Importación +"; importBtn.setAttribute("aria-expanded", "false"); }
   }
 }
 
@@ -2710,7 +2710,7 @@ document.getElementById("btn-toggle-import-filter").addEventListener("click", fu
   const row  = document.getElementById("import-filter-row");
   const open = row.style.display !== "none";
   row.style.display = open ? "none" : "";
-  this.textContent = open ? "+" : "−";
+  this.textContent = `Importación ${open ? "+" : "−"}`;
   this.setAttribute("aria-expanded", !open);
   // Reset import filter when hiding
   if (!open) {
@@ -2745,7 +2745,7 @@ function _gastosParams() {
 }
 
 let _gastosData = [];
-let _gastosSort = {col: null, dir: 1};
+let _gastosSort = {col: "fecha", dir: -1};   // lo más nuevo arriba, y la flecha lo dice
 
 function sortGastos(col) {
   if (_gastosSort.col === col) _gastosSort.dir *= -1;
@@ -2850,12 +2850,7 @@ function _renderGastos() {
     if (g.moneda === "ARS") { if (eg) egARS += abs; else inARS += abs; }
     else if (g.moneda === "USD") { if (eg) egUSD += abs; else inUSD += abs; }
   });
-  let summary = `${gastos.length} movimientos`;
-  if (egARS)  summary += ` — Egresos ${_fmtMoney(egARS, "ARS")}`;
-  if (inARS)  summary += ` · Ingresos +${_fmtMoney(inARS, "ARS")}`;
-  if (egUSD)  summary += ` — Egresos ${_fmtMoney(egUSD, "USD")}`;
-  if (inUSD)  summary += ` · Ingresos +${_fmtMoney(inUSD, "USD")}`;
-  document.getElementById("gastos-summary").textContent = summary;
+  _renderResumenGastos(gastos.length, egARS, inARS, egUSD, inUSD);
 
   // Render por tandas: con miles de movimientos, dibujar todas las filas de una
   // vez bloqueaba la página ~1 s (y el DOM crecía a decenas de miles de nodos).
@@ -2863,6 +2858,26 @@ function _renderGastos() {
   _gastosRows = gastos;
   _gastosShown = 0;
   _renderMoreGastos();
+}
+
+// Totales de la lista filtrada. En celular van en dos columnas; en escritorio, en una línea.
+function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
+  const el = document.getElementById("gastos-summary");
+  const monedas = [["ARS", egARS, inARS], ["USD", egUSD, inUSD]].filter(([, eg, ing]) => eg || ing);
+  if (_mqCelular.matches) {
+    el.innerHTML = `<div class="gs-n">${n} movimientos</div><div class="gs-totales">
+      <span class="gs-lbl">Egresos</span><span class="gs-lbl">Ingresos</span>` +
+      monedas.map(([mon, eg, ing]) =>
+        `<span class="monto egreso">${eg ? _fmtMoney(eg, mon) : "—"}</span>
+         <span class="monto ingreso">${ing ? "+" + _fmtMoney(ing, mon) : "—"}</span>`).join("") + "</div>";
+    return;
+  }
+  let texto = `${n} movimientos`;
+  monedas.forEach(([mon, eg, ing]) => {
+    if (eg)  texto += ` — Egresos ${_fmtMoney(eg, mon)}`;
+    if (ing) texto += ` · Ingresos +${_fmtMoney(ing, mon)}`;
+  });
+  el.textContent = texto;
 }
 
 const GASTOS_PAGE = 100;
@@ -4881,7 +4896,7 @@ function _buildFuenteOpts() {
 
 function _populateFuenteSelects() {
   const src = _cuentasData.length > 0 ? _cuentasData : _FUENTES_FALLBACK;
-  const optHtml = `<option value="">Todas las fuentes</option>` +
+  const optHtml = `<option value="">Fuentes</option>` +
     src.map(c => `<option value="${escHtml(c.fuente)}">${escHtml(c.nombre)}</option>`).join("");
   ["filter-fuente","cf-fuente"].forEach(id => {
     const sel = document.getElementById(id);
@@ -7700,7 +7715,7 @@ function _populateUsuarioDropdowns() {
     const sel = document.getElementById(id);
     if (!sel) return;
     const cur = sel.value;
-    sel.innerHTML = `<option value="">Todos</option>` +
+    sel.innerHTML = `<option value="">Personas</option>` +
       (_usuariosConfig.usuarios || []).map(u =>
         `<option value="${escHtml(u)}">${escHtml(u)}</option>`
       ).join("");
