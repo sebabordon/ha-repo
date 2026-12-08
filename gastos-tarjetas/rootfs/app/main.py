@@ -1,3 +1,4 @@
+import hashlib
 import os
 import secrets
 from fastapi import FastAPI, Request
@@ -364,6 +365,11 @@ async def root(request: Request):
     html = html.replace('/static/a11y.js"',  f'/static/a11y.js?v={APP_VERSION}"')
     html = html.replace('/static/base.css"',  f'/static/base.css?v={APP_VERSION}"')
     html = html.replace('/static/style.css"', f'/static/style.css?v={APP_VERSION}"')
-    inject = f'<script>window.INGRESS_PREFIX="{prefix}";window.APP_VERSION="{APP_VERSION}";</script>'
+    # USER_KEY: separa por usuario lo que el navegador guarda de Hoy (no es el email:
+    # un hash corto, para no dejarlo a la vista en el HTML ni en localStorage).
+    email = (request.session.get("user") or {}).get("email", "")
+    user_key = hashlib.sha256(email.lower().encode()).hexdigest()[:16]
+    inject = (f'<script>window.INGRESS_PREFIX="{prefix}";window.APP_VERSION="{APP_VERSION}";'
+              f'window.USER_KEY="{user_key}";</script>')
     html = html.replace("</head>", inject + "</head>")
     return HTMLResponse(html)

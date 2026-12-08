@@ -1,3 +1,9 @@
+## 1.2.152
+
+- **Hoy aparece al instante al abrir la app.** Antes, al abrir o recargar, Hoy se veía medio segundo vacío (título, tarjeta "Ayer" sin datos, sin fecha) y después aparecía todo de golpe. Ahora el navegador guarda lo último que mostró Hoy (lo que queda, ayer, para pagar, cuentas y vencimientos) y lo dibuja ni bien abre; cuando llega lo del servidor se reemplaza (normalmente no cambia nada). Lo guardado es por usuario y se borra al tocar "Salir". Solo se usa al abrir: después de editar algo se muestra directo el dato nuevo, sin asomar el viejo.
+- **Hoy ya no espera a las otras solapas.** Sus pedidos salían recién cuando volvía el resumen mensual de Gastos, y competían en el servidor con los de Gráficos (estadísticas, proyección, presupuesto), que no se ven hasta abrir esa solapa. Ahora Hoy pide lo suyo primero y los gráficos se cargan cuando Hoy terminó.
+- Los cuadritos de categoría ya dibujados se actualizan cuando llegan los emoji (antes, si Hoy se dibujaba primero, quedaban con la inicial).
+
 ## 1.2.151
 
 - **iPad y ventanas angostas: la navegación pasa a la izquierda, igual que en escritorio.** Entre 641 y 1023 px las solapas son una tira de íconos (ícono arriba y nombre chico abajo); desde 1024 px, la barra lateral de siempre. Se terminan las solapas de arriba con emoji a color, que eran lo único que quedaba del diseño viejo: ahora hay un solo diseño que se angosta (barra abajo en el celular, a la izquierda en el resto).

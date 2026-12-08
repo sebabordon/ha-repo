@@ -23,6 +23,36 @@ function api(path, opts = {}) {
   return fetch(BASE + path, init).finally(() => { _fetchPendientes--; });
 }
 
+// Lo último que mostró Hoy queda guardado en el navegador (por usuario: la clave
+// lleva USER_KEY, que pone el servidor). Al abrir la app se dibuja al instante y se
+// reemplaza cuando llega lo del servidor. Solo en la primera carga de cada pedido:
+// después de un cambio se dibuja directo lo nuevo (si no, asomaría el valor viejo).
+// Devuelve el JSON fresco (o null si el pedido falló).
+const _CACHE_PREF = "hoy-cache:" + (window.USER_KEY || "") + ":";
+const _cacheUsado = new Set();
+async function _apiConCache(path, render) {
+  const clave = _CACHE_PREF + path;
+  let previo = null;
+  if (window.USER_KEY && !_cacheUsado.has(path)) {
+    _cacheUsado.add(path);
+    try { previo = localStorage.getItem(clave); } catch { /* sin almacenamiento */ }
+    if (previo) { try { render(JSON.parse(previo)); } catch (e) { console.warn("cache", path, e); previo = null; } }
+  }
+  const r = await api(path);
+  if (!r.ok) return null;
+  const txt = await r.text();
+  if (window.USER_KEY) { try { localStorage.setItem(clave, txt); } catch { /* lleno o privado */ } }
+  const data = JSON.parse(txt);
+  if (txt !== previo) render(data);
+  return data;
+}
+// Al salir se borra lo guardado (la próxima persona en el navegador no lo ve).
+function _borrarCacheHoy() {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith("hoy-cache:")).forEach(k => localStorage.removeItem(k));
+  } catch { /* sin almacenamiento */ }
+}
+
 // ── Texto seguro ──────────────────────────────────────────────────────────────
 function escHtml(s) {
   return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -304,11 +334,28 @@ function _catTile(categoria) {
   for (const ch of nombre) h = (h * 31 + ch.codePointAt(0)) % 360;
   const el = document.createElement("span");
   el.className = "cat-tile"; el.setAttribute("aria-hidden", "true");
+  el.dataset.cat = nombre;
   el.style.setProperty("--h", String(h));
-  const emoji = _catEmoji[nombre];
-  if (emoji) { el.classList.add("cat-tile-emoji"); el.textContent = emoji; }
-  else el.textContent = nombre.charAt(0).toUpperCase();
+  _pintarCuadrito(el);
   return el;
+}
+function _pintarCuadrito(el) {
+  const nombre = el.dataset.cat, emoji = _catEmoji[nombre];
+  el.classList.toggle("cat-tile-emoji", !!emoji);
+  el.textContent = emoji || nombre.charAt(0).toUpperCase();
+}
+// Cuadrito de muestra en Config → Categorías: el emoji es el del formulario (puede
+// no estar guardado), así que queda fuera del repintado.
+function _catTileEditado(categoria, emoji) {
+  const t = _catTile(categoria);
+  delete t.dataset.cat;
+  if (emoji) { t.classList.add("cat-tile-emoji"); t.textContent = emoji; }
+  return t;
+}
+// Los emoji llegan después de que Hoy ya dibujó sus filas: se repintan los cuadritos
+// que están en pantalla, sin volver a armar las listas.
+function _repintarCuadritos() {
+  document.querySelectorAll(".cat-tile[data-cat]").forEach(_pintarCuadrito);
 }
 
 // Primer carácter visible de lo que se escribió (un emoji puede ocupar varios
