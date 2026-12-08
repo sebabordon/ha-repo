@@ -38,31 +38,37 @@ def _safe_prefix(request: Request) -> str:
 _STYLE = """
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
+  /* Misma escala de 4 tamaños que la app (DESIGN.md → Tipografía) */
+  :root{--fs-xs:.75rem;--fs-sm:.85rem;--fs-md:1rem;--fs-lg:1.25rem}
+  html{font-size:15px}
+  @media (pointer:coarse){:root{--fs-md:max(16px,1rem)}}
+  button,input,select,textarea{font-family:inherit}
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-       background:#f0f2f5;min-height:100vh;padding:2rem 1rem}
+       background:#f0f2f5;font-size:var(--fs-md);min-height:100vh;padding:2rem 1rem}
   .card{background:#fff;padding:2rem;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.1);
         max-width:600px;margin:0 auto}
-  h2{margin-bottom:1.5rem;font-size:1.2rem;color:#16213e}
-  h3{margin:1.5rem 0 .75rem;font-size:1rem;color:#16213e;border-bottom:1px solid #eee;padding-bottom:.4rem}
+  h2{margin-bottom:1.5rem;font-size:var(--fs-lg);color:#16213e}
+  h3{margin:1.5rem 0 .75rem;font-size:var(--fs-md);color:#16213e;border-bottom:1px solid #eee;padding-bottom:.4rem}
   .row{display:flex;align-items:center;justify-content:space-between;padding:.5rem 0;
        border-bottom:1px solid #f0f0f0}
   .row:last-child{border-bottom:none}
-  .badge{display:inline-block;padding:.2rem .6rem;border-radius:12px;font-size:.8rem;font-weight:600}
+  .badge{display:inline-block;padding:.2rem .6rem;border-radius:12px;font-size:var(--fs-xs);font-weight:600}
   .badge-on{background:#d1fae5;color:#065f46}
   .badge-off{background:#fee2e2;color:#991b1b}
-  .btn{padding:.5rem 1rem;border:none;border-radius:4px;font-size:.9rem;cursor:pointer;font-weight:500}
+  .btn{padding:.5rem 1rem;border:none;border-radius:4px;font-size:var(--fs-sm);cursor:pointer;font-weight:500}
   .btn-primary{background:#16213e;color:#fff}
   .btn-primary:hover{background:#0f3460}
   .btn-danger{background:#ef4444;color:#fff}
   .btn-danger:hover{background:#dc2626}
-  .btn-sm{padding:.3rem .7rem;font-size:.8rem}
-  .back{display:inline-block;margin-bottom:1.5rem;color:#16213e;text-decoration:none;font-size:.9rem}
+  .btn-sm{padding:.3rem .7rem;font-size:var(--fs-sm)}
+  .back{display:inline-block;margin-bottom:1.5rem;color:#16213e;text-decoration:none;font-size:var(--fs-sm)}
   .back:hover{text-decoration:underline}
-  .empty{color:#aaa;font-size:.9rem;padding:.5rem 0}
-  .hint{color:#666;font-size:.82rem;margin:.4rem 0;line-height:1.4}
-  .hint code{background:#f0f0f0;padding:.05rem .3rem;border-radius:3px;font-size:.78rem}
+  .empty{color:#aaa;font-size:var(--fs-sm);padding:.5rem 0}
+  .hint{color:#666;font-size:var(--fs-sm);margin:.4rem 0;line-height:1.4}
+  .hint code{background:#f0f0f0;padding:.05rem .3rem;border-radius:3px;font-size:var(--fs-xs)}
   a.btn{text-decoration:none;display:inline-block}
-  input[type=file]{font-size:.8rem;max-width:60%}
+  .row{flex-wrap:wrap;gap:.5rem}
+  input[type=file]{font-size:var(--fs-sm);max-width:60%}
 </style>
 """
 
@@ -185,7 +191,7 @@ def _render_panel(request: Request, msg: str = "") -> HTMLResponse:
                   <input type="hidden" name="email" value="{safe_email}">
                   <input type="password" name="new_password" placeholder="Nueva contraseña"
                          minlength="8" required
-                         style="padding:.25rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:.8rem;width:150px">
+                         style="padding:.25rem .5rem;border:1px solid #ccc;border-radius:4px;font-size:var(--fs-sm);width:150px">
                   <button class="btn btn-primary btn-sm" type="submit">Resetear</button>
                 </form>
                 <form method="post" action="{prefix}/admin/users/delete" style="display:inline">
@@ -199,7 +205,7 @@ def _render_panel(request: Request, msg: str = "") -> HTMLResponse:
     else:
         users_html = '<div class="empty">Sin usuarios registrados.</div>'
 
-    msg_html = f'<p style="color:#065f46;background:#d1fae5;padding:.5rem .75rem;border-radius:4px;margin-bottom:1rem;font-size:.9rem">{msg}</p>' if msg else ""
+    msg_html = f'<p style="color:#065f46;background:#d1fae5;padding:.5rem .75rem;border-radius:4px;margin-bottom:1rem;font-size:var(--fs-sm)">{msg}</p>' if msg else ""
 
     html = f"""<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

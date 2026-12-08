@@ -2473,7 +2473,7 @@ let _catList = [];   // global list used by the gastos-table custom autocomplete
 
 function renderCatChips(cats) {
   _catList = cats;   // keep a copy for the custom autocomplete
-  // Populate shared datalist for other fields (new-mov form, chart modal)
+  // Populate shared datalist for other fields (split dialog, chart modal)
   const dl = document.getElementById("cat-datalist");
   if (dl) dl.innerHTML = cats.map(c => `<option value="${escHtml(c)}"></option>`).join("");
 
@@ -2837,6 +2837,7 @@ function _renderGastos() {
 
   const tbody  = document.getElementById("gastos-body");
   tbody.innerHTML = "";
+  if (_nuevoRow) tbody.appendChild(_nuevoRow);
 
   if (!gastos.length) {
     if (_gastosFiltrados()) _setEmptyRow(tbody, 7, "Ningún movimiento coincide con los filtros.", { label: "✕ Limpiar filtros", onClick: clearGastosFilters });
@@ -2887,7 +2888,9 @@ const GASTOS_PAGE = 100;
 let _gastosRows = [], _gastosShown = 0, _gastosMoreObs = null;
 
 function _userOptsHtml(sel) {
-  const users = _usuariosConfig.usuarios || ["Titular", "Adicional"];
+  let users = _usuariosConfig.usuarios || ["Titular", "Adicional"];
+  // Persona que ya no está en la lista: se muestra igual, para no borrarla al guardar
+  if (sel && !users.includes(sel)) users = [...users, sel];
   return users.map(usr => `<option value="${escHtml(usr)}" ${sel === usr ? "selected" : ""}>${escHtml(usr)}</option>`).join("");
 }
 
@@ -3042,7 +3045,7 @@ document.addEventListener("keydown", e => {
 // En celular cada movimiento es una fila de lectura: la categoría se cambia en el
 // lugar y el resto se edita en un panel (tocando la fila).
 const _mqCelular = window.matchMedia("(max-width: 640px)");
-_mqCelular.addEventListener?.("change", () => { if (_gastosPedidos) _renderGastos(); });
+_mqCelular.addEventListener?.("change", () => { _cerrarFilaNueva(); if (_gastosPedidos) _renderGastos(); });
 
 function _fechaCorta(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
@@ -3095,6 +3098,7 @@ let _panel = null;   // { g, tr }
 
 function openGastoPanel(g, tr) {
   _panel = { g, tr };
+  _modoPanel(false);
   const el = id => document.getElementById(id);
   el("gp-monto").textContent = `${_isEgreso(g.monto) ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}`;
   el("gp-desc").value = g.descripcion_editada || g.descripcion;
@@ -3114,8 +3118,16 @@ function closeGastoPanel() {
 
 async function saveGastoPanel() {
   if (!_panel) return;
-  const { g, tr } = _panel;
   const val = id => document.getElementById(id).value.trim();
+  if (_panel.nuevo) {
+    const ok = await _guardarNuevo({
+      fuente: val("gp-cuenta"), fecha: val("gp-fecha"), desc: val("gp-desc"), tipo: val("gp-tipo"),
+      importe: val("gp-importe"), moneda: val("gp-moneda"), categoria: val("gp-cat"), usuario: val("gp-persona"),
+    });
+    if (ok) { closeGastoPanel(); refreshAfterDataChange(); }
+    return;
+  }
+  const { g, tr } = _panel;
   const patch = (campo, body) => fetch(`${BASE}/api/gastos/${g.id}/${campo}`, {
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -3546,61 +3558,116 @@ document.getElementById("gastos-sort-dir")?.addEventListener("click", () => {
 // _precargarGastos(), cuando el filtro de mes ya está seteado.
 
 // ── Nuevo movimiento manual (desde Gastos) ────────────────────────────────────
-async function _populateNmCuentas() {
-  const res     = await fetch(`${BASE}/api/cuentas`);
-  const cuentas = await res.json();
-  const sel     = document.getElementById("nm-cuenta");
-  const manual  = cuentas.filter(c => c.tipo === "manual");
-  sel.innerHTML = `<option value="" data-moneda="">— Cuenta manual —</option>` +
-    manual.map(c => `<option value="${c.fuente}" data-moneda="${c.moneda}">${escHtml(c.nombre)}</option>`).join("");
+// Se carga donde se editan los gastos: en celular, en el mismo panel; en
+// escritorio, como primera fila de la tabla.
+let _nuevoRow = null;   // fila en carga (sobrevive a los re-render de la tabla)
+
+const _hoyLocal = () => new Date().toLocaleDateString("sv");   // YYYY-MM-DD, hora local
+
+async function _traerCuentasManuales() {
+  const cuentas = await (await fetch(`${BASE}/api/cuentas`)).json();
+  return cuentas.filter(c => c.tipo === "manual");
 }
 
-document.getElementById("nm-cuenta").addEventListener("change", function() {
-  const opt    = this.options[this.selectedIndex];
-  const moneda = opt?.dataset?.moneda || "";
-  if (moneda && moneda !== "MULTI") {
-    document.getElementById("nm-mon").value = moneda;
-  }
-});
+function _llenarCuentas(sel, selMoneda, cuentas) {
+  sel.innerHTML = `<option value="">— Cuenta manual —</option>` +
+    cuentas.map(c => `<option value="${escHtml(c.fuente)}" data-moneda="${escHtml(c.moneda)}">${escHtml(c.nombre)}</option>`).join("");
+  sel.onchange = () => {
+    const moneda = sel.options[sel.selectedIndex]?.dataset.moneda;
+    if (moneda && moneda !== "MULTI") selMoneda.value = moneda;
+  };
+  if (cuentas.length === 1) { sel.value = cuentas[0].fuente; sel.onchange(); }
+}
 
-document.getElementById("nm-fecha").value = new Date().toISOString().slice(0, 10);
-_setupCatAC(document.getElementById("nm-cat"), "");  // floating dropdown for new-mov form
+async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }) {
+  const abs = Math.abs(_parseMonto(importe));
+  if (!fuente) { showToast("Elegí una cuenta.", "err"); return false; }
+  if (!fecha || !desc || !(abs > 0)) { showToast("Completá fecha, descripción y monto.", "err"); return false; }
+  const res = await fetch(`${BASE}/api/cuentas/${encodeURIComponent(fuente)}/movimientos`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    // positivo = egreso, negativo = ingreso
+    body: JSON.stringify({ fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
+                           categoria: categoria || null, usuario: usuario || null }),
+  });
+  if (!res.ok) { showToast("Error al guardar.", "err"); return false; }
+  showToast("Movimiento guardado.", "ok", 1800);
+  return true;
+}
+
+function _cerrarFilaNueva() {
+  _nuevoRow?.remove();
+  _nuevoRow = null;
+}
+
+function _abrirFilaNueva(cuentas) {
+  const tr = document.createElement("tr");
+  tr.className = "fila-nueva";
+  tr.innerHTML = `
+    <td class="col-date"><input class="fecha-input" type="date" aria-label="Fecha" value="${_hoyLocal()}"></td>
+    <td><input class="nv-desc" type="text" aria-label="Descripción" placeholder="Descripción"></td>
+    <td><select class="nv-cuenta" aria-label="Cuenta"></select></td>
+    <td class="col-persona"><select class="nv-persona" aria-label="Persona"><option value="">—</option>${_userOptsHtml("")}</select></td>
+    <td><input class="cat-input" type="text" aria-label="Categoría" placeholder="Categoría" autocomplete="off"></td>
+    <td class="col-num"><span class="nv-importe">
+      <select class="nv-tipo" aria-label="Egreso o ingreso"><option value="egreso">−</option><option value="ingreso">+</option></select>
+      <input class="nv-monto" type="text" inputmode="decimal" aria-label="Monto" placeholder="Monto">
+      <select class="nv-moneda" aria-label="Moneda"><option value="ARS">ARS</option><option value="USD">USD</option></select>
+    </span></td>
+    <td class="col-actions">
+      <button type="button" class="btn btn-sm btn-action nv-ok" title="Guardar">✓</button>
+      <button type="button" class="btn btn-sm btn-action nv-no" title="Cancelar">✕</button>
+    </td>`;
+  const q = c => tr.querySelector(c);
+  _llenarCuentas(q(".nv-cuenta"), q(".nv-moneda"), cuentas);
+  _setupCatAC(q(".cat-input"), "");
+  const guardar = async () => {
+    const ok = await _guardarNuevo({
+      fuente: q(".nv-cuenta").value, fecha: q(".fecha-input").value, desc: q(".nv-desc").value.trim(),
+      tipo: q(".nv-tipo").value, importe: q(".nv-monto").value, moneda: q(".nv-moneda").value,
+      categoria: q(".cat-input").value.trim(), usuario: q(".nv-persona").value,
+    });
+    if (ok) { _cerrarFilaNueva(); refreshAfterDataChange(); }
+  };
+  q(".nv-ok").onclick = guardar;
+  q(".nv-no").onclick = _cerrarFilaNueva;
+  tr.addEventListener("keydown", e => {
+    if (e.defaultPrevented) return;   // Enter/Escape ya usados por la lista de categorías
+    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); guardar(); }
+    if (e.key === "Escape") _cerrarFilaNueva();
+  });
+  _nuevoRow = tr;
+  document.getElementById("gastos-body").prepend(tr);
+  tr.scrollIntoView({ block: "nearest" });
+  q(".nv-desc").focus();
+}
+
+function _modoPanel(nuevo) {
+  document.querySelectorAll("#gasto-panel .gp-solo-nuevo").forEach(e => e.style.display = nuevo ? "" : "none");
+  document.querySelectorAll("#gasto-panel .gp-solo-editar").forEach(e => e.style.display = nuevo ? "none" : "");
+}
+
+function _abrirPanelNuevo(cuentas) {
+  _panel = { nuevo: true };
+  const el = id => document.getElementById(id);
+  _modoPanel(true);
+  el("gp-monto").textContent = "Nuevo movimiento";
+  el("gp-desc").value = ""; el("gp-desc").placeholder = "";
+  el("gp-importe").value = ""; el("gp-tipo").value = "egreso"; el("gp-moneda").value = "ARS";
+  el("gp-fecha").value = _hoyLocal();
+  el("gp-persona").innerHTML = `<option value="">—</option>${_userOptsHtml("")}`;
+  el("gp-cat").replaceChildren(..._catOptions(""));
+  el("gp-cat").value = "";
+  el("gp-cat-lbl").textContent = "Categoría";
+  _llenarCuentas(el("gp-cuenta"), el("gp-moneda"), cuentas);
+  el("gasto-panel").style.display = "";
+}
 
 document.getElementById("btn-new-mov").addEventListener("click", async () => {
-  const panel = document.getElementById("new-mov-panel");
-  const open  = panel.style.display === "none";
-  panel.style.display = open ? "block" : "none";
-  if (open) { await _populateNmCuentas(); document.getElementById("nm-desc").focus(); }
-});
-
-document.getElementById("btn-save-new-mov").addEventListener("click", async () => {
-  const fuente = document.getElementById("nm-cuenta").value;
-  const fecha  = document.getElementById("nm-fecha").value;
-  const desc   = document.getElementById("nm-desc").value.trim();
-  const tipo   = document.getElementById("nm-tipo").value;
-  const raw    = parseFloat(document.getElementById("nm-monto").value);
-  const cat    = document.getElementById("nm-cat").value.trim();
-  const mon    = document.getElementById("nm-mon").value;
-
-  if (!fuente) { showToast("Seleccioná una cuenta.", "err"); return; }
-  if (!fecha || !desc || isNaN(raw) || raw <= 0) {
-    showToast("Completá fecha, descripción y monto.", "err"); return;
-  }
-  // v0.2.35: positive = egreso, negative = ingreso for all sources
-  const monto = tipo === "egreso" ? raw : -raw;
-  const res = await fetch(`${BASE}/api/cuentas/${fuente}/movimientos`, {
-    method: "POST", headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({fecha, descripcion: desc, monto, moneda: mon, categoria: cat||null}),
-  });
-  if (res.ok) {
-    document.getElementById("nm-desc").value  = "";
-    document.getElementById("nm-monto").value = "";
-    document.getElementById("nm-cat").value   = "";
-    showToast("Movimiento guardado.", "ok");
-    refreshAfterDataChange();
-  } else {
-    showToast("Error al guardar.", "err");
-  }
+  if (_nuevoRow) { _nuevoRow.querySelector(".nv-desc").focus(); return; }
+  const cuentas = await _traerCuentasManuales();
+  if (!cuentas.length) { showToast("Primero creá una cuenta manual en Config → Cuentas.", "err"); return; }
+  if (_mqCelular.matches) _abrirPanelNuevo(cuentas);
+  else _abrirFilaNueva(cuentas);
 });
 
 // ── Transfer workspace ─────────────────────────────────────────────────────────
@@ -5260,7 +5327,7 @@ loadSaldos();
 let _bgRefreshTimer = null;
 function _isEditingGastos() {
   const el = document.activeElement;
-  return !!(_panel || _split) || (el && document.getElementById("gastos-body")?.contains(el));
+  return !!(_panel || _split || _nuevoRow) || (el && document.getElementById("gastos-body")?.contains(el));
 }
 function _bgRefresh() {
   const anyRunning = (_widgetCuentas || []).some(c => _scraperStatusColor(c) === "run");

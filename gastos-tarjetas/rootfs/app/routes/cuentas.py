@@ -288,7 +288,8 @@ def post_mov(fuente: str, body: dict, request: Request):
         monto = float(str(monto_raw).replace(",", "."))
     except ValueError:
         raise HTTPException(400, "monto inválido")
-    new_id = insert_movimiento_manual(fuente, fecha, descripcion, monto, moneda, categoria)
+    usuario     = (body.get("usuario") or "").strip() or None
+    new_id = insert_movimiento_manual(fuente, fecha, descripcion, monto, moneda, categoria, usuario)
     return {"ok": True, "id": new_id}
 
 

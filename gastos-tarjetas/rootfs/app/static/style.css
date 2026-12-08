@@ -65,6 +65,9 @@
 
 }
 
+/* Subtítulos sin clase: nunca el tamaño por defecto del navegador */
+h3, h4 { font-size: var(--fs-md); }
+
 /* Los controles no heredan la letra solos: sin esto salen en Arial */
 button, input, select, textarea { font-family: inherit; }
 
@@ -1372,24 +1375,6 @@ tbody tr:hover { background: #fafbff; }
   letter-spacing: .04em;
   margin-bottom: .5rem;
 }
-.mov-add-form {
-  display: flex;
-  gap: .4rem;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  margin-bottom: .75rem;
-  padding: .6rem .75rem;
-  background: var(--c-surface-2);
-  border-radius: var(--r-md);
-  border: 1px solid #e8ecf0;
-}
-.mov-add-form input,
-.mov-add-form select { border: 1px solid var(--c-border-strong); }
-.mov-add-form .f-desc  { flex: 1; min-width: 140px; }
-.mov-add-form .f-monto { width: 100px; }
-.mov-add-form .f-fecha { width: 120px; }
-.mov-add-form .f-cat   { width: 130px; }
-.mov-add-form .f-tipo  { width: 90px; }
 .cuenta-movs-table {
   width: 100%;
   border-collapse: collapse;
@@ -2772,7 +2757,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
   background-color: var(--c-surface); color: var(--c-text);
 }
 /* Campo compacto: dentro de tablas y filas de edición */
-:is(td, .saldo-edit-row, .mov-add-form, .ui-pref-row, .ui-color-row) :is(select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not(.fecha-input)),
+:is(td, .saldo-edit-row, .fila-nueva, .ui-pref-row, .ui-color-row) :is(select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not(.fecha-input)),
 .usuario-select, .cat-input, .desc-input, .moneda-sel, .presup-moneda-sel {
   padding: var(--btn-sm-pad); font-size: var(--fs-sm); border-radius: var(--r-sm);
 }
@@ -2900,7 +2885,17 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
 .gp-body label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--text-muted); }
 .gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: var(--fs-md); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
 .gp-body input[type="date"] { -webkit-appearance: none; appearance: none; }
+.gp-importe { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap-ctl); }
+/* Alta de un movimiento: primera fila de la tabla */
+.fila-nueva td { background: var(--c-info-bg); }
+.fila-nueva :is(.nv-desc, .nv-persona) { width: 100%; min-width: 0; }
+.fila-nueva .nv-cuenta { width: 7.5em; }
+/* Monto arriba; signo y moneda debajo, para no ensanchar la tabla */
+.nv-importe { display: grid; grid-template-columns: auto auto; justify-content: end; gap: .25rem; }
+.nv-importe .nv-monto { grid-column: 1 / -1; order: -1; width: 8.5em; text-align: right; }
 .gp-footer { flex-wrap: wrap; gap: var(--gap-ctl); }
+/* Acción que deshace o borra dentro de un panel: sola a la izquierda, sin relleno */
+.btn-aparte { margin-right: auto; min-height: var(--tap); padding: 0 .25rem; background: none; border: 0; font-size: var(--fs-sm); color: var(--c-danger-text); cursor: pointer; }
 
 
 /* En celular los avisos con campo y botones se acomodan en dos renglones */
@@ -2926,6 +2921,7 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .filtros-gastos #filter-fuente, .filtros-gastos #filter-usuario { grid-column: span 3; }
   .filtros-gastos .chk-especiales { grid-column: span 3; }
   .filtros-gastos #btn-load { grid-column: span 1; order: 1; }
+  .filtros-gastos #btn-toggle-import-filter { padding-inline: .2rem; white-space: nowrap; }
   /* Botones y casilla de este bloque, con la misma letra que sus campos */
   :is(.gastos-acciones, .filtros-gastos) .btn, .filtros-gastos .chk-especiales { font-size: var(--fs-md); }
 
