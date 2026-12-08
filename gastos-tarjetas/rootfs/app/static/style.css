@@ -672,7 +672,7 @@ tbody tr:hover { background: var(--c-surface-2); }
   background: none; border: none; font-size: var(--fs-lg);
   cursor: pointer; color: var(--text-muted); padding: 0 .25rem;
 }
-.modal-close:hover { color: #111; }
+.modal-close:hover { color: var(--c-text); }
 .modal-body { overflow-y: auto; padding: 1rem 1.25rem; flex: 1; }
 .modal-footer {
   border-top: 1px solid var(--c-surface-3);
@@ -2786,11 +2786,11 @@ html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2p
 .gp-body input.switch:checked::after { transform: translateX(20px); }
 /* Celular: el panel sube desde abajo, como hoja */
 @media (max-width: 640px) {
-  #gasto-panel { align-items: flex-end; padding: 0; }
-  #gasto-panel .gp-box { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; }
-  #gasto-panel .gp-box::before { content: ""; display: block; flex: none; width: 38px; height: 5px; margin: .5rem auto 0; border-radius: var(--r-pill); background: var(--c-border-strong); }
-  #gasto-panel .modal-title { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
-  #gasto-panel .gp-footer { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+  :is(#gasto-panel, .panel-hoja) { align-items: flex-end; padding: 0; }
+  :is(#gasto-panel, .panel-hoja) .gp-box { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; }
+  :is(#gasto-panel, .panel-hoja) .gp-box::before { content: ""; display: block; flex: none; width: 38px; height: 5px; margin: .5rem auto 0; border-radius: var(--r-pill); background: var(--c-border-strong); }
+  :is(#gasto-panel, .panel-hoja) .modal-title { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+  :is(#gasto-panel, .panel-hoja) .gp-footer { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
 }
 .gp-importe { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap-ctl); }
 /* Alta de un movimiento: primera fila de la tabla */
@@ -2802,6 +2802,7 @@ html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2p
 .nv-importe .nv-monto { grid-column: 1 / -1; order: -1; width: 8.5em; text-align: right; }
 .gp-footer { flex-wrap: wrap; gap: var(--gap-ctl); }
 /* Acción que deshace o borra dentro de un panel: sola a la izquierda, sin relleno */
+.gp-box:focus { outline: none; }
 .btn-aparte { margin-right: auto; min-height: var(--tap); padding: 0 .25rem; background: none; border: 0; font-size: var(--fs-sm); color: var(--c-danger-text); cursor: pointer; }
 
 /* En celular los avisos con campo y botones se acomodan en dos renglones */
@@ -2921,3 +2922,45 @@ html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2p
 .col-cat-wrap .cat-tile.cat-tile-emoji { font-size: var(--fs-sm); }
 .cat-emoji-cell { display: inline-flex; align-items: center; gap: .5rem; }
 .cat-emoji-inp { width: 3.25rem; text-align: center; font-family: "Noto Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: var(--fs-lg); }
+
+/* ── Ajustes del sistema (antes estilos sueltos con colores fijos) ─────────────── */
+.u-msg-err { color: var(--c-danger-text); font-size: var(--fs-sm); }
+.u-msg     { color: var(--text-muted);    font-size: var(--fs-sm); }
+.u-m-0 { margin: 0; }
+.cat-chip.cat-sub { font-size: var(--fs-sm); border-color: var(--c-info); }
+.tw-single-badge.tw-badge-pago { color: var(--c-info-strong); background: var(--c-info-bg); }
+input.cuenta-nombre-edit { border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); padding: var(--field-pad); font: inherit; background: var(--c-surface); color: inherit; cursor: text; min-width: 100px; width: auto; max-width: 220px; }
+.cat-kw-cell { padding: .4rem .75rem .6rem 1rem; background: var(--c-surface-2); }
+.cat-kw-cell.is-child { padding-left: 2.6rem; }
+/* ✕ de borrar en la fila de Gastos: discreto hasta que se lo apunta (color, no opacidad) */
+.btn-action.btn-quitar { color: var(--text-muted); border-color: transparent; background: none; }
+.btn-action.btn-quitar:hover, .btn-action.btn-quitar:focus-visible { color: var(--c-danger-text); border-color: var(--c-danger-border); }
+
+/* Visible solo en celular (≤640px) */
+.solo-celular { display: none; }
+@media (max-width: 640px) {
+  .solo-celular { display: inline-flex; }
+  /* Categorías: barra con + Nueva y ⋯ Más; el resto, en la hoja */
+  #cfg-tab-categorias .rules-header > :is(#btn-reload-categorias, #btn-toggle-all-keywords, #btn-sugerir-emojis,
+    #btn-apply-rules-cat, #btn-export-rules-cat, label.btn, #btn-save-categorias) { display: none; }
+  #cfg-tab-categorias .rules-hint { display: none; }
+}
+/* Lista de categorías (celular) */
+.cat-lista .cat-fila { cursor: pointer; min-height: var(--tap); }
+.cat-lista .cat-fila.is-child { padding-left: 1.5rem; }
+.cat-lista .cat-fila.is-parent .li-title { font-weight: 700; color: var(--color-cat-parent); }
+.cat-lista .cat-fila .li-amount { color: var(--text-muted); font-size: var(--fs-lg); font-weight: 400; }
+.cat-lista .cat-fila:first-child { border-top: 0; }
+/* Campo de panel que no es un <label> (p. ej. palabras clave) */
+.gp-campo { display: flex; flex-direction: column; gap: .25rem; }
+.gp-campo-lbl { font-size: var(--fs-sm); color: var(--text-muted); }
+.cat-kw-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.gp-body .cat-kw-tags .tag-input { flex: 1 1 10rem; width: auto; }
+.gp-body .cat-emoji-cell .cat-emoji-inp { width: 4rem; flex: none; }
+/* Presupuesto (celular): lista con barra de avance */
+.presup-lista .presup-fila { cursor: pointer; min-height: var(--tap); }
+.presup-lista .presup-fila:first-child { border-top: 0; }
+.presup-lista .presup-fila.is-child { padding-left: 1.5rem; }
+.presup-lista .presup-fila.is-parent .li-title { font-weight: 700; color: var(--color-cat-parent); }
+.presup-lista .li-main .progress-bar-wrap { display: block; width: 100%; height: 6px; margin-top: .3rem; }
+.presup-lista .progress-bar { display: block; }

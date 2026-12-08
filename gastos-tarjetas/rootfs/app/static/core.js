@@ -68,6 +68,55 @@ function _buildDialog(id, html, onClose) {
   document.body.appendChild(el);
   return _showDialog(el, onClose);
 }
+// Panel de edición: diálogo centrado en escritorio y hoja inferior en celular, con
+// el mismo aspecto que el panel de Gastos (.gp-box / .gp-body / .gp-footer).
+// cuerpo: nodos con los campos (labels de .gp-body). acciones: [{label, primary,
+// aparte (🗑 chico a la izquierda), onClick(cerrar)}]. Esc o tocar afuera cierran.
+function _abrirPanel(id, titulo, cuerpo, acciones, origen) {
+  const cerrar = () => { _hideDialog(id); origen?.focus({ preventScroll: true }); };
+  const fondo = _buildDialog(id, "", cerrar);
+  fondo.className = "modal-overlay panel-hoja";
+  const box = document.createElement("div");
+  box.className = "modal-box gp-box";
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-labelledby", id + "-titulo");
+  const head = document.createElement("div"); head.className = "modal-header";
+  const h = document.createElement("h3"); h.className = "modal-title"; h.id = id + "-titulo"; h.textContent = titulo;
+  const x = document.createElement("button"); x.type = "button"; x.className = "modal-close";
+  x.setAttribute("aria-label", "Cerrar"); x.textContent = "✕"; x.onclick = cerrar;
+  head.append(h, x);
+  const body = document.createElement("div"); body.className = "modal-body gp-body";
+  body.append(...[].concat(cuerpo));
+  const pie = document.createElement("div"); pie.className = "modal-footer gp-footer";
+  for (const a of acciones) {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = a.aparte ? "btn-aparte" : "btn" + (a.primary ? " btn-primary" : "");
+    b.textContent = a.label;
+    b.onclick = () => a.onClick(cerrar);
+    pie.appendChild(b);
+  }
+  box.append(head, body, pie);
+  fondo.appendChild(box);
+  // Foco en el panel (no en un campo: en el celular abriría el teclado tapando todo).
+  box.tabIndex = -1; box.focus({ preventScroll: true });
+  return { fondo, box, body, cerrar };
+}
+// Campo de panel: <label>Texto <control></label> (etiqueta arriba, a todo el ancho).
+function _campoPanel(texto, control) {
+  const l = document.createElement("label");
+  l.append(texto, control);
+  return l;
+}
+// Interruptor de panel: fila con texto a la izquierda y switch a la derecha.
+function _switchPanel(texto, checked) {
+  const l = document.createElement("label"); l.className = "gp-recordar";
+  const t = document.createElement("span"); t.textContent = texto;
+  const i = document.createElement("input"); i.type = "checkbox"; i.className = "switch";
+  i.setAttribute("role", "switch"); i.checked = !!checked;
+  l.append(t, i);
+  return { fila: l, input: i };
+}
+
 // Hoja inferior con una lista de opciones (celular). items: [{label, glyph
 // (elemento opcional), active, onClick}]. Esc, tocar afuera o elegir la cierran;
 // el foco vuelve a `origen`.
@@ -236,8 +285,16 @@ function _listRow(title, detail, amount, lead) {
   row.append(main, a);
   return row;
 }
-// Cuadrito de categoría: inicial sobre un color fijo por nombre (el mismo
-// nombre siempre da el mismo tono, sin lista de colores que mantener).
+// Mensaje de estado junto a un botón ("Guardado ✓", "Error al guardar"): color por rol.
+function _msgTipo(el, tipo) {
+  if (!el) return;
+  el.style.color = "";
+  el.classList.remove("u-msg-ok", "u-msg-err", "u-msg");
+  el.classList.add(tipo === "ok" ? "u-msg-ok" : tipo === "err" ? "u-msg-err" : "u-msg");
+}
+
+// Cuadrito de categoría: inicial (o el emoji elegido) sobre un color fijo por nombre
+// (el mismo nombre siempre da el mismo tono, sin lista de colores que mantener).
 // Emoji elegido por categoría ({nombre: emoji}, de /api/categorias/emojis). Se dibuja
 // con Noto Emoji (monocromático) y toma el color del cuadrito.
 let _catEmoji = {};

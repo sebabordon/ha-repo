@@ -458,7 +458,7 @@ async function savePeriodoConfig() {
     if (!t) continue;
     const m = t.match(/^(\d{4}-\d{2})\s*=\s*(\d{1,2})$/);
     if (!m) {
-      if (msgEl) { msgEl.style.color = "#dc2626"; msgEl.textContent = `Línea inválida: "${t}"`; }
+      if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = `Línea inválida: "${t}"`; }
       return;
     }
     overrides[m[1]] = Math.max(0, Math.min(28, parseInt(m[2], 10)));
@@ -469,11 +469,11 @@ async function savePeriodoConfig() {
       json: { periodo_activo: activo, periodo_delta_dias: delta, periodo_overrides: overrides },
     });
     if (r.ok) {
-      if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓ — recargá para ver los gráficos"; setTimeout(() => { msgEl.textContent = ""; }, 4000); }
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓ — recargá para ver los gráficos"; setTimeout(() => { msgEl.textContent = ""; }, 4000); }
       // Refrescar series y filtros con la nueva agrupación.
       if (typeof loadMonthlyChart === "function") loadMonthlyChart();
     } else if (msgEl) {
-      msgEl.style.color = "#dc2626"; msgEl.textContent = "Error al guardar";
+      _msgTipo(msgEl, "err"); msgEl.textContent = "Error al guardar";
     }
   } catch (e) { console.warn("savePeriodoConfig:", e); }
 }
@@ -530,10 +530,10 @@ async function saveVencMatchConfig() {
       },
     });
     if (r.ok) {
-      if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
       loadVencimientos();   // refrescar el widget con los nuevos badges
     } else if (msgEl) {
-      msgEl.style.color = "#dc2626"; msgEl.textContent = "Error al guardar";
+      _msgTipo(msgEl, "err"); msgEl.textContent = "Error al guardar";
     }
   } catch (e) { console.warn("saveVencMatchConfig:", e); }
 }
@@ -576,10 +576,10 @@ async function saveCategorizacionConfig() {
       },
     });
     if (r.ok) {
-      if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
     } else {
       const e = await r.json().catch(() => ({}));
-      if (msgEl) { msgEl.style.color = "#dc2626"; msgEl.textContent = e.detail || "Error al guardar"; }
+      if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = e.detail || "Error al guardar"; }
     }
   } catch (e) { console.warn("saveCategorizacionConfig:", e); }
 }
@@ -588,18 +588,18 @@ async function runAiCategorize() {
   const btn = document.getElementById("ia-run-btn");
   const msg = document.getElementById("ia-run-msg");
   if (btn) btn.disabled = true;
-  if (msg) { msg.style.color = "#555"; msg.textContent = "Categorizando…"; }
+  if (msg) { _msgTipo(msg, ""); msg.textContent = "Categorizando…"; }
   try {
     const r = await api(`/api/rules/ai-categorize`, { method: "POST" });
     const d = await r.json().catch(() => ({}));
     if (r.ok) {
-      if (msg) { msg.style.color = "#16a34a";
+      if (msg) { _msgTipo(msg, "ok");
         msg.textContent = `${d.categorizados || 0} categorizados · ${d.sin_resolver || 0} sin resolver` +
           (d.reglas_aprendidas ? ` · ${d.reglas_aprendidas} reglas nuevas` : ""); }
       if ((d.categorizados || 0) > 0) { try { await loadGastos(); } catch (_) {} }
-    } else if (msg) { msg.style.color = "#dc2626"; msg.textContent = d.detail || "Error"; }
+    } else if (msg) { _msgTipo(msg, "err"); msg.textContent = d.detail || "Error"; }
   } catch (e) {
-    if (msg) { msg.style.color = "#dc2626"; msg.textContent = "Error de red"; }
+    if (msg) { _msgTipo(msg, "err"); msg.textContent = "Error de red"; }
   } finally { if (btn) btn.disabled = false; }
 }
 
@@ -624,7 +624,7 @@ async function saveEspecialesConfig() {
       json: { categorias_especiales_builtin: names },
     });
     if (r.ok) {
-      if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
       refreshAfterDataChange();   // los totales/gráficos cambian al excluir distinto
     }
   } catch (e) { console.warn("saveEspecialesConfig:", e); }
@@ -705,7 +705,7 @@ async function saveIconosConfig() {
       json: { fuente_icon_styles: styles },
     });
     if (r.ok) {
-      if (msgEl) { msgEl.style.color = "#16a34a"; msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
     }
   } catch (e) { console.warn("saveIconosConfig:", e); }
 }
@@ -1980,7 +1980,7 @@ async function _drawCustomChart(cid) {
     _destroyAndCreate(canvasId, {
       type: tipo,
       data: { labels, datasets:[{ data:values,
-        backgroundColor:bgColors, borderWidth:2, borderColor:"#fff" }] },
+        backgroundColor:bgColors, borderWidth:2, borderColor:_cssVar("--c-surface", "#fff") }] },
       options:{ responsive:true, maintainAspectRatio:true,
         plugins:{ legend:{position:"right",labels:{boxWidth:12}},
           tooltip:{callbacks:{label: _tipCat}} } },
@@ -2128,7 +2128,7 @@ function _drawDonut(data) {
           !isDrillDown && _crossFilterCat && d.categoria !== _crossFilterCat
             ? "#d1d5db"
             : _categoryColors[d.categoria]),
-        borderWidth: 2, borderColor: "#fff" }],
+        borderWidth: 2, borderColor: _cssVar("--c-surface", "#fff") }],
     },
     options: {
       responsive: true, maintainAspectRatio: true,
@@ -2269,7 +2269,7 @@ function _drawByUsuario(data) {
       labels:   data.map(d => d.usuario),
       datasets: [{ data: data.map(d => d.total),
         backgroundColor: [PALETTE[0], PALETTE[3], PALETTE[4], PALETTE[7]],
-        borderWidth:2, borderColor:"#fff" }],
+        borderWidth:2, borderColor:_cssVar("--c-surface", "#fff") }],
     },
     options: {
       responsive:true, maintainAspectRatio:true,
@@ -2455,7 +2455,7 @@ function _renderSubChips() {
   row.innerHTML = subCats.map(child => {
     const active = _selectedCats.has(child) ? " active" : "";
     return `<span class="cat-chip cat-sub${active}" data-subchip="${escHtml(child)}"
-                  style="font-size:var(--fs-sm);border-color:#7dd3fc">${escHtml(child)}</span>`;
+>${escHtml(child)}</span>`;
   }).join("");
   row.querySelectorAll("[data-subchip]").forEach(chip => {
     chip.addEventListener("click", () => tapSubCat(chip.dataset.subchip));
@@ -3243,7 +3243,7 @@ function _gastoRow(g) {
       <td class="col-act" style="white-space:nowrap">
         <button class="btn btn-sm btn-action" onclick="saveCategoria(${g.id},this)">✓</button>
         <button class="btn btn-sm btn-action btn-split" title="Dividir en partes" aria-label="Dividir en partes">✂</button>
-        <button class="btn btn-sm btn-action" title="Eliminar este gasto" style="opacity:.28" onmouseover="this.style.opacity=1;this.style.color='#b91c1c'" onmouseout="this.style.opacity=.28;this.style.color=''" onclick="deleteGasto(${g.id})">✕</button>
+        <button class="btn btn-sm btn-action btn-quitar" title="Eliminar este gasto" aria-label="Eliminar este gasto" onclick="deleteGasto(${g.id})">✕</button>
       </td>`;
 
     const catInput   = tr.querySelector(".cat-input");
@@ -4219,7 +4219,7 @@ function renderTwExisting() {
     const amtIn  = _fmtNum2(Math.abs(parseFloat(pair.in.monto)));
     const arrow  = isCardPayment ? "→" : "⇄";
     const catBadge = isCardPayment
-      ? `<span class="tw-single-badge" style="color:#0369a1;background:var(--c-info-bg)">💳 pago</span>`
+      ? `<span class="tw-single-badge tw-badge-pago">💳 pago</span>`
       : "";
     row.innerHTML =
       `<div class="tw-pair-side">` +
@@ -5919,6 +5919,84 @@ function _presupFootHtml(totalPresup, totalGastado, presupCell) {
       </tfoot>`;
 }
 
+// ── Presupuesto en celular: fila de lectura + panel ───────────────────────────
+// filas: [{nombre, tile, budget, gastado, indent, padre, abrir(origen)}]
+function _presupLista(filas) {
+  const lista = document.createElement("div");
+  lista.className = "presup-lista";
+  filas.forEach(f => {
+    const pct = f.budget > 0 ? Math.round(f.gastado / f.budget * 100) : 0;
+    const det = [document.createTextNode(f.budget > 0
+      ? `${_fmtNum2(f.gastado)} de ${_fmtNum2(f.budget)} · ${pct}%`
+      : `${_fmtNum2(f.gastado)} · sin presupuesto`)];
+    const diff = f.budget - f.gastado;
+    const fila = _listRow(f.nombre, det, f.budget > 0 ? _presupSigned(diff) : "—", f.tile ? _catTile(f.nombre) : null);
+    if (f.budget > 0) {   // barra de avance a todo el ancho, debajo del detalle
+      const pista = document.createElement("span"); pista.className = "progress-bar-wrap";
+      const barra = document.createElement("span"); barra.className = "progress-bar " + _presupBarCls(pct);
+      barra.style.width = Math.min(pct, 100) + "%";
+      pista.appendChild(barra);
+      fila.querySelector(".li-main").appendChild(pista);
+    }
+    fila.classList.add("presup-fila");
+    if (f.indent) fila.classList.add("is-child");
+    if (f.padre) fila.classList.add("is-parent");
+    if (f.budget > 0) fila.querySelector(".li-amount").classList.add(diff >= 0 ? "presup-diff-pos" : "presup-diff-neg");
+    fila.setAttribute("role", "button"); fila.tabIndex = 0;
+    fila.setAttribute("aria-label", `${f.nombre}: editar presupuesto`);
+    fila.onclick = () => f.abrir(fila);
+    fila.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f.abrir(fila); } };
+    lista.appendChild(fila);
+  });
+  return lista;
+}
+
+function _panelPresupCat(r, budget, origen) {
+  const cat = r.categoria;
+  const info = document.createElement("p"); info.className = "gp-original";
+  info.textContent = `Gastado este mes: ${_fmtNum2(r.gastado || 0)}` +
+    (r.moneda_presup === "USD" && r.gastado_usd ? ` (U$S ${_fmtNum2(r.gastado_usd)})` : "");
+  const acciones = [];
+  if (r.gastado) acciones.push({ label: "🔍 Ver gastos", onClick: cerrar => { cerrar(); jumpToGastosFromPresup(cat); } });
+  if (r.tiene_hijos) {
+    const nota = document.createElement("p"); nota.className = "gp-original";
+    nota.textContent = `Su presupuesto (${budget > 0 ? _fmtNum2(budget) : "—"}) es la suma de sus subcategorías.`;
+    _abrirPanel("panel-presup", cat, [info, nota], acciones, origen);
+    return;
+  }
+  const item = _presupItems.find(it => it.categoria === cat);
+  const moneda = item ? (item.moneda || "ARS") : (r.moneda_presup === "USD" ? "USD" : "ARS");
+  const monto = Object.assign(document.createElement("input"), { type: "text", inputMode: "decimal", autocomplete: "off",
+    value: _fmtAmountInput(moneda === "USD" ? (r.monto_usd || item?.monto_mensual || 0) : budget) });
+  monto.onfocus = () => monto.select();
+  const mon = document.createElement("select");
+  mon.append(new Option("Pesos (ARS)", "ARS"), new Option("Dólares (USD)", "USD"));
+  mon.value = moneda;
+  if (item) acciones.unshift({ label: "🗑 Quitar", aparte: true, onClick: cerrar => { cerrar(); removePresupItem(cat); } });
+  acciones.push({ label: "💾 Guardar", primary: true, onClick: cerrar => {
+    updatePresupItem(cat, monto.value);
+    const it = _presupItems.find(x => x.categoria === cat);
+    if (it) it.moneda = mon.value;
+    cerrar();
+    savePresupuesto();
+  } });
+  _abrirPanel("panel-presup", cat, [_campoPanel("Presupuesto mensual", monto), _campoPanel("Moneda", mon), info], acciones, origen);
+}
+
+function _panelPresupUsr(usuario, budget, gastado, origen) {
+  const monto = Object.assign(document.createElement("input"), { type: "text", inputMode: "decimal", autocomplete: "off", value: _fmtAmountInput(budget) });
+  monto.onfocus = () => monto.select();
+  const info = document.createElement("p"); info.className = "gp-original";
+  info.textContent = `Gastado este mes: ${_fmtNum2(gastado)}`;
+  const acciones = [];
+  if (_presupUItems.some(it => it.usuario === usuario))
+    acciones.push({ label: "🗑 Quitar", aparte: true, onClick: cerrar => { cerrar(); removePresupUItem(usuario); } });
+  acciones.push({ label: "💾 Guardar", primary: true, onClick: cerrar => {
+    updatePresupUItem(usuario, monto.value); cerrar(); savePresupuestoUsuario();
+  } });
+  _abrirPanel("panel-presup-u", usuario, [_campoPanel("Presupuesto mensual", monto), info], acciones, origen);
+}
+
 function renderPresupuesto() {
   const vsActual = _presupVsActual;
   const wrap = document.getElementById("presup-table-wrap");
@@ -6014,6 +6092,17 @@ function renderPresupuesto() {
     ? `<span style="color:var(--text-muted);font-size:var(--fs-sm)">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
     : "";
   const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado, tcNote) : "";
+
+  // Celular: lista de lectura con barra; tocar una fila abre el panel.
+  if (_mqCelular.matches) {
+    wrap.innerHTML = summaryHtml;
+    wrap.appendChild(_presupLista(rows.map(r => {
+      const budget = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.categoria] || 0);
+      return { nombre: r.categoria, tile: true, budget, gastado: r.gastado || 0, indent: r._indent,
+               padre: r.tiene_hijos, abrir: origen => _panelPresupCat(r, budget, origen) };
+    })));
+    return;
+  }
 
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
@@ -6190,7 +6279,9 @@ async function savePresupuesto() {
 }
 
 // Auto-save on focus-out anywhere inside the table
-document.getElementById("presup-table-wrap").addEventListener("focusout", _scheduleSavePresup);
+document.getElementById("presup-table-wrap").addEventListener("focusout", e => {
+  if (e.target.classList?.contains("presup-input")) _scheduleSavePresup();
+});
 
 // Save on Enter key inside any presup-input
 document.getElementById("presup-table-wrap").addEventListener("keydown", e => {
@@ -6273,6 +6364,15 @@ function renderPresupuestoUsuario() {
   });
   const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado) : "";
 
+  if (_mqCelular.matches) {
+    wrap.innerHTML = summaryHtml;
+    wrap.appendChild(_presupLista(rows.map(r => {
+      const budget = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.usuario] || 0);
+      return { nombre: r.usuario, budget, gastado: r.gastado || 0, abrir: origen => _panelPresupUsr(r.usuario, budget, r.gastado || 0, origen) };
+    })));
+    return;
+  }
+
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
     <table class="presup-table presup-budget">
@@ -6337,7 +6437,9 @@ async function savePresupuestoUsuario() {
   else showToast("Error al guardar presupuesto por persona", "err", 0);
 }
 
-document.getElementById("presup-u-table-wrap").addEventListener("focusout", _scheduleSavePresupU);
+document.getElementById("presup-u-table-wrap").addEventListener("focusout", e => {
+  if (e.target.classList?.contains("presup-u-input")) _scheduleSavePresupU();
+});
 document.getElementById("presup-u-table-wrap").addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.classList.contains("presup-u-input")) {
     e.preventDefault();
@@ -7506,10 +7608,7 @@ function startRenameCuenta(fuente) {
   const inp = document.createElement("input");
   inp.type = "text";
   inp.value = oldName;
-  inp.className = "cuenta-nombre";
-  inp.style.cssText = "border:1px solid #93c5fd;border-radius:var(--r-sm);padding:.1rem .4rem;" +
-                      "font-size:inherit;font-weight:inherit;background:#fff;color:inherit;" +
-                      "cursor:text;min-width:100px;width:auto;max-width:220px";
+  inp.className = "cuenta-nombre cuenta-nombre-edit";
 
   let saved = false;
   async function doSave() {
@@ -7842,7 +7941,7 @@ async function renderCardholderMap() {
   const titulares = [...new Set([..._cardholdersSeen, ...Object.keys(chMap)])].sort();
 
   if (titulares.length === 0) {
-    box.innerHTML = `<p class="rules-hint" style="margin:0;opacity:.7">
+    box.innerHTML = `<p class="rules-hint u-m-0">
       Todavía no se detectaron titulares. Corré el scraper al menos una vez.</p>`;
     return;
   }
@@ -8733,7 +8832,7 @@ async function submitTotpCode(banco) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Error");
-    if (msgEl) { msgEl.style.color = "#166534"; msgEl.textContent = "✓ " + data.message; }
+    if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "✓ " + data.message; }
     // Ocultar área después de éxito
     setTimeout(() => {
       const area = document.getElementById(`totp-area-${banco}`);
@@ -8741,7 +8840,7 @@ async function submitTotpCode(banco) {
       delete _totpRequestId[banco];
     }, 3000);
   } catch (e) {
-    if (msgEl) { msgEl.style.color = "#b91c1c"; msgEl.textContent = "✗ " + e.message; }
+    if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = "✗ " + e.message; }
   }
 }
 
@@ -9316,6 +9415,135 @@ function renameKeywordInCat(nombre, oldKw, newKw) {
   renderCategoriasManaged();
 }
 
+// ── Categorías en celular: fila de lectura + panel ────────────────────────────
+function _renderCategoriasLista(wrap, ordered) {
+  const lista = document.createElement("div");
+  lista.className = "cat-lista";
+  ordered.filter(c => !c._new).forEach(c => {
+    const rule = _rules.find(r => r.categoria === c.nombre);
+    const n = rule ? rule.palabras.length : 0;
+    const detalle = [
+      document.createTextNode([
+        n ? `${n} palabra${n === 1 ? "" : "s"} clave` : "Sin palabras clave",
+        c.especial ? "especial" : "",
+      ].filter(Boolean).join(" · ")),
+    ];
+    const t = _catTile(c.nombre);
+    if (c.emoji) { t.classList.add("cat-tile-emoji"); t.textContent = c.emoji; }
+    const fila = _listRow(c.nombre, detalle, "›", t);
+    fila.classList.add("cat-fila");
+    if (c._indent) fila.classList.add("is-child");
+    if (c._isParent) fila.classList.add("is-parent");
+    fila.setAttribute("role", "button"); fila.tabIndex = 0;
+    fila.setAttribute("aria-label", `Editar ${c.nombre}`);
+    const abrir = () => _panelCategoria(c._i, fila);
+    fila.onclick = abrir;
+    fila.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } };
+    lista.appendChild(fila);
+  });
+  wrap.replaceChildren(lista);
+}
+
+// Panel de una categoría (idx en _categoriasManaged; null = nueva).
+function _panelCategoria(idx, origen) {
+  const nueva = idx == null;
+  const c = nueva ? { nombre: "", parent_nombre: null, especial: 0, emoji: null } : _categoriasManaged[idx];
+  const viejo = c.nombre;
+  const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+
+  const nombre = el("input", { type: "text", value: c.nombre || "", autocomplete: "off", spellcheck: false, placeholder: "Nombre de la categoría" });
+  const emoji = el("input", { type: "text", value: c.emoji || "", autocomplete: "off", spellcheck: false, className: "cat-emoji-inp", placeholder: _sugerirEmoji(c.nombre) });
+  const muestra = el("span", { className: "cat-emoji-cell" });
+  const pintar = () => {
+    const t = _catTile(nombre.value || "?");
+    const e = _primerGrafema(emoji.value);
+    if (e) { t.classList.add("cat-tile-emoji"); t.textContent = e; }
+    muestra.replaceChildren(t, emoji);
+    emoji.placeholder = _sugerirEmoji(nombre.value);
+  };
+  emoji.addEventListener("change", () => { emoji.value = _primerGrafema(emoji.value); pintar(); });
+  nombre.addEventListener("change", pintar);
+  pintar();
+
+  const padre = el("select");
+  padre.append(new Option("— Ninguna —", ""));
+  _categoriasManaged.map(x => x.nombre).filter(n => n && n !== c.nombre)
+    .sort((a, b) => a.localeCompare(b, "es"))
+    .forEach(n => padre.append(new Option(n, n, false, n === c.parent_nombre)));
+  padre.value = c.parent_nombre || "";
+
+  const esp = _switchPanel("Especial: no cuenta en gráficos ni totales", c.especial);
+  const cuerpo = [_campoPanel("Nombre", nombre), _campoPanel("Ícono (un emoji; vacío = inicial)", muestra),
+                  _campoPanel("Categoría padre", padre), esp.fila];
+
+  let rule = null, solo = null;
+  if (!nueva) {
+    rule = _rules.find(r => r.categoria === c.nombre);
+    const tags = el("div", { className: "cat-kw-tags" });
+    const nuevaKw = el("input", { type: "text", className: "tag-input", placeholder: "Agregar palabra y Enter", autocomplete: "off", spellcheck: false });
+    nuevaKw.setAttribute("aria-label", "Agregar palabra clave");
+    const pintarTags = () => {
+      const r = _rules.find(x => x.categoria === c.nombre);
+      tags.replaceChildren(...(r ? r.palabras : []).map(kw => {
+        const tag = el("span", { className: "tag" });
+        const lab = el("span", { className: "tag-label", textContent: kw });
+        const x = el("button", { type: "button", className: "tag-x", textContent: "×" });
+        x.setAttribute("aria-label", `Quitar ${kw}`);
+        x.onclick = () => { removeKeywordFromCat(c.nombre, kw); pintarTags(); };
+        tag.append(lab, x);
+        return tag;
+      }), nuevaKw);
+    };
+    nuevaKw.addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      addKeywordToCat(c.nombre, nuevaKw.value); nuevaKw.value = "";
+      pintarTags(); nuevaKw.focus();
+    });
+    pintarTags();
+    const kwCampo = el("div", { className: "gp-campo" });
+    kwCampo.append(el("span", { className: "gp-campo-lbl", textContent: "Palabras clave" }), tags);
+    solo = _switchPanel("Solo egresos (no categoriza ingresos)", rule?.solo_egresos);
+    solo.input.addEventListener("change", () => {
+      const r = _rules.find(x => x.categoria === c.nombre);
+      if (r) { r.solo_egresos = solo.input.checked; _doSaveRules(); }
+    });
+    cuerpo.push(kwCampo, solo.fila);
+  }
+
+  const guardar = async cerrar => {
+    const nom = nombre.value.trim();
+    if (!nom) { showToast("Poné un nombre.", "err", 2500); nombre.focus(); return; }
+    if (_categoriasManaged.some((x, i) => i !== idx && x.nombre === nom)) {
+      showToast(`Ya existe "${nom}".`, "err", 3000); nombre.focus(); return;
+    }
+    if (!nueva && nom !== viejo) {
+      const res = await api(`/api/categorias/rename`, { method: "POST", json: { old: viejo, new: nom } });
+      if (!res.ok) { showToast("Error al renombrar", "err", 0); return; }
+      _categoriasManaged.forEach(x => { if (x.parent_nombre === viejo) x.parent_nombre = nom; });
+    }
+    const datos = { nombre: nom, parent_nombre: padre.value || null, especial: esp.input.checked ? 1 : 0,
+                    emoji: _primerGrafema(emoji.value) || null };
+    if (nueva) _categoriasManaged.push(datos); else Object.assign(c, datos);
+    cerrar();
+    await saveCategoriasManaged();
+    if (!nueva && nom !== viejo) loadCategorias();
+  };
+  const acciones = [];
+  if (!nueva) {
+    acciones.push({ label: "🗑 Borrar", aparte: true, onClick: async cerrar => {
+      if (!(await askConfirm(`¿Borrar la categoría "${c.nombre}"? Los movimientos quedan con su nombre.`,
+            { title: "Borrar categoría", confirmLabel: "🗑 Borrar", danger: true }))) return;
+      _categoriasManaged.splice(idx, 1);
+      cerrar();
+      saveCategoriasManaged();
+    } });
+    acciones.push({ label: "▶ Probar", onClick: () => openCatPreview(c.nombre) });
+  }
+  acciones.push({ label: "💾 Guardar", primary: true, onClick: guardar });
+  _abrirPanel("panel-categoria", nueva ? "Nueva categoría" : c.nombre, cuerpo, acciones, origen);
+}
+
 function renderCategoriasManaged() {
   const wrap = document.getElementById("categorias-managed-list");
   if (!wrap) return;
@@ -9367,6 +9595,9 @@ function renderCategoriasManaged() {
     });
   });
 
+  // Celular: lista de lectura (cuadrito, nombre, datos); tocar abre el panel.
+  if (_mqCelular.matches) { _renderCategoriasLista(wrap, ordered); return; }
+
   const tableRows = [];
   ordered.forEach(c => {
     const opts = allNombres
@@ -9411,7 +9642,7 @@ function renderCategoriasManaged() {
         </span>`;
       }).join("");
       tableRows.push(`<tr class="presup-child-row">
-        <td colspan="5" style="padding:.4rem .75rem .6rem ${c._indent ? "2.6rem" : "1rem"};background:#f8f9fa">
+        <td colspan="5" class="cat-kw-cell${c._indent ? " is-child" : ""}">
           <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
             ${chips || '<span style="color:var(--c-border-strong);font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
             <input class="cat-kw-input tag-input" data-nombre="${escHtml(c.nombre)}"
@@ -9649,7 +9880,8 @@ document.getElementById("inp-import-rules-cat").addEventListener("change", async
   e.target.value = "";
 });
 
-document.getElementById("btn-add-categoria").addEventListener("click", () => {
+document.getElementById("btn-add-categoria").addEventListener("click", e => {
+  if (_mqCelular.matches) { _panelCategoria(null, e.currentTarget); return; }
   _categoriasManaged.push({nombre: "", parent_nombre: null, especial: 0, _new: true});
   renderCategoriasManaged();
   const inputs = document.querySelectorAll(".cat-name-inp");
@@ -9657,6 +9889,17 @@ document.getElementById("btn-add-categoria").addEventListener("click", () => {
 });
 
 document.getElementById("btn-save-categorias").addEventListener("click", saveCategoriasManaged);
+// Celular: las acciones secundarias de Categorías van en una hoja (mismas que la barra).
+document.getElementById("btn-cat-mas").addEventListener("click", e => {
+  const ir = id => () => document.getElementById(id).click();
+  _abrirHoja("hoja-cat-mas", "Categorías", [
+    { label: "🏷️ Sugerir íconos", onClick: ir("btn-sugerir-emojis") },
+    { label: "🔄 Reaplicar reglas", onClick: ir("btn-apply-rules-cat") },
+    { label: "⬇ Exportar", onClick: ir("btn-export-rules-cat") },
+    { label: "⬆ Importar", onClick: ir("inp-import-rules-cat") },
+    { label: "↺ Recargar", onClick: ir("btn-reload-categorias") },
+  ], e.currentTarget);
+});
 
 // ── Cuotas ────────────────────────────────────────────────────────────────────
 function _cuotasParams() {
@@ -9896,7 +10139,7 @@ async function loadLogs() {
     });
     tbody.innerHTML = rows.join("");
   } catch(err) {
-    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--danger)">Error cargando logs: ${escHtml(String(err))}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="u-msg-err">Error cargando logs: ${escHtml(String(err))}</td></tr>`;
   }
 }
 
