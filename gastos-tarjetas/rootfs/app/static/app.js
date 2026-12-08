@@ -1,4 +1,13 @@
 const BASE = window.INGRESS_PREFIX || "";
+
+// Pedidos en curso: la precarga de Gastos espera a que el resto termine.
+let _fetchPendientes = 0;
+const _fetchNativo = window.fetch.bind(window);
+window.fetch = (...args) => {
+  _fetchPendientes++;
+  return _fetchNativo(...args).finally(() => { _fetchPendientes--; });
+};
+let _gastosPedidos = false;   // true desde el primer loadGastos()
 if (window.APP_VERSION) {
   const el = document.getElementById("app-version");
   if (el) el.textContent = "v" + window.APP_VERSION;
@@ -282,6 +291,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     tab.classList.add("active");
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
     if (tab.dataset.tab === "resumen")     { loadAyerChart(); loadSaldos(); loadVencimientos(); }
+    if (tab.dataset.tab === "gastos" && !_gastosPedidos) loadGastos();   // se abrió antes que la precarga
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencimientosMes(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
@@ -1767,7 +1777,7 @@ function _populateMonthFilter(meses) {
   // Trigger initial loads now that the month filters are set
   if (!_monthFilterReady) {
     _monthFilterReady = true;
-    loadGastos();
+    _precargarGastos();
     _filtersReadyForCharts = true;
     _checkInitialChartLoad();
     loadBudgetChart();
@@ -2721,7 +2731,22 @@ function refreshAfterDataChange() {
   loadCuentas();
 }
 
+// Primera carga en segundo plano, para no competir con el Resumen: arranca cuando
+// no quedan pedidos en curso (dos chequeos seguidos) o, como tope, a los 8 s.
+function _precargarGastos() {
+  const inicio = Date.now();
+  let libres = 0;
+  const timer = setInterval(() => {
+    libres = _fetchPendientes === 0 ? libres + 1 : 0;
+    if (!_gastosPedidos && libres < 2 && Date.now() - inicio < 8000) return;
+    clearInterval(timer);
+    if (!_gastosPedidos) loadGastos();
+  }, 200);
+}
+
 async function loadGastos() {
+  if (!_gastosPedidos) _setEmptyRow(document.getElementById("gastos-body"), 7, "Cargando movimientos…");
+  _gastosPedidos = true;
   _updateFiltersBtn();
   const res  = await fetch(`${BASE}/api/gastos?${_gastosParams()}`);
   _gastosData = await res.json();
@@ -3214,8 +3239,8 @@ document.getElementById("gastos-sort-dir")?.addEventListener("click", () => {
   _renderGastos();
 });
 
-// Initial loadGastos() is triggered by _populateMonthFilter (called from loadMonthlyChart)
-// so it runs with the auto-selected month filter already set.
+// La primera carga la agenda _populateMonthFilter (vía loadMonthlyChart) con
+// _precargarGastos(), cuando el filtro de mes ya está seteado.
 
 // ── Nuevo movimiento manual (desde Gastos) ────────────────────────────────────
 async function _populateNmCuentas() {

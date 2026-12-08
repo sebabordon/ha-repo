@@ -1,3 +1,7 @@
+## 1.2.129
+
+- **El Resumen ya no compite con la lista de movimientos**: los movimientos de Gastos se cargan en segundo plano cuando el resto de la página terminó de pedir sus datos (`app.js`, `_precargarGastos`). Si abrís Gastos antes, se cargan en el momento y se ve "Cargando movimientos…".
+
 ## 1.2.128
 
 - **Resumen y Pagos más rápidos**: el cálculo de vencimientos de tarjeta ahora suma el saldo de cada resumen una sola vez (antes lo recalculaba por cada movimiento candidato a ser su pago) y solo procesa los 20 resúmenes que devuelve (`db.py`, `list_vencimientos`). Mismos resultados, unas 12 veces menos tiempo en las pruebas.
