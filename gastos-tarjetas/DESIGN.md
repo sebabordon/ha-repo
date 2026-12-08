@@ -4,6 +4,48 @@ Convenciones de UI para que la app crezca con un estilo consistente. **Todo
 agregado nuevo de UI debe seguir esto.** Si algo no encaja, primero se actualiza
 esta guía y después se implementa (no al revés).
 
+## Regla de oro: no hay controles nuevos sin validación (OBLIGATORIA)
+- **Solo se usan controles y estilos que ya están en el catálogo de abajo.**
+- Si algo no se puede resolver con ellos, **antes de implementarlo hay que
+  mostrárselo al usuario** (captura o maqueta, y por qué no alcanza lo existente)
+  y esperar su validación. Recién ahí se agrega al catálogo y se programa.
+- Vale también para variantes: otro alto, otro color, otra forma u otra
+  disposición de un control existente.
+
+## Catálogo de controles
+Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipografía".
+
+| Control | Clase / función | Uso | Alto táctil | Letra |
+|---|---|---|---|---|
+| Botón | `.btn` | formularios y diálogos | 44 | md |
+| Botón chico | `.btn.btn-sm` (y todo `.btn` en barras y encabezados) | barras, filas | 44 | sm |
+| Principal / destructivo / pagado | `.btn-primary` / `.btn-danger` / `.btn-pagado` | color de un botón | como su base | |
+| Botón de archivo | `label.btn` + `input[type=file]` oculto | Importar | 44 | como su base |
+| Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas | 44 | sm |
+| Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
+| Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
+| Solapa | `.tab`, `.cfg-tab`, `.gtab` (mismo aspecto) con `.tab-icon` + `.tab-text` | navegación; en celular, icono arriba y todas a la vista | 44 | md (celular xs) |
+| Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
+| Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
+| Casilla | `input[type=checkbox]` dentro de un `label` | opciones | 24 (fila 44) | |
+| Chip de filtro | `.cat-chip` (`.active`) | elegir categorías | 32 | sm |
+| Chip selector | `.gm-cat` (select transparente) | categoría en la lista de Gastos | 32 | sm |
+| Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords | 32 | sm |
+| Estado | `.estado-chip` | pagado / pendiente | no se toca | xs |
+| Cuenta | `.badge` | origen de un movimiento | no se toca | xs |
+| Diálogo / panel | `.modal-overlay` > `.modal-box` (header, body, footer) | editar, dividir, crear | | |
+| Campos de panel | `.gp-body label` | etiqueta arriba, campo a todo el ancho | 44 | sm / md |
+| Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
+| Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
+| Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
+| Tarjeta plegable | `.hs-card`, `.cfg-section` | Resumen y Config | 44 | |
+| Preferencia | `.ui-pref-row` (select/rango), `.ui-color-row` (color), `.ui-check-row` | Config | 44 | sm |
+| Estado vacío | `_emptyState` / `_setEmptyRow` | listas sin datos | | sm |
+| Volver arriba | `#btn-scroll-top` | listas largas | 36 | lg |
+
+**Color de texto:** los botones heredan el color del texto (`button { color: inherit }`);
+nunca el azul por defecto de iOS.
+
 ## Botones
 
 ### Clases base (CSS en `static/style.css`)

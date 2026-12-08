@@ -1,3 +1,11 @@
+## 1.2.138
+
+- En iPhone, botones y solapas ya no salen en azul: usan el mismo color de texto que en la compu.
+- **Subsolapas de Config y Gastos** con el mismo aspecto que las de arriba. En celular se ven todas (Config en dos renglones), sin desplazamiento escondido.
+- **Config → Categorías** en celular: el "+" va al lado del nombre y cada categoría ocupa dos renglones en vez de tres.
+- "Importar" queda centrado como los demás botones y el buscador de ajustes ya no se corta.
+- `DESIGN.md`: catálogo de controles y regla de no agregar ninguno nuevo sin validación previa.
+
 ## 1.2.137
 
 - **+ Movimiento** ya no abre un formulario arriba de la lista: en celular usa el mismo panel con el que se edita un gasto, y en escritorio agrega la primera fila de la tabla (✓/Enter guardan, ✕/Esc cancelan). Ahora también se puede elegir la persona.

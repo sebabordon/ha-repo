@@ -70,6 +70,10 @@ h3, h4 { font-size: var(--fs-md); }
 
 /* Los controles no heredan la letra solos: sin esto salen en Arial */
 button, input, select, textarea { font-family: inherit; }
+/* iOS pinta de azul los botones sin color propio */
+button { color: inherit; }
+/* Un <label> con aspecto de botón (elegir archivo) se centra igual que un botón */
+label.btn { display: inline-flex; align-items: center; justify-content: center; }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -208,19 +212,14 @@ body {
 
 .cfg-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0;
   border-bottom: 1px solid var(--c-border);
   padding: .65rem 1.1rem 0;
-  background: var(--c-surface-2);
-  border-radius: 0 5px 0 0;
 }
-.cfg-tab { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid transparent; border-bottom: none; background: transparent; cursor: pointer; color: var(--c-text-3); margin-bottom: -1px; transition: background .12s; }
-.cfg-tab:hover  { background: var(--c-surface-3); }
-.cfg-tab.active { background: var(--c-surface); font-weight: 600; color: var(--c-text); border-color: var(--c-border) var(--c-border) #fff; }
-.cfg-tab-danger         { color: var(--c-danger-text); }
-.cfg-tab-danger:hover   { background: var(--c-danger-bg); }
-.cfg-tab-danger.active  { color: var(--c-danger-text); }
-
+/* Mismo aspecto que .tab */
+.cfg-tab, .gtab { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; border: 1px solid var(--c-border); border-bottom: none; background: var(--c-surface-3); color: var(--c-text); cursor: pointer; }
+.cfg-tab.active, .gtab.active { background: var(--c-surface); font-weight: 600; }
 .cfg-tab-content          { display: none; padding: 1.25rem 1.5rem; }
 .cfg-tab-content.active   { display: block; }
 
@@ -1593,8 +1592,8 @@ tbody tr:hover { background: #fafbff; }
   #categorias-managed-list .presup-table,
   #categorias-managed-list tbody { display: block; width: 100%; }
   #categorias-managed-list tbody tr {
-    display: flex; flex-wrap: wrap; align-items: center;
-    gap: .35rem .6rem; padding: .5rem .25rem;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+    gap: .25rem .6rem; padding: .5rem .25rem;
     border-bottom: 1px solid var(--c-border-soft);
   }
   #categorias-managed-list tbody td {
@@ -1602,18 +1601,19 @@ tbody tr:hover { background: #fafbff; }
     width: auto; padding: 0; border: none;
     white-space: normal; text-align: left;
   }
-  /* Nombre ocupa toda la primera línea */
-  #categorias-managed-list tbody td:first-child { flex: 1 1 100%; }
+  /* 1.º renglón: nombre y acciones; 2.º: padre y especial */
+  #categorias-managed-list tbody td:first-child { grid-area: 1 / 1 / 2 / 3; }
+  #categorias-managed-list tbody td[data-lbl="Padre"] { grid-area: 2 / 1 / 3 / 3; }
+  #categorias-managed-list tbody td[data-lbl="Especial"] { grid-area: 2 / 3; }
+  #categorias-managed-list tbody td:last-child:not([colspan]) { grid-area: 1 / 3; justify-self: end; }
   /* Etiqueta los campos de config que perdieron su encabezado */
   #categorias-managed-list tbody td[data-lbl]::before {
     content: attr(data-lbl) ":"; color: var(--text-muted); font-size: var(--fs-sm); flex-shrink: 0;
   }
   #categorias-managed-list .cat-parent-sel { max-width: 100% !important; flex: 1; }
   /* La fila de keywords (colspan) ocupa el ancho completo */
-  #categorias-managed-list tbody td[colspan] { flex: 1 1 100%; }
+  #categorias-managed-list tbody td[colspan] { grid-column: 1 / -1; }
 
-  .cfg-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; padding: .45rem .6rem 0; }
-  .cfg-tab  { white-space: nowrap; }
   .cfg-tab-content { padding: .9rem .75rem; }
   .ui-color-row { flex-direction: column; align-items: flex-start; gap: .4rem; }
   .scraper-card { padding: .8rem 1rem; }
@@ -2189,9 +2189,6 @@ tbody tr:hover { background: #fafbff; }
   border-bottom: 2px solid var(--c-border);
   margin-bottom: 1rem;
 }
-.gtab { display: inline-flex; align-items: center; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; cursor: pointer; color: var(--text-muted); font-weight: 500; }
-.gtab:hover  { color: var(--c-text); }
-.gtab.active { color: var(--c-text); border-bottom-color: var(--c-info); font-weight: 600; }
 .gtab-content          { display: none; }
 .gtab-content.active   { display: block; }
 
@@ -2551,10 +2548,8 @@ body.pago-btns-icons .btn.pago-action {
 .cfg-section-header[role="button"] { cursor: pointer; }
 
 /* ── Celular: barras de solapas ──────────────────────────────────────────────
-   Principal: 5 columnas iguales con ícono arriba y texto abajo (patrón de barra
-   de navegación de iOS/Material): todas las secciones visibles, sin scroll.
-   Sub-solapas (Config, Gastos): siguen scrolleando, con sombras en los bordes
-   que indican que hay más contenido. */
+   Todas igual: columnas iguales con ícono arriba y texto abajo, y todas a la
+   vista (sin desplazamiento horizontal). Config tiene 7: van en dos renglones. */
 @media (max-width: 640px) {
   .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: visible; }
   .tabs .tab {
@@ -2564,14 +2559,10 @@ body.pago-btns-icons .btn.pago-action {
   }
   .tabs .tab-icon { font-size: var(--fs-lg); }
   .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cfg-tabs, .gtabs {
-    background:
-      linear-gradient(90deg, var(--c-surface-2) 30%, transparent) left center / 28px 100% no-repeat local,
-      linear-gradient(270deg, var(--c-surface-2) 30%, transparent) right center / 28px 100% no-repeat local,
-      linear-gradient(90deg, rgba(0,0,0,.18), transparent) left center / 10px 100% no-repeat scroll,
-      linear-gradient(270deg, rgba(0,0,0,.18), transparent) right center / 10px 100% no-repeat scroll,
-      var(--c-surface-2);
-  }
+  .cfg-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem 0; padding: .5rem .5rem 0; }
+  .gtabs    { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cfg-tab, .gtab { flex-direction: column; gap: .2rem; min-width: 0; text-align: center; }
+  :is(.cfg-tab, .gtab) .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ── Utilidades (reemplazan estilos inline repetidos en index.html) ─────────── */
@@ -2743,7 +2734,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 @media (max-width: 640px) {
   .tabs .tab { padding-left: .1rem; padding-right: .1rem; font-size: var(--fs-xs); overflow: hidden; }
 }
-@media (max-width: 640px) { .tabs .tab-extra { display: none; } }   /* “Presupuesto” → “Presup” */
+@media (max-width: 640px) { :is(.tabs, .cfg-tabs) .tab-extra { display: none; } }   /* “Presupuesto” → “Presup”, “Procesamiento” → “Proces” */
 
 /* ═══ Sistema de componentes — única fuente de métricas (ver DESIGN.md) ═══
    No agregar padding / font-size / radius propios en reglas de un componente:
@@ -2776,6 +2767,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .row-paid td, .row-paid td span:not(.estado-chip) { color: var(--text-muted); }
 /* Sub-solapas (Gastos y Config) */
 .gtab, .cfg-tab { padding: var(--btn-pad); font-size: var(--fs-sm); border-radius: var(--r-sm) var(--r-sm) 0 0; }
+@media (max-width: 640px) { .gtab, .cfg-tab { padding: .45rem .15rem; font-size: var(--fs-xs); } }
 
 /* Tarjetas / contenedores */
 .chart-card, .chart-box, .hs-card, .vp-list { padding: var(--card-pad); border-radius: var(--r-md); }
