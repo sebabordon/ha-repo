@@ -58,6 +58,38 @@ def get_forecast(
     return stats_forecast(meses_futuro=meses, meses_historico=historico, exclude_income_cats=excl)
 
 
+@router.get("/hoy")
+def get_hoy(request: Request):
+    """Datos de la solapa Hoy: el período en curso (con el ciclo de cobro, si
+    está activo), cuántos días van y los totales del presupuesto del período,
+    sumados igual que la tabla de Presupuesto (solo categorías de primer nivel)."""
+    require_auth(request)
+    from datetime import datetime, timedelta, timezone, date
+    from db import _periodo_de_fecha, stats_presupuesto_vs_actual
+    from routes.presupuesto import _get_tc_actual
+    hoy = datetime.now(timezone(timedelta(hours=-3))).date()
+    periodo = _periodo_de_fecha(hoy.isoformat())
+    # Bordes del período: los días alrededor de hoy que caen en el mismo período.
+    desde = hoy
+    while _periodo_de_fecha((desde - timedelta(days=1)).isoformat()) == periodo:
+        desde -= timedelta(days=1)
+    hasta = hoy
+    while _periodo_de_fecha((hasta + timedelta(days=1)).isoformat()) == periodo:
+        hasta += timedelta(days=1)
+    filas = stats_presupuesto_vs_actual(periodo, tc_actual=_get_tc_actual())
+    top = [f for f in filas if not f.get("parent")]
+    return {
+        "hoy": hoy.isoformat(),
+        "periodo": periodo,
+        "desde": desde.isoformat(),
+        "hasta": hasta.isoformat(),
+        "dias_total": (hasta - desde).days + 1,
+        "dias_transcurridos": (hoy - desde).days + 1,
+        "presupuesto": round(sum(float(f.get("presupuesto") or 0) for f in top), 2),
+        "gastado": round(sum(float(f.get("gastado") or 0) for f in top), 2),
+    }
+
+
 @router.get("/stats/dia")
 def get_stats_dia(request: Request, fecha: Optional[str] = Query(None)):
     """Resumen de un día (default: ayer, hora Argentina)."""

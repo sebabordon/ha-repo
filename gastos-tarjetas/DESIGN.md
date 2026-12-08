@@ -31,14 +31,18 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Chip de filtro | `.cat-chip` (`.active`) | elegir categorías | 32 | sm |
 | Chip selector | `.gm-cat` (select transparente) | categoría en la lista de Gastos | 32 | sm |
 | Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords | 32 | sm |
-| Estado | `.estado-chip` | pagado / pendiente | no se toca | xs |
+| Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | `.badge` | origen de un movimiento | no se toca | xs |
 | Diálogo / panel | `.modal-overlay` > `.modal-box` (header, body, footer) | editar, dividir, crear | | |
 | Campos de panel | `.gp-body label` | etiqueta arriba, campo a todo el ancho | 44 | sm / md |
 | Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
-| Tarjeta plegable | `.hs-card`, `.cfg-section` | Resumen y Config | 44 | |
+| Tarjeta plegable | `.hs-card`, `.cfg-section` | Hoy y Config | 44 | |
+| Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
+| Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` | a la izquierda de una fila de lista (`_listRow(…, lead)`) | no se toca | sm |
+| Barra de ritmo | `.hoy-barra` (`.hoy-barra-gasto` + marca `.hoy-barra-hoy`) | % gastado vs. % del período | no se toca | xs |
+| Ver más | `.hoy-mas` | "Y N más →" al pie de una tarjeta de Hoy | 44 | sm |
 | Preferencia | `.ui-pref-row` (select/rango), `.ui-color-row` (color), `.ui-check-row` | Config | 44 | sm |
 | Estado vacío | `_emptyState` / `_setEmptyRow` | listas sin datos | | sm |
 | Volver arriba | `#btn-scroll-top` | listas largas | 36 | lg |
@@ -190,7 +194,8 @@ táctiles `--fs-md` sube a 16px para que iOS no haga zoom en los campos.
 **Una sola familia:** la del `body`; botones y campos la heredan (monoespaciada
 solo para códigos y logs). Los gráficos usan la misma familia en `--fs-xs`.
 **Páginas aparte** (ingreso, administración, carga rápida) cargan `static/base.css`, igual que la app: ahí viven el reset, los tokens, la letra y el tema oscuro. Nunca se redefinen en cada página.
-Única excepción: el campo del monto de la carga rápida y sus iconos grandes.
+Excepciones: el campo del monto de la carga rápida y sus iconos grandes, y la
+cifra principal de Hoy (`.hoy-monto`, 2.5rem): una sola por pantalla.
 
 ## Accesibilidad: contraste y objetivos táctiles
 - **Contraste (WCAG 2.2 AA, ≥4.5:1 en texto chico):** el texto atenuado usa
@@ -293,8 +298,16 @@ para esto, aunque el motor no esté todavía:
 - Fechas visibles: `_fmtDMY` (dd/mm/aaaa). Montos: `_fmtNum2`; con símbolo `_fmtMoney` (`$` / `U$S`). No mostrar ISO ni usar `toFixed`.
 - Estados vacíos: `_setEmpty` / `_setEmptyRow` con mensaje y, si hay un paso siguiente, una acción.
 
-## Resumen (solapa de inicio)
-- Una columna (`.hs-stack`, máx. 760px): avisos (`#hs-alerts`) → Ayer → Cuentas → Tarjetas → Próximos vencimientos.
+## Hoy (solapa de inicio, antes "Resumen")
+- Una columna (`.hs-stack`, máx. 760px): fecha → **cuánto queda** del presupuesto del
+  período (`#hoy-hero`) → avisos de pagos manuales vencidos (`#hs-alerts`) → **Para pagar**
+  (lo más urgente, `#hoy-pagar`) → Ayer → Cuentas → Tarjetas → Próximos vencimientos.
+- La cifra grande responde una sola pregunta: cuánto se puede gastar en lo que queda del
+  período (`/api/hoy`, respeta el ciclo de cobro). Debajo, por día y la barra de ritmo.
+- Ritmo: `estado-ok` "Vas bien", `estado-warn` "Vas rápido" (el % gastado supera al % del
+  período en más del margen de Config → Interfaz → Solapa Hoy), `estado-vencido` "Te pasaste".
+- Rojo solo para alertas (vence en ≤ "días urgente", te pasaste); ámbar para "pronto".
+- Ayer: lista con `_catTile`; mismo comercio y categoría en el día van en una fila ("3 movimientos").
 - Cada `.hs-card[data-hs]` se colapsa por separado y colapsada muestra su dato clave en el encabezado.
 - Lo impago va primero y destacado; lo pagado, en una línea. Cuentas en cero colapsadas.
 - Gráficos sin animación por defecto (`ui_prefs.chart_anim`).
@@ -371,6 +384,11 @@ moneda". El estado se muestra con `.estado-chip`; lo pagado o terminado usa text
 atenuado (`.row-paid`), nunca `opacity`.
 
 ## Pendientes / roadmap de UI
+- **Aprobados en la maqueta (dic 2026), sin implementar todavía:** barra de solapas abajo en
+  celular, Movimientos agrupados por día con subtotal, deslizar una fila para Categoría /
+  Dividir, edición en hoja inferior con interruptor "Recordar" (reemplaza `showLearnPrompt`),
+  chips de filtro rápido arriba de Movimientos, nombres de comercio limpios
+  ("Merpago*dieteticadulci" → "Dietética Dulci") e icono propio por categoría (hoy, inicial).
 - Toggle global icono+texto para TODOS los botones (convención `.btn-icon` /
   `.btn-text` + `body.btns-icons|text`). Hoy solo pestañas y botones de Pagos.
 - Motor i18n (ver arriba).

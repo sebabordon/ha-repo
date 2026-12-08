@@ -40,7 +40,7 @@
 
     <!-- Tabs -->
     <div class="tabs">
-      <button class="tab active" data-tab="resumen"><span class="tab-icon">🏠</span><span class="tab-text"> Resumen</span></button>
+      <button class="tab active" data-tab="resumen"><span class="tab-icon">🏠</span><span class="tab-text"> Hoy</span></button>
       <button class="tab" data-tab="graficos"><span class="tab-icon">📊</span><span class="tab-text"> Gráficos</span></button>
       <button class="tab" data-tab="gastos"><span class="tab-icon">🧾</span><span class="tab-text"> Gastos</span></button>
       <button class="tab" data-tab="cuotas"><span class="tab-icon">📅</span><span class="tab-text"> Pagos</span></button>
@@ -50,24 +50,29 @@
 
     <section id="tab-resumen" class="tab-content active">
       <div class="hs-stack">
-        <!-- Avisos: lo que vence pronto y lo vencido sin marcar -->
+        <p class="hoy-fecha" id="hoy-fecha"></p>
+
+        <!-- Cuánto queda del presupuesto del período y a qué ritmo -->
+        <section class="hoy-card hoy-hero" id="hoy-hero" aria-label="Presupuesto del período" hidden></section>
+
+        <!-- Avisos: pagos manuales vencidos sin marcar -->
         <div id="hs-alerts"></div>
 
-        <div class="chart-card" id="ayer-chart-card">
-          <div class="chart-title">
-            <span id="ayer-title">Ayer</span>
+        <!-- Lo próximo a pagar -->
+        <section class="hoy-card hoy-pagar" id="hoy-pagar" aria-label="Para pagar" hidden></section>
+
+        <section class="hoy-card" id="ayer-card" aria-labelledby="ayer-title">
+          <div class="hoy-card-head">
+            <h2 class="hoy-card-title" id="ayer-title">Ayer</h2>
             <div class="u-ctrl-group">
-              <button class="chart-ctrl-btn" onclick="ayerShift(-1)" title="Día anterior">←</button>
-              <button class="chart-ctrl-btn" id="ayer-next" onclick="ayerShift(1)" title="Día siguiente" disabled>→</button>
+              <button class="chart-ctrl-btn" onclick="ayerShift(-1)" aria-label="Día anterior" title="Día anterior">←</button>
+              <button class="chart-ctrl-btn" id="ayer-next" onclick="ayerShift(1)" aria-label="Día siguiente" title="Día siguiente" disabled>→</button>
             </div>
           </div>
-          <div id="ayer-kpis" style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:.6rem"></div>
-          <div id="ayer-chart-box" class="ayer-chart-box"><canvas id="ayer-chart"></canvas></div>
-          <div id="ayer-list" style="margin-top:.6rem;font-size:var(--fs-sm)"></div>
-          <div id="ayer-empty" style="display:none;text-align:center;padding:1.5rem 0;color:var(--text-muted);font-size:var(--fs-md)">
-            Sin gastos ese día.
-          </div>
-        </div>
+          <p class="hoy-card-meta" id="ayer-resumen"></p>
+          <div id="ayer-list"></div>
+          <p class="hoy-vacio" id="ayer-empty" hidden>Sin gastos ese día.</p>
+        </section>
 
         <section class="hs-card" data-hs="cuentas" aria-label="Cuentas">
           <h2 class="hs-card-title">
@@ -1082,6 +1087,18 @@
           </div>
 
           <!-- ── Widget de vencimientos ── -->
+          <div class="ui-pref-section">Solapa Hoy</div>
+
+          <div class="ui-pref-row">
+            <div class="ui-color-label">
+              <span class="ui-color-name">Margen para "Vas rápido"</span>
+              <span class="ui-color-desc">avisa cuando el % gastado del presupuesto supera al % transcurrido del período en más de N puntos</span>
+            </div>
+            <div class="ui-pref-controls">
+              <input type="number" id="ui-hoy-margen-ritmo" min="0" max="100" step="1">
+            </div>
+          </div>
+
           <div class="ui-pref-section">Widget de vencimientos</div>
 
           <div class="ui-pref-row">

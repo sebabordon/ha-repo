@@ -2472,13 +2472,11 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 #hs-alerts { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .6rem; }
 #hs-alerts:empty { display: none; }
 .hs-alert { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; width: 100%; border: 0; border-radius: var(--r-md); padding: .6rem .8rem; font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; min-height: var(--tap); align-items: center; }
-.hs-alert.warn { background: var(--c-warn-bg); color: var(--c-warn-text); }
 .hs-alert.danger { background: var(--c-danger-bg); color: var(--c-danger-text); }
 .hs-alert-link { margin-left: auto; font-weight: 500; }
 .hs-card { background: var(--c-surface); border: 1px solid var(--c-border); min-width: 0; }
 
 .hs-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: .4rem; font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--fs-lg); }
-.ayer-chart-box { position: relative; }
 .hs-card .ars-val { color: var(--color-ars); }
 .hs-card .usd-val { color: var(--color-usd); }
 
@@ -2515,6 +2513,44 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hs-zero { display: flex; flex-direction: column; }
 .hs-zero[hidden] { display: none; }
 .hs-card .saldo-chip-monto .neg { color: var(--c-danger-text); }
+
+/* ── Solapa Hoy: presupuesto del período, para pagar, ayer ───────────────── */
+.estado-warn { background: var(--c-warn-bg); color: var(--c-warn-text); }
+.hoy-fecha { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
+.hoy-fecha::first-letter { text-transform: uppercase; }
+.hoy-card { background: var(--c-surface); border: 1px solid var(--c-border); min-width: 0; }
+.hoy-card[hidden] { display: none; }
+.hoy-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-ctl); }
+.hoy-card-meta { margin: 0 0 var(--gap-ctl); font-size: var(--fs-sm); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.hoy-vacio { margin: 0; padding: var(--gap-block) 0; text-align: center; color: var(--text-muted); }
+.hoy-vacio[hidden] { display: none; }
+.hoy-hero { display: flex; flex-direction: column; gap: var(--gap-ctl); }
+.hoy-monto { font-size: 2.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.hoy-frase { margin: 0; color: var(--c-text-2); }
+.hoy-barra { position: relative; padding-top: 1.4rem; }
+.hoy-barra-pista { height: 10px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
+.hoy-barra-gasto { height: 100%; width: var(--pct); border-radius: var(--r-pill); background: var(--c-ok); }
+.hoy-barra-gasto.warn { background: var(--c-warn); }
+.hoy-barra-gasto.danger { background: var(--c-danger); }
+.hoy-barra-hoy { position: absolute; top: 0; bottom: -4px; left: var(--pos); transform: translateX(-50%); font-size: var(--fs-xs); font-weight: 700; color: var(--c-text); }
+.hoy-barra-hoy::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--c-text); }
+.hoy-pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--gap-ctl); font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.hoy-pagar-fila { display: flex; align-items: center; gap: var(--gap-block); }
+.hoy-pagar-fila .li-main { flex: 1; }
+.hoy-pagar-fila .li-title { font-size: var(--fs-md); font-weight: 600; }
+.hoy-pagar-cuando { font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
+.hoy-pagar-cuando.urgente { color: var(--c-danger-text); }
+.hoy-pagar-cuando.pronto { color: var(--c-warn-text); }
+.hoy-pagar-monto { text-align: right; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hoy-pagar-monto > span { display: block; }
+.hoy-mas { display: block; margin-top: var(--gap-ctl); min-height: var(--tap); width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border-soft); padding: 0; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--color-accent); text-align: left; cursor: pointer; }
+html[data-theme-resolved="dark"] .hoy-mas { color: var(--c-text-2); }
+/* Cuadrito de categoría: color fijo por nombre (--h = tono), inicial adentro */
+.cat-tile { flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--r-md); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: 700; background: hsl(var(--h) 60% 92%); color: hsl(var(--h) 55% 28%); }
+html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); color: hsl(var(--h) 70% 84%); }
+.list-row.has-lead { justify-content: flex-start; gap: var(--gap-block); }
+.list-row.has-lead .li-main { flex: 1; }
+#ayer-list .list-row:first-child { border-top: 0; }
 
 /* ── Solapa Resumen: una columna, un bloque debajo del otro ──────────────── */
 .hs-stack { display: flex; flex-direction: column; gap: .75rem; max-width: 760px; margin: 0 auto; }
@@ -2563,7 +2599,7 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 @media (max-width: 640px) { .gtab, .cfg-tab { padding: .45rem .15rem; font-size: var(--fs-xs); } }
 
 /* Tarjetas / contenedores */
-.chart-card, .chart-box, .hs-card, .vp-list { padding: var(--card-pad); border-radius: var(--r-md); }
+.chart-card, .chart-box, .hs-card, .hoy-card, .vp-list { padding: var(--card-pad); border-radius: var(--r-md); }
 .chart-card, .vp-list, .cfg-section { margin-bottom: var(--gap-block); }
 .hs-stack > * { margin: 0; }
 .charts-grid { gap: var(--gap-block); }
@@ -2573,11 +2609,11 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 /* Títulos: sección (h2) > subsección (h3) > encabezado de tarjeta */
 .tab-content h2 { font-size: var(--fs-lg); font-weight: 600; }
 .tab-content h3 { font-size: var(--fs-md); font-weight: 600; margin: var(--gap-block) 0 var(--gap-ctl); }
-.tab-content :is(.chart-title, .chart-box-title, .hs-card-title, .vp-title) {
+.tab-content :is(.chart-title, .chart-box-title, .hs-card-title, .hoy-card-title, .vp-title) {
   font-size: var(--fs-sm); font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-muted);
 }
 .tab-content :is(.chart-title, .vp-title) { margin: 0 0 var(--gap-ctl); }
-.tab-content .hs-card-title { margin: 0; }
+.tab-content :is(.hs-card-title, .hoy-card-title) { margin: 0; }
 .tab-content .presup-section-title { margin: 0; }
 .chart-card--hidden .chart-title, #bud-chart-card.chart-card--hidden .chart-title { margin-bottom: 0; }
 

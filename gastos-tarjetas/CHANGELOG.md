@@ -1,3 +1,11 @@
+## 1.2.144
+
+- **Resumen pasa a llamarse Hoy y arranca respondiendo una sola pregunta: cuánto podés gastar en lo que queda del período.** Arriba, la cifra grande de lo que queda del presupuesto, cuánto da por día hasta el cierre y una barra que compara el % gastado con el % del período que ya pasó, con un estado: "Vas bien", "Vas rápido" o "Te pasaste". Respeta el ciclo de cobro y suma igual que la tabla de Presupuesto (nuevo `/api/hoy`). Sin presupuesto cargado, lo dice y ofrece cargarlo.
+- El margen para "Vas rápido" (cuántos puntos puede adelantarse el gasto al calendario, 10 por defecto) se cambia en Config → Interfaz → Solapa Hoy.
+- **Para pagar**: debajo, lo más urgente de los vencimientos (tarjeta o pago manual) con su fecha en palabras ("Vence mañana, 9 dic"), en rojo o ámbar según los días de urgente/pronto, y "Y N más →" que lleva a la lista completa. Reemplaza el aviso ámbar de "N vencen en los próximos días"; el aviso rojo de pagos manuales vencidos sigue.
+- **Ayer** deja el gráfico de barras y pasa a una lista: cada fila con un cuadrito de color por categoría (siempre el mismo color para la misma categoría), y los movimientos del mismo comercio y categoría juntos en una fila ("Magdalena · 3 movimientos"). La comparación con el promedio diario pasa a una frase en el encabezado.
+- `DESIGN.md`: se suman al catálogo la tarjeta de Hoy, el cuadrito de categoría (`_catTile`, también usable desde `_listRow`), la barra de ritmo y el estado ámbar `estado-warn`; y quedan anotados los controles aprobados en la maqueta que faltan (solapas abajo en celular, Movimientos por día, deslizar para categorizar, hoja de edición).
+
 ## 1.2.143
 
 - **Un solo juego de estilos base para todas las pantallas.** El nuevo `static/base.css` tiene el reset, los tokens de color, la letra y el tema oscuro; lo cargan la app, la carga rápida, el ingreso/registro y la administración, que antes repetían cada uno su propia copia. Los colores sueltos de esas páginas pasan a los tokens oficiales (algunos grises y verdes cambian apenas, al tono con buen contraste que ya usa la app).
