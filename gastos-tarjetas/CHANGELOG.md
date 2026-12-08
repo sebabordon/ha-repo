@@ -1,3 +1,7 @@
+## 1.2.156
+
+- **AMEX: el login entra por la home y el botón "Ingresar", como una persona.** Antes iba directo al formulario de login y a los pocos segundos tocaba "Acceso seguro"; Akamai lo bloqueaba en silencio (el botón no reaccionaba, sin error ni captcha), tanto en la Mac como en Chrome local del Pi. Ahora, sin sesión guardada, abre `americanexpress.com/es-ar/`, se queda unos segundos (mouse por el menú, baja y sube la página), hace clic en "Ingresar" y recién ahí completa usuario y contraseña. Si no encuentra el botón, va directo al login como antes. El log muestra cada paso ("entrando por la home", "clic en 'Ingresar'", "en login vía home").
+
 ## 1.2.155
 
 - **Chrome local (en el Pi) vuelve a arrancar.** El chromedriver de Debian (v156) quedó atrás del Chrome instalado (v158) y Selenium no podía abrir la sesión ("This version of ChromeDriver only supports Chrome version 156"). Ahora el chromedriver se baja de Chrome for Testing de Google, que ya publica arm64, y siempre del mismo build que el Chrome de la imagen. Se sacó el paquete `chromium-driver` (y el Chromium que arrastraba): la imagen queda más chica. Solo afecta a los scrapers que corren con Chrome local; con WebDriver remoto (Mac) no cambia nada.
