@@ -1,3 +1,7 @@
+## 1.2.132
+
+- **Gastos en celular**: la barra con el total, "+ Movimiento" y "Filtros" ahora se va con el scroll y solo quedan fijas las pestañas. En escritorio sigue fija.
+
 ## 1.2.131
 
 - **Pestañas siempre visibles**: Resumen, Gráficos, Gastos, Pagos, Presupuesto y Config quedan fijas debajo de la barra superior al bajar. Al cambiar de pestaña con la página bajada, la nueva se muestra desde el principio.
