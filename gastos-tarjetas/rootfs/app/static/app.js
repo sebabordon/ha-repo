@@ -691,6 +691,7 @@ async function loadCategorizacionConfig() {
     const setV = (id, v) => { const e = document.getElementById(id); if (e && v != null) e.value = v; };
     setC("ia-auto", d.ia_auto); setC("ia-historial", d.ia_usar_historial); setC("ia-aprender", d.ia_aprender_reglas);
     setV("ia-modelo", d.ia_gemini_modelo); setV("ia-lote", d.ia_lote); setV("ia-ejemplos", d.ia_ejemplos);
+    setV("ia-historial-mayoria", d.ia_historial_mayoria);
   } catch (e) { console.warn("loadCategorizacionConfig:", e); }
 }
 
@@ -706,6 +707,7 @@ async function saveCategorizacionConfig() {
         ia_gemini_modelo: document.getElementById("ia-modelo")?.value || "",
         ia_lote: document.getElementById("ia-lote")?.value || 30,
         ia_ejemplos: document.getElementById("ia-ejemplos")?.value || 40,
+        ia_historial_mayoria: document.getElementById("ia-historial-mayoria")?.value || 80,
       },
     });
     if (r.ok) {

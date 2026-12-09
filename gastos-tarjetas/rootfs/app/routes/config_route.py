@@ -347,7 +347,7 @@ def test_venc_notif(request: Request):
 # ── Categorización por IA (prompt + catálogo de categorías) ──────────────────
 
 _IA_KEYS = ("ia_auto", "ia_gemini_modelo", "ia_lote", "ia_ejemplos",
-            "ia_usar_historial", "ia_aprender_reglas")
+            "ia_usar_historial", "ia_historial_mayoria", "ia_aprender_reglas")
 
 
 @router.get("/config/categorizacion")
@@ -376,7 +376,7 @@ def put_categorizacion_config(body: dict, request: Request):
     if "ia_gemini_modelo" in body:
         cfg["ia_gemini_modelo"] = str(body["ia_gemini_modelo"] or "").strip() \
             or config_default("ia_gemini_modelo")
-    for k, lo, hi in (("ia_lote", 1, 100), ("ia_ejemplos", 0, 200)):
+    for k, lo, hi in (("ia_lote", 1, 100), ("ia_ejemplos", 0, 200), ("ia_historial_mayoria", 50, 100)):
         if k in body:
             try:
                 cfg[k] = max(lo, min(hi, int(body[k])))

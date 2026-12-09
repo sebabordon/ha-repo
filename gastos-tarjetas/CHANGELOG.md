@@ -1,3 +1,8 @@
+## 2.0.22
+
+- **El historial solo reusa una categoría con mayoría clara:** al categorizar solo, «Reusar la categoría que pusiste a mano» copiaba la categoría más usada para el mismo texto aunque ganara por poco; así, todas las «Transferencia: Varios» nuevas quedaban como Magdalena (16 de 49 a mano). Ahora solo la copia si llega a un porcentaje mínimo, configurable en Config → Categorización → «Mayoría para reusar» (80 % por defecto). Si no llega, el movimiento queda en «Para categorizar» para que lo elijas vos, sin pasar por la IA. Vale para la categorización en lote y para la de un movimiento suelto. Los que ya se categorizaron así no se tocan (quedan marcados con origen «historial»).
+- **«Probar» ya no queda detrás del panel de la categoría:** todo lo que se abre (paneles, hojas, «Probar», confirmaciones) queda siempre encima de lo que ya estaba abierto, sin depender del orden en la página.
+
 ## 2.0.21
 
 - **La lista de atrás ya no se mueve con un panel abierto:** al deslizar dentro del panel de un gasto (y de cualquier panel, hoja, menú de mantener apretado o confirmación) en el iPhone/iPad, la lista de atrás subía y bajaba. Ahora el fondo queda fijo mientras haya algo abierto encima y, al cerrar, la lista vuelve exactamente a donde estaba. Se resuelve en un solo lugar (`_syncFondo` en core.js, llamado al abrir y cerrar cualquier diálogo, y desde la confirmación); en la compu solo se frena el desplazamiento del fondo.
