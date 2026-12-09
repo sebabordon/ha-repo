@@ -335,11 +335,6 @@ def get_categorizacion_config(request: Request):
     from user_config import config_default
     cfg = read_user_config()
     return {
-        "categorizer_categorias": list(cfg.get("categorizer_categorias")
-                                       or config_default("categorizer_categorias")),
-        "categorizer_prompt": cfg.get("categorizer_prompt")
-                              or config_default("categorizer_prompt"),
-        "default_prompt": config_default("categorizer_prompt"),
         **{k: (cfg.get(k) if cfg.get(k) is not None else config_default(k))
            for k in _IA_KEYS},
     }
@@ -350,18 +345,10 @@ def put_categorizacion_config(body: dict, request: Request):
     require_auth(request)
     from user_config import config_default
     cfg = read_user_config()
-    if "categorizer_categorias" in body:
-        cats = [str(c).strip() for c in (body["categorizer_categorias"] or []) if str(c).strip()]
-        cfg["categorizer_categorias"] = cats or config_default("categorizer_categorias")
-    if "categorizer_prompt" in body:
-        prompt = str(body["categorizer_prompt"] or "").strip()
-        # Validar que el template formatee bien con los placeholders disponibles.
-        try:
-            prompt.format(categorias="x", desc="y")
-        except (KeyError, IndexError, ValueError):
-            raise HTTPException(400, "El prompt tiene placeholders inválidos. "
-                                     "Usá solo {categorias} y {desc}.")
-        cfg["categorizer_prompt"] = prompt or config_default("categorizer_prompt")
+    # El prompt y las "categorías sugeridas" ya no se editan (1.2.164): el respaldo
+    # Groq/Gemini/Claude usa tus categorías reales y el prompt de fábrica.
+    cfg.pop("categorizer_categorias", None)
+    cfg.pop("categorizer_prompt", None)
     for k in ("ia_auto", "ia_usar_historial", "ia_aprender_reglas"):
         if k in body:
             cfg[k] = bool(body[k])

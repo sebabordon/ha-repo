@@ -7,26 +7,13 @@ from config import CLAUDE_API_KEY, GROQ_API_KEY, GEMINI_API_KEY
 from userctx import get_rules_file
 
 def _build_prompt(descripcion: str) -> str:
-    """Construye el prompt de categorización desde la config del usuario.
-
-    El template (`categorizer_prompt`) y la lista de categorías sugeridas
-    (`categorizer_categorias`) son editables desde la UI (Config → Categorización).
-    Solo se invoca en el camino IA (cuando ninguna regla matcheó), así que el
-    read del config es despreciable frente a la llamada HTTP que sigue.
-    """
-    from user_config import read_user_config, config_default
-    try:
-        cfg = read_user_config()
-    except Exception:
-        cfg = {}
-    cats     = cfg.get("categorizer_categorias") or config_default("categorizer_categorias")
-    template = cfg.get("categorizer_prompt")     or config_default("categorizer_prompt")
-    try:
-        return template.format(categorias=", ".join(cats), desc=descripcion)
-    except (KeyError, IndexError):
-        # Template inválido (placeholder desconocido) → fallback al default.
-        return config_default("categorizer_prompt").format(
-            categorias=", ".join(cats), desc=descripcion)
+    """Prompt de una línea para el respaldo Groq/Gemini/Claude (cuando la
+    categorización con contexto de ai_categorizer no resolvió). Usa las categorías
+    reales del usuario y el prompt de fábrica; ya no se editan desde la UI."""
+    from user_config import config_default
+    from ai_categorizer import _categorias_disponibles
+    cats = _categorias_disponibles()
+    return config_default("categorizer_prompt").format(categorias=", ".join(cats), desc=descripcion)
 
 # ── Rules cache ───────────────────────────────────────────────────────────────
 _rules_cache: dict = {"rules": None, "mtime": -1.0}

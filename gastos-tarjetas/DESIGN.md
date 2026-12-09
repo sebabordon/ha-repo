@@ -114,8 +114,8 @@ Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
   `body.tab-mode-text`. Pref: `ui_prefs.tab_icon_mode`. Aplica a la navegación de la
   izquierda; la barra de abajo del celular lleva siempre ícono y texto. Las
   sub-solapas (Gastos, Config) son solo texto, no tienen modo ícono.
-- **Botones de acción de Pagos**: `.pa-icon` / `.pa-text` + `body.pago-btns-icons`
-  / `body.pago-btns-text`. Pref: `ui_prefs.pago_btn_mode`.
+- Los botones de acción de Pagos (`.pa-icon` + `.pa-text`) van siempre con ícono y
+  texto; su ajuste se quitó en 1.2.164.
 
 ## Navegación: un solo diseño que se angosta
 Las mismas `.tab` (ícono de línea `.tab-glyph` + nombre, nunca emoji) en tres anchos.

@@ -59,15 +59,9 @@ def _cfg() -> dict:
 
 def _categorias_disponibles() -> list[str]:
     from db import list_categorias
-    from user_config import read_user_config, config_default
-    cats = list(list_categorias())
-    if not cats:
-        try:
-            cats = list(read_user_config().get("categorizer_categorias")
-                        or config_default("categorizer_categorias"))
-        except Exception:
-            cats = list(config_default("categorizer_categorias"))
-    return cats
+    from user_config import config_default
+    # Sin categorías propias todavía: una lista base de fábrica.
+    return list(list_categorias()) or list(config_default("categorizer_categorias"))
 
 
 def _ejemplos(n: int) -> list[tuple[str, str]]:

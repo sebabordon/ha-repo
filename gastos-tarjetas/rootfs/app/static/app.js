@@ -6,7 +6,7 @@ if (window.APP_VERSION) {
 
 // ── UI settings (colors + prefs) applied immediately from localStorage ────────
 const UI_COLOR_DEFAULTS = {
-  ars: "#15803d", usd: "#2563eb", rg: "#94a3b8", tog: "#d97706", accent: "#16213e",
+  ars: "#15803d", usd: "#2563eb", rg: "#94a3b8", accent: "#16213e",
   cat_parent: "#111827", cat_child: "#4b5563",
   // Montos y gráficos (configurables)
   egreso: "#dc2626", ingreso: "#16a34a",   // grilla + chart mes a mes
@@ -15,7 +15,7 @@ const UI_COLOR_DEFAULTS = {
 };
 // Equivalentes para el tema oscuro: solo se usan si el usuario NO personalizó ese color.
 const UI_COLOR_DARK = {
-  ars: "#4ade80", usd: "#60a5fa", rg: "#94a3b8", tog: "#fbbf24", accent: "#3b4a7a",
+  ars: "#4ade80", usd: "#60a5fa", rg: "#94a3b8", accent: "#3b4a7a",
   cat_parent: "#e5e7eb", cat_child: "#aab4c3",
   egreso: "#f87171", ingreso: "#4ade80", presup: "#4ade80", real: "#facc15",
   venc_urg: "#f87171", venc_pronto: "#fbbf24",
@@ -33,8 +33,8 @@ const UI_PREF_DEFAULTS = {
   hoy_margen_ritmo:      10,           // Hoy: puntos de % de gasto por encima del % del mes para avisar "Vas rápido"
   chart_anim:            false,        // animación de los gráficos
   venc_proximos_dias:    30,           // horizonte de la lista "Próximos vencimientos" de la home (0 = ocultar)
-  graf_meses:            "6",
-  graf_moneda:           "ARS",
+  graf_meses:            "6",          // último período elegido en Gráficos (lo guarda el propio selector)
+  graf_moneda:           "ARS",        // última moneda elegida en Gráficos
   font_size:             15,
   venc_show_proximos:    true,
   venc_show_rg5617:      true,
@@ -42,8 +42,6 @@ const UI_PREF_DEFAULTS = {
   chart_home_mode:       "normal",     // "normal" | "compact" | "hidden"
   bud_chart_mode:        "normal",     // "normal" | "compact" | "hidden"
   tab_icon_mode:         "icons_text", // "icons_text" | "icons" | "text"
-  pago_btn_mode:         "icons_text", // botones de acción de Pagos: "icons_text" | "icons" | "text"
-  widget_refresh_mins:   "5",          // intervalo de refresco automático de widgets ("0" = desactivado)
   decimals:              0,            // decimales a mostrar en los montos (0 | 2)
   theme:                 "light",      // "light" | "dark" | "auto" (según el sistema)
 };
@@ -66,7 +64,6 @@ function applyUiColors() {
   root.style.setProperty("--color-ars",        c.ars);
   root.style.setProperty("--color-usd",        c.usd);
   root.style.setProperty("--color-rg5617",     c.rg);
-  root.style.setProperty("--color-toggle-rg",  c.tog);
   root.style.setProperty("--color-accent",     c.accent);
   root.style.setProperty("--color-cat-parent", c.cat_parent);
   root.style.setProperty("--color-cat-child",  c.cat_child);
@@ -122,8 +119,6 @@ function applyUiPrefs() {
   _applyBudChartMode(getUiPref("bud_chart_mode"));
   // Tab icon mode
   _applyTabIconMode(getUiPref("tab_icon_mode"));
-  // Pago action buttons mode (independiente del de pestañas)
-  _applyPagoBtnMode(getUiPref("pago_btn_mode"));
   // Top charts order
   _applyTopChartsOrder();
 }
@@ -132,12 +127,6 @@ function _applyTabIconMode(mode) {
   document.body.classList.remove("tab-mode-icons", "tab-mode-text");
   if (mode === "icons") document.body.classList.add("tab-mode-icons");
   if (mode === "text")  document.body.classList.add("tab-mode-text");
-}
-
-function _applyPagoBtnMode(mode) {
-  document.body.classList.remove("pago-btns-icons", "pago-btns-text");
-  if (mode === "icons") document.body.classList.add("pago-btns-icons");
-  if (mode === "text")  document.body.classList.add("pago-btns-text");
 }
 
 function _applyTopChartsOrder() {
@@ -525,18 +514,12 @@ async function saveVencMatchConfig() {
   } catch (e) { console.warn("saveVencMatchConfig:", e); }
 }
 
-// ── Categorización por IA (prompt + categorías) ──────────────────────────────
+// ── Categorización con IA (Gemini) ──────────────────────────────
 async function loadCategorizacionConfig() {
   try {
     const r = await api(`/api/config/categorizacion`);
     if (!r.ok) return;
     const d = await r.json();
-    const cEl = document.getElementById("cat-categorias");
-    const pEl = document.getElementById("cat-prompt");
-    const dEl = document.getElementById("cat-prompt-default");
-    if (cEl) cEl.value = (d.categorizer_categorias || []).join("\n");
-    if (pEl) pEl.value = d.categorizer_prompt || "";
-    if (dEl && d.default_prompt) dEl.textContent = "Default: " + d.default_prompt;
     const setC = (id, v) => { const e = document.getElementById(id); if (e) e.checked = !!v; };
     const setV = (id, v) => { const e = document.getElementById(id); if (e && v != null) e.value = v; };
     setC("ia-auto", d.ia_auto); setC("ia-historial", d.ia_usar_historial); setC("ia-aprender", d.ia_aprender_reglas);
@@ -546,14 +529,10 @@ async function loadCategorizacionConfig() {
 
 async function saveCategorizacionConfig() {
   const msgEl  = document.getElementById("cat-save-msg");
-  const cats   = (document.getElementById("cat-categorias")?.value || "")
-                   .split("\n").map(s => s.trim()).filter(Boolean);
-  const prompt = (document.getElementById("cat-prompt")?.value || "").trim();
   try {
     const r = await api(`/api/config/categorizacion`, {
       method: "PUT",
       json: {
-        categorizer_categorias: cats, categorizer_prompt: prompt,
         ia_auto: !!document.getElementById("ia-auto")?.checked,
         ia_usar_historial: !!document.getElementById("ia-historial")?.checked,
         ia_aprender_reglas: !!document.getElementById("ia-aprender")?.checked,
@@ -701,7 +680,7 @@ function renderUiSettings() {
   // Colors
   const storedC = JSON.parse(localStorage.getItem("ui_colors") || "{}");
   const c = { ...UI_COLOR_DEFAULTS, ...storedC };
-  ["ars","usd","rg","tog","accent","cat_parent","cat_child",
+  ["ars","usd","rg","accent","cat_parent","cat_child",
    "egreso","ingreso","presup","real","venc_urg","venc_pronto"].forEach(k => {
     const picker = document.getElementById(`ui-col-${k}`);
     const hex    = document.getElementById(`ui-hex-${k}`);
@@ -717,8 +696,6 @@ function renderUiSettings() {
   const fsVal = document.getElementById("ui-font-size-val");
   if (fsEl)  fsEl.value = p.font_size;
   if (fsVal) fsVal.textContent = p.font_size + "px";
-  setVal("ui-graf-meses",    p.graf_meses);
-  setVal("ui-graf-moneda",   p.graf_moneda);
   setVal("ui-theme", p.theme);
   setVal("ui-dias-urgente",  p.dias_urgente);
   setVal("ui-dias-pronto",   p.dias_pronto);
@@ -728,10 +705,7 @@ function renderUiSettings() {
   setChk("ui-venc-show-proximos", p.venc_show_proximos);
   setChk("ui-venc-show-rg5617",   p.venc_show_rg5617);
   setChk("ui-venc-show-pdf-ref",  p.venc_show_pdf_ref);
-  setVal("ui-chart-home-mode",    p.chart_home_mode);
   setVal("ui-tab-icon-mode",      p.tab_icon_mode);
-  setVal("ui-pago-btn-mode",      p.pago_btn_mode);
-  setVal("ui-widget-refresh",     p.widget_refresh_mins);
   setVal("ui-decimals",           String(p.decimals));
   _updateUiPreview();
 }
@@ -819,7 +793,7 @@ function _getUiColorInputs() {
     const h = document.getElementById(`ui-hex-${k}`);
     return (h && _normHex(h.value)) || UI_COLOR_DEFAULTS[k];
   };
-  return { ars: get("ars"), usd: get("usd"), rg: get("rg"), tog: get("tog"), accent: get("accent"),
+  return { ars: get("ars"), usd: get("usd"), rg: get("rg"), accent: get("accent"),
            cat_parent: get("cat_parent"), cat_child: get("cat_child"),
            egreso: get("egreso"), ingreso: get("ingreso"), presup: get("presup"), real: get("real"),
            venc_urg: get("venc_urg"), venc_pronto: get("venc_pronto") };
@@ -834,17 +808,12 @@ function _getUiPrefInputs() {
     dias_pronto:        num("ui-dias-pronto",   UI_PREF_DEFAULTS.dias_pronto),
     hoy_margen_ritmo:   (() => { const el = document.getElementById("ui-hoy-margen-ritmo"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.hoy_margen_ritmo : Math.max(0, n); })(),
     venc_proximos_dias: (() => { const el = document.getElementById("ui-venc-proximos-dias"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.venc_proximos_dias : n; })(),
-    graf_meses:         sel("ui-graf-meses",    UI_PREF_DEFAULTS.graf_meses),
-    graf_moneda:        sel("ui-graf-moneda",   UI_PREF_DEFAULTS.graf_moneda),
     font_size:          num("ui-font-size",     UI_PREF_DEFAULTS.font_size),
     chart_anim:         chk("ui-chart-anim", false),
     venc_show_proximos: chk("ui-venc-show-proximos", true),
     venc_show_rg5617:   chk("ui-venc-show-rg5617",   true),
     venc_show_pdf_ref:  chk("ui-venc-show-pdf-ref",  true),
-    chart_home_mode:    sel("ui-chart-home-mode",    UI_PREF_DEFAULTS.chart_home_mode),
     tab_icon_mode:         sel("ui-tab-icon-mode",      UI_PREF_DEFAULTS.tab_icon_mode),
-    pago_btn_mode:         sel("ui-pago-btn-mode",      UI_PREF_DEFAULTS.pago_btn_mode),
-    widget_refresh_mins:   sel("ui-widget-refresh",     UI_PREF_DEFAULTS.widget_refresh_mins),
     decimals:              num("ui-decimals",            UI_PREF_DEFAULTS.decimals),
     theme:                 sel("ui-theme",               UI_PREF_DEFAULTS.theme),
   };
@@ -856,7 +825,6 @@ function _updateUiPreview() {
   set(".ui-prev-ars", c.ars);
   set(".ui-prev-usd", c.usd);
   set(".ui-prev-rg",  c.rg);
-  set(".ui-prev-tog", c.tog);
   document.querySelectorAll(".ui-prev-accent").forEach(el => el.style.background = c.accent);
 }
 
@@ -864,15 +832,16 @@ function saveUiSettings() {
   const c = _getUiColorInputs();
   const p = _getUiPrefInputs();
   localStorage.setItem("ui_colors", JSON.stringify(c));
-  localStorage.setItem("ui_prefs",  JSON.stringify(p));
+  // Se mezcla con lo guardado: hay preferencias que guarda su propio control
+  // (tamaño de los gráficos, período y moneda de Gráficos) y no están en este formulario.
+  const prev = JSON.parse(localStorage.getItem("ui_prefs") || "{}");
+  localStorage.setItem("ui_prefs",  JSON.stringify({ ...prev, ...p }));
   applyUiColors();
   applyUiPrefs();
-  _applyChartMode(p.chart_home_mode);
   loadVencimientos();   // refresh widget with new thresholds & visibility prefs
   loadHoy();            // margen de "Vas rápido"
   loadMonthlyChart();   // re-render con los colores nuevos (egreso/ingreso)
   loadBudgetChart();    // ídem (presupuesto/real)
-  _restartBgRefresh();  // aplica el nuevo intervalo de refresco de widgets
   // Re-render de vistas con datos cacheados para que los decimales se apliquen al instante
   try { _renderGastos(); } catch (_) {}
   try { renderPresupuesto(); renderPresupuestoUsuario(); } catch (_) {}
@@ -2281,6 +2250,13 @@ function _drawByUsuario(data) {
 
 ["cf-fuente","cf-usuario","cf-mes","cf-meses","cf-moneda"].forEach(id =>
   document.getElementById(id).addEventListener("change", function() { this.blur(); loadCharts(); }));
+// Período y moneda de Gráficos: se recuerda lo último elegido (antes era un ajuste de Interfaz).
+[["cf-meses", "graf_meses"], ["cf-moneda", "graf_moneda"]].forEach(([id, key]) =>
+  document.getElementById(id).addEventListener("change", function() {
+    const p = JSON.parse(localStorage.getItem("ui_prefs") || "{}");
+    p[key] = this.value;
+    localStorage.setItem("ui_prefs", JSON.stringify(p));
+  }));
 document.getElementById("btn-refresh-charts").addEventListener("click", loadCharts);
 
 // ── Category slicer ───────────────────────────────────────────────────────────
@@ -5381,7 +5357,7 @@ async function saveSaldo(fuente) {
 
 loadSaldos();
 
-// Refresco automático de widgets en background (configurable en UI → Interfaz).
+// Refresco automático de widgets en background (cada 5 minutos mientras la app está abierta).
 // Solo actúa cuando no hay un scrape corriendo (ese caso ya usa _scrapeRunningTimer a 8s).
 let _bgRefreshTimer = null;
 function _isEditingGastos() {
@@ -5396,9 +5372,7 @@ function _bgRefresh() {
 }
 function _restartBgRefresh() {
   if (_bgRefreshTimer) { clearInterval(_bgRefreshTimer); _bgRefreshTimer = null; }
-  const mins = parseInt(getUiPref("widget_refresh_mins"), 10);
-  if (!mins) return;
-  _bgRefreshTimer = setInterval(_bgRefresh, mins * 60 * 1000);
+  _bgRefreshTimer = setInterval(_bgRefresh, 5 * 60 * 1000);   // saldos y vencimientos, cada 5 minutos
 }
 _restartBgRefresh();
 

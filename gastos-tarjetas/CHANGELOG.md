@@ -1,3 +1,15 @@
+## 1.2.164
+
+Menos ajustes en Config: se quitaron seis que ya no aportaban.
+
+- **Interfaz → Botones de Pagos** (íconos / texto): cada fila de Pagos tiene solo "✓ Pagado" y "⋯"; van siempre con ícono y texto.
+- **Interfaz → Color toggle −RG:** el monto con RG oculta en el widget de tarjetas usa el color de aviso del tema.
+- **Interfaz → Gráfico mensual (inicio):** repetía el botón de tamaño que ya tiene cada gráfico (que recuerda lo elegido).
+- **Interfaz → Refresco de widgets:** saldos y vencimientos se refrescan solos cada 5 minutos con la app abierta.
+- **Interfaz → Período y Moneda por defecto en Gráficos:** ahora los propios selectores de Gráficos recuerdan lo último que elegiste.
+- **Procesamiento → Categorías sugeridas y Prompt:** eran del prompt viejo de una línea. La categorización con Gemini ya usa tus categorías reales y ejemplos; el respaldo con Groq/Claude (si hay claves) usa tus categorías y el prompt de fábrica.
+- Arreglo: guardar Interfaz borraba el tamaño elegido del gráfico de Presupuesto (no estaba en el formulario); ahora se conserva todo lo que guardan otros controles.
+
 ## 1.2.163
 
 - **Config → Cuentas, nuevo diseño (celular, iPad y escritorio).** Las cuentas son una lista simple: cuadrito, nombre, "Tipo · Moneda · Origen" (Scraper ✓/⚠/pausado, PDF, Manual; "oculta en Hoy" si corresponde) y saldo. Al tocar una se abre su detalle: al costado desde 900px de ancho, y en pantallas más angostas reemplaza a la lista con "← Cuentas" para volver. El detalle junta saldo (✎ Editar saldo), nombre, nombre corto, moneda, tipo y color en un formulario ordenado con un solo 💾 Guardar, la casilla "Mostrar en Hoy" (reemplaza al botón "👁 Widget"), el PDF parser, el scraper y, al pie, 🗑 Eliminar cuenta. Las flechas ▲▼ de cada cuenta pasaron a un modo "↕ Ordenar" / "✓ Listo". Ya no se renombra tocando el nombre: se edita en el campo Nombre.
