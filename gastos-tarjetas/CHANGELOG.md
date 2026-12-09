@@ -1,3 +1,7 @@
+## 1.2.179
+
+- **Hoy → Para pagar:** en un pago "a confirmar", la barrita amarilla se encimaba con el ícono (una regla general de las filas le sacaba el margen). Ahora el fondo amarillo sale un poco a cada lado y el ícono y el texto quedan alineados con las demás filas.
+
 ## 1.2.178
 
 - **"Pagado, a confirmar" desde Hoy:** tocar un pago manual en "Para pagar" abre una hoja con "⏳ Pagado, a confirmar", "✓ Pagado" y "Ver en Pagos →", sin tener que ir a Pagos. El pago queda en la lista en amarillo (el mismo chip "A confirmar · 9/12" de Pagos en lugar del "Vence hoy" en rojo) hasta que un import lo encuentre y pase a Pagados; tocándolo de nuevo se confirma a mano o se vuelve a pendiente. Ya no cuenta en el aviso "pagos manuales vencidos sin marcar". En Pagos sigue igual.
