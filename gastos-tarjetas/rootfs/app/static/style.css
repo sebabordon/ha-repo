@@ -3396,3 +3396,22 @@ html { -webkit-tap-highlight-color: transparent; }
   .confirm-box .modal-footer .btn-primary { font-weight: 600; }
   .confirm-box .modal-footer .btn-danger { color: var(--c-danger); font-weight: 600; }
 }
+
+/* ── Control segmentado (sub-solapas de Gastos), como el de iOS/macOS ─────────
+   Pista gris redondeada con las opciones del mismo ancho; la elegida en una
+   pastilla --c-surface con sombra. Entre dos no elegidas, una rayita. En el
+   celular ocupa todo el ancho; en iPad/escritorio, lo que piden los textos. */
+.gtabs { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; padding: 2px;
+  margin-bottom: 1rem; overflow: visible; border: 0; border-radius: 9px; background: var(--c-fill); }
+.gtab { position: relative; justify-content: center; min-height: 32px; padding: 0 1.1rem; margin: 0;
+  border: 0; border-radius: 7px; font-size: calc(13rem/15); font-weight: 500; color: var(--c-text); }
+.gtab:hover { color: var(--c-text); background: var(--c-fill); }
+.gtab.active { background: var(--c-surface); font-weight: 600; border-bottom-color: transparent;
+  box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.gtab:not(.active):not(:has(+ .active)):not(:last-child)::after {
+  content: ""; position: absolute; right: 0; top: 8px; bottom: 8px; width: 1px; background: var(--c-border-strong); }
+html[data-theme-resolved="dark"] .gtab.active { background: #475569; }
+@media (max-width: 640px) {
+  .gtabs { display: grid; width: 100%; }
+  .gtab { padding: 0 .4rem; }
+}

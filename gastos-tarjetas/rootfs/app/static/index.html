@@ -307,10 +307,10 @@
       <header class="pantalla-cab"><h2 class="pantalla-titulo">Gastos</h2></header>
 
       <!-- Gastos sub-tabs -->
-      <div class="gtabs">
-        <button class="gtab active" data-gtab="movimientos"><span class="tab-text">Movimientos</span></button>
-        <button class="gtab" data-gtab="transferencias"><span class="tab-text">Transferencias</span></button>
-        <button class="gtab" data-gtab="duplicados"><span class="tab-text">Duplicados</span></button>
+      <div class="gtabs" role="tablist" aria-label="Vista de Gastos">
+        <button class="gtab active" role="tab" aria-selected="true" data-gtab="movimientos"><span class="tab-text">Movimientos</span></button>
+        <button class="gtab" role="tab" aria-selected="false" data-gtab="transferencias"><span class="tab-text">Transferencias</span></button>
+        <button class="gtab" role="tab" aria-selected="false" data-gtab="duplicados"><span class="tab-text">Duplicados</span></button>
       </div>
 
       <!-- Sub-tab: Movimientos -->

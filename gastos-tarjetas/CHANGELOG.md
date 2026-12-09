@@ -1,3 +1,7 @@
+## 2.0.8
+
+- **Movimientos · Transferencias · Duplicados como control segmentado (iOS/macOS):** las sub-solapas de Gastos pasan de texto subrayado a la pista gris redondeada con las tres opciones del mismo ancho y la elegida en una pastilla blanca con sombra (gris pizarra en modo oscuro). En iPhone ocupa todo el ancho y «Duplicados» ya no queda cortado; en iPad y escritorio mide lo que piden los textos. Para VoiceOver siguen siendo solapas (`role=tab`, `aria-selected`).
+
 ## 2.0.7
 
 - **Movimientos en el celular (corrección de las listas agrupadas de 2.0.3):** el ícono y el monto ya no tocan los bordes del bloque del día (12 px de margen adentro, y la línea entre filas arranca en el texto). El buscador fijo de arriba tapa de borde a borde y, cuando la lista pasa por debajo, lleva una línea fina abajo, así no se ven los botones cortados asomando.
