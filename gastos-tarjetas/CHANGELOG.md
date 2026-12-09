@@ -1,3 +1,7 @@
+## 1.2.173
+
+- **Pagos → botón ⋯ de cada fila:** ahora es el mismo tipo de botón que "✓ Pagado" / "↺ Reabrir" (chico, mismo alto y borde). Antes usaba el tamaño de botón de formulario y quedaba más alto y ancho que su vecino. En escritorio los dos miden 26px de alto; en celular/iPad, 44px con el ⋯ cuadrado. Queda en el catálogo de DESIGN.md como "Menú de fila ⋯".
+
 ## 1.2.172
 
 - **Gastos → Movimientos en iPad (<1100px):** tocar una fila abre el panel de edición del celular (descripción, categoría, persona, fecha, dividir y borrar), así la persona se sigue pudiendo cambiar aunque su columna esté escondida. Los campos de la fila (fecha, categoría) y sus botones siguen funcionando en el lugar; en pantallas más anchas la fila se comporta como antes (la descripción se edita en el lugar).

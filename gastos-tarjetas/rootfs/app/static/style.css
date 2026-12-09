@@ -2195,7 +2195,7 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 /* Pagos row — action buttons (icon+text, height-consistent across browsers).
    Clases propias .pa-icon/.pa-text (NO .tab-*) para que el modo de display de
    los botones sea independiente del de las pestañas. */
-.btn.pago-action { display: inline-flex; align-items: center; gap: .2rem; white-space: nowrap; line-height: 1; }
+.btn.pago-action { display: inline-flex; align-items: center; gap: .2rem; white-space: nowrap; line-height: 1; min-height: 26px; }
 .pa-text { line-height: 1; }
 /* Fixed-width icon area así los glifos anchos no agrandan el botón */
 .pa-icon {
@@ -2393,7 +2393,10 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .pago-row-paid td { color: var(--c-text-2); }
 .pago-acc { display: inline-flex; align-items: center; gap: .3rem; }
 .pago-menu { position: relative; }
-.pago-more { min-width: 34px; font-weight: 700; }
+/* ⋯ es un .pago-action sin texto: mismo alto, letra y borde que "✓ Pagado";
+   en táctil, cuadrado de --tap. */
+.btn.pago-more { justify-content: center; font-weight: 700; }
+@media (pointer: coarse), (max-width: 640px) { .btn.pago-more { min-width: var(--tap); } }
 .pago-menu-list { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .25rem; flex-direction: column; }
 .pago-menu.open .pago-menu-list { display: flex; }
 .pago-menu-item { white-space: nowrap; background: none; border: 0; text-align: left; padding: .5rem .6rem; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--c-text); cursor: pointer; min-height: 36px; }
