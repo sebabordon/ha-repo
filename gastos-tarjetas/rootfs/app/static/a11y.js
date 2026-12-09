@@ -143,19 +143,23 @@
       box.setAttribute("role", danger ? "alertdialog" : "dialog");
       box.setAttribute("aria-modal", "true");
       box.setAttribute("aria-labelledby", uid + "-t");
-      box.setAttribute("aria-describedby", uid + "-m");
+      if (message) box.setAttribute("aria-describedby", uid + "-m");
       const h = document.createElement("h3");
       h.id = uid + "-t"; h.textContent = title;
       const p = document.createElement("p");
       p.id = uid + "-m"; p.className = "confirm-msg"; p.textContent = message;
+      p.hidden = !message;
+      // En táctil es una alerta de iOS: botones de texto, sin emoji (DESIGN.md → Confirmación).
+      const alerta = matchMedia("(pointer: coarse), (max-width: 640px)").matches;
+      const sinEmoji = t => alerta ? t.replace(/^[^\p{L}\p{N}]+/u, "") : t;
       const foot = document.createElement("div");
       foot.className = "modal-footer";
       const bNo = document.createElement("button");
-      bNo.type = "button"; bNo.className = "btn"; bNo.textContent = cancelLabel;
+      bNo.type = "button"; bNo.className = "btn"; bNo.textContent = sinEmoji(cancelLabel);
       const bYes = document.createElement("button");
       bYes.type = "button";
       bYes.className = "btn " + (danger ? "btn-danger" : "btn-primary");
-      bYes.textContent = confirmLabel;
+      bYes.textContent = sinEmoji(confirmLabel);
       foot.append(bNo, bYes);
       box.append(h, p, foot);
       ov.appendChild(box);

@@ -1,3 +1,9 @@
+## 2.0.5
+
+- **Confirmaciones como alerta de iOS:** todas las confirmaciones usan el mismo diálogo. Las 7 que salían como aviso amarillo arriba y se cerraban solas a los 8 s (eliminar gasto o duplicado, fusionar duplicados, borrar movimientos de una cuenta, restaurar backup, mover palabra clave) ahora esperan respuesta, también en escritorio.
+- En iPhone/iPad el diálogo es una alerta: tarjeta de 270 centrada, la pregunta en negrita, la explicación en chico y dos botones de texto lado a lado — *Cancelar* y la acción (en rojo si borra o reemplaza). Sin emojis en esos botones y con el verbo de la acción («Eliminar», «Fusionar», «Restaurar», «Mover») en vez de «Confirmar».
+- Cada confirmación lleva la pregunta como título (p. ej. «¿Eliminar "Colegio Resu"?») y abajo solo la explicación, si hay.
+
 ## 2.0.4
 
 - **Paneles con Cancelar y Guardar arriba, como en iOS (iPhone/iPad):** en editar/nuevo movimiento, Dividir, presupuesto de una categoría o persona y categoría (Config), la barra de arriba es *Cancelar · título · Guardar*, en azul y como texto; Guardar queda a mano aunque el teclado tape la parte de abajo. Se va la ✕. Abajo quedan solo las otras acciones (Borrar/Quitar, Dividir, Ver gastos, Probar); si no queda ninguna, el pie no se muestra. Los paneles sin nada para guardar llevan solo *Listo* arriba a la derecha. En Dividir, Guardar arriba se apaga igual que el de abajo mientras falten datos.

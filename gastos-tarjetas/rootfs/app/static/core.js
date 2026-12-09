@@ -216,15 +216,11 @@ function _abrirHoja(id, titulo, items, origen, onClose) {
   actual?.scrollIntoView({ block: "center" });
   return fondo;
 }
-function showConfirm(msg, onConfirm) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <button class="btn btn-sm btn-danger" id="t-ok">Confirmar</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">❌ Cancelar</button>`;
-  el.className = "toast toast-warn show";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 8000);
-  document.getElementById("t-ok").onclick = () => { el.classList.remove("show"); onConfirm(); };
+// Confirmación: el mismo diálogo que askConfirm (alerta de iOS en táctil). titulo =
+// la pregunta; opts.mensaje = explicación; confirmLabel = el verbo de la acción.
+function showConfirm(titulo, onConfirm, opts = {}) {
+  const { mensaje = "", ...resto } = opts;
+  askConfirm(mensaje, { title: titulo, ...resto }).then(ok => { if (ok) onConfirm(); });
 }
 function showPrompt(msg, placeholder, onConfirm) {
   const el = document.getElementById("toast");

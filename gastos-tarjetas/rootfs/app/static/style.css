@@ -3372,3 +3372,21 @@ html { -webkit-tap-highlight-color: transparent; }
   .modal-box:has(.hdr-accion) .modal-footer { justify-content: space-between; }
   .modal-box:has(.hdr-accion) .modal-footer:not(:has(> :not(.btn-primary, .pie-cancelar, [hidden], [style*="display: none"]))) { display: none; }
 }
+
+/* ── Confirmación como alerta de iOS (táctil) ─────────────────────────────────
+   askConfirm / showConfirm: tarjeta de 270 centrada, pregunta en negrita, explicación
+   chica y dos botones de texto lado a lado (Cancelar | acción; roja si destructiva). */
+@media (pointer: coarse), (max-width: 640px) {
+  .confirm-overlay { padding: 1rem; }
+  .confirm-box { width: 270px; max-width: 270px; padding: 0; border-radius: 14px; text-align: center; overflow: hidden;
+    background: color-mix(in srgb, var(--c-surface) 94%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: none; }
+  .confirm-box h3 { margin: 0; padding: 19px 16px 2px; font-size: calc(17rem/15); font-weight: 600; line-height: 1.3; }
+  .confirm-box h3:has(+ .confirm-msg[hidden]) { padding-bottom: 19px; }
+  .confirm-box .confirm-msg { margin: 0; padding: 0 16px 19px; font-size: calc(13rem/15); color: var(--c-text); line-height: 1.35; }
+  .confirm-box .modal-footer { gap: 0; padding: 0; margin: 0; background: none; border-top: 1px solid var(--c-border); }
+  .confirm-box .modal-footer .btn { flex: 1; min-height: var(--tap); border: 0; border-radius: 0; background: none; box-shadow: none;
+    font-size: calc(17rem/15); font-weight: 400; color: var(--c-info-strong); }
+  .confirm-box .modal-footer .btn + .btn { border-left: 1px solid var(--c-border); }
+  .confirm-box .modal-footer .btn-primary { font-weight: 600; }
+  .confirm-box .modal-footer .btn-danger { color: var(--c-danger); font-weight: 600; }
+}
