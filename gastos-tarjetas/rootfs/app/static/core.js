@@ -521,3 +521,107 @@ function _destroyAndCreate(id, config) {
     if (e.target.value) limpiar(e.target); else e.target.blur();
   });
 })();
+
+// ── Menú contextual (mantener apretado / clic derecho) ───────────────────────
+// Como en iOS: el fondo se desenfoca, la fila se "levanta" (una copia encima de la
+// original) y debajo —o arriba, si no entra— un menú de acciones. Con mouse se abre
+// junto al puntero y sin copia. items: [{label, glyph (svg), onClick, peligro}] o
+// "-" para separar un grupo. Esc o tocar afuera lo cierran.
+function _menuContextual({ items, fila = null, x = 0, y = 0, titulo = "Acciones" }) {
+  let cerrado = false;
+  const cerrar = () => { if (cerrado) return; cerrado = true; _hideDialog("menu-ctx"); fila?.focus?.({ preventScroll: true }); };
+  const fondo = _buildDialog("menu-ctx", "", cerrar);
+  fondo.classList.add("ctx-fondo");
+  if (!fila) fondo.classList.add("ctx-puntero");
+  const menu = document.createElement("div");
+  menu.className = "ctx-menu"; menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", titulo);
+  items.forEach(it => {
+    if (it === "-") { const sep = document.createElement("div"); sep.className = "ctx-sep"; sep.setAttribute("role", "separator"); menu.appendChild(sep); return; }
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ctx-item" + (it.peligro ? " peligro" : ""); b.setAttribute("role", "menuitem");
+    const t = document.createElement("span"); t.textContent = it.label;
+    b.append(t);
+    if (it.glyph) b.insertAdjacentHTML("beforeend", it.glyph);
+    b.onclick = e => { e.stopPropagation(); cerrar(); it.onClick(); };
+    menu.appendChild(b);
+  });
+  fondo.appendChild(menu);
+  const vw = innerWidth, vh = innerHeight, m = 12;
+  const mw = menu.offsetWidth, mh = menu.offsetHeight;
+  if (fila) {
+    const r = fila.getBoundingClientRect();
+    let copia = fila.cloneNode(true);
+    copia.removeAttribute("id");
+    if (fila.tagName === "TR") {
+      // Fila de tabla: va dentro de una tabla propia con los anchos de las celdas originales.
+      const orig = [...fila.cells].map(td => ({ w: td.getBoundingClientRect().width, oculta: getComputedStyle(td).display === "none" }));
+      [...copia.cells].forEach((td, i) => { if (orig[i].oculta) td.style.display = "none"; else td.style.width = orig[i].w + "px"; });
+      const tabla = document.createElement("table"), tb = document.createElement("tbody");
+      tabla.className = (fila.closest("table")?.className || "") + " ctx-tabla";
+      tb.appendChild(copia); tabla.appendChild(tb); copia = tabla;
+    }
+    copia.setAttribute("aria-hidden", "true"); copia.inert = true;
+    copia.classList.add("ctx-fila");
+    const arriba = Math.max(m, parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--navbar-h")) || 46);
+    // La copia queda donde está la fila, salvo que el menú no entre ni abajo ni arriba.
+    let top = Math.min(Math.max(r.top, arriba), vh - m - r.height);
+    let debajo = top + r.height + 10 + mh <= vh - m;
+    if (!debajo && top - 10 - mh < arriba) { top = Math.max(arriba, vh - m - mh - 10 - r.height); debajo = true; }
+    Object.assign(copia.style, { left: r.left + "px", top: top + "px", width: r.width + "px", height: r.height + "px" });
+    fondo.insertBefore(copia, menu);
+    menu.style.left = Math.min(Math.max(m, r.left), vw - m - mw) + "px";
+    menu.style.top = (debajo ? top + r.height + 10 : top - 10 - mh) + "px";
+    menu.style.transformOrigin = debajo ? "top left" : "bottom left";
+  } else {
+    menu.style.left = Math.min(x, vw - m - mw) + "px";
+    menu.style.top = (y + mh > vh - m ? Math.max(m, y - mh) : y) + "px";
+  }
+  menu.addEventListener("keydown", e => {
+    const bs = [...menu.querySelectorAll(".ctx-item")], i = bs.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+  });
+  if (!fila || !matchMedia("(pointer: coarse)").matches) menu.querySelector(".ctx-item")?.focus({ preventScroll: true });
+  return fondo;
+}
+
+// Mantener apretado (~½ s) un elemento .con-menu llama a su el._abrirMenu(); clic
+// derecho también (salvo sobre un campo, que conserva el menú del sistema). El
+// toque que sigue no cuenta como "tocar la fila".
+(() => {
+  let t = null, x0 = 0, y0 = 0, comerClick = false, ultimoToque = 0;
+  const cancelar = () => { clearTimeout(t); t = null; };
+  document.addEventListener("touchstart", e => {
+    const el = e.target.closest?.(".con-menu");
+    if (!el || e.touches.length !== 1 || e.target.closest("input, select, textarea")) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    cancelar();
+    t = setTimeout(() => {
+      t = null; comerClick = true; ultimoToque = Date.now();
+      navigator.vibrate?.(10);
+      el._abrirMenu?.({});
+    }, 500);
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (t && Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 10) cancelar();
+  }, { passive: true });
+  // Al soltar el dedo tras abrir el menú, el "click" que genera el navegador caería
+  // sobre el fondo y lo cerraría: se lo come (y por las dudas, también un instante después).
+  document.addEventListener("touchend", e => {
+    cancelar();
+    if (!comerClick) return;
+    if (e.cancelable) e.preventDefault();
+    setTimeout(() => { comerClick = false; }, 400);
+  });
+  document.addEventListener("touchcancel", cancelar, { passive: true });
+  document.addEventListener("click", e => {
+    if (comerClick) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  document.addEventListener("contextmenu", e => {
+    const el = e.target.closest?.(".con-menu");
+    if (!el || e.target.closest("input, select, textarea")) return;
+    e.preventDefault();
+    if (Date.now() - ultimoToque < 1000) return;   // Android: el mantener ya lo abrió
+    el._abrirMenu?.({ x: e.clientX, y: e.clientY });
+  });
+})();

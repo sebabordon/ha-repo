@@ -1,3 +1,7 @@
+## 2.0.12
+
+- **Menú al mantener apretado un movimiento:** en iPhone/iPad, dejando el dedo ~½ s sobre un movimiento el fondo se desenfoca, la fila se levanta y aparece un menú (debajo, o arriba si no entra) con *Editar*, *Cambiar categoría*, *Dividir* y, separado y en rojo, *Borrar* (con la confirmación de siempre). Tocar afuera o Esc lo cierran. En la compu y en iPad con mouse/trackpad, clic derecho sobre la fila abre el mismo menú junto al puntero (sobre un campo se mantiene el menú del sistema). Tocar la fila y deslizarla siguen funcionando igual: es un atajo más, con las mismas acciones de siempre.
+
 ## 2.0.11
 
 - **Buscador estilo iOS en toda la app:** Movimientos, «Buscar un ajuste» de Config y «Buscar descripción» de Filtros usan el mismo campo gris redondeado con lupa de línea (sin el emoji 🔍), con letra de 17 en el celular. Mientras hay texto aparece la ⓧ adentro para borrarlo de un toque. En iPhone/iPad, al tocar el campo aparece «Cancelar» a la derecha: borra la búsqueda y cierra el teclado. En la compu, Esc borra (y si ya está vacío, sale del campo). Sin el borde azul de foco en táctil.

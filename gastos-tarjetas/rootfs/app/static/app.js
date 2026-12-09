@@ -3162,7 +3162,30 @@ function _gastoRowCelular(g) {
   };
   const resumen = tr.querySelector(".split-resumen");
   if (resumen) resumen.onclick = () => openSplit(g, tr);
+  _conMenuGasto(tr, g, () => tr.querySelector(".gm-frente"));
   return tr;
+}
+// Mantener apretado (táctil) o clic derecho sobre un movimiento: Editar, Cambiar
+// categoría, Dividir y Borrar. Las mismas acciones de siempre, a mano.
+const _GLIFO_EDITAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
+const _GLIFO_BORRAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+function _conMenuGasto(tr, g, filaVisible) {
+  tr.classList.add("con-menu");
+  tr._abrirMenu = ({ x, y } = {}) => {
+    _cerrarDeslizada();
+    const conPuntero = x !== undefined;
+    _menuContextual({
+      titulo: g.descripcion_editada || g.descripcion,
+      fila: conPuntero ? null : filaVisible(), x, y,
+      items: [
+        { label: "Editar", glyph: _GLIFO_EDITAR, onClick: () => openGastoPanel(g, tr) },
+        { label: "Cambiar categoría", glyph: _GLIFO_CAT, onClick: () => _elegirCategoria(g, tr) },
+        { label: "Dividir", glyph: _GLIFO_DIV, onClick: () => openSplit(g, tr) },
+        "-",
+        { label: "Borrar", glyph: _GLIFO_BORRAR, peligro: true, onClick: () => deleteGasto(g.id) },
+      ],
+    });
+  };
 }
 const _GLIFO_CAT = '<svg class="tab-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h7v7l-9 9z"/><circle cx="15.5" cy="8.5" r="1.3"/></svg>';
 const _GLIFO_DIV = '<svg class="tab-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/></svg>';
@@ -3415,6 +3438,7 @@ function _gastoRow(g) {
     tr.querySelector(".btn-split").onclick = () => openSplit(g, tr);
     const resumen = tr.querySelector(".split-resumen");
     if (resumen) resumen.onclick = e => { e.stopPropagation(); openSplit(g, tr); };
+    _conMenuGasto(tr, g, () => tr);
 
     return tr;
 }
