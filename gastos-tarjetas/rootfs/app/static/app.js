@@ -238,7 +238,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
   });
 });
 
@@ -454,6 +454,24 @@ document.querySelectorAll(".hs-card[data-hs]").forEach(card => {
 
 // ── UI settings (Interfaz tab) ────────────────────────────────────────────────
 // ── Dedup config (Config → Importación) ──────────────────────────────────────
+
+// Variación aleatoria (± min) del horario de los scrapers (Config → Importación).
+async function loadScraperHorario() {
+  try {
+    const r = await api(`/api/config/scraper-horario`);
+    if (!r.ok) return;
+    const d = await r.json();
+    const el = document.getElementById("scraper-jitter-min");
+    if (el) el.value = d.scraper_jitter_min ?? 15;
+  } catch (e) { console.warn("loadScraperHorario:", e); }
+}
+async function saveScraperHorario() {
+  const el = document.getElementById("scraper-jitter-min");
+  const v = Math.max(0, Math.min(60, parseInt(el?.value, 10) || 0));
+  if (el) el.value = v;
+  const r = await api(`/api/config/scraper-horario`, { method: "PUT", json: { scraper_jitter_min: v } });
+  if (!r.ok) throw new Error("scraper-horario " + r.status);
+}
 
 async function loadDedupConfig() {
   try {

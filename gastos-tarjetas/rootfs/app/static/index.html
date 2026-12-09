@@ -851,6 +851,11 @@
             <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Cuentas que se comparan</span><span class="cfg-fila-desc">también para Gastos → Duplicados</span></span><div id="dedup-pdf-cuentas" class="cfg-checks"></div></div>
           </div>
           <p class="cfg-grupo-pie">Se deja el movimiento del resumen. Con 0 días y $ 0 solo se fusionan los idénticos al centavo; lo dudoso se revisa en Gastos → Duplicados.</p>
+          <h3 class="cfg-grupo-tit">Scrapers</h3>
+          <div class="cfg-grupo" data-autosave="saveScraperHorario">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Variación del horario</span><span class="cfg-fila-desc">0 = siempre a la hora exacta</span></span><span class="cfg-valor"><input type="number" id="scraper-jitter-min" min="0" max="60" step="5" value="15"> <span class="cfg-unidad">± minutos</span></span></label>
+          </div>
+          <p class="cfg-grupo-pie">Cada corrida automática cae al azar dentro de ese margen alrededor de su horario (por ejemplo, cada 4 h ± 15 min), así el banco no ve siempre el mismo intervalo exacto.</p>
           <h3 class="cfg-grupo-tit">Descripciones genéricas</h3>
           <div class="cfg-grupo" data-autosave="saveDedupConfig">
             <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Empiezan con</span></span><textarea id="dedup-prefijos" data-chips placeholder="BANELCO Nro:" aria-label="Empiezan con" hidden></textarea></div>

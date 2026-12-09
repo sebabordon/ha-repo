@@ -278,6 +278,27 @@ def put_venc_match_config(body: dict, request: Request):
     return {"ok": True}
 
 
+@router.get("/config/scraper-horario")
+def get_scraper_horario(request: Request):
+    require_auth(request)
+    cfg = read_user_config()
+    return {"scraper_jitter_min": int(cfg.get("scraper_jitter_min", 15) or 0)}
+
+
+@router.put("/config/scraper-horario")
+async def put_scraper_horario(body: dict, request: Request):
+    require_auth(request)
+    from scraper_scheduler import MAX_JITTER_MIN, reload_scheduler
+    cfg = read_user_config()
+    try:
+        cfg["scraper_jitter_min"] = max(0, min(MAX_JITTER_MIN, int(body.get("scraper_jitter_min", 15))))
+    except (TypeError, ValueError):
+        raise HTTPException(400, f"scraper_jitter_min inválido (0..{MAX_JITTER_MIN})")
+    write_user_config(cfg)
+    reload_scheduler()   # async: hay event loop, re-programa con la nueva variación
+    return {"ok": True}
+
+
 @router.get("/config/venc-notif")
 def get_venc_notif_config(request: Request):
     require_auth(request)
