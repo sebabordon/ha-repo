@@ -24,7 +24,8 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas | 44 | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
-| Sub-solapa | `.cfg-tab`, `.gtab` (solo texto) | secciones de Gastos y Config; la elegida en negrita con subrayado; un renglón que en celular se desliza de costado | 44 | md |
+| Sub-solapa | `.gtab` (solo texto) | secciones de Gastos; la elegida en negrita con subrayado; un renglón que en celular se desliza de costado | 44 | md |
+| Secciones de Config | `nav.cfg-tabs` > `.cfg-tab` (`.cfg-ico` emoji + `.tab-text`), grupos separados por `.cfg-nav-sep` | lista al costado desde 700px; en celular es la portada de Config y cada sección la reemplaza con "‹ Config" (`.cfg-volver`) | 44 | md |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
 | Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
@@ -38,8 +39,8 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acciones al deslizar | `.gm-acciones` (`.gm-acc-cat`, `.gm-acc-div`) detrás de `.gm-frente` | deslizar una fila a la izquierda: Categoría / Dividir | 44 | xs |
 | Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
 | Emoji de categoría | `.cat-emoji-inp` dentro de `.cat-emoji-cell` (con cuadrito de muestra) | columna Ícono de Config → Categorías; guarda un solo carácter (`_primerGrafema`); el gris es la sugerencia (`_sugerirEmoji`) | 44 | lg |
-| Interruptor | `input[type=checkbox].switch[role=switch]` dentro de `.gp-recordar` | "Recordar" la categoría para el comercio | 30 (fila 44) | sm |
-| Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords | 32 | sm |
+| Interruptor | `input[type=checkbox].switch[role=switch]` | sí/no de un ajuste (filas de Config) y "Recordar" la categoría en el panel | 30 (fila 44) | sm |
+| Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords; y las listas de Config: `textarea[data-chips]` oculto se dibuja como `.chips-editor` (Enter agrega, × quita) | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | `.badge` | origen de un movimiento | no se toca | xs |
 | Diálogo / panel | `.modal-overlay` > `.modal-box` (header, body, footer) | editar, dividir, crear | | |
@@ -53,13 +54,13 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
 | Lista + detalle | `.cuentas-md` > `.cuentas-lista` (`.cuenta-fila` > `.cf-abrir`) + `.cuentas-detalle` | Config → Cuentas: lista a la izquierda y detalle al lado desde 900px; más angosto el detalle reemplaza a la lista y "← Cuentas" vuelve | 44 | |
 | Modo ordenar | botón "↕ Ordenar" ↔ "✓ Listo"; `.ordenando` muestra ▲▼ (`.cuenta-move-btn`) por fila y desactiva abrir | listas que se reordenan a mano (Cuentas) | 36 | |
-| Tarjeta plegable | `.hs-card` (`data-hs`; `data-hs-default="collapsed"` = arranca cerrada), `.cfg-section` | Hoy (Cuentas, Tarjetas, Para categorizar) y Config; recuerda abierta/cerrada por tarjeta | 44 | |
+| Tarjeta plegable | `.hs-card` (`data-hs`; `data-hs-default="collapsed"` = arranca cerrada) | Hoy (Cuentas, Tarjetas, Para categorizar); recuerda abierta/cerrada por tarjeta | 44 | |
 | Navegador en vivo | `details.scraper-log-details#visor-<banco>` > `.scraper-visor-wrap` (iframe a `/visor/<banco>?embed=1`) + `.scraper-visor-pie` con `.btn.btn-sm` "↗ Pantalla completa"; chip `estado-chip estado-warn` "Pide verificación" | panel del scraper con "Chrome local abierto aparte"; visible solo mientras corre (`_visorVigilar`), se abre sola si pide captcha o código | 44 | sm |
 | Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
 | Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` (+ `.cat-tile-emoji` si la categoría tiene emoji: Noto Emoji monocromático, del color del cuadrito; si no, la inicial) | a la izquierda de una fila de lista (`_listRow(…, lead)`); en la tabla de Gastos de escritorio, chico, junto al campo de categoría (`.col-cat-wrap`) y se actualiza al guardar | no se toca | sm |
 | Barra de ritmo | `.hoy-barra` (`.hoy-barra-gasto` + marca `.hoy-barra-hoy`) | % gastado vs. % del período | no se toca | xs |
 | Ver más | `.hoy-mas` | "Y N más →" al pie de una tarjeta de Hoy | 44 | sm |
-| Preferencia | `.ui-pref-row` (select/rango), `.ui-color-row` (color), `.ui-check-row` | Config | 44 | sm |
+| Fila de ajuste | `.cfg-grupo` > `.cfg-fila` (`.cfg-fila-nombre`, `.cfg-fila-desc`, valor en `.cfg-valor` + `.cfg-unidad`, o `.switch`); `.cfg-fila-lista` para listas; título `.cfg-grupo-tit`, nota `.cfg-grupo-pie` | todos los ajustes de Config; colores con `.ui-color-row` dentro de `.cfg-grupo-colores` | 44 | md |
 | Estado vacío | `_emptyState` / `_setEmptyRow` | listas sin datos | | sm |
 | Volver arriba | `#btn-scroll-top` | listas largas | 36 | lg |
 
@@ -314,6 +315,21 @@ Implementada en `static/a11y.js` (se carga después de `app.js`) y en los templa
 ## Configuración
 Toda config va en la UI (Config → sección correspondiente), nunca hardcodeada en
 Python. Default sensato OK, pero override desde la UI siempre. (Ver CLAUDE.md.)
+
+Diseño de Config (estilo Ajustes de iOS, 1.2.167):
+- **Secciones:** Categorías, Personas, Cuentas · Importación, Categorización, Pagos y
+  período · Apariencia, Avisos, Pantalla de inicio · Datos, Log. Una sección nueva es un
+  `.cfg-tab` más con su `#cfg-tab-<id>`; el encabezado (título, "‹ Config", estado del
+  guardado) lo arma el JS.
+- **Grupos de filas:** nombre corto a la izquierda, valor o interruptor a la derecha;
+  la explicación va abajo del grupo (`.cfg-grupo-pie`), en una o dos frases. Nada de
+  párrafos arriba de los campos ni títulos repetidos.
+- **Se guarda al cambiar:** el grupo lleva `data-autosave="funcionDeGuardado"` (recibe
+  `silencioso = true`); no hay botones Guardar. El encabezado muestra "Guardando…" /
+  "✓ Guardado"; los errores, abajo.
+- **Listas** (una cosa por línea): chips (`textarea[data-chips]`), nunca un textarea a la vista.
+- Lo que depende de un interruptor apagado se oculta, no se atenúa.
+- Montos con la unidad antes (`$ 5000`); días, % y horas después.
 
 ## Internacionalización (i18n) — propuesta (pendiente)
 Objetivo: poder agregar idiomas sin reescribir. Todo lo nuevo debe quedar listo

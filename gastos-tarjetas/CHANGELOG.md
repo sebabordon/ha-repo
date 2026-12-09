@@ -1,3 +1,16 @@
+## 1.2.167
+
+**Config rediseñada, estilo Ajustes del iPhone** (celular, iPad y escritorio).
+
+- **Secciones en una lista:** al costado en iPad y escritorio; en el celular la lista es la portada de Config y cada sección se abre en pantalla completa con "‹ Config" para volver. Procesamiento e Interfaz se separaron en secciones con nombre propio: **Importación**, **Categorización**, **Pagos y período**, **Apariencia**, **Avisos** y **Pantalla de inicio**. El buscador de ajustes sigue arriba de la lista.
+- **Filas ordenadas:** cada ajuste es una fila con el nombre a la izquierda y el valor o un interruptor a la derecha, en grupos con una nota corta abajo. Se acortaron todos los textos explicativos y se quitaron los acordeones.
+- **Se guarda solo al cambiar:** se quitaron todos los botones 💾 Guardar y ↩ Restablecer de Config; arriba de cada sección aparece "✓ Guardado". Apariencia conserva "Volver a los valores de fábrica".
+- **Listas como chips:** prefijos y descripciones genéricas, créditos que no son consumo, categorías siempre especiales, categorías que cuentan como pago y excepciones del ciclo de cobro se editan como chips (Enter agrega, × quita) en lugar de cajas de texto de una por línea.
+- Lo que depende de un interruptor apagado (ciclo de cobro, pago probable) ahora se oculta en vez de verse gris.
+- **Pantalla de inicio:** los íconos por cuenta pasan a una fila por cuenta con vista previa del ícono en vivo (antes cada cuenta se partía en tres renglones de campos sueltos).
+- **Personas:** sin acordeones; la persona por cuenta y por titular se ven como filas con el selector a la derecha.
+- Los colores de Apariencia quedan en un grupo plegable "Colores".
+
 ## 1.2.166
 
 Arreglos rápidos de diseño (primera parte de la auditoría).

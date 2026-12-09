@@ -765,21 +765,27 @@
         <div id="cfg-search-results" class="cfg-search-results" style="display:none"></div>
       </div>
 
-      <!-- Config sub-tab bar -->
-      <div class="cfg-tabs">
-        <button class="cfg-tab active" data-cfgtab="categorias"><span class="tab-text">Categorías</span></button>
-        <button class="cfg-tab" data-cfgtab="personas"><span class="tab-text">Personas</span></button>
-        <button class="cfg-tab" data-cfgtab="cuentas"><span class="tab-text">Cuentas</span></button>
-        <button class="cfg-tab" data-cfgtab="procesamiento"><span class="tab-text">Proces<span class="tab-extra">amiento</span></span></button>
-        <button class="cfg-tab" data-cfgtab="ui"><span class="tab-text">Interfaz</span></button>
-        <button class="cfg-tab" data-cfgtab="datos"><span class="tab-text">Datos</span></button>
-        <button class="cfg-tab" data-cfgtab="log"><span class="tab-text">Log</span></button>
-      </div>
+      <!-- Config: lista de secciones (al costado en pantallas anchas; en celular es la portada) -->
+      <nav class="cfg-tabs" aria-label="Secciones de configuración">
+        <button class="cfg-tab active" data-cfgtab="categorias"><span class="cfg-ico" aria-hidden="true">🏷️</span><span class="tab-text">Categorías</span></button>
+        <button class="cfg-tab" data-cfgtab="personas"><span class="cfg-ico" aria-hidden="true">👥</span><span class="tab-text">Personas</span></button>
+        <button class="cfg-tab" data-cfgtab="cuentas"><span class="cfg-ico" aria-hidden="true">🏦</span><span class="tab-text">Cuentas</span></button>
+        <span class="cfg-nav-sep" aria-hidden="true"></span>
+        <button class="cfg-tab" data-cfgtab="importacion"><span class="cfg-ico" aria-hidden="true">📥</span><span class="tab-text">Importación</span></button>
+        <button class="cfg-tab" data-cfgtab="categorizacion"><span class="cfg-ico" aria-hidden="true">🤖</span><span class="tab-text">Categorización</span></button>
+        <button class="cfg-tab" data-cfgtab="pagos"><span class="cfg-ico" aria-hidden="true">📅</span><span class="tab-text">Pagos y período</span></button>
+        <span class="cfg-nav-sep" aria-hidden="true"></span>
+        <button class="cfg-tab" data-cfgtab="ui"><span class="cfg-ico" aria-hidden="true">🎨</span><span class="tab-text">Apariencia</span></button>
+        <button class="cfg-tab" data-cfgtab="avisos"><span class="cfg-ico" aria-hidden="true">🔔</span><span class="tab-text">Avisos</span></button>
+        <button class="cfg-tab" data-cfgtab="inicio"><span class="cfg-ico" aria-hidden="true">📱</span><span class="tab-text">Pantalla de inicio</span></button>
+        <span class="cfg-nav-sep" aria-hidden="true"></span>
+        <button class="cfg-tab" data-cfgtab="datos"><span class="cfg-ico" aria-hidden="true">🗄️</span><span class="tab-text">Datos</span></button>
+        <button class="cfg-tab" data-cfgtab="log"><span class="cfg-ico" aria-hidden="true">📜</span><span class="tab-text">Log</span></button>
+      </nav>
 
       <!-- ── Sub-tab: Categorías ────────────────────────────────────── -->
       <div id="cfg-tab-categorias" class="cfg-tab-content active">
         <div class="rules-header">
-          <h2>Categorías</h2>
           <button id="btn-add-categoria" class="btn">+ Nueva</button>
           <button id="btn-reload-categorias" class="btn" title="Recargar">↺</button>
           <button id="btn-toggle-all-keywords" class="btn">🔑 Ver keywords</button>
@@ -800,53 +806,28 @@
         <div id="categorias-managed-list"></div>
       </div>
 
-      <!-- ── Sub-tab: Personas ─────────────────────────────────────── -->
+      <!-- ── Personas ─────────────────────────────────────────────── -->
       <div id="cfg-tab-personas" class="cfg-tab-content">
-        <div class="cfg-section">
-          <div class="cfg-section-header" onclick="toggleCfgSection('pers-list')">
-            <span class="cfg-arr" id="cfg-arr-pers-list">+</span>
-            Personas y fuente por defecto
-          </div>
-          <div class="cfg-section-body" id="cfg-body-pers-list" style="display:none">
-            <p class="rules-hint">
-              Gestioná las personas asociadas a los movimientos. Las dos primeras no se pueden eliminar.
-              La <strong>persona por defecto</strong> se asigna automáticamente al importar según la fuente.
-              Hacé click en <strong>+</strong> al final de la lista para agregar una nueva.
-            </p>
-            <h3>Personas configuradas</h3>
-            <div class="u-flex u-fwrap u-gap-05 u-mb-175" id="usuarios-list"></div>
-            <h3>Persona por defecto según fuente</h3>
-            <div id="fuente-usuario-map"></div>
-            <h3>Titular de tarjeta → persona</h3>
-            <p class="rules-hint" style="margin-top:0">
-              Para tarjetas con varios titulares (ej. adicionales de AMEX), asigná
-              cada titular a una persona. Tiene prioridad sobre la persona por
-              defecto de la fuente. Los titulares aparecen acá después de la primera
-              importación del scraper.
-            </p>
-            <div id="cardholder-usuario-map"></div>
-          </div>
-        </div>
-        <div class="cfg-section">
-          <div class="cfg-section-header" onclick="toggleCfgSection('pers-rules')">
-            <span class="cfg-arr" id="cfg-arr-pers-rules">+</span>
-            Reglas de asignación de persona
-          </div>
-          <div class="cfg-section-body" id="cfg-body-pers-rules" style="display:none">
-            <div class="rules-header">
-              <button id="btn-add-user-rule" class="btn">+ Nueva regla</button>
-              <button id="btn-apply-user-rules" class="btn">🔄 Reaplicar a todos</button>
+          <h3 class="cfg-grupo-tit">Personas</h3>
+          <div class="cfg-grupo cfg-grupo-libre"><div id="usuarios-list" class="u-flex u-fwrap u-gap-05"></div></div>
+          <p class="cfg-grupo-pie">Las dos primeras no se pueden borrar. Tocá + para agregar una.</p>
+          <h3 class="cfg-grupo-tit">Persona por defecto de cada cuenta</h3>
+          <div class="cfg-grupo cfg-grupo-libre"><div id="fuente-usuario-map"></div></div>
+          <p class="cfg-grupo-pie">Se asigna sola al importar.</p>
+          <h3 class="cfg-grupo-tit">Titular de tarjeta → persona</h3>
+          <div class="cfg-grupo cfg-grupo-libre"><div id="cardholder-usuario-map"></div></div>
+          <p class="cfg-grupo-pie">Para tarjetas con adicionales. Le gana a la persona de la cuenta. Los titulares aparecen después de la primera importación del scraper.</p>
+          <div class="cfg-grupo-cab">
+            <h3 class="cfg-grupo-tit">Reglas de asignación</h3>
+            <span class="u-flex u-gap-05 u-fwrap">
+              <button id="btn-add-user-rule" class="btn btn-sm">+ Nueva regla</button>
+              <button id="btn-apply-user-rules" class="btn btn-sm">🔄 Reaplicar a todos</button>
               <button id="btn-export-user-rules" class="btn btn-sm">⬇ Exportar</button>
-              <label class="btn btn-sm u-pointer">⬆ Importar<input type="file" id="inp-import-user-rules" accept=".yaml,.yml" style="display:none"></label>
-            </div>
-            <p class="rules-hint">
-              Definí palabras clave para asignar automáticamente una persona al importar.
-              La primera regla que coincida gana. Arrastrá con <strong>⠿</strong> para reordenar.
-              "Reaplicar a todos" reasigna los movimientos ya importados.
-            </p>
-            <div id="user-rules-list"></div>
+              <label class="btn btn-sm u-pointer">⬆ Importar<input type="file" id="inp-import-user-rules" accept=".yaml,.yml" hidden></label>
+            </span>
           </div>
-        </div>
+          <div class="cfg-grupo cfg-grupo-libre"><div id="user-rules-list"></div></div>
+          <p class="cfg-grupo-pie">Palabras clave que asignan una persona al importar; gana la primera que coincide (arrastrá con ⠿ para reordenar). "Reaplicar a todos" reasigna lo ya importado.</p>
       </div>
 
       <!-- ── Sub-tab: Cuentas ──────────────────────────────────────── -->
@@ -865,11 +846,111 @@
         <div id="cuentas-list"></div>
       </div>
 
-      <!-- ── Sub-tab: Interfaz ─────────────────────────────────────── -->
-      <div id="cfg-tab-ui" class="cfg-tab-content">
+      <!-- ── Importación ──────────────────────────────────────────── -->
+      <div id="cfg-tab-importacion" class="cfg-tab-content">
+          <h3 class="cfg-grupo-tit">Al subir un PDF</h3>
+          <div class="cfg-grupo">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Incluir devoluciones RG 5617</span><span class="cfg-fila-desc">DEV PERCEPCION / CR.RG</span></span><input type="checkbox" class="switch" role="switch" id="chk-include-rg5617" checked></label>
+          </div>
+          <p class="cfg-grupo-pie">Muestran el gasto real; el total a pagar de la tarjeta igual las descuenta. Vale para esta sesión.</p>
+          <h3 class="cfg-grupo-tit">Duplicados entre resumen PDF y scraper</h3>
+          <div class="cfg-grupo" data-autosave="saveDedupConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Fusionar solos</span></span><input type="checkbox" class="switch" role="switch" id="dedup-pdf-auto"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Ventana</span></span><span class="cfg-valor"><input type="number" id="dedup-pdf-dias" min="0" max="31" step="1"> <span class="cfg-unidad">días</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tolerancia de monto</span></span><span class="cfg-valor"><span class="cfg-unidad">$</span> <input type="number" id="dedup-pdf-tol" min="0" step="0.01"></span></label>
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Cuentas que se comparan</span><span class="cfg-fila-desc">también para Gastos → Duplicados</span></span><div id="dedup-pdf-cuentas" class="cfg-checks"></div></div>
+          </div>
+          <p class="cfg-grupo-pie">Se deja el movimiento del resumen. Con 0 días y $ 0 solo se fusionan los idénticos al centavo; lo dudoso se revisa en Gastos → Duplicados.</p>
+          <h3 class="cfg-grupo-tit">Descripciones genéricas</h3>
+          <div class="cfg-grupo" data-autosave="saveDedupConfig">
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Empiezan con</span></span><textarea id="dedup-prefijos" data-chips placeholder="BANELCO Nro:" aria-label="Empiezan con" hidden></textarea></div>
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Iguales a</span></span><textarea id="dedup-exactos" data-chips placeholder="TRANSFERENCIA" aria-label="Iguales a" hidden></textarea></div>
+          </div>
+          <p class="cfg-grupo-pie">Si llega un movimiento con una de estas descripciones y ya hay otro igual con una descripción más específica (mismo monto y fecha), se fusionan en vez de duplicarse.</p>
+          <h3 class="cfg-grupo-tit">Créditos de tarjeta que no son consumo</h3>
+          <div class="cfg-grupo" data-autosave="saveDedupConfig">
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Contienen</span></span><textarea id="tarjeta-consumo-patrones" data-chips placeholder="PAGO" aria-label="Contienen" hidden></textarea></div>
+          </div>
+          <p class="cfg-grupo-pie">Un crédito que contiene alguno de estos textos es un pago, acreditación o ajuste y no resta del consumo del período; si no, cuenta como reintegro.</p>
+          <span class="u-msg-ok" id="dedup-save-msg"></span>
+      </div>
 
-        <p class="rules-hint u-mb-1">Personalizá los colores usados en los widgets. Los cambios se guardan en este navegador.</p>
-        <div class="ui-colors-grid">
+      <!-- ── Categorización ───────────────────────────────────────── -->
+      <div id="cfg-tab-categorizacion" class="cfg-tab-content">
+          <h3 class="cfg-grupo-tit">Con IA (Gemini)</h3>
+          <div class="cfg-grupo" data-autosave="saveCategorizacionConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Categorizar solos los gastos sin categoría</span></span><input type="checkbox" class="switch" role="switch" id="ia-auto"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Reusar la categoría que pusiste a mano</span><span class="cfg-fila-desc">misma descripción, sin gastar IA</span></span><input type="checkbox" class="switch" role="switch" id="ia-historial"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Crear una palabra clave con cada respuesta</span></span><input type="checkbox" class="switch" role="switch" id="ia-aprender"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Modelo</span></span><span class="cfg-valor"><input type="text" id="ia-modelo" class="cfg-texto"></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Lote</span></span><span class="cfg-valor"><input type="number" id="ia-lote" min="1" max="100" step="1"> <span class="cfg-unidad">gastos</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Ejemplos</span><span class="cfg-fila-desc">categorizados a mano que se le muestran</span></span><span class="cfg-valor"><input type="number" id="ia-ejemplos" min="0" max="200" step="1"></span></label>
+          </div>
+          <p class="cfg-grupo-pie">Gemini usa tus categorías y ejemplos. Corre después de cada importación y una vez por hora.</p>
+          <div class="cfg-acciones">
+            <button class="btn btn-sm" id="ia-run-btn" onclick="runAiCategorize()">🤖 Categorizar pendientes ahora</button>
+            <span class="u-fs-sm" id="ia-run-msg"></span>
+            <span class="u-msg-ok" id="cat-save-msg"></span>
+          </div>
+          <h3 class="cfg-grupo-tit">Siempre especiales</h3>
+          <div class="cfg-grupo" data-autosave="saveEspecialesConfig">
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Categorías</span></span><textarea id="especiales-builtin" data-chips placeholder="Transferencia" aria-label="Categorías" hidden></textarea></div>
+          </div>
+          <p class="cfg-grupo-pie">Quedan fuera de totales y gráficos, igual que las que marcás "Especial" en Categorías.</p>
+          <span class="u-msg-ok" id="especiales-save-msg"></span>
+      </div>
+
+      <!-- ── Pagos y período ──────────────────────────────────────── -->
+      <div id="cfg-tab-pagos" class="cfg-tab-content">
+          <h3 class="cfg-grupo-tit">Ciclo de cobro</h3>
+          <div class="cfg-grupo" data-autosave="savePeriodoConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Usar ciclo de cobro</span></span><input type="checkbox" class="switch" role="switch" id="periodo-activo" onchange="renderPeriodoState()"></label>
+            <div id="periodo-body" class="cfg-apagado">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Cobrás</span></span><span class="cfg-valor"><input type="number" id="periodo-delta" min="0" max="28" value="2" oninput="renderPeriodoPreview()"> <span class="cfg-unidad">días antes de fin de mes</span></span></label>
+            <p class="cfg-fila cfg-fila-nota" id="periodo-preview"></p>
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Excepciones</span><span class="cfg-fila-desc">mes del sueldo = días</span></span><textarea id="periodo-overrides" data-chips placeholder="2025-11 = 5" aria-label="Excepciones" hidden></textarea></div>
+            </div>
+          </div>
+          <p class="cfg-grupo-pie">Gráficos y presupuesto agrupan por período de cobro en vez de por mes; las listas siguen mostrando la fecha real. En una excepción va el mes en que cobraste: si cobraste el 26-nov y querés que cuente para diciembre, <code>2025-11 = 5</code>.</p>
+          <span class="u-msg-ok" id="periodo-save-msg"></span>
+          <h3 class="cfg-grupo-tit">Pago probable de tarjeta</h3>
+          <div class="cfg-grupo" data-autosave="saveVencMatchConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Mostrar pago probable</span><span class="cfg-fila-desc">badge amarillo antes de emparejar</span></span><input type="checkbox" class="switch" role="switch" id="venc-match-activo" onchange="renderVencMatchState()"></label>
+            <div id="venc-match-body" class="cfg-apagado">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Ventana</span></span><span class="cfg-valor"><input type="number" id="venc-match-dias" min="0" max="60" value="8"> <span class="cfg-unidad">± días</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tolerancia en pesos</span><span class="cfg-fila-desc">contra el saldo sin RG 5617</span></span><span class="cfg-valor"><span class="cfg-unidad">$</span> <input type="number" id="venc-match-tol-ars" min="0" step="100" value="5000"></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tolerancia en dólares</span></span><span class="cfg-valor"><span class="cfg-unidad">U$S</span> <input type="number" id="venc-match-tol-usd" min="0" step="0.5" value="1"></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tolerancia para monto variable</span><span class="cfg-fila-desc">pagos con "monto = último pagado"</span></span><span class="cfg-valor"><input type="number" id="venc-match-auto-pct" min="0" max="500" step="5" value="30"> <span class="cfg-unidad">%</span></span></label>
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Categorías que cuentan como pago</span></span><textarea id="venc-match-categorias" data-chips placeholder="Pago de Tarjeta" aria-label="Categorías que cuentan como pago" hidden></textarea></div>
+            </div>
+          </div>
+          <p class="cfg-grupo-pie">Marca la tarjeta como probablemente pagada si cerca del vencimiento hay un pago por el mismo monto en esas categorías, aunque todavía no esté emparejado.</p>
+          <span class="u-msg-ok" id="venc-match-save-msg"></span>
+      </div>
+
+      <!-- ── Apariencia ───────────────────────────────────────────── -->
+      <div id="cfg-tab-ui" class="cfg-tab-content">
+          <h3 class="cfg-grupo-tit">General</h3>
+          <div class="cfg-grupo" data-autosave="saveUiSettings">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tema</span></span><span class="cfg-valor"><select id="ui-theme"><option value="light">Claro</option><option value="dark">Oscuro</option><option value="auto">Automático</option></select></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tamaño de texto</span></span><span class="cfg-valor"><input type="range" id="ui-font-size" min="12" max="17" step="1" oninput="syncFontSize()"><span id="ui-font-size-val" class="cfg-unidad">15px</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Decimales en montos</span></span><span class="cfg-valor"><select id="ui-decimals"><option value="0">Sin decimales</option><option value="2">2 decimales</option></select></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Barra de solapas</span></span><span class="cfg-valor"><select id="ui-tab-icon-mode"><option value="icons_text">Íconos y texto</option><option value="icons">Solo íconos</option><option value="text">Solo texto</option></select></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Animar los gráficos</span></span><input type="checkbox" class="switch" role="switch" id="ui-chart-anim"></label>
+          </div>
+          <h3 class="cfg-grupo-tit">Hoy y vencimientos</h3>
+          <div class="cfg-grupo" data-autosave="saveUiSettings">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Aviso "Vas rápido"</span><span class="cfg-fila-desc">cuánto puede adelantarse el gasto al mes</span></span><span class="cfg-valor"><input type="number" id="ui-hoy-margen-ritmo" min="0" max="100" step="1"> <span class="cfg-unidad">puntos</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Urgente</span><span class="cfg-fila-desc">en rojo</span></span><span class="cfg-valor"><input type="number" id="ui-dias-urgente" min="0" max="30" step="1"> <span class="cfg-unidad">días o menos</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Pronto</span><span class="cfg-fila-desc">en ámbar</span></span><span class="cfg-valor"><input type="number" id="ui-dias-pronto" min="1" max="60" step="1"> <span class="cfg-unidad">días o menos</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">"Para pagar": horizonte</span><span class="cfg-fila-desc">al abrir "Y N más" · 0 = todos</span></span><span class="cfg-valor"><input type="number" id="ui-venc-proximos-dias" min="0" max="120" step="1"> <span class="cfg-unidad">días</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Próximo cierre y vencimiento</span></span><input type="checkbox" class="switch" role="switch" id="ui-venc-show-proximos"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Línea RG 5617</span></span><input type="checkbox" class="switch" role="switch" id="ui-venc-show-rg5617"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Total del PDF si difiere</span></span><input type="checkbox" class="switch" role="switch" id="ui-venc-show-pdf-ref"></label>
+          </div>
+          <details class="cfg-plegable">
+            <summary class="cfg-grupo-tit">Colores</summary>
+          <div class="cfg-grupo cfg-grupo-colores" data-autosave="saveUiSettings">
           <div class="ui-color-row">
             <div class="ui-color-label">
               <span class="ui-color-name">Color ARS</span>
@@ -991,213 +1072,61 @@
               <input type="text" id="ui-hex-venc_pronto" class="hex-input" placeholder="#f59e0b" aria-label="Código hex" autocomplete="off" autocapitalize="off" spellcheck="false">
             </div>
           </div>
-        </div>
-
-          <!-- ── Preferencias generales ── -->
-          <div class="ui-pref-section">Preferencias</div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Tamaño de texto</span>
-              <span class="ui-color-desc">tamaño base de fuente — se aplica al instante</span>
-            </div>
-            <div class="ui-pref-controls">
-              <input type="range" id="ui-font-size" min="12" max="17" step="1" oninput="syncFontSize()">
-              <span id="ui-font-size-val" class="ui-font-size-val">15px</span>
+          </div>
+          <div class="ui-preview">
+            <div class="ui-preview-title">Vista previa</div>
+            <div class="ui-preview-row">
+              <span class="ui-prev-ars">$ 1.234.567 ARS</span>
+              <span class="ui-prev-usd">USD 1.234,56</span>
+              <span class="ui-prev-rg">RG 5617</span>
+              <span class="ui-prev-accent">Acento</span>
             </div>
           </div>
+          </details>
+          <p class="cfg-grupo-pie">Se guarda en este dispositivo. <button class="cfg-link" type="button" onclick="resetUiSettings()">↩ Volver a los valores de fábrica</button></p>
+      </div>
 
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Tema</span>
-              <span class="ui-color-desc">claro, oscuro, o automático según el modo de tu dispositivo (los colores que personalizaste se respetan)</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-theme">
-                <option value="light">Claro</option>
-                <option value="dark">Oscuro</option>
-                <option value="auto">Automático (sistema)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Decimales en montos</span>
-              <span class="ui-color-desc">cuántos decimales mostrar en los importes (no afecta los valores guardados)</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-decimals">
-                <option value="0">Sin decimales</option>
-                <option value="2">2 decimales</option>
-              </select>
+      <!-- ── Avisos ───────────────────────────────────────────────── -->
+      <div id="cfg-tab-avisos" class="cfg-tab-content">
+          <h3 class="cfg-grupo-tit">Este dispositivo</h3>
+          <div class="cfg-grupo">
+            <div class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Notificaciones</span></span><span class="cfg-valor" id="push-status-val">—</span></div>
+            <div class="cfg-fila cfg-fila-botones">
+              <button id="btn-push-enable" class="btn btn-sm btn-primary">🔔 Activar</button>
+              <button id="btn-push-test" class="btn btn-sm">▶ Probar</button>
+              <button id="btn-push-disable" class="btn btn-sm">🔕 Desactivar</button>
+              <button id="btn-push-reset" class="btn btn-sm" title="Borra todas tus suscripciones y reactiva este dispositivo">🧹 Arreglar duplicadas</button>
             </div>
           </div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Pestañas</span>
-              <span class="ui-color-desc">qué mostrar en los botones de navegación</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-tab-icon-mode">
-                <option value="icons_text">Íconos + texto</option>
-                <option value="icons">Solo íconos</option>
-                <option value="text">Solo texto</option>
-              </select>
-            </div>
+          <p class="cfg-grupo-pie">En iPhone, la app tiene que estar agregada a la pantalla de inicio.</p>
+          <h3 class="cfg-grupo-tit">Vencimientos</h3>
+          <div class="cfg-grupo" data-autosave="saveVencNotifConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Avisarme de tarjetas y pagos por vencer</span></span><input type="checkbox" class="switch" role="switch" id="venc-notif-activo"></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Días antes</span><span class="cfg-fila-desc">separados por coma · 0 = el mismo día</span></span><span class="cfg-valor"><input type="text" id="venc-notif-dias" class="cfg-texto cfg-texto-corto" placeholder="3,1" inputmode="numeric"></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Hora</span></span><span class="cfg-valor"><input type="number" id="venc-notif-hora" min="0" max="23" step="1"> <span class="cfg-unidad">h</span></span></label>
           </div>
+          <p class="cfg-grupo-pie">Un solo aviso por día cubre las tarjetas impagas y los pagos manuales pendientes.</p>
+          <div class="cfg-acciones"><button id="btn-test-venc-notif" class="btn btn-sm">▶ Probar aviso ahora</button></div>
+      </div>
 
-          <!-- ── Widget de vencimientos ── -->
-          <div class="ui-pref-section">Solapa Hoy</div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Margen para "Vas rápido"</span>
-              <span class="ui-color-desc">avisa cuando el % gastado del presupuesto supera al % transcurrido del período en más de N puntos</span>
-            </div>
-            <div class="ui-pref-controls">
-              <input type="number" id="ui-hoy-margen-ritmo" min="0" max="100" step="1">
-            </div>
-          </div>
-
-          <div class="ui-pref-section">Widget de vencimientos</div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Días para "urgente"</span>
-              <span class="ui-color-desc">vencimientos ≤ N días se muestran en rojo</span>
-            </div>
-            <div class="ui-pref-controls">
-              <input type="number" id="ui-dias-urgente" min="0" max="30" step="1">
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Días para "pronto"</span>
-              <span class="ui-color-desc">vencimientos ≤ N días se muestran en ámbar</span>
-            </div>
-            <div class="ui-pref-controls">
-              <input type="number" id="ui-dias-pronto" min="1" max="60" step="1">
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">"Para pagar" en Hoy: días a mostrar</span>
-              <span class="ui-color-desc">al abrir "Y N más", tarjetas y pagos pendientes que vencen en los próximos N días (0 = todos)</span>
-            </div>
-            <div class="ui-pref-controls">
-              <input type="number" id="ui-venc-proximos-dias" min="0" max="120" step="1">
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
-            <label class="ui-check-row">
-              <input type="checkbox" id="ui-chart-anim">
-              <span>Animar los gráficos (las barras crecen al cargar)</span>
-            </label>
-          </div>
-
-          <div class="ui-pref-row">
-            <label class="ui-check-row">
-              <input type="checkbox" id="ui-venc-show-proximos">
-              Mostrar próximo cierre / próximo vencimiento
-            </label>
-          </div>
-
-          <div class="ui-pref-row">
-            <label class="ui-check-row">
-              <input type="checkbox" id="ui-venc-show-rg5617">
-              Mostrar línea RG 5617
-            </label>
-          </div>
-
-          <div class="ui-pref-row">
-            <label class="ui-check-row">
-              <input type="checkbox" id="ui-venc-show-pdf-ref">
-              Mostrar referencia PDF (cuando difiere del total calculado)
-            </label>
-          </div>
-
-        <div class="ui-colors-actions">
-          <button class="btn btn-primary" onclick="saveUiSettings()">💾 Guardar</button>
-          <button class="btn" onclick="resetUiSettings()">↩ Restablecer</button>
-        </div>
-        <div class="ui-preview">
-          <div class="ui-preview-title">Vista previa de colores</div>
-          <div class="ui-preview-row">
-            <span class="ui-prev-ars">$ 1.234.567 ARS</span>
-            <span class="ui-prev-usd">USD 1.234,56</span>
-            <span class="ui-prev-rg">RG 5617</span>
-            <span class="ui-prev-accent">Acento</span>
-          </div>
-        </div>
-
-        <!-- ── Notificaciones (ex subtab Avisos) ── -->
-        <div class="ui-pref-section u-mt-15">Notificaciones</div>
-        <p class="rules-hint">
-          Recibí avisos push (vencimientos, etc.) en <strong>este dispositivo</strong>.
-          En iPhone tenés que tener la app <strong>agregada a la pantalla de inicio</strong>
-          para que funcione; en Safari (Mac) y Edge/Chrome (PC) anda directo.
-        </p>
-        <p class="rules-hint">Estado: <span id="push-status-val">—</span></p>
-        <div class="u-flex u-gap-05 u-fwrap">
-          <button id="btn-push-enable" class="btn btn-primary">🔔 Activar notificaciones</button>
-          <button id="btn-push-test" class="btn">▶ Probar</button>
-          <button id="btn-push-disable" class="btn">🔕 Desactivar</button>
-          <button id="btn-push-reset" class="btn" title="Borra todas tus suscripciones y reactiva este dispositivo (arregla notificaciones duplicadas)">🧹 Resetear duplicadas</button>
-        </div>
-
-        <hr style="margin:1.4rem 0;border:none;border-top:1px solid var(--c-border-soft)">
-        <h2>Vencimientos y pagos</h2>
-        <p class="rules-hint">
-          Te aviso por push antes de que venza cada <strong>tarjeta impaga</strong>
-          (usa el detector de pagos de Procesamiento → Vencimientos) <strong>y</strong>
-          cada <strong>pago manual</strong> pendiente (los que cargás en Cuotas →
-          💰 Pagos). Un solo aviso cubre ambos. Requiere las notificaciones activadas arriba.
-        </p>
-        <label style="display:block;margin:.4rem 0">
-          <input type="checkbox" id="venc-notif-activo"> Avisarme de vencimientos de tarjeta y pagos
-        </label>
-        <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;margin-top:.4rem">
-          <label>Días de antelación (coma-separado)<br>
-            <input class="u-w-110" id="venc-notif-dias" type="text" placeholder="3,1">
-          </label>
-          <label>Hora del aviso (0–23)<br>
-            <input class="u-w-80" id="venc-notif-hora" type="number" min="0" max="23">
-          </label>
-          <button id="btn-save-venc-notif" class="btn btn-primary">💾 Guardar</button>
-          <button id="btn-test-venc-notif" class="btn">▶ Probar aviso ahora</button>
-        </div>
-        <p class="rules-hint u-mt-05">
-          Ej: <code>3,1</code> = aviso 3 días antes y 1 día antes. Poné <code>0</code>
-          para incluir el día del vencimiento.
-        </p>
-
-        <!-- ── PWA / Pantalla de inicio ── -->
-        <div class="ui-pref-section u-mt-15">PWA / Pantalla de inicio</div>
+      <!-- ── Pantalla de inicio (PWA) ─────────────────────────────── -->
+      <div id="cfg-tab-inicio" class="cfg-tab-content">
         <div class="pwa-cols">
           <div class="pwa-col">
-            <h4 class="pwa-col-title">Íconos por fuente</h4>
-            <p class="hint u-mb-075">Color de fondo y siglas de los íconos de acceso directo. Hasta 2 líneas por ícono.</p>
-            <div id="iconos-list"></div>
-            <div class="u-mt-05 u-flex u-gap-05 u-fwrap u-ac">
-              <button class="btn" onclick="addIconRow()">+ Fuente</button>
-              <button class="btn btn-primary" onclick="saveIconosConfig()">💾 Guardar</button>
-              <button class="btn" onclick="loadIconosConfig()">↩ Restablecer</button>
-              <span class="u-msg-ok" id="iconos-save-msg"></span>
+            <h3 class="cfg-grupo-tit">Accesos rápidos</h3>
+            <div class="cfg-grupo cfg-grupo-libre" data-autosave="savePwaShortcuts">
+              <div id="pwa-shortcuts-list" class="pwa-shortcuts-list"></div>
+              <button class="btn btn-sm u-mt-05" onclick="addPwaShortcut()">+ Acceso</button>
             </div>
+            <p class="cfg-grupo-pie">Cada acceso abre la carga rápida de un gasto. En Android aparecen al mantener presionado el ícono; recargá la app para verlos.</p>
           </div>
           <div class="pwa-col">
-            <h4 class="pwa-col-title">Accesos rápidos</h4>
-            <p class="rules-hint u-mb-075">Cada acceso abre un formulario de carga de gastos. En <strong>Android + Chrome</strong> aparecen al mantener presionado el ícono.</p>
-            <div id="pwa-shortcuts-list" style="display:flex;flex-direction:column;gap:.5rem;margin-bottom:.75rem"></div>
-            <div class="u-flex u-gap-05 u-fwrap">
-              <button class="btn" onclick="addPwaShortcut()">➕ Agregar</button>
-              <button class="btn btn-primary" onclick="savePwaShortcuts()">💾 Guardar</button>
+            <h3 class="cfg-grupo-tit">Íconos por cuenta</h3>
+            <div class="cfg-grupo cfg-grupo-libre" data-autosave="saveIconosConfig">
+              <div id="iconos-list"></div>
+              <button class="btn btn-sm u-mt-05" onclick="addIconRow()">+ Cuenta</button>
             </div>
+            <p class="cfg-grupo-pie">Color de fondo y hasta dos líneas de siglas para el ícono de cada acceso. <span class="u-msg-ok" id="iconos-save-msg"></span></p>
           </div>
           <div class="pwa-col">
             <div id="pwa-ios-guide"></div>
@@ -1205,280 +1134,9 @@
         </div>
       </div>
 
-      <!-- ── Sub-tab: Importación ──────────────────────────────────── -->
-      <!-- ── Sub-tab: Procesamiento (categorización · importación · período · vencimientos) ── -->
-      <div id="cfg-tab-procesamiento" class="cfg-tab-content">
-        <p class="rules-hint u-mb-1">
-          Cómo se interpretan y procesan los movimientos al importar: categorización
-          automática, fusión de duplicados, ciclo de cobro y confirmación de pagos.
-          Tocá cada sección para expandirla.
-        </p>
-
-        <!-- Sección: Categorización -->
-        <div class="cfg-section">
-          <div class="cfg-section-header" onclick="toggleCfgSection('proc-categorizacion')">
-            <span class="cfg-arr" id="cfg-arr-proc-categorizacion">+</span>
-            Categorización
-          </div>
-          <div class="cfg-section-body" id="cfg-body-proc-categorizacion" style="display:none">
-        <h3>Con IA (Gemini)</h3>
-        <p class="hint u-mb-06">
-          Gemini recibe tus categorías reales y ejemplos de lo que categorizaste a mano,
-          y resuelve en lote los gastos que ninguna regla matcheó. Corre después de cada
-          importación de scrapers y una vez por hora.
-        </p>
-        <div class="u-flex u-col u-gap-04">
-          <label><input type="checkbox" id="ia-auto"> Categorizar automáticamente los gastos sin categoría</label>
-          <label><input type="checkbox" id="ia-historial"> Reusar la categoría manual de la misma descripción (sin gastar IA)</label>
-          <label><input type="checkbox" id="ia-aprender"> Crear una regla (keyword) con cada categoría que resuelve la IA</label>
-          <div class="u-flex u-gap-1 u-fwrap u-ac">
-            <label>Modelo <input class="u-w-12r" type="text" id="ia-modelo"></label>
-            <label>Lote <input class="u-w-45r" type="number" id="ia-lote" min="1" max="100"></label>
-            <label>Ejemplos <input class="u-w-45r" type="number" id="ia-ejemplos" min="0" max="200"></label>
-          </div>
-        </div>
-        <div class="u-mt-1 u-flex u-gap-05 u-ac u-fwrap">
-          <button class="btn" id="ia-run-btn" onclick="runAiCategorize()">🤖 Categorizar pendientes ahora</button>
-          <span class="u-fs-sm" id="ia-run-msg"></span>
-        </div>
-        <div class="u-row-actions">
-          <button class="btn btn-primary" onclick="saveCategorizacionConfig()">💾 Guardar</button>
-          <button class="btn" onclick="loadCategorizacionConfig()">↩ Restablecer</button>
-          <span class="u-msg-ok" id="cat-save-msg"></span>
-        </div>
-
-        <h3 class="u-mt-2">Categorías especiales fijas</h3>
-        <p class="hint u-mb-1">
-          Categorías siempre excluidas de totales y gráficos (transferencias,
-          pagos de tarjeta). Se suman a las que marques "Especial" en la pestaña
-          Categorías. Una por línea.
-        </p>
-        <div class="u-maxw-420">
-          <textarea class="u-code-area" id="especiales-builtin" rows="5"></textarea>
-        </div>
-        <div class="u-row-actions">
-          <button class="btn btn-primary" onclick="saveEspecialesConfig()">💾 Guardar</button>
-          <button class="btn" onclick="loadEspecialesConfig()">↩ Restablecer</button>
-          <span class="u-msg-ok" id="especiales-save-msg"></span>
-        </div>
-          </div>
-        </div>
-
-        <!-- Sección: Importación -->
-        <div class="cfg-section">
-          <div class="cfg-section-header" onclick="toggleCfgSection('proc-importacion')">
-            <span class="cfg-arr" id="cfg-arr-proc-importacion">+</span>
-            Importación — dedup
-          </div>
-          <div class="cfg-section-body" id="cfg-body-proc-importacion" style="display:none">
-        <label class="import-opt-row u-flex u-ac u-gap-05 u-fs-md u-my-opt"
-               title="Las devoluciones de percepción RG 5617 (DEV PERCEPCION / CR.RG) se importan por defecto para mostrar el gasto real. El widget de vencimientos las excluye del total a pagar ya que el banco las descuenta automáticamente. Desmarcá si no querés verlas en la lista de gastos.">
-          <input type="checkbox" id="chk-include-rg5617" checked>
-          Incluir devoluciones RG 5617 (DEV PERCEPCION / CR.RG)
-        </label>
-        <h3>Reglas de dedup</h3>
-        <p class="hint u-mb-1">
-          Cuando un movimiento llega con una descripción genérica/temporal y ya existe
-          uno con descripción específica (o viceversa) para el mismo monto y fecha,
-          el sistema los fusiona en lugar de duplicarlos. Estas listas definen qué
-          descripciones se consideran "genéricas".
-        </p>
-
-        <div class="u-flex u-gap-15 u-fwrap">
-          <div class="u-flex-260">
-            <label class="field-label">Prefijos genéricos <span class="hint">(startsWith, uno por línea)</span></label>
-            <textarea class="u-code-area" id="dedup-prefijos" rows="8"></textarea>
-            <p class="hint">Ej: <code>BANELCO Nro:</code> · <code>PAGO SERVICIOS Nro:</code> · <code>DB TRF</code></p>
-          </div>
-          <div class="u-flex-260">
-            <label class="field-label">Exactos genéricos <span class="hint">(coincidencia exacta, uno por línea)</span></label>
-            <textarea class="u-code-area" id="dedup-exactos" rows="8"></textarea>
-            <p class="hint">Ej: <code>TRANSFERENCIA</code> · <code>Transferencia inmediata</code></p>
-          </div>
-        </div>
-
-        <div class="u-mt-125">
-          <label class="field-label">Patrones de pago/crédito que NO son consumo
-            <span class="hint">(substring, case-insensitive, uno por línea)</span></label>
-          <textarea class="u-code-area" id="tarjeta-consumo-patrones" rows="5"></textarea>
-          <p class="hint">
-            Usado por el widget de tarjetas para que el consumo del período matchee el total
-            de "Cargos" del banco. Se aplica sólo a los créditos (monto negativo): si la
-            descripción matchea, el crédito se ignora (es un pago/acreditación/percepción/ajuste);
-            si NO matchea, se resta del consumo (es un reintegro de comercio).
-            Ej: <code>PAGO</code> · <code>ACREDITAC</code> · <code>AJUSTE</code> · <code>PERCEPCION</code> · <code>RG 5617</code>
-          </p>
-        </div>
-
-        <div class="u-mt-125">
-          <label class="field-label">Fusión automática PDF ↔ scraper</label>
-          <label><input type="checkbox" id="dedup-pdf-auto"> Fusionar solos los duplicados entre el resumen PDF y el scraper</label>
-          <div class="u-flex u-gap-1 u-fwrap u-mt-04">
-            <label>Ventana (días) <input class="u-w-4r" type="number" id="dedup-pdf-dias" min="0" max="31"></label>
-            <label>Tolerancia monto ($) <input class="u-w-5r" type="number" id="dedup-pdf-tol" min="0" step="0.01"></label>
-          </div>
-          <p class="hint">
-            Después de cada corrida de scrapers y de cada PDF subido, busca el mismo movimiento (consumo o ingreso) cargado
-            dos veces (resumen + scraper) con esa ventana/tolerancia, empareja uno-a-uno y deja el
-            gasto del resumen. Con 0 días y 0 de tolerancia (default) solo fusiona coincidencias exactas al centavo.
-            En las cuentas, si el movimiento del resumen ya tiene otro del scraper asociado no se fusiona solo.
-            Lo dudoso se revisa a mano en Gastos → Duplicados.
-          </p>
-          <label class="field-label">Cuentas que se comparan <span class="hint">(valen para la fusión automática y para Duplicados)</span></label>
-          <div id="dedup-pdf-cuentas" class="u-flex u-fwrap u-gap-04-1"></div>
-        </div>
-
-        <div class="u-row-actions">
-          <button class="btn btn-primary" onclick="saveDedupConfig()">💾 Guardar</button>
-          <button class="btn" onclick="loadDedupConfig()">↩ Restablecer</button>
-          <span class="u-msg-ok" id="dedup-save-msg"></span>
-        </div>
-          </div>
-        </div>
-
-        <!-- Sección: Período -->
-        <div class="cfg-section">
-          <div class="cfg-section-header" onclick="toggleCfgSection('proc-periodo')">
-            <span class="cfg-arr" id="cfg-arr-proc-periodo">+</span>
-            Período — ciclo de cobro
-          </div>
-          <div class="cfg-section-body" id="cfg-body-proc-periodo" style="display:none">
-        <p class="hint u-mb-1">
-          Si cobrás cerca de fin de mes, tu "mes contable" no coincide con el mes
-          calendario. Con el ciclo activo, los <strong>gráficos, estadísticas y
-          presupuesto</strong> agrupan cada movimiento por período de cobro en vez
-          del mes calendario. Los listados y el detalle <strong>siempre muestran la
-          fecha real</strong>: esto solo afecta el cálculo y la agrupación.
-        </p>
-
-        <label class="u-flex u-ac u-gap-06 u-mb-1 u-pointer">
-          <input type="checkbox" id="periodo-activo" onchange="renderPeriodoState()">
-          <span>Activar ciclo de cobro</span>
-        </label>
-
-        <div id="periodo-body" class="cfg-apagado">
-          <div class="u-mb-1">
-            <label class="field-label">Delta de días
-              <span class="hint">(cuántos días antes de fin de mes cobrás)</span>
-            </label>
-            <input type="number" id="periodo-delta" min="0" max="28" value="2" class="u-input-90"
-                   oninput="renderPeriodoPreview()">
-            <p class="hint u-mt-04" id="periodo-preview"></p>
-          </div>
-
-          <div class="u-mb-1">
-            <label class="field-label">Excepciones por mes
-              <span class="hint">(opcional: meses donde cobraste un día distinto)</span>
-            </label>
-            <p class="hint u-my-hint">
-              Una por línea, formato <code>YYYY-MM = delta</code>. La clave es el
-              <strong>mes en que cae el movimiento</strong> (el mes del sueldo), no
-              el período al que querés mandarlo. El delta corre la fecha esos días
-              hacia adelante: para que un sueldo cruce al mes siguiente, el delta
-              tiene que alcanzar el fin de mes.
-            </p>
-            <p class="hint u-my-hint">
-              Ej.: cobraste el <strong>26-nov</strong> (nov tiene 30 días) y querés
-              que cuente para <strong>diciembre</strong> → poné <code>2025-11 = 5</code>
-              (26 + 5 = 1-dic). Con <code>4</code> no cruza (26 + 4 = 30-nov). Ojo:
-              va <code>2025-11</code>, el mes del sueldo — no <code>2025-12</code>.
-            </p>
-            <textarea class="u-code-area" id="periodo-overrides" rows="5"
-                     
-                      placeholder="2025-11 = 5"></textarea>
-          </div>
-        </div>
-
-        <div class="u-row-actions">
-          <button class="btn btn-primary" onclick="savePeriodoConfig()">💾 Guardar</button>
-          <button class="btn" onclick="loadPeriodoConfig()">↩ Restablecer</button>
-          <span class="u-msg-ok" id="periodo-save-msg"></span>
-        </div>
-          </div>
-        </div>
-
-        <!-- Sección: Vencimientos -->
-        <div class="cfg-section">
-          <div class="cfg-section-header" onclick="toggleCfgSection('proc-vencimientos')">
-            <span class="cfg-arr" id="cfg-arr-proc-vencimientos">+</span>
-            Vencimientos — confirmación de pago
-          </div>
-          <div class="cfg-section-body" id="cfg-body-proc-vencimientos" style="display:none">
-        <p class="hint u-mb-1">
-          El widget de vencimientos marca un <strong>tilde verde</strong> cuando el
-          pago de la tarjeta está <strong>emparejado</strong> con la transferencia.
-          Con esta opción, además muestra un <strong>badge amarillo</strong> ("pago
-          probable") cuando existe un gasto categoría <strong>Pago de Tarjeta</strong>
-          cerca del vencimiento cuyo monto coincide con el saldo del resumen, aunque
-          todavía no esté emparejado. El monto en pesos se compara <strong>sin RG
-          5617</strong>; si el resumen tiene saldo en dólares, también se exige un
-          Pago de Tarjeta en USD que coincida.
-        </p>
-
-        <label class="u-flex u-ac u-gap-06 u-mb-1 u-pointer">
-          <input type="checkbox" id="venc-match-activo" onchange="renderVencMatchState()">
-          <span>Activar confirmación heurística (badge amarillo)</span>
-        </label>
-
-        <div id="venc-match-body" class="cfg-apagado">
-          <div class="u-mb-1">
-            <label class="field-label">Ventana de días
-              <span class="hint">(± días alrededor de la fecha de vencimiento)</span>
-            </label>
-            <input type="number" id="venc-match-dias" min="0" max="60" value="8" class="u-input-90">
-          </div>
-
-          <div class="u-mb-1">
-            <label class="field-label">Tolerancia ARS
-              <span class="hint">(diferencia máx. en pesos contra el saldo sin RG 5617)</span>
-            </label>
-            <input class="u-input-120" type="number" id="venc-match-tol-ars" min="0" step="100" value="5000"
-                  >
-          </div>
-
-          <div class="u-mb-1">
-            <label class="field-label">Tolerancia USD
-              <span class="hint">(diferencia máx. en dólares contra el saldo en USD)</span>
-            </label>
-            <input class="u-input-120" type="number" id="venc-match-tol-usd" min="0" step="0.5" value="1"
-                  >
-          </div>
-
-          <div class="u-mb-1">
-            <label class="field-label">Tolerancia % (pagos con "monto = último pagado")
-              <span class="hint">(diferencia máx. como % del monto cargado; se usa si es mayor que la tolerancia fija)</span>
-            </label>
-            <input class="u-input-120" type="number" id="venc-match-auto-pct" min="0" max="500" step="5" value="30"
-                  >
-          </div>
-
-          <div class="u-mb-1">
-            <label class="field-label">Categorías que cuentan como pago
-              <span class="hint">(una por línea; un pago a veces queda como transferencia)</span>
-            </label>
-            <p class="hint u-my-hint">
-              El badge solo mira gastos en estas categorías. Default:
-              <code>Pago de Tarjeta</code>. Agregá las que uses para tus pagos
-              (ej. <code>Transferencia Intercuentas</code>) si quedan en otra categoría.
-            </p>
-            <textarea class="u-code-area" id="venc-match-categorias" rows="4"
-                     
-                      placeholder="Pago de Tarjeta"></textarea>
-          </div>
-        </div>
-
-        <div class="u-row-actions">
-          <button class="btn btn-primary" onclick="saveVencMatchConfig()">💾 Guardar</button>
-          <button class="btn" onclick="loadVencMatchConfig()">↩ Restablecer</button>
-          <span class="u-msg-ok" id="venc-match-save-msg"></span>
-        </div>
-          </div>
-        </div>
-      </div><!-- /cfg-tab-procesamiento -->
-
       <!-- ── Sub-tab: Datos (export · backup · borrar) ──────────────── -->
       <div id="cfg-tab-datos" class="cfg-tab-content">
-        <h2>Exportar a Excel</h2>
+        <h3 class="cfg-grupo-tit">Exportar a Excel</h3>
         <p class="rules-hint">
           Descargá <strong>todos los gastos</strong> en una planilla
           <code>.xlsx</code> (fecha, descripción, monto, moneda, fuente,
@@ -1488,7 +1146,7 @@
           <button id="btn-export" class="btn btn-primary">⬇ Exportar gastos (.xlsx)</button>
         </div>
 
-        <h2>Copia de seguridad</h2>
+        <h3 class="cfg-grupo-tit">Copia de seguridad</h3>
         <p class="rules-hint">
           El <strong>backup completo</strong> baja un único <code>.zip</code> con
           tu base de datos (gastos, categorías, presupuestos, cuentas,
@@ -1506,7 +1164,7 @@
           <button id="btn-export-db" class="btn btn-sm">⬇ Solo base de datos (.db)</button>
         </div>
 
-        <h2 class="u-mt-2">Restaurar</h2>
+        <h3 class="cfg-grupo-tit">Restaurar</h3>
         <p class="rules-hint">
           ⚠ Restaurar <strong>reemplaza todos tus datos actuales</strong>
           (gastos, categorías, presupuestos, reglas, configuración) por los del
@@ -1516,7 +1174,7 @@
           <input type="file" id="inp-import-backup" accept=".zip" hidden>
         </label>
 
-        <h2 class="u-mt-2">⚠ Borrar datos</h2>
+        <h3 class="cfg-grupo-tit">⚠ Borrar datos</h3>
         <p class="rules-hint">
           Eliminá movimientos por fuente o por importación individual. Útil para
           reimportar un resumen sin perder el resto. Esta acción no se puede deshacer.
@@ -1542,7 +1200,6 @@
       <!-- ── Sub-tab: Avisos (Web Push) ──────────────────────────────── -->
       <!-- ── Sub-tab: Log unificado ──────────────────────────────────── -->
       <div id="cfg-tab-log" class="cfg-tab-content">
-        <h2>Log unificado</h2>
         <p class="rules-hint">
           Todos los eventos de la app: runs de scrapers, importaciones, errores y avisos.
           Se conservan hasta 2000 entradas recientes.

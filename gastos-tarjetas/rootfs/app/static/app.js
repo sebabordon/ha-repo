@@ -261,7 +261,10 @@ document.querySelectorAll(".gtab").forEach(tab => {
   });
 });
 
-// ── Config sub-tabs ───────────────────────────────────────────────────────────
+// ── Config: lista de secciones + sección abierta ─────────────────────────────
+// Ancho: la lista queda al costado. Angosto (celular): la lista es la portada y
+// cada sección la reemplaza, con "‹ Config" para volver (como Cuentas).
+const _mqCfgAngosto = window.matchMedia("(max-width: 699px)");
 function switchCfgTab(id) {
   document.querySelectorAll(".cfg-tab").forEach(t => t.classList.remove("active"));
   document.querySelectorAll(".cfg-tab-content").forEach(p => p.classList.remove("active"));
@@ -269,13 +272,138 @@ function switchCfgTab(id) {
   const panel = document.getElementById(`cfg-tab-${id}`);
   if (btn)   btn.classList.add("active");
   if (panel) panel.classList.add("active");
+  document.getElementById("tab-config")?.classList.add("cfg-con-seccion");
+  sessionStorage.setItem("cfg-seccion", id);
+  if (id === "log") loadLogs();
+  if (id === "avisos") { refreshPushState(); loadVencNotifConfig(); }
+}
+function _cfgVolver() {
+  document.getElementById("tab-config")?.classList.remove("cfg-con-seccion");
+  sessionStorage.removeItem("cfg-seccion");
+  window.scrollTo(0, 0);
 }
 document.querySelectorAll(".cfg-tab").forEach(tab => {
   tab.addEventListener("click", () => {
     switchCfgTab(tab.dataset.cfgtab);
-    if (tab.dataset.cfgtab === "log") loadLogs();
+    if (_mqCfgAngosto.matches) window.scrollTo(0, 0);
   });
 });
+// Encabezado de cada sección: volver (solo angosto), título y estado del guardado.
+document.querySelectorAll(".cfg-tab-content").forEach(panel => {
+  const id = panel.id.replace("cfg-tab-", "");
+  const nombre = document.querySelector(`.cfg-tab[data-cfgtab="${id}"] .tab-text`)?.textContent || id;
+  const cab = document.createElement("div");
+  cab.className = "cfg-pag-cab";
+  const volver = document.createElement("button");
+  volver.type = "button"; volver.className = "cfg-volver"; volver.textContent = "‹ Config";
+  volver.onclick = _cfgVolver;
+  const h = document.createElement("h2");
+  h.className = "cfg-pag-tit"; h.textContent = nombre;
+  const estado = document.createElement("span");
+  estado.className = "cfg-estado"; estado.setAttribute("aria-live", "polite");
+  cab.append(volver, h, estado);
+  panel.prepend(cab);
+});
+(() => {
+  const guardada = sessionStorage.getItem("cfg-seccion");
+  if (guardada && document.getElementById(`cfg-tab-${guardada}`)) switchCfgTab(guardada);
+  else if (_mqCfgAngosto.matches) document.getElementById("tab-config")?.classList.remove("cfg-con-seccion");
+  else switchCfgTab("categorias");
+})();
+_mqCfgAngosto.addEventListener("change", e => {
+  // Al pasar a ancho siempre hay una sección abierta.
+  if (!e.matches && !document.getElementById("tab-config")?.classList.contains("cfg-con-seccion")) switchCfgTab("categorias");
+});
+
+// ── Config: guardado automático ──────────────────────────────────────────────
+// Cada grupo [data-autosave="fn"] llama a su función de guardado al cambiar un
+// campo (o al tocar un botón en los grupos libres, que agregan/quitan filas).
+const _cfgAutosaveTimers = {};
+function _cfgEstado(panel, txt, tipo) {
+  const el = panel?.querySelector(".cfg-estado");
+  if (!el) return;
+  el.textContent = txt;
+  el.dataset.tipo = tipo || "";
+  clearTimeout(el._t);
+  if (tipo === "ok") el._t = setTimeout(() => { el.textContent = ""; }, 2200);
+}
+function _cfgAutosave(grupo) {
+  const fn = window[grupo.dataset.autosave];
+  if (typeof fn !== "function") return;
+  const panel = grupo.closest(".cfg-tab-content");
+  const key = grupo.dataset.autosave;
+  clearTimeout(_cfgAutosaveTimers[key]);
+  _cfgEstado(panel, "Guardando…", "");
+  _cfgAutosaveTimers[key] = setTimeout(async () => {
+    try { await fn(true); _cfgEstado(panel, "✓ Guardado", "ok"); }
+    catch (e) { console.warn("autosave", key, e); _cfgEstado(panel, "No se pudo guardar", "err"); }
+  }, 450);
+}
+document.addEventListener("change", e => {
+  const g = e.target.closest?.("[data-autosave]");
+  if (g && !e.target.matches(".chips-entrada")) _cfgAutosave(g);
+});
+document.addEventListener("click", e => {
+  const g = e.target.closest?.(".cfg-grupo-libre[data-autosave]");
+  if (g && e.target.closest("button")) setTimeout(() => _cfgAutosave(g), 0);
+});
+
+// ── Listas de a una por línea → chips ────────────────────────────────────────
+// El <textarea data-chips> sigue siendo el dato (lo leen y escriben los load/save
+// de siempre); queda oculto y se dibuja como chips con un campo para agregar.
+function _chipsMontar(ta) {
+  const caja = document.createElement("div");
+  caja.className = "chips-editor";
+  const entrada = document.createElement("input");
+  entrada.type = "text"; entrada.className = "tag-input chips-entrada";
+  entrada.placeholder = ta.placeholder ? `Agregar (ej. ${ta.placeholder})` : "Agregar";
+  entrada.setAttribute("aria-label", "Agregar a " + (ta.getAttribute("aria-label") || "la lista"));
+  const items = () => (ta.value || "").split("\n").map(x => x.trim()).filter(Boolean);
+  const escribir = lista => {
+    _setVal.call(ta, lista.join("\n"));
+    dibujar();
+    ta.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const dibujar = () => {
+    caja.querySelectorAll(".tag").forEach(c => c.remove());
+    items().forEach((txt, i) => {
+      const chip = document.createElement("span");
+      chip.className = "tag";
+      const t = document.createElement("span"); t.textContent = txt;
+      const x = document.createElement("button");
+      x.type = "button"; x.className = "tag-x"; x.textContent = "×";
+      x.setAttribute("aria-label", "Quitar " + txt);
+      x.onclick = () => { const l = items(); l.splice(i, 1); escribir(l); };
+      chip.append(t, x);
+      caja.insertBefore(chip, entrada);
+    });
+  };
+  const agregar = () => {
+    const v = entrada.value.trim();
+    if (!v) return;
+    const l = items();
+    if (!l.includes(v)) l.push(v);
+    entrada.value = "";
+    escribir(l);
+  };
+  entrada.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); agregar(); }
+    else if (e.key === "Backspace" && !entrada.value) { const l = items(); if (l.length) { l.pop(); escribir(l); } }
+  });
+  entrada.addEventListener("blur", agregar);
+  caja.addEventListener("click", e => { if (e.target === caja) entrada.focus(); });
+  caja.append(entrada);
+  ta.after(caja);
+  // Cuando un load asigna .value, los chips se redibujan solos.
+  const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+  const _setVal = desc.set;
+  Object.defineProperty(ta, "value", {
+    get() { return desc.get.call(this); },
+    set(v) { _setVal.call(this, v); dibujar(); },
+  });
+  dibujar();
+}
+document.querySelectorAll("textarea[data-chips]").forEach(_chipsMontar);
 
 // ── Config inner-accordion (expandable sections within sub-tabs) ──────────────
 function toggleCfgSection(id) {
@@ -622,30 +750,54 @@ function _appendIconRow(fuente, st) {
   if (!wrap) return;
   st = st || {};
   const lines = st.lines || [];
+  // Una fila por cuenta: vista previa del ícono, cuenta, colores de fondo y texto, siglas y quitar.
   const row = document.createElement("div");
-  row.style.cssText = "display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem;flex-wrap:wrap";
+  row.className = "icono-fila";
+
+  const prev = document.createElement("span");
+  prev.className = "icono-prev"; prev.setAttribute("aria-hidden", "true");
 
   const fIn = document.createElement("input");
-  fIn.type = "text"; fIn.placeholder = "fuente"; fIn.value = fuente || "";
-  fIn.className = "icon-fuente"; fIn.style.cssText = "width:130px;font-family:monospace;font-size:var(--fs-sm)";
+  fIn.type = "text"; fIn.placeholder = "cuenta"; fIn.value = fuente || "";
+  fIn.className = "icon-fuente"; fIn.setAttribute("aria-label", "Cuenta");
 
-  const bgIn = document.createElement("input");
-  bgIn.type = "color"; bgIn.value = st.bg || "#16213e"; bgIn.className = "icon-bg"; bgIn.title = "Fondo";
+  const par = (cls, valor, nombre) => {
+    const inp = document.createElement("input");
+    inp.type = "color"; inp.value = valor; inp.className = cls; inp.setAttribute("aria-label", nombre);
+    const cont = document.createElement("span");
+    cont.className = "icono-color " + cls.replace("icon-", "icono-");
+    const lab = document.createElement("span"); lab.className = "cfg-unidad"; lab.textContent = nombre;
+    cont.append(lab, inp, _hexField(inp));
+    return [inp, cont];
+  };
+  const [bgIn, bgCont] = par("icon-bg", st.bg || "#16213e", "Fondo");
+  const [fgIn, fgCont] = par("icon-fg", st.fg || "#ffffff", "Letra");
 
-  const fgIn = document.createElement("input");
-  fgIn.type = "color"; fgIn.value = st.fg || "#ffffff"; fgIn.className = "icon-fg"; fgIn.title = "Texto";
-
-  const l1 = document.createElement("input");
-  l1.type = "text"; l1.placeholder = "Línea 1"; l1.value = lines[0] || ""; l1.className = "icon-l1"; l1.style.cssText = "width:90px";
-
-  const l2 = document.createElement("input");
-  l2.type = "text"; l2.placeholder = "Línea 2"; l2.value = lines[1] || ""; l2.className = "icon-l2"; l2.style.cssText = "width:90px";
+  const linea = (cls, v, ph) => {
+    const el = document.createElement("input");
+    el.type = "text"; el.placeholder = ph; el.value = v || ""; el.className = cls + " icono-linea";
+    el.maxLength = 6; el.setAttribute("aria-label", ph);
+    return el;
+  };
+  const l1 = linea("icon-l1", lines[0], "Línea 1");
+  const l2 = linea("icon-l2", lines[1], "Línea 2");
 
   const del = document.createElement("button");
-  del.className = "btn btn-sm"; del.textContent = "✕"; del.title = "Quitar";
+  del.type = "button"; del.className = "btn btn-sm icono-quitar"; del.textContent = "✕";
+  del.setAttribute("aria-label", "Quitar " + (fuente || "fila"));
   del.onclick = () => row.remove();
 
-  row.append(fIn, bgIn, _hexField(bgIn), fgIn, _hexField(fgIn), l1, l2, del);
+  const pintar = () => {
+    prev.style.background = bgIn.value; prev.style.color = fgIn.value;
+    prev.replaceChildren(...[l1.value, l2.value].filter(x => x.trim()).map(t => {
+      const sp = document.createElement("span"); sp.textContent = t; return sp;
+    }));
+    if (!prev.childElementCount) prev.textContent = (fIn.value || "?").slice(0, 2).toUpperCase();
+  };
+  [bgIn, fgIn, l1, l2, fIn].forEach(el => el.addEventListener("input", pintar));
+  pintar();
+
+  row.append(prev, fIn, bgCont, fgCont, l1, l2, del);
   wrap.appendChild(row);
 }
 
@@ -828,7 +980,7 @@ function _updateUiPreview() {
   document.querySelectorAll(".ui-prev-accent").forEach(el => el.style.background = c.accent);
 }
 
-function saveUiSettings() {
+function saveUiSettings(silencioso) {
   const c = _getUiColorInputs();
   const p = _getUiPrefInputs();
   localStorage.setItem("ui_colors", JSON.stringify(c));
@@ -846,7 +998,7 @@ function saveUiSettings() {
   try { _renderGastos(); } catch (_) {}
   try { renderPresupuesto(); renderPresupuestoUsuario(); } catch (_) {}
   try { loadSaldos(); } catch (_) {}
-  showToast("Configuración guardada.", "ok", 2500);
+  if (!silencioso) showToast("Configuración guardada.", "ok", 2500);
 }
 
 function resetUiSettings() {
@@ -984,7 +1136,7 @@ async function loadVencNotifConfig() {
   } catch (_) {}
 }
 
-async function saveVencNotifConfig() {
+async function saveVencNotifConfig(silencioso) {
   const dias = (document.getElementById("venc-notif-dias")?.value || "")
     .split(",").map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
   const body = {
@@ -997,8 +1149,8 @@ async function saveVencNotifConfig() {
       method: "PUT",
       json: body,
     });
-    showToast(r.ok ? "Aviso de vencimientos guardado" : "Error al guardar", r.ok ? "ok" : "err");
-    if (r.ok) loadVencNotifConfig();
+    if (!silencioso || !r.ok) showToast(r.ok ? "Aviso de vencimientos guardado" : "Error al guardar", r.ok ? "ok" : "err");
+    if (!r.ok) throw new Error("venc-notif");
   } catch (_) { showToast("Error al guardar", "err"); }
 }
 
@@ -1014,12 +1166,7 @@ async function testVencNotif() {
   } catch (_) { showToast("No se pudo probar", "err"); }
 }
 
-document.getElementById("btn-save-venc-notif")?.addEventListener("click", saveVencNotifConfig);
 document.getElementById("btn-test-venc-notif")?.addEventListener("click", testVencNotif);
-document.querySelector('.cfg-tab[data-cfgtab="ui"]')?.addEventListener("click", () => {
-  refreshPushState();
-  loadVencNotifConfig();
-});
 
 // ── Vencimientos del mes (tarjetas + pagos manuales fusionados) ─────────────
 async function loadVencimientosMes() {
@@ -7892,7 +8039,7 @@ function renderUsuarios() {
   if (!map) return;
   const fuMap = _usuariosConfig.fuente_usuario || {};
   map.innerHTML = `
-    <table class="presup-table" style="max-width:500px">
+    <table class="presup-table">
       <thead><tr><th>Fuente</th><th>Persona por defecto</th></tr></thead>
       <tbody>
         ${_FUENTES.map(f => `<tr>
@@ -8940,13 +9087,13 @@ function addPwaShortcut() {
   _renderPwaShortcutsList();
 }
 
-async function savePwaShortcuts() {
+async function savePwaShortcuts(silencioso) {
   const res = await api(`/api/config/pwa-shortcuts`, {
     method: "PUT",
     json: _pwaShortcuts,
   });
-  if (res.ok) showToast("Shortcuts guardados. Recargá la PWA para verlos.", "ok", 4000);
-  else        showToast("Error al guardar shortcuts.", "err");
+  if (!res.ok) { showToast("Error al guardar los accesos.", "err"); throw new Error("pwa"); }
+  if (!silencioso) showToast("Accesos guardados. Recargá la app para verlos.", "ok", 4000);
 }
 
 // ── Budget vs real home chart ─────────────────────────────────────────────────
@@ -10251,7 +10398,7 @@ function showResult(el, msg, ok) { el.textContent = msg; el.className = ok?"ok":
   const box   = document.getElementById("cfg-search-results");
   if (!input || !box) return;
   const norm = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-  const ITEM = ".ui-pref-row, .ui-color-row, .cfg-section-header, .field-label, .ui-check-row, .ui-pref-section, .cfg-tab-content h2, .cfg-tab-content h3";
+  const ITEM = ".cfg-fila, .ui-color-row, .cfg-grupo-tit, .cfg-pag-tit";
 
   function buildIndex() {
     const idx = [], seen = new Set();
@@ -10259,16 +10406,18 @@ function showResult(el, msg, ok) { el.textContent = msg; el.className = ok?"ok":
       const tabId = panel.id.replace("cfg-tab-", "");
       const tabName = document.querySelector(`.cfg-tab[data-cfgtab="${tabId}"] .tab-text`)?.textContent.trim() || tabId;
       panel.querySelectorAll(ITEM).forEach(el => {
-        const nameEl = el.querySelector(".ui-color-name");
+        const nameEl = el.querySelector(".ui-color-name, .cfg-fila-nombre");
         let title = (nameEl ? nameEl.textContent : el.childNodes.length ? [...el.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches(".hint, .cfg-arr, .ui-color-desc, input, select, textarea"))).map(n => n.textContent).join(" ") : el.textContent).replace(/\s+/g, " ").trim().replace(/^[+−]\s*/, "");
         if (!title) return;
-        const desc = el.querySelector(".ui-color-desc, .hint")?.textContent.replace(/\s+/g, " ").trim() || "";
+        const desc = el.querySelector(".ui-color-desc, .cfg-fila-desc")?.textContent.replace(/\s+/g, " ").trim() || "";
         const key = tabId + "|" + norm(title);
         if (seen.has(key)) return;
         seen.add(key);
         // contexto: sección (acordeón o título de grupo) más cercana hacia arriba
-        const body = el.closest(".cfg-section-body");
-        const sect = body ? document.querySelector(`.cfg-section-header[onclick*="'${body.id.replace("cfg-body-", "")}'"]`)?.textContent.replace(/[+−]/, "").replace(/\s+/g, " ").trim() : "";
+        // contexto: el título del grupo al que pertenece la fila
+        let g = el.closest(".cfg-grupo, details"), sect = "";
+        while (g && !sect) { let p = g.previousElementSibling; while (p && !p.matches(".cfg-grupo-tit, .cfg-grupo-cab")) p = p.previousElementSibling; sect = p ? p.textContent.replace(/\s+/g, " ").trim().slice(0, 40) : ""; g = null; }
+        if (el.closest("details")) sect = "Colores";
         idx.push({ el, tabId, tabName, title, desc, sect, hay: norm(title + " " + desc + " " + sect + " " + tabName) });
       });
     });
@@ -10278,12 +10427,8 @@ function showResult(el, msg, ok) { el.textContent = msg; el.className = ok?"ok":
   function goTo(item) {
     document.querySelector(`.cfg-tab[data-cfgtab="${item.tabId}"]`)?.click();
     setTimeout(() => {
-      const body = item.el.closest(".cfg-section-body");
-      if (body && body.style.display === "none") toggleCfgSection(body.id.replace("cfg-body-", ""));
-      if (item.el.matches(".cfg-section-header")) {
-        const b = document.getElementById(item.el.getAttribute("onclick").match(/'([^']+)'/)?.[1] ? "cfg-body-" + item.el.getAttribute("onclick").match(/'([^']+)'/)[1] : "");
-        if (b && b.style.display === "none") toggleCfgSection(b.id.replace("cfg-body-", ""));
-      }
+      const det = item.el.closest("details");
+      if (det) det.open = true;
       item.el.scrollIntoView({ block: "center", behavior: "smooth" });
       item.el.classList.remove("cfg-flash"); void item.el.offsetWidth; item.el.classList.add("cfg-flash");
       setTimeout(() => item.el.classList.remove("cfg-flash"), 2200);
