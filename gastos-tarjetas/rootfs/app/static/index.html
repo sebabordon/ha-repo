@@ -74,6 +74,9 @@
         <!-- Avisos: pagos manuales vencidos sin marcar -->
         <div id="hs-alerts"></div>
 
+        <!-- Lo próximo a pagar -->
+        <section class="hoy-card hoy-pagar" id="hoy-pagar" aria-label="Para pagar" hidden></section>
+
         <section class="hoy-card" id="ayer-card" aria-labelledby="ayer-title">
           <div class="hoy-card-head">
             <h2 class="hoy-card-title" id="ayer-title">Ayer</h2>
@@ -86,11 +89,6 @@
           <div id="ayer-list"></div>
           <p class="hoy-vacio" id="ayer-empty" hidden>Sin gastos ese día.</p>
         </section>
-        </div>
-
-        <div class="hoy-col hoy-col-lado">
-        <!-- Lo próximo a pagar -->
-        <section class="hoy-card hoy-pagar" id="hoy-pagar" aria-label="Para pagar" hidden></section>
 
         <!-- Movimientos sin categoría: los 5 más recientes (cerrada por defecto) -->
         <section class="hs-card hoy-categorizar" data-hs="categorizar" data-hs-default="collapsed"
@@ -103,6 +101,9 @@
           </h2>
           <div class="hs-card-body" id="hs-body-categorizar"></div>
         </section>
+        </div>
+
+        <div class="hoy-col hoy-col-lado">
 
         <section class="hs-card" data-hs="cuentas" aria-label="Cuentas">
           <h2 class="hs-card-title">
@@ -564,7 +565,7 @@
 
       <!-- ── Vencimientos del mes (tarjetas + pagos manuales) ─────────── -->
       <div class="rules-header">
-        <h2>📅 Vencimientos del mes</h2>
+        <h2>Vencimientos del mes</h2>
         <button id="btn-reload-venc-mes" class="btn" title="Recargar">↺</button>
       </div>
       <p class="rules-hint">
@@ -586,11 +587,12 @@
       <!-- ── Pagos / vencimientos manuales (b2) ──────────────────────── -->
         <div class="rules-header cq-sec-head">
           <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
-          <h2>💰 Pagos / vencimientos manuales</h2>
+          <h2>Pagos manuales</h2>
           <span class="cq-sec-move">
             <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
             <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
           </span>
+          <button id="btn-nuevo-pago" class="btn btn-sm btn-primary" type="button">+ Pago</button>
           <button id="btn-reload-pagos" class="btn" title="Recargar">↺</button>
         </div>
       <p class="rules-hint">
@@ -599,7 +601,7 @@
         mismo aviso cubre tarjetas y estos pagos). Los <strong>recurrentes</strong>
         (mensual/bimestral/trimestral) generan solos el período siguiente: al marcarse pagados o, si te olvidás, apenas vence el actual (queda como vencido hasta que lo pagues).
       </p>
-      <div class="pago-form">
+      <div class="pago-form" id="pago-form" hidden>
         <label class="pago-field pf-full">
           <span>Descripción</span>
           <input id="pago-desc" type="text" placeholder="Alquiler">
@@ -634,7 +636,7 @@
         </label>
         <div class="pago-field pago-field-btns pf-full">
           <button id="btn-add-pago" class="btn btn-primary">➕ Agregar</button>
-          <button id="btn-cancel-pago" class="btn" style="display:none">❌ Cancelar</button>
+          <button id="btn-cancel-pago" class="btn" type="button">❌ Cancelar</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -648,7 +650,7 @@
       <div class="cq-section" data-sec="prevision">
         <div class="rules-header cq-sec-head">
           <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
-          <h2>📈 Previsión de pagos</h2>
+          <h2>Previsión de pagos</h2>
           <span class="cq-sec-move">
             <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
             <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
@@ -687,7 +689,7 @@
       <div class="cq-section" data-sec="cuotas">
         <div class="rules-header cq-sec-head">
           <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
-          <h2>💳 Cuotas con tarjeta detectadas</h2>
+          <h2>Cuotas con tarjeta</h2>
           <span class="cq-sec-move">
             <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
             <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
@@ -1008,8 +1010,18 @@
           </div>
           <div class="ui-color-row">
             <div class="ui-color-label">
-              <span class="ui-color-name">Egreso</span>
-              <span class="ui-color-desc">montos que salen (grilla) y barras de Egresos del gráfico mes a mes</span>
+              <span class="ui-color-name">Monto de egreso</span>
+              <span class="ui-color-desc">montos que salen en listas y tablas</span>
+            </div>
+            <div class="ui-color-pick">
+              <input type="color" id="ui-col-monto_egreso" oninput="syncColorHex('monto_egreso')">
+              <input type="text" id="ui-hex-monto_egreso" class="hex-input" placeholder="#1a1a2e" aria-label="Código hex" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="ui-color-row">
+            <div class="ui-color-label">
+              <span class="ui-color-name">Egreso en gráficos</span>
+              <span class="ui-color-desc">barras de Egresos del gráfico mes a mes y lo gastado de más en Presupuesto vs Real</span>
             </div>
             <div class="ui-color-pick">
               <input type="color" id="ui-col-egreso" oninput="syncColorHex('egreso')">

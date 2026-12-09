@@ -2114,6 +2114,7 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
         monto  = float(p["monto"]) if p.get("monto") is not None else 0.0
         items.append({
             "tipo": "pago", "id": p["id"], "descripcion": p.get("descripcion", ""),
+            "categoria": p.get("categoria") or "",
             "fecha": fecha, "dias": d,
             "monto_ars": monto if moneda == "ARS" else 0.0,
             "monto_usd": monto if moneda == "USD" else 0.0,

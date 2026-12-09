@@ -1,3 +1,15 @@
+## 1.2.169
+
+**Arreglos de la auditoría de diseño** (Gastos, Gráficos, Pagos, Hoy y modo oscuro).
+
+- **Gastos (escritorio):** la tabla de Movimientos ya no es más ancha que su lugar. Una descripción larga sin espacios estiraba la columna; ahora la descripción ocupa lo que sobra y se corta con "…", así el subtotal del día queda a la vista.
+- **Gráficos:** los ejes usan el mismo formato que los títulos ("4M", "500K" en lugar de "4000k"). En Presupuesto vs Real los nombres de categoría ya no van inclinados: se parten en renglones.
+- **Pagos:** el formulario de pago manual queda cerrado detrás de "+ Pago" (en el encabezado de Pagos manuales) y se abre para cargar o editar; ❌ Cancelar lo cierra. Los títulos de sección perdieron los emojis (📅💰📈💳), como en el resto de la app, y se acortaron ("Pagos manuales", "Cuotas con tarjeta"). La tabla de Previsión de pagos usa la misma letra que las demás tablas.
+- **Hoy (escritorio):** Para pagar y Para categorizar pasan a la columna principal, debajo del presupuesto; la lateral queda con Cuentas y Tarjetas. Las dos columnas quedan parejas. En el celular el orden no cambia.
+- **Para pagar:** las tarjetas muestran el ícono de la cuenta configurado en Config → Pantalla de inicio (colores y siglas) en lugar de la inicial; los pagos manuales, el ícono de su categoría (el endpoint de vencimientos próximos ahora devuelve la categoría).
+- **Montos:** los egresos dejan de ir en rojo en Movimientos, Pagos, Transferencias y movimientos de cuenta; van en el color del texto y los ingresos siguen en verde. Config → Apariencia → Colores suma "Monto de egreso" (listas y tablas) y el viejo "Egreso" pasa a llamarse "Egreso en gráficos" (barras y exceso de presupuesto, sigue en rojo).
+- **Modo oscuro:** los chips (palabras clave, categorías especiales, listas de Config) usan los colores del tema en vez de un lavanda fijo; el número de versión del encabezado se lee; los botones ↺ de Cuentas ya no son círculos blancos; el total de Vencimientos del mes deja de tener doble borde dentro de su sección.
+
 ## 1.2.168
 
 **Categorías y Presupuesto comparten el mismo árbol** (iPad y escritorio).
