@@ -1118,8 +1118,10 @@ if (!window.INGRESS_PREFIX && "serviceWorker" in navigator) {
 }
 
 // ── Web Push (notificaciones) ────────────────────────────────────────────────
-const _pushSupported = () =>
-  "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// Función (no const): switchCfgTab la usa al restaurar la sección Avisos, antes de llegar acá.
+function _pushSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
 
 function _urlB64ToUint8Array(base64) {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -1333,11 +1335,12 @@ async function loadPagos() {
   const tb = document.getElementById("pagos-tbody");
   if (!tb) return;
   let pagos = [];
+  if (!tb.children.length) _setEsqueletoRow(tb, 7);
   try { pagos = (await (await api(`/api/pagos`)).json()).pagos || []; }
   catch (_) {}
   tb.replaceChildren();
   if (!pagos.length) {
-    _setEmptyRow(tb, 7, "Todavía no cargaste pagos manuales (alquiler, expensas, servicios…).", { label: "➕ Cargar el primero", onClick: _focusPagoForm });
+    _setEmptyRow(tb, 7, { titulo: "Sin pagos manuales", texto: "Alquiler, expensas, servicios: cargalos acá para seguir sus vencimientos." }, { label: "Cargar el primero", onClick: _focusPagoForm });
     return;
   }
   const mkAction = (icon, label, cls, fn, title) => {
@@ -2844,7 +2847,7 @@ function _precargarGastos() {
 }
 
 async function loadGastos() {
-  if (!_gastosPedidos) _setEmptyRow(document.getElementById("gastos-body"), 7, "Cargando movimientos…");
+  if (!_gastosPedidos) _setEsqueletoRow(document.getElementById("gastos-body"), 7);
   _gastosPedidos = true;
   _updateFiltersBtn();
   const res  = await api(`/api/gastos?${_gastosParams()}`);
@@ -2892,8 +2895,13 @@ function _renderGastos() {
   if (_nuevoRow) tbody.appendChild(_nuevoRow);
 
   if (!gastos.length) {
-    if (_gastosFiltrados()) _setEmptyRow(tbody, 7, "Ningún movimiento coincide con los filtros.", { label: "✕ Limpiar filtros", onClick: clearGastosFilters });
-    else _setEmptyRow(tbody, 7, "Todavía no hay movimientos.", { label: "+ Movimiento", onClick: () => document.getElementById("btn-new-mov").click() });
+    if (_gastosFiltrados()) {
+      const q = (document.getElementById("gm-q")?.value || document.getElementById("filter-desc")?.value || "").trim();
+      _setEmptyRow(tbody, 7, { glifo: "buscar", titulo: q ? `Sin resultados para «${q}»` : "Sin resultados",
+        texto: q ? "Probá con otra palabra o limpiá los filtros." : "Ningún movimiento coincide con los filtros." },
+        { label: "Limpiar filtros", onClick: clearGastosFilters });
+    } else _setEmptyRow(tbody, 7, { titulo: "Todavía no hay movimientos", texto: "Subí un resumen o cargá uno a mano." },
+      { label: "Nuevo movimiento", onClick: () => document.getElementById("btn-new-mov").click() });
     document.getElementById("gastos-summary").textContent = "";
     return;
   }
@@ -6075,6 +6083,8 @@ function sortPresup(col) {
 
 async function loadPresupuesto() {
   const mes = document.getElementById("presup-mes").value;
+  const wrapEsq = document.getElementById("presup-table-wrap");
+  if (wrapEsq && !wrapEsq.children.length) _setEsqueleto(wrapEsq);
   const res  = await api(mes ? `/api/presupuesto?mes=${mes}` : `/api/presupuesto`);
   const data = await res.json();
   _presupItems    = data.items || [];
@@ -6296,7 +6306,7 @@ function renderPresupuesto() {
   const vsActual = _presupVsActual;
   const wrap = document.getElementById("presup-table-wrap");
   if (!vsActual.length && !_presupItems.length) {
-    _setEmpty(wrap, "No hay categorías con gastos ni presupuesto en este mes.", { label: "+ Categoría", onClick: () => document.getElementById("btn-add-presup-row").click() });
+    _setEmpty(wrap, { titulo: "Sin categorías este mes", texto: "No hay categorías con gastos ni presupuesto en este mes." }, { label: "Agregar categoría", onClick: () => document.getElementById("btn-add-presup-row").click() });
     return;
   }
 
@@ -6633,7 +6643,7 @@ function renderPresupuestoUsuario() {
   const vsActual = _presupUVsActual;
   const wrap = document.getElementById("presup-u-table-wrap");
   if (!vsActual.length && !_presupUItems.length) {
-    _setEmpty(wrap, "No hay personas con gastos ni presupuesto en este mes.", { label: "+ Persona", onClick: () => document.getElementById("btn-add-presup-u-row").click() });
+    _setEmpty(wrap, { titulo: "Sin personas este mes", texto: "No hay personas con gastos ni presupuesto en este mes." }, { label: "Agregar persona", onClick: () => document.getElementById("btn-add-presup-u-row").click() });
     return;
   }
 
@@ -6901,7 +6911,7 @@ function _getInstanceById(id) {
 function renderCuentas() {
   const list = document.getElementById("cuentas-list");
   if (!_cuentasData.length) {
-    _setEmpty(list, "Todavía no hay cuentas.", { label: "+ Crear cuenta", onClick: () => document.getElementById("btn-add-cuenta").click() });
+    _setEmpty(list, { titulo: "Todavía no hay cuentas", texto: "Creá una para seguir su saldo." }, { label: "Crear cuenta", onClick: () => document.getElementById("btn-add-cuenta").click() });
     return;
   }
   // Lista de cuentas + detalle de la elegida (al costado desde 900px; en pantallas
@@ -8954,9 +8964,9 @@ function copyScraperLog(banco) {
   navigator.clipboard.writeText(pre.textContent).then(() => {
     const btn = document.getElementById(`copy-log-btn-${banco}`);
     if (btn) {
-      const orig = btn.textContent;
+      const orig = btn.innerHTML;
       btn.textContent = "✓ Copiado";
-      setTimeout(() => { btn.textContent = orig; }, 2000);
+      setTimeout(() => { btn.innerHTML = orig; }, 2000);
     }
   }).catch(() => showToast("No se pudo copiar", "err"));
 }
@@ -10225,8 +10235,9 @@ function _renderCuotasDetalle() {
   });
   if (!all.length) {
     const filtrado = ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].some(id => document.getElementById(id).value);
-    _setEmptyRow(tbody, 8, filtrado ? "No hay cuotas con estos filtros." : "No se detectaron compras en cuotas en tus movimientos.",
-      filtrado ? { label: "✕ Limpiar filtros", onClick: () => { ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].forEach(id => document.getElementById(id).value = ""); loadCuotas(); } } : null);
+    _setEmptyRow(tbody, 8, filtrado ? { glifo: "buscar", titulo: "Sin resultados", texto: "No hay cuotas con estos filtros." }
+                                    : { titulo: "Sin compras en cuotas", texto: "No se detectaron compras en cuotas en tus movimientos." },
+      filtrado ? { label: "Limpiar filtros", onClick: () => { ["cq-filter-fuente", "cq-filter-usuario", "cq-filter-moneda"].forEach(id => document.getElementById(id).value = ""); loadCuotas(); } } : null);
     return;
   }
   const cmp = _cmpBy(_cuotasSort.col, _cuotasSort.dir);

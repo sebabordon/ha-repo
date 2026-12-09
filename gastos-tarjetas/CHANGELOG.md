@@ -1,3 +1,10 @@
+## 2.0.17
+
+- **Símbolos de línea en vez de emojis:** las secciones de Config llevan un cuadrito de color con un símbolo blanco, como Ajustes del iPhone, y los botones cambian los emojis a color (💾 🗑 🔔 🧹 🤖 🔄 🔍 …) por símbolos de línea del mismo color que el texto. Se hace en un solo lugar (`_simbolizar` en core.js), que también actúa cuando el JS reescribe un botón. Los íconos de categoría no cambian.
+- **Pantalla de arranque:** al abrir la app desde la pantalla de inicio se ve la app vacía (barra de arriba y solapas), clara u oscura según el iPhone, en vez de un blanco liso. Imágenes para cada tamaño de iPhone y iPad en `static/arranque/` (se regeneran con `tools/gen_arranque.py`). La barra de estado deja de ser una franja negra: se ve la barra de la app.
+- **Cargas y listas vacías al estilo iOS:** mientras carga, Movimientos, Pagos y Presupuesto muestran filas grises con la forma de la lista. Las listas vacías muestran símbolo, título, una línea de ayuda y la acción en azul (p. ej. «Sin resultados para "…"» → Limpiar filtros).
+- **Arreglos:** en Config → Avisos, «Notificaciones» ya no se pisa con un estado largo («permiso bloqueado por el navegador»); y abrir la app con la sección Avisos recordada ya no da error al leer el estado de las notificaciones.
+
 ## 2.0.16
 
 - **Contraste de colores en modo claro (4,5 : 1, lo que pide Apple):** los montos de ingreso pasan del verde #16a34a (3,3 : 1) a #15803d (5,0 : 1); quien tenía guardado el verde viejo por defecto recibe el nuevo solo, y un color elegido a mano se respeta.
