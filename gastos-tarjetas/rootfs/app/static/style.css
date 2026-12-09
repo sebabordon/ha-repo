@@ -3415,3 +3415,18 @@ html[data-theme-resolved="dark"] .gtab.active { background: #475569; }
   .gtabs { display: grid; width: 100%; }
   .gtab { padding: 0 .4rem; }
 }
+
+/* ── Duplicados: que nada se salga del bloque ────────────────────────────────
+   La info de cada par (div con flex:1) no se achicaba (min-width auto) y se
+   estiraba al largo del texto: la descripción y el monto quedaban cortados. */
+#gtab-duplicados .tw-pair-row > div { min-width: 0; }
+.dup-info { flex: 1; }
+#gtab-duplicados .tw-pair-row .hint { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  #gtab-duplicados .tw-pair-row > div { flex: 1 1 100%; }
+  #gtab-duplicados .tw-item-desc { white-space: normal; overflow-wrap: anywhere; }
+  /* Grupos idénticos: la cabecera (fecha, cuenta, descripción, monto, botón) baja de renglón */
+  #gtab-duplicados .tw-zone-title { flex-wrap: wrap; row-gap: .3rem; }
+  #gtab-duplicados .tw-zone-title .tw-item-desc { flex: 1 1 100%; order: 1; }
+  #gtab-duplicados .tw-zone-title > :is(.tw-item-amount, .tw-col-count, .tw-sug-btn-ign) { order: 2; }
+}

@@ -1,3 +1,7 @@
+## 2.0.9
+
+- **Duplicados en el celular ya no corta el texto:** en *PDF ↔ scraper* y *Provisorios* la info de cada par se estiraba al largo de la descripción y quedaba cortada (incluido el monto); ahora ocupa el ancho del bloque y la descripción baja de renglón. En los grupos de idénticos la cabecera (fecha, cuenta, descripción, monto y *No es duplicado*) también baja de renglón en vez de salirse por la derecha.
+
 ## 2.0.8
 
 - **Movimientos · Transferencias · Duplicados como control segmentado (iOS/macOS):** las sub-solapas de Gastos pasan de texto subrayado a la pista gris redondeada con las tres opciones del mismo ancho y la elegida en una pastilla blanca con sombra (gris pizarra en modo oscuro). En iPhone ocupa todo el ancho y «Duplicados» ya no queda cortado; en iPad y escritorio mide lo que piden los textos. Para VoiceOver siguen siendo solapas (`role=tab`, `aria-selected`).
