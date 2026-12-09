@@ -1,3 +1,7 @@
+## 1.2.172
+
+- **Gastos → Movimientos en iPad (<1100px):** tocar una fila abre el panel de edición del celular (descripción, categoría, persona, fecha, dividir y borrar), así la persona se sigue pudiendo cambiar aunque su columna esté escondida. Los campos de la fila (fecha, categoría) y sus botones siguen funcionando en el lugar; en pantallas más anchas la fila se comporta como antes (la descripción se edita en el lugar).
+
 ## 1.2.171
 
 - **Gastos → Movimientos en iPad y ventanas angostas:** la tabla ya no se desplaza de costado. Por debajo de 1250px se esconde la columna Fuente y por debajo de 1100px también Persona; por debajo de 900px el campo de categoría y los márgenes de las celdas se angostan. Probado en 768, 1024, 1180 y 1280px: la tabla entra justa en todos.

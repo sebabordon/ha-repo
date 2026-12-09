@@ -447,7 +447,8 @@ Pagos manuales, Cuotas, Previsión, Presupuesto.
 - Una tabla nunca se desplaza de costado: la descripción se corta con "…" y, si no
   alcanza, se esconden columnas de la menos a la más necesaria. Movimientos: Fuente
   por debajo de 1250px, Persona por debajo de 1100px; sin esas columnas, el alta usa
-  el panel en lugar de la fila en línea.
+  el panel en lugar de la fila en línea. Sin Persona, tocar la fila (fuera de sus
+  campos y botones) abre el panel de edición del celular, para no perder ningún dato.
   La Previsión es una matriz: ahí se desplaza horizontalmente.
 
 En celular la primera línea lleva solo título y monto; el resto empieza siempre
