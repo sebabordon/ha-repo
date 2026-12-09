@@ -1119,8 +1119,8 @@ async function testPush() {
 }
 
 async function resetPush() {
-  if (!(await askConfirm("Borra TODAS tus suscripciones (todos los dispositivos) y reactiva ESTE. En los demás vas a tener que tocar Activar de nuevo. ¿Seguir?",
-      { title: "Reiniciar notificaciones", confirmLabel: "🔄 Reiniciar" })))
+  if (!(await askConfirm("Borra TODAS tus suscripciones (todos los dispositivos) y reactiva ESTE. En los demás vas a tener que tocar Activar de nuevo.",
+      { title: "¿Reiniciar las notificaciones?", confirmLabel: "🔄 Reiniciar" })))
     return;
   try {
     // Sacar la suscripción local del navegador antes de limpiar el server.
@@ -1532,7 +1532,7 @@ async function reabrirPago(id) {
 }
 
 async function finalizarPago(id, desc) {
-  if (!(await askConfirm(`¿Finalizar la serie de "${desc}"? No se vuelve a generar.`, { title: "Finalizar serie", confirmLabel: "■ Finalizar" }))) return;
+  if (!(await askConfirm("No se vuelve a generar.", { title: `¿Finalizar la serie de "${desc}"?`, confirmLabel: "■ Finalizar" }))) return;
   try {
     const r = await api(`/api/pagos/${id}/finalizar`, { method: "POST" });
     if (!r.ok) throw new Error();
@@ -1541,7 +1541,7 @@ async function finalizarPago(id, desc) {
 }
 
 async function deletePago(id, desc) {
-  if (!(await askConfirm(`¿Eliminar "${desc}"?`, { title: "Eliminar pago", confirmLabel: "🗑 Eliminar", danger: true }))) return;
+  if (!(await askConfirm("", { title: `¿Eliminar "${desc}"?`, confirmLabel: "🗑 Eliminar", danger: true }))) return;
   try {
     const r = await api(`/api/pagos/${id}`, { method: "DELETE" });
     if (!r.ok) throw new Error();
@@ -2177,7 +2177,7 @@ async function saveChartModal() {
 function editCustomChart(cid) { openChartModal(cid); }
 
 async function deleteCustomChart(cid) {
-  if (!(await askConfirm("¿Eliminar este chart?", { title: "Eliminar chart", confirmLabel: "🗑 Eliminar", danger: true }))) return;
+  if (!(await askConfirm("", { title: "¿Eliminar este gráfico?", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   const id = parseInt(cid.replace("custom_",""));
   await api(`/api/charts/custom/${id}`, {method:"DELETE"});
   _chartLayout = _chartLayout.filter(c => c !== cid);
@@ -3615,8 +3615,9 @@ async function guardarCategoria(id, categoria, opts = {}) {
         showToast(`keyword ya registrado en "${escHtml(data.categoria)}"`, "ok", 2500);
       } else if (conflictRule) {
         showConfirm(
-          `"${conflictKeyword}" ya está en la categoría "${conflictRule.categoria}". ¿Moverlo a "${data.categoria}"?`,
-          () => _moveKeywordBetweenRules(conflictKeyword, conflictRule.categoria, data.categoria)
+          `¿Mover "${conflictKeyword}" a "${data.categoria}"?`,
+          () => _moveKeywordBetweenRules(conflictKeyword, conflictRule.categoria, data.categoria),
+          { mensaje: `Ya está en la categoría "${conflictRule.categoria}".`, confirmLabel: "↪ Mover" }
         );
       } else {
         const aprender = async kw2 => {
@@ -4209,7 +4210,7 @@ async function _twSelectIngreso(g) {
   const amtIn  = Math.abs(parseFloat(g.monto));
   const pct    = Math.abs(amtOut - amtIn) / Math.max(amtOut, amtIn);
   if (pct > 0.02) {
-    if (!(await askConfirm(`Los montos difieren (−${_fmtNum2(amtOut)} vs +${_fmtNum2(amtIn)}). ¿Confirmar igual?`, { title: "Los montos difieren", confirmLabel: "✓ Confirmar igual" }))) return;
+    if (!(await askConfirm(`Los montos difieren (−${_fmtNum2(amtOut)} vs +${_fmtNum2(amtIn)}).`, { title: "¿Emparejar igual?", confirmLabel: "✓ Emparejar" }))) return;
   }
   _twQueue.push({ out: _twSelA, in: g });
   _twQueuedIds.add(_twSelA.id);
@@ -4231,7 +4232,7 @@ function twCancelSelect() {
 
 async function twMarkSingle() {
   if (!_twSelA) return;
-  if (!(await askConfirm(`¿Marcar "${(_twSelA.descripcion||"").slice(0,40)}" como transferencia sin par?`, { title: "Transferencia sin par", confirmLabel: "✓ Marcar" }))) return;
+  if (!(await askConfirm(`"${(_twSelA.descripcion||"").slice(0,40)}"`, { title: "¿Marcar como transferencia sin par?", confirmLabel: "✓ Marcar" }))) return;
   const res = await api(`/api/gastos/mark-transfers`, {
     method: "POST",
     json: { pairs: [[_twSelA.id, _twSelA.id]] },
@@ -4554,8 +4555,8 @@ async function mergePdfScraper(pairs) {
 }
 
 function mergeAllPdfScraper() {
-  showConfirm(`¿Fusionar los ${_duppsData.length} pares? Queda el gasto del resumen y se borra el del scraper.`,
-              () => mergePdfScraper(_duppsData));
+  showConfirm(`¿Fusionar los ${_duppsData.length} pares?`, () => mergePdfScraper(_duppsData),
+              { mensaje: "Queda el gasto del resumen y se borra el del scraper.", confirmLabel: "🔄 Fusionar", danger: true });
 }
 
 // Pares provisorio ↔ liquidado (mismo scraper, descripción genérica vs específica).
@@ -4618,8 +4619,8 @@ async function mergeProvisional(pairs) {
 }
 
 function mergeAllProvisional() {
-  showConfirm(`¿Fusionar los ${_dupprovData.length} pares? Queda el gasto liquidado y se borra el provisorio.`,
-              () => mergeProvisional(_dupprovData));
+  showConfirm(`¿Fusionar los ${_dupprovData.length} pares?`, () => mergeProvisional(_dupprovData),
+              { mensaje: "Queda el gasto liquidado y se borra el provisorio.", confirmLabel: "🔄 Fusionar", danger: true });
 }
 
 function _dupGroupRow(g) {
@@ -4670,11 +4671,11 @@ function renderDuplicates() {
 }
 
 function dupDeleteGasto(id) {
-  showConfirm("¿Eliminar este gasto duplicado? Se elimina junto con su movimiento.", async () => {
+  showConfirm("¿Eliminar este gasto duplicado?", async () => {
     const res = await api(`/api/gastos/${id}`, {method:"DELETE"});
     if (res.ok) { await loadDuplicates(); refreshAfterDataChange(); }
     else showToast("No se pudo eliminar el gasto.", "err");
-  });
+  }, { mensaje: "Se elimina junto con su movimiento.", confirmLabel: "🗑 Eliminar", danger: true });
 }
 
 async function dupIgnoreGroup(g) {
@@ -4800,7 +4801,7 @@ document.getElementById("btn-delete-all").addEventListener("click", () => {
   }
   const label = document.querySelector(`#delete-target option[value="${val}"]`)?.textContent || val;
 
-  showConfirm(`⚠️ Eliminar movimientos: ${label}`, async () => {
+  showConfirm(`¿Eliminar los movimientos de ${label}?`, async () => {
     let url;
     if (val.startsWith("fuente:")) {
       url = `/api/gastos?fuente=${val.slice(7)}`;
@@ -4818,7 +4819,7 @@ document.getElementById("btn-delete-all").addEventListener("click", () => {
       document.getElementById("delete-target").value = "";
       refreshAfterDataChange();
     } else { showToast("Error al borrar", "err", 0); }
-  });
+  }, { mensaje: "No se puede deshacer.", confirmLabel: "🗑 Eliminar", danger: true });
 });
 
 // ── Upload — per-parser grid ──────────────────────────────────────────────────
@@ -7635,7 +7636,7 @@ async function runCuentaInstance(fuente, instanceId) {
 }
 
 async function deleteCuentaInstance(fuente, instanceId) {
-  if (!(await askConfirm("¿Eliminar esta instancia de scraper?\nLas cuentas que la usaban quedan sin scraper asignado (no se borra ningún gasto).", { title: "Eliminar instancia de scraper", confirmLabel: "🗑 Eliminar", danger: true }))) return;
+  if (!(await askConfirm("Las cuentas que la usaban quedan sin scraper asignado (no se borra ningún gasto).", { title: "¿Eliminar esta instancia de scraper?", confirmLabel: "🗑 Eliminar", danger: true }))) return;
   try {
     const res = await api(`/api/scraper-instances/${instanceId}`, { method: "DELETE" });
     if (!res.ok) throw new Error(await res.text());
@@ -7818,12 +7819,14 @@ async function deleteCuenta(fuente) {
     if (r.ok) gastosCount = (await r.json()).gastos || 0;
   } catch (_) {}
 
+  const titulo = gastosCount > 0
+    ? `¿Eliminar la cuenta "${fuente}" y sus ${gastosCount} gastos?`
+    : `¿Eliminar la cuenta "${fuente}"?`;
   const msg = gastosCount > 0
-    ? `¿Eliminar la cuenta "${fuente}" y sus ${gastosCount} gastos asociados?\n\n` +
-      `⚠ Esto es irreversible. Los gastos vinculados (y movimientos del scraper si los hay) se borran.\n` +
+    ? `⚠ Esto es irreversible. Los gastos vinculados (y movimientos del scraper si los hay) se borran.\n` +
       `Si la cuenta usa un scraper, la instancia NO se borra (otras cuentas podrían usarla).`
-    : `¿Eliminar la cuenta "${fuente}"?\n\nNo tiene gastos asociados.`;
-  if (!(await askConfirm(msg, { title: "Eliminar cuenta", confirmLabel: "🗑 Eliminar", danger: true }))) return;
+    : "No tiene gastos asociados.";
+  if (!(await askConfirm(msg, { title: titulo, confirmLabel: "🗑 Eliminar", danger: true }))) return;
 
   try {
     const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}`, {method:"DELETE"});
@@ -7873,11 +7876,12 @@ async function deleteMovimiento(fuente, id) {
 }
 
 async function deleteGasto(id) {
-  showConfirm("¿Eliminar este gasto? Se elimina junto con su movimiento. Si es un duplicado no vuelve; si es un movimiento real, el scraper podría re-importarlo en la próxima corrida.", async () => {
+  showConfirm("¿Eliminar este gasto?", async () => {
     const res = await api(`/api/gastos/${id}`, {method:"DELETE"});
     if (res.ok) { refreshAfterDataChange(); }
     else showToast("No se pudo eliminar el gasto.", "err");
-  });
+  }, { mensaje: "Se elimina junto con su movimiento. Si es un duplicado no vuelve; si es un movimiento real, el scraper podría re-importarlo en la próxima corrida.",
+       confirmLabel: "🗑 Eliminar", danger: true });
 }
 
 document.getElementById("btn-add-cuenta").addEventListener("click", () => openCreateCuentaModal());
@@ -8464,7 +8468,7 @@ document.getElementById("inp-import-backup")?.addEventListener("change", e => {
   e.target.value = "";
   if (!file) return;
   showConfirm(
-    "⚠️ Restaurar REEMPLAZA todos tus datos actuales por los del backup. No se puede deshacer.",
+    "¿Restaurar el backup?",
     async () => {
       const fd = new FormData();
       fd.append("file", file);
@@ -8476,7 +8480,8 @@ document.getElementById("inp-import-backup")?.addEventListener("change", e => {
       } else {
         showToast(`❌ ${data.detail || "Error al restaurar"}`, "err", 0);
       }
-    }
+    },
+    { mensaje: "REEMPLAZA todos tus datos actuales por los del backup. No se puede deshacer.", confirmLabel: "♻ Restaurar", danger: true }
   );
 });
 
@@ -8807,7 +8812,7 @@ async function importUnmatched(banco) {
 }
 
 async function deleteScraperSession(banco) {
-  if (!(await askConfirm(`¿Borrar la sesión guardada de ${banco}? Se volverá a hacer login en el próximo run.`, { title: "Borrar sesión guardada", confirmLabel: "🗑 Borrar", danger: true }))) return;
+  if (!(await askConfirm("Se volverá a hacer login en el próximo run.", { title: `¿Borrar la sesión guardada de ${banco}?`, confirmLabel: "🗑 Borrar", danger: true }))) return;
   const res  = await api(`/api/scrapers/${banco}/session`, { method: "DELETE" });
   const data = await res.json();
   showToast(data.message || "Sesión eliminada", res.ok ? "ok" : "err");
@@ -8974,8 +8979,8 @@ async function deleteMovimientoRaw(rawId, banco, isIgnored = false) {
   // si lo había.  El scraper podrá re-importar la transacción si todavía cae
   // en el rango de "dias" configurado (para bloquear: bajar "dias" o usar
   // una regla de categorización que la filtre).
-  const msg = "¿Borrar este registro?\nSi tiene un gasto vinculado, también se borrará.\n\n⚠ Si el scraper vuelve a correr y la transacción está dentro del rango de días configurado, la va a re-importar.";
-  if (!(await askConfirm(msg, { title: "Borrar registro", confirmLabel: "🗑 Borrar", danger: true }))) return;
+  const msg = "Si tiene un gasto vinculado, también se borrará.\n\n⚠ Si el scraper vuelve a correr y la transacción está dentro del rango de días configurado, la va a re-importar.";
+  if (!(await askConfirm(msg, { title: "¿Borrar este registro?", confirmLabel: "🗑 Borrar", danger: true }))) return;
   try {
     const res = await api(`/api/scrapers/movimientos-raw/${rawId}`, { method: "DELETE" });
     if (res.ok) {
@@ -9824,8 +9829,8 @@ function _panelCategoria(idx, origen) {
   const acciones = [];
   if (!nueva) {
     acciones.push({ label: "🗑 Borrar", aparte: true, onClick: async cerrar => {
-      if (!(await askConfirm(`¿Borrar la categoría "${c.nombre}"? Los movimientos quedan con su nombre.`,
-            { title: "Borrar categoría", confirmLabel: "🗑 Borrar", danger: true }))) return;
+      if (!(await askConfirm("Los movimientos quedan con su nombre.",
+            { title: `¿Borrar la categoría "${c.nombre}"?`, confirmLabel: "🗑 Borrar", danger: true }))) return;
       _categoriasManaged.splice(idx, 1);
       cerrar();
       saveCategoriasManaged();
@@ -10250,7 +10255,7 @@ async function loadLogSources() {
 }
 
 async function clearLogs() {
-  if (!(await askConfirm("¿Borrar todo el log unificado? Esta acción no se puede deshacer.", { title: "Borrar log", confirmLabel: "🗑 Borrar", danger: true }))) return;
+  if (!(await askConfirm("Esta acción no se puede deshacer.", { title: "¿Borrar todo el log?", confirmLabel: "🗑 Borrar", danger: true }))) return;
   await api(`/api/logs`, { method: "DELETE" });
   loadLogs();
 }
