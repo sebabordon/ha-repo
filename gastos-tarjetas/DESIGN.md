@@ -25,7 +25,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
 | Menú de fila ⋯ | `.btn.pago-action.pago-more` (`.pa-icon` "⋯", sin texto) | al lado de la acción primaria de la fila; mismo alto que ella (26 escritorio, cuadrado de 44 en táctil) | 44 | sm |
-| Sub-solapa | `.gtab` (solo texto) | secciones de Gastos; la elegida en negrita con subrayado; un renglón que en celular se desliza de costado | 44 | md |
+| Control segmentado | `.gtabs[role=tablist]` > `.gtab[role=tab]` (solo texto) | secciones de Gastos; pista gris `--c-fill` radio 9, opciones del mismo ancho, la elegida en pastilla `--c-surface` con sombra (`aria-selected`); a todo el ancho en celular, al ancho de los textos en iPad/escritorio | 32 | 13 |
 | Secciones de Config | `nav.cfg-tabs` > `.cfg-tab` (`.cfg-ico` emoji + `.tab-text`), grupos separados por `.cfg-nav-sep` | lista al costado desde 700px; en celular es la portada de Config y cada sección la reemplaza con "‹ Config" (`.cfg-volver`) | 44 | md |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
 | Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |

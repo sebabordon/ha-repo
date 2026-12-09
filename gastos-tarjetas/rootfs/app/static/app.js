@@ -257,9 +257,9 @@ _tabMas.addEventListener("click", () => {
 // ── Gastos sub-tabs ────────────────────────────────────────────────────────────
 document.querySelectorAll(".gtab").forEach(tab => {
   tab.addEventListener("click", () => {
-    document.querySelectorAll(".gtab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".gtab").forEach(t => { t.classList.remove("active"); t.setAttribute("aria-selected", "false"); });
     document.querySelectorAll(".gtab-content").forEach(p => p.classList.remove("active"));
-    tab.classList.add("active");
+    tab.classList.add("active"); tab.setAttribute("aria-selected", "true");
     document.getElementById(`gtab-${tab.dataset.gtab}`).classList.add("active");
     if (tab.dataset.gtab === "transferencias") loadTransferWorkspace();
     if (tab.dataset.gtab === "duplicados") loadDuplicates();
