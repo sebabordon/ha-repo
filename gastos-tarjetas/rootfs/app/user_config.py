@@ -47,6 +47,9 @@ _DEFAULT_CONFIG: dict = {
     # Pagos manuales con "monto = último pagado": además de la tolerancia fija,
     # el match acepta una diferencia de hasta este % del monto cargado.
     "pago_auto_monto_pct": 30.0,
+    # Scrapers: variación aleatoria (± minutos) del horario de cada corrida, para
+    # que el banco no vea siempre el mismo intervalo exacto. 0 = horario fijo.
+    "scraper_jitter_min": 15,
     # Categorías que cuentan como "pago de tarjeta" para el badge amarillo. Un
     # pago a veces queda categorizado como transferencia en vez de Pago de
     # Tarjeta; agregá esas categorías acá desde la UI si querés que cuenten.

@@ -22,7 +22,8 @@ Integración en main.py:
 import asyncio
 import logging
 import os
-from datetime import datetime
+import random
+from datetime import datetime, timedelta
 from typing import Optional
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -40,7 +41,45 @@ DEFAULT_INTERVAL_HOURS = 4
 DEFAULT_SCHEDULE = f"every:{DEFAULT_INTERVAL_HOURS}h"
 
 
-def parse_schedule(schedule_str: str, instance_id: int = 0) -> CronTrigger:
+MAX_JITTER_MIN = 60
+
+
+class _CronConVariacion(CronTrigger):
+    """CronTrigger cuya corrida cae al azar ± `variacion` segundos alrededor de la
+    hora del cron (APScheduler solo sabe sumar 0..jitter). Cada corrida sortea su
+    propio corrimiento, así los intervalos entre corridas nunca son iguales.
+
+    Para no repetir un turno: si la corrida anterior se adelantó (cayó antes de
+    su hora de cron), el próximo turno se busca recién después de esa hora."""
+
+    def __init__(self, *args, variacion: int = 0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.variacion = max(0, int(variacion))
+
+    def get_next_fire_time(self, previous_fire_time, now):
+        desde = now
+        if previous_fire_time is not None and self.variacion:
+            # CronTrigger arranca a buscar en min(now, previous); corremos los dos
+            # hasta pasada la hora de cron de la corrida anterior.
+            previous_fire_time = previous_fire_time + timedelta(seconds=self.variacion)
+            desde = max(now, previous_fire_time)
+        base = super().get_next_fire_time(previous_fire_time, desde)
+        if base is None or not self.variacion:
+            return base
+        t = base + timedelta(seconds=random.uniform(-self.variacion, self.variacion))
+        return max(t, now)
+
+    def __getstate__(self):
+        st = super().__getstate__(); st["variacion"] = self.variacion; return st
+
+    def __setstate__(self, state):
+        super().__setstate__(state); self.variacion = state.get("variacion", 0)
+
+    def __str__(self):
+        return f"{super().__str__()} ±{self.variacion // 60}min"
+
+
+def parse_schedule(schedule_str: str, instance_id: int = 0, jitter_min: int = 0) -> CronTrigger:
     """
     Convierte el `schedule` de una instancia en un CronTrigger.
 
@@ -51,8 +90,16 @@ def parse_schedule(schedule_str: str, instance_id: int = 0) -> CronTrigger:
       - "HH:MM"     → diario a esa hora (formato legacy, pre-v0.8.32).
 
     Cualquier valor inválido cae al default (cada 4h).
+
+    `jitter_min` (Config → Importación → Scrapers): cada corrida cae al azar
+    ± esos minutos alrededor del horario. 0 = horario exacto.
     """
     s = (schedule_str or "").strip()
+    try:
+        var = max(0, min(MAX_JITTER_MIN, int(jitter_min or 0))) * 60
+    except (TypeError, ValueError):
+        var = 0
+    CronTrigger = lambda **kw: _CronConVariacion(variacion=var, **kw)  # noqa: N806
 
     # Offset estable por instancia: reparte los minutos para evitar que todas
     # las instancias arranquen exactamente en el mismo instante.
@@ -510,16 +557,22 @@ def start_scheduler() -> None:
             except Exception as exc:
                 logger.warning("[scheduler] init_db() falló para %s: %s", data_dir, exc)
             instances = list_instances(enabled_only=True)
+            try:
+                from user_config import read_user_config
+                jitter_min = read_user_config().get("scraper_jitter_min", 15)
+            except Exception:
+                jitter_min = 15
         except Exception as exc:
             logger.warning("[scheduler] No pude listar instancias de %s: %s",
                            data_dir, exc)
             instances = []
+            jitter_min = 15
         finally:
             _user_data_dir.reset(token)
 
         for inst in instances:
             schedule_str = inst.get("schedule") or DEFAULT_SCHEDULE
-            trigger = parse_schedule(schedule_str, inst["id"])
+            trigger = parse_schedule(schedule_str, inst["id"], jitter_min)
 
             job_id = f"scraper_inst_{inst['id']}_{os.path.basename(data_dir)}"
             _scheduler.add_job(
@@ -533,9 +586,9 @@ def start_scheduler() -> None:
             )
             jobs_added += 1
             logger.info(
-                "[scheduler] Programado inst %d (%s/%s) schedule=%r en %s",
+                "[scheduler] Programado inst %d (%s/%s) schedule=%r ±%smin en %s",
                 inst["id"], inst["banco"], inst["nombre"],
-                schedule_str, os.path.basename(data_dir),
+                schedule_str, jitter_min, os.path.basename(data_dir),
             )
 
     # Notifier de vencimientos (feature b1): job horario, independiente de los

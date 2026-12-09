@@ -1,3 +1,7 @@
+## 2.0.6
+
+- **Scrapers: horario con variación aleatoria.** Cada corrida automática cae al azar ± 15 minutos alrededor de su horario (por ejemplo, cada 4 h queda entre 3 h 30 y 4 h 30 desde la anterior), con un sorteo nuevo cada vez: los intervalos no se repiten y el banco no ve siempre la misma hora exacta. Se ajusta en Config → Importación → Scrapers → *Variación del horario* (0 a 60 min; 0 = horario exacto) y se aplica al guardar, sin reiniciar. Si una corrida se adelanta no se repite el mismo turno.
+
 ## 2.0.5
 
 - **Confirmaciones como alerta de iOS:** todas las confirmaciones usan el mismo diálogo. Las 7 que salían como aviso amarillo arriba y se cerraban solas a los 8 s (eliminar gasto o duplicado, fusionar duplicados, borrar movimientos de una cuenta, restaurar backup, mover palabra clave) ahora esperan respuesta, también en escritorio.
