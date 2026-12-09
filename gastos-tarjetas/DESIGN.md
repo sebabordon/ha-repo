@@ -155,7 +155,10 @@ Ninguna ocupa alto arriba: las barras fijas se pegan debajo de `--navbar-h`, sin
   `@container` si hace falta.
 - **Para pagar** es la única lista de vencimientos de Hoy: 3 a la vista, "Y N más ▾" la
   abre ahí mismo (hasta el horizonte de Config → Interfaz) y abierta ofrece
-  "Ver menos ▴" y "Ver en Pagos →".
+  "Ver menos ▴" y "Ver en Pagos →". Tocar un pago manual abre una hoja (`_abrirHoja`) con
+  "⏳ Pagado, a confirmar", "✓ Pagado" y "Ver en Pagos →" (si ya está a confirmar: "✓ Pagado"
+  y "↺ Volver a pendiente"). Los "a confirmar" siguen en la lista con el chip amarillo
+  `.estado-informado` en lugar de la fecha en rojo y la fila `.hoy-pagar-informado`.
 
 ## Barra de solapas abajo (celular, ≤640px)
 - Cinco lugares: **Hoy · Gastos · Pagos · Presup · Más**. Las solapas con `.tab-en-mas`
@@ -389,7 +392,7 @@ para esto, aunque el motor no esté todavía:
 - Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|informado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtMoney`.
 - **Pagado, a confirmar** (`pagos.pagado_informado`, menú ⋯ "⏳ Pagado, a confirmar"): el pago
   sigue pendiente pero en amarillo (`.estado-informado` "A confirmar · 9/12", fila
-  `.pago-row-informado`). No avisa por push, no va en "Para pagar" ni en la previsión. Pasa
+  `.pago-row-informado`). No avisa por push ni suma en la previsión; en "Para pagar" de Hoy sigue, en amarillo. Pasa
   solo a Pagados cuando la conciliación encuentra UN movimiento parecido (mismo criterio que
   "Detectado"); "✓ Pagado" lo confirma a mano y "↺ Volver a pendiente" lo deshace.
 - Una acción primaria por fila + menú ⋯ (`.pago-menu`) para secundarias y destructivas.
