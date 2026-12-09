@@ -244,7 +244,8 @@ function _abrirHoja(id, titulo, items, origen, onClose) {
 // la pregunta; opts.mensaje = explicación; confirmLabel = el verbo de la acción.
 function showConfirm(titulo, onConfirm, opts = {}) {
   const { mensaje = "", ...resto } = opts;
-  askConfirm(mensaje, { title: titulo, ...resto }).then(ok => { if (ok) onConfirm(); });
+  // Devuelve si se confirmó (para quien necesite deshacer algo al cancelar).
+  return askConfirm(mensaje, { title: titulo, ...resto }).then(ok => { if (ok) onConfirm(); return !!ok; });
 }
 function showPrompt(msg, placeholder, onConfirm) {
   const el = document.getElementById("toast");

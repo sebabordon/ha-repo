@@ -2646,11 +2646,16 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .gm-monto.egreso  { color: var(--color-monto-egreso, var(--c-text)); }
   .gm-monto.ingreso { color: var(--color-ingreso, var(--c-ok)); }
   /* Acciones al deslizar: detrás de la fila, a la derecha */
-  .gm-acciones { position: absolute; top: 0; right: 0; bottom: 0; width: 148px; display: flex; }
+  .gm-acciones { position: absolute; top: 0; right: 0; bottom: 0; width: 222px; display: flex; }
   .gm-acc { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; font: inherit; font-size: var(--fs-xs); font-weight: 600; color: #fff; cursor: pointer; }
   .gm-acc .tab-glyph { display: block; width: 20px; height: 20px; }
   .gm-acc-cat { background: var(--c-info-strong); }
   .gm-acc-div { background: var(--c-text-3); }
+  .gm-acc-borrar { background: var(--c-danger); }
+  /* Hasta el fondo: el rojo ocupa toda la fila, con Borrar pegado al dedo */
+  .gm-acc { transition: flex-grow .15s ease; overflow: hidden; }
+  tr.hasta-fondo .gm-acc:not(.gm-acc-borrar) { flex-grow: 0; flex-basis: 0; padding: 0; }
+  tr.hasta-fondo .gm-acc-borrar { align-items: flex-start; padding-left: 20px; }
   /* En oscuro los tokens de info/texto son claros: fondo fijo para el texto blanco */
   html[data-theme-resolved="dark"] .gm-acc-cat { background: #1d4ed8; }
   html[data-theme-resolved="dark"] .gm-acc-div { background: #475569; }

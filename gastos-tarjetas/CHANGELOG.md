@@ -1,3 +1,8 @@
+## 2.0.15
+
+- **Borrar al deslizar en Movimientos (iPhone/iPad):** deslizar un movimiento a la izquierda muestra *Categoría · Dividir · Borrar* (Borrar en rojo, al final, como en Mail). Deslizar hasta el fondo (más de ⅔ del ancho) estira el rojo a toda la fila y al soltar pide la confirmación de siempre; si se cancela, la fila vuelve a su lugar. Nunca borra sin preguntar.
+- **El refresco automático ya no cierra una fila deslizada:** el refresco en segundo plano (cada 5 minutos y al volver a la app) redibujaba la lista aunque hubiera una fila abierta o un dedo deslizando; ahora espera.
+
 ## 2.0.14
 
 - **Listas largas en una hoja (iPhone/iPad):** en el panel *Editar*, Categoría, Persona y Cuenta dejan de abrir la ruedita del sistema: son filas con el valor elegido a la derecha y ›, que abren la hoja de siempre (con los cuadritos de color en categorías y la opción actual marcada). Lo mismo para Cuentas y Personas en *Filtros*. En la compu quedan los selects de siempre; las listas cortas (Tipo, Moneda, etc.) tampoco cambian.
