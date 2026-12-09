@@ -1,3 +1,7 @@
+## 2.0.10
+
+- **Duplicados rediseñado para leerse de un vistazo:** cada par (PDF ↔ scraper, provisorio ↔ liquidado) y cada grupo de idénticos es un bloque propio, como en Movimientos. Arriba, en palabras, lo que importa para decidir: «✓ Mismo monto · 2 días de diferencia · descripción algo distinta» (en ámbar si los montos difieren). Cada movimiento va en una fila con ícono (📄 resumen, 🤖 scraper, ✅ liquidado, ⏳ provisorio), descripción en negrita y debajo **qué pasa al fusionar** («Queda · resumen» en verde, «Se borra · scraper» en rojo), fecha y categoría; el monto a la derecha (ingresos en verde) para comparar. Abajo *Fusionar* y *No es duplicado*. En los idénticos, cada copia numerada con persona y categoría y su «🗑 Borrar este». Se sacan los números internos (raws, #ids, Δ, % de similitud).
+
 ## 2.0.9
 
 - **Duplicados en el celular ya no corta el texto:** en *PDF ↔ scraper* y *Provisorios* la info de cada par se estiraba al largo de la descripción y quedaba cortada (incluido el monto); ahora ocupa el ancho del bloque y la descripción baja de renglón. En los grupos de idénticos la cabecera (fecha, cuenta, descripción, monto y *No es duplicado*) también baja de renglón en vez de salirse por la derecha.

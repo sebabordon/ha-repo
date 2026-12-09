@@ -4533,30 +4533,12 @@ function renderPdfScraperPairs() {
     list.appendChild(e); return;
   }
   _duppsData.forEach(pr => {
-    const row = document.createElement("div");
-    row.className = "tw-pair-row";
-    row.style.flexWrap = "wrap";
-    const line = (icon, g) =>
-      `<div class="tw-item-desc">${icon} <span class="tw-item-date">${_fmtDMY(g.fecha)}</span> ` +
-      `${escHtml(g.descripcion || "")} · <b>${_fmtNum2(Math.abs(parseFloat(g.monto)))}</b> ${escHtml(g.moneda)}` +
-      `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
-    const info = document.createElement("div");
-    info.className = "dup-info";
-    info.innerHTML = `${_fuenteBadge(pr.pdf.fuente)}` + line("📄", pr.pdf) + line("🤖", pr.scraper) +
-      `<div class="hint">Δ monto ${pr.dmonto} · Δ ${pr.ddias} día(s) · similitud ${Math.round(pr.similitud * 100)}% · ` +
-      `raws 🤖 ${escHtml((pr.scraper_raws || []).join(", ") || "—")} · 📄 ${escHtml((pr.pdf_raws || []).join(", ") || "—")}</div>`;
-    row.appendChild(info);
-    const bm = document.createElement("button");
-    bm.className = "btn btn-sm btn-primary";
-    bm.textContent = "🔄 Fusionar";
-    bm.title = "Queda el gasto del resumen (PDF); se borra el del scraper y se conserva la categoría";
-    bm.onclick = () => mergePdfScraper([pr]);
-    const bi = document.createElement("button");
-    bi.className = "btn btn-sm";
-    bi.textContent = "No es duplicado";
-    bi.onclick = () => dupIgnoreGroup(pr.scraper);
-    row.append(bm, bi);
-    list.appendChild(row);
+    list.appendChild(_dupParBloque({
+      fuente: pr.pdf.fuente, queda: pr.pdf, sale: pr.scraper,
+      rolQueda: "Queda · resumen", rolSale: "Se borra · scraper", icoQueda: "📄", icoSale: "🤖",
+      dmonto: parseFloat(pr.dmonto) || 0, ddias: pr.ddias, similitud: pr.similitud,
+      fusionar: () => mergePdfScraper([pr]), ignorar: () => dupIgnoreGroup(pr.scraper),
+    }));
   });
 }
 
@@ -4597,30 +4579,15 @@ function renderProvisionalPairs() {
     list.appendChild(e); return;
   }
   _dupprovData.forEach(pr => {
-    const row = document.createElement("div");
-    row.className = "tw-pair-row";
-    row.style.flexWrap = "wrap";
-    const line = (icon, g) =>
-      `<div class="tw-item-desc">${icon} #${g.id} ${escHtml(g.descripcion || "")}` +
-      `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
     const a = pr.provisorio, b = pr.liquidado;
-    const info = document.createElement("div");
-    info.className = "dup-info";
-    info.innerHTML = `${_fuenteBadge(a.fuente)}<span class="tw-item-date">${_fmtDMY(a.fecha)}</span> · ` +
-      `<b>${_fmtNum2(Math.abs(parseFloat(a.monto)))}</b> ${escHtml(a.moneda)}` +
-      line("⏳", a) + line("✅", b);
-    row.appendChild(info);
-    const bm = document.createElement("button");
-    bm.className = "btn btn-sm btn-primary";
-    bm.textContent = "🔄 Fusionar";
-    bm.title = "Queda el liquidado; se borra el provisorio y se conserva la categoría manual";
-    bm.onclick = () => mergeProvisional([pr]);
-    const bi = document.createElement("button");
-    bi.className = "btn btn-sm";
-    bi.textContent = "No es duplicado";
-    bi.onclick = () => dupIgnoreGroup(a);
-    row.append(bm, bi);
-    list.appendChild(row);
+    const dmonto = Math.abs(Math.abs(parseFloat(b.monto)) - Math.abs(parseFloat(a.monto)));
+    const ddias = Math.round(Math.abs(new Date(b.fecha) - new Date(a.fecha)) / 864e5);
+    list.appendChild(_dupParBloque({
+      fuente: a.fuente, queda: b, sale: a,
+      rolQueda: "Queda · liquidado", rolSale: "Se borra · provisorio", icoQueda: "✅", icoSale: "⏳",
+      dmonto, ddias, similitud: null,
+      fusionar: () => mergeProvisional([pr]), ignorar: () => dupIgnoreGroup(a),
+    }));
   });
 }
 
@@ -4641,42 +4608,66 @@ function mergeAllProvisional() {
               { mensaje: "Queda el gasto liquidado y se borra el provisorio.", confirmLabel: "🔄 Fusionar", danger: true });
 }
 
+// ── Duplicados: bloques legibles (como Movimientos) ──────────────────────────
+// Arriba, en palabras, lo que hay que mirar para decidir; cada movimiento en una
+// fila (ícono · descripción · qué pasa al fusionar, fecha y categoría · monto).
+function _dupFecha(f) {
+  const d = new Date(f + "T12:00");
+  return isNaN(d) ? (f || "") : d.toLocaleDateString("es-AR", { day: "numeric", month: "short" }).replace(".", "");
+}
+function _dupMonto(g) {
+  const n = parseFloat(g.monto);
+  return (n < 0 ? "+" : "") + (g.moneda === "USD" ? "U$S " : "$ ") + _fmtNum2(Math.abs(n)).replace(/,00$/, "");
+}
+function _dupFila(ico, desc, sub, monto) {
+  const f = document.createElement("div"); f.className = "dupx-fila";
+  f.innerHTML = `<div class="dupx-tile" aria-hidden="true">${ico}</div>` +
+    `<div class="dupx-txt"><div class="dupx-desc">${escHtml(desc)}</div><div class="dupx-sub">${sub}</div></div>` +
+    `<div class="dupx-monto${monto.startsWith("+") ? " ingreso" : ""}">${escHtml(monto)}</div>`;
+  return f;
+}
+function _dupBoton(txt, cls, onClick) {
+  const b = document.createElement("button"); b.type = "button";
+  b.className = "btn " + (cls || ""); b.textContent = txt; b.onclick = onClick;
+  return b;
+}
+function _dupParBloque(o) {
+  const el = document.createElement("div"); el.className = "dupx";
+  const datos = [];
+  datos.push(o.dmonto < 0.005 ? `<span class="dupx-dato ok">✓ Mismo monto</span>`
+                              : `<span class="dupx-dato ojo">≠ Difieren $ ${escHtml(_fmtNum2(o.dmonto))}</span>`);
+  datos.push(o.ddias ? `${o.ddias} día${o.ddias > 1 ? "s" : ""} de diferencia` : `<span class="dupx-dato ok">mismo día</span>`);
+  if (o.similitud != null)
+    datos.push(o.similitud >= .7 ? "descripción parecida" : o.similitud >= .4 ? "descripción algo distinta" : "descripción distinta");
+  const cab = document.createElement("div"); cab.className = "dupx-cab";
+  cab.innerHTML = `${_fuenteBadge(o.fuente)} <span>${datos.join(" · ")}</span>`;
+  const sub = (g, rol, cls) => `<span class="${cls}">${rol}</span> · ${escHtml(_dupFecha(g.fecha))} · ` +
+    (g.categoria ? escHtml(g.categoria) : "<i>sin categoría</i>");
+  const acc = document.createElement("div"); acc.className = "dupx-acc";
+  acc.append(_dupBoton("🔄 Fusionar", "btn-primary", o.fusionar), _dupBoton("No es duplicado", "", o.ignorar));
+  el.append(cab,
+    _dupFila(o.icoQueda, o.queda.descripcion || "", sub(o.queda, o.rolQueda, "queda"), _dupMonto(o.queda)),
+    _dupFila(o.icoSale, o.sale.descripcion || "", sub(o.sale, o.rolSale, "sale"), _dupMonto(o.sale)),
+    acc);
+  return el;
+}
 function _dupGroupRow(g) {
-  const amt = _fmtNum2(Math.abs(parseFloat(g.monto)));
-  const sign = parseFloat(g.monto) < 0 ? "+" : "−";
-  const zone = document.createElement("div");
-  zone.className = "tw-zone";
-  const title = document.createElement("div");
-  title.className = "tw-zone-title";
-  title.innerHTML =
-    `<span class="tw-item-date">${_fmtDMY(g.fecha)}</span>` +
-    `${_fuenteBadge(g.fuente)}` +
-    `<span class="tw-item-desc">${escHtml(g.descripcion || "")}</span>` +
-    `<span class="tw-item-amount">${sign}${amt} ${escHtml(g.moneda)}</span>` +
-    `<span class="tw-col-count">(${g.items.length})</span>`;
-  const btnIgn = document.createElement("button");
-  btnIgn.className = "btn btn-sm tw-sug-btn-ign";
-  btnIgn.style.marginLeft = "auto";
-  btnIgn.textContent = "No es duplicado";
-  btnIgn.onclick = () => dupIgnoreGroup(g);
-  title.appendChild(btnIgn);
-  zone.appendChild(title);
-
-  g.items.forEach(it => {
-    const row = document.createElement("div");
-    row.className = "tw-pair-row";
-    row.innerHTML =
-      `<span class="tw-item-desc">#${it.id}${it.usuario ? " · " + escHtml(it.usuario) : ""}${it.categoria ? " · " + escHtml(it.categoria) : ""}</span>`;
-    const btnDel = document.createElement("button");
-    btnDel.className = "btn btn-sm btn-danger";
-    btnDel.style.cssText = "padding:.15rem .4rem;flex-shrink:0";
-    btnDel.textContent = "🗑";
-    btnDel.title = "Eliminar este registro duplicado";
-    btnDel.onclick = () => dupDeleteGasto(it.id);
-    row.appendChild(btnDel);
-    zone.appendChild(row);
+  const el = document.createElement("div"); el.className = "dupx";
+  const cab = document.createElement("div"); cab.className = "dupx-cab";
+  cab.innerHTML = `${_fuenteBadge(g.fuente)} <span>${g.items.length} movimientos iguales · mismo día y monto</span>`;
+  el.append(cab, _dupFila("⧉", g.descripcion || "", escHtml(_dupFecha(g.fecha)), _dupMonto(g)));
+  const items = document.createElement("div"); items.className = "dupg-items";
+  g.items.forEach((it, i) => {
+    const r = document.createElement("div"); r.className = "dupg-item";
+    const t = document.createElement("span");
+    t.textContent = `${i + 1}. ` + [it.usuario, it.categoria].filter(Boolean).join(" · ");
+    r.append(t, _dupBoton("🗑 Borrar este", "btn-sm btn-danger", () => dupDeleteGasto(it.id)));
+    items.appendChild(r);
   });
-  return zone;
+  const acc = document.createElement("div"); acc.className = "dupx-acc";
+  acc.append(_dupBoton("No es duplicado", "", () => dupIgnoreGroup(g)));
+  el.append(items, acc);
+  return el;
 }
 
 function renderDuplicates() {

@@ -3430,3 +3430,26 @@ html[data-theme-resolved="dark"] .gtab.active { background: #475569; }
   #gtab-duplicados .tw-zone-title .tw-item-desc { flex: 1 1 100%; order: 1; }
   #gtab-duplicados .tw-zone-title > :is(.tw-item-amount, .tw-col-count, .tw-sug-btn-ign) { order: 2; }
 }
+
+/* ── Duplicados: cada par / grupo es un bloque legible ───────────────────────── */
+#dupps-list, #dupprov-list, #dup-list { display: flex; flex-direction: column; gap: 12px; padding: 10px 0; background: var(--c-bg); }
+#dupps-list:empty, #dupprov-list:empty, #dup-list:empty { display: none; }
+.dupx { background: var(--c-surface); border-radius: 10px; overflow: hidden; }
+.dupx-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 12px 4px; font-size: var(--fs-sm); color: var(--text-muted); }
+.dupx-dato.ok { color: var(--c-ok-strong); }
+.dupx-dato.ojo { color: var(--c-warn-text); font-weight: 600; }
+.dupx-fila { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 12px; }
+.dupx-fila + .dupx-fila::before { content: ""; position: absolute; top: 0; left: 60px; right: 0; height: 1px; background: var(--c-border-soft); }
+.dupx-tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: var(--c-surface-3); font-size: 18px; }
+.dupx-desc { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.dupx-sub { margin-top: 2px; font-size: var(--fs-sm); color: var(--text-muted); }
+.dupx-sub .queda { color: var(--c-ok-strong); font-weight: 600; }
+.dupx-sub .sale { color: var(--c-danger-text); font-weight: 600; }
+.dupx-monto.ingreso { color: var(--c-ok-strong); }
+.dupx-monto { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dupx-acc { display: flex; gap: var(--gap-ctl); padding: 6px 12px 12px; }
+.dupx-acc .btn { flex: 1; }
+@media (min-width: 641px) { .dupx-acc .btn { flex: 0 0 auto; } }
+.dupg-items { padding: 0 12px 4px; }
+.dupg-item { display: flex; align-items: center; gap: var(--gap-ctl); padding: 8px 0; border-top: 1px solid var(--c-border-soft); }
+.dupg-item span { flex: 1; min-width: 0; }
