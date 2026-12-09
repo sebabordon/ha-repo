@@ -164,10 +164,12 @@
       box.append(h, p, foot);
       ov.appendChild(box);
       document.body.appendChild(ov);
+      window._syncFondo?.();
 
       const close = ok => {
         document.removeEventListener("keydown", onKey, true);
         ov.remove();
+        window._syncFondo?.();
         if (prev && prev.focus) prev.focus();
         resolve(ok);
       };

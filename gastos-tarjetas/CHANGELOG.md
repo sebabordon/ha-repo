@@ -1,3 +1,7 @@
+## 2.0.21
+
+- **La lista de atrás ya no se mueve con un panel abierto:** al deslizar dentro del panel de un gasto (y de cualquier panel, hoja, menú de mantener apretado o confirmación) en el iPhone/iPad, la lista de atrás subía y bajaba. Ahora el fondo queda fijo mientras haya algo abierto encima y, al cerrar, la lista vuelve exactamente a donde estaba. Se resuelve en un solo lugar (`_syncFondo` en core.js, llamado al abrir y cerrar cualquier diálogo, y desde la confirmación); en la compu solo se frena el desplazamiento del fondo.
+
 ## 2.0.20
 
 - **«Buscar» cierra el teclado, como en iOS:** en los buscadores (Movimientos, filtros y Config), tocar «Buscar» en el teclado del iPhone/iPad lo esconde y deja ver los resultados, que ya se filtran mientras se escribe. En la compu, Enter no saca el foco del campo.
