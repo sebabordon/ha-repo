@@ -101,6 +101,32 @@ function showToast(msg, type = "ok", duration = 3500) {
   clearTimeout(el._t);
   if (duration > 0) el._t = setTimeout(() => el.classList.remove("show"), duration);
 }
+// Fondo trabado mientras haya un panel, hoja, menú o confirmación abiertos: deslizar
+// dentro de ellos no debe mover la lista de atrás. En iPhone/iPad `overflow: hidden`
+// no alcanza: el body se fija en su lugar y al cerrar se vuelve a la misma altura.
+let _fondoTrabado = null;
+function _syncFondo() {
+  const abierto = [...document.querySelectorAll(".modal-overlay, .modal-backdrop")]
+    .some(e => e.isConnected && e.style.display !== "none" && getComputedStyle(e).display !== "none");
+  const html = document.documentElement, body = document.body;
+  if (abierto && !_fondoTrabado) {
+    _fondoTrabado = { y: window.scrollY };
+    html.classList.add("fondo-trabado");
+    if (matchMedia("(pointer: coarse)").matches) {
+      _fondoTrabado.fijo = true;
+      Object.assign(body.style, { position: "fixed", top: `-${_fondoTrabado.y}px`, left: "0", right: "0" });
+    }
+  } else if (!abierto && _fondoTrabado) {
+    const { y, fijo } = _fondoTrabado;
+    _fondoTrabado = null;
+    html.classList.remove("fondo-trabado");
+    if (fijo) {
+      Object.assign(body.style, { position: "", top: "", left: "", right: "" });
+      window.scrollTo({ top: y, behavior: "instant" });
+    }
+  }
+}
+window._syncFondo = _syncFondo;
 function _showDialog(el, onClose) {
   if (typeof el === "string") el = document.getElementById(el);
   const i = _dlgStack.findIndex(d => d.el === el);
@@ -108,6 +134,7 @@ function _showDialog(el, onClose) {
   _dlgStack.push({ el, onClose });
   el.onclick = e => { if (e.target === el) onClose(); };
   el.style.display = "";
+  _syncFondo();
   return el;
 }
 function _hideDialog(el) {
@@ -116,6 +143,7 @@ function _hideDialog(el) {
   const i = _dlgStack.findIndex(d => d.el === el);
   if (i >= 0) _dlgStack.splice(i, 1);
   if (el.dataset.dialogJs) el.remove(); else el.style.display = "none";
+  _syncFondo();
 }
 function _buildDialog(id, html, onClose) {
   _hideDialog(id);

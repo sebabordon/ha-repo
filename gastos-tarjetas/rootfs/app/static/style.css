@@ -3566,3 +3566,9 @@ button.cfg-fila-ir::after { content: "›"; margin-left: auto; color: var(--text
 /* Split View / Slide Over angosto: el mail no entra en la barra */
 @media (max-width: 399px) { #user-email { display: none; } }
 #atajos .gp-box { width: min(620px, 94vw); max-width: none; }
+
+/* Con un panel, hoja, menú o confirmación abiertos, el fondo no se desplaza
+   (core.js → _syncFondo; en táctil además fija el body) y el desplazamiento
+   dentro del panel no se pasa a la página al llegar al borde. */
+html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
+.modal-overlay, .modal-backdrop, .modal-box, .gp-body, .hoja, .hoja-lista, .ctx-menu { overscroll-behavior: contain; }
