@@ -392,7 +392,12 @@ para esto, aunque el motor no esté todavía:
 - Desde 900px, dos columnas: la principal (presupuesto, Para pagar, Ayer, Para categorizar)
   y la lateral (Cuentas, Tarjetas). En "Para pagar" la tarjeta lleva el ícono de la cuenta
   de Config → Pantalla de inicio (`_cuentaTile`); un pago manual, el de su categoría.
-- Ayer: lista con `_catTile`; mismo comercio y categoría en el día van en una fila ("3 movimientos").
+- Tarjeta del día (`#ayer-card`): arranca en **hoy**; si hoy todavía no hay gastos, en ayer (lo
+  decide `/api/stats/dia` sin fecha). Título "Hoy" / "Ayer" / "Lunes, 7 dic"; ← → recorren días y →
+  no pasa de hoy. Lista con `_catTile`; mismo comercio y categoría en el día van en una fila
+  ("3 movimientos"). Tocar una fila abre Movimientos con **solo esos movimientos**
+  (`_verMovimientos(ids, "de hoy")`): cuenta como un filtro más ("Filtros (1)", aparece
+  "✕ Limpiar filtros", el resumen dice "3 movimientos de hoy") y se quita con "✕ Limpiar filtros".
 - Cada `.hs-card[data-hs]` se colapsa por separado y colapsada muestra su dato clave en el encabezado.
 - Lo impago va primero y destacado; lo pagado, en una línea. Cuentas en cero colapsadas.
 - Gráficos sin animación por defecto (`ui_prefs.chart_anim`).
