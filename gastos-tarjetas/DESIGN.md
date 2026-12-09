@@ -362,7 +362,9 @@ para esto, aunque el motor no esté todavía:
   (`.tab-extra` se oculta). Para espaciados repetidos usar las utilidades `u-*` en vez de `style=""`.
 
 ## Pagos/Cuotas: secciones y tablas
-- Secciones de la solapa (`.cq-section`, salvo "Vencimientos del mes") se reordenan con ▲▼/arrastre; orden en localStorage `cuotas_section_order`.
+- Pagos no tiene tabla "Vencimientos del mes": lo que vence lo muestra "Para pagar" en Hoy
+  (se quitó en 1.2.170 porque repetía los pagos manuales).
+- Secciones de la solapa (`.cq-section`) se reordenan con ▲▼/arrastre; orden en localStorage `cuotas_section_order`.
 - Tablas con histórico: pendientes primero, finalizados/pagados colapsados bajo un botón "▸ Nombre (N)" (`.pago-paid-toggle`); nunca atenuar filas con `opacity`.
 - Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtMoney`.
 - Una acción primaria por fila + menú ⋯ (`.pago-menu`) para secundarias y destructivas.
@@ -432,7 +434,7 @@ componentes" de `style.css`. Nada de métricas en `style=""`.
 No crear un tercero. Se elige por la tarea (NN/g *Data Tables*, Material y Apple HIG).
 
 **1. Tabla** — para comparar, ordenar o editar varios datos por fila: Movimientos,
-Vencimientos del mes, Pagos manuales, Cuotas, Previsión, Presupuesto.
+Pagos manuales, Cuotas, Previsión, Presupuesto.
 - Orden de columnas: Fecha · Descripción · datos · Monto/números · Estado · Acciones.
 - Números y montos a la derecha (`.col-num`), cifras tabulares; el encabezado
   alineado igual que su columna.
