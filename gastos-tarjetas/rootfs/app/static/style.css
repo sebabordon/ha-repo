@@ -2797,6 +2797,7 @@ input.switch:checked::after { transform: translateX(20px); }
 }
 @media (min-width: 641px) and (max-width: 1099px) {
   #gastos-table .col-persona { display: none; }
+  #gastos-table tbody tr:not(.gm-dia):not(.fila-nueva) { cursor: pointer; }   /* abre el panel */
 }
 @media (min-width: 641px) and (max-width: 899px) {
   #gastos-table .col-cat-wrap .cat-input { width: 6rem; }

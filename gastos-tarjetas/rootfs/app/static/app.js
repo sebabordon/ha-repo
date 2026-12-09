@@ -3039,6 +3039,7 @@ async function saveSplit(quitar = false) {
 // lugar y el resto se edita en un panel (tocando la fila).
 const _mqCelular = window.matchMedia("(max-width: 640px)");
 const _mqTablaAngosta = window.matchMedia("(max-width: 1249px)");   // Movimientos sin Fuente/Persona
+const _mqSinPersona = window.matchMedia("(max-width: 1099px)");     // Movimientos sin Persona: la fila abre el panel
 // Al pasar de celular a escritorio (o al revés) se redibuja lo que cambia de forma
 // (lista + panel ↔ tabla), con los datos que ya están en memoria. Solo lo ya cargado.
 _mqCelular.addEventListener?.("change", () => {
@@ -3337,7 +3338,14 @@ function _gastoRow(g) {
     });
 
     const descCell = tr.querySelector(".desc-cell");
-    descCell.onclick = () => _editDescripcion(descCell, g.id);
+    descCell.onclick = () => { if (!_mqSinPersona.matches) _editDescripcion(descCell, g.id); };
+    // Sin la columna Persona (iPad, <1100px) tocar la fila abre el panel de edición del
+    // celular (descripción, fecha, persona, categoría); los campos de la fila siguen
+    // funcionando en el lugar.
+    tr.addEventListener("click", e => {
+      if (!_mqSinPersona.matches || e.target.closest("input, select, button, a, .split-resumen")) return;
+      openGastoPanel(g, tr);
+    });
     tr.querySelector(".btn-split").onclick = () => openSplit(g, tr);
     const resumen = tr.querySelector(".split-resumen");
     if (resumen) resumen.onclick = e => { e.stopPropagation(); openSplit(g, tr); };
