@@ -471,7 +471,7 @@ tbody tr:hover { background: var(--c-surface-2); }
 
 /* ── Rules ───────────────────────────────────────────────────────────────────*/
 
-.rules-header { display: flex; gap: .75rem; align-items: center; margin-bottom: .5rem; }
+.rules-header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: .5rem; }
 .rules-header h2 { flex: 1; }
 /* Texto de ayuda (Config y formularios): atenuado y chico, como .rules-hint */
 .hint { color: var(--text-muted); font-size: var(--fs-sm); font-weight: 400; }
@@ -715,8 +715,14 @@ tbody tr:hover { background: var(--c-surface-2); }
 
 .charts-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0,…): un gráfico nunca ensancha su columna más allá de la pantalla */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+}
+/* iPad vertical: un gráfico por renglón (de a dos quedaban de ~300px) */
+@media (max-width: 1023px) {
+  .charts-grid { grid-template-columns: minmax(0, 1fr); }
+  .chart-box-full { grid-column: 1; }
 }
 .chart-box { background: var(--c-surface-2); border: 1px solid var(--c-border); min-height: 280px; position: relative; }
 .chart-box-full { grid-column: 1 / -1; }
@@ -2594,14 +2600,6 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   /* La primera línea es solo título + monto: los datos nunca suben a ella */
   table.stack tbody tr:not(:has(> td[colspan]))::before { content: ""; order: 0; flex-basis: 100%; height: 0; margin-top: -.25rem; }
   table.stack tbody tr:not(:has(> td[colspan])) > td.col-title { flex-basis: 0; }
-  /* Cuotas: tarjeta, persona y categoría / números */
-  #cuotas-table tbody tr:not(:has(> td[colspan]))::after { content: ""; order: 2; flex-basis: 100%; height: 0; margin-top: -.25rem; }
-  #cuotas-table tbody td[data-lbl] { order: 3; }
-  /* Pagos: datos / estado+acciones en la misma línea */
-  #pagos-table tbody tr:not(:has(> td[colspan]))::after { content: ""; order: 2; flex-basis: 100%; height: 0; margin-top: -.25rem; }
-  #pagos-table tbody td.pago-col-estado { order: 3; }
-  #pagos-table tbody td.col-act { order: 4; width: auto; }
-  #pagos-table .estado-tipo { background: none; padding: 0; font-weight: 400; color: inherit; font-size: inherit; }
   /* Alta de pago: dos columnas iguales, campos a todo el ancho */
   .pago-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-ctl); align-items: end; }
   .pago-form .pf-full { grid-column: 1 / -1; }
@@ -2609,11 +2607,6 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .pago-form input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
   .pago-form input::-webkit-date-and-time-value { text-align: left; }
   .pago-form .pago-field-btns .btn { flex: 1; }
-  #pagos-table .pago-row-vencido td:first-child { box-shadow: none; }
-  #pagos-table tr.pago-row-vencido { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--gap-ctl); }
-  #pagos-table .pago-row-informado td:first-child { box-shadow: none; }
-  #pagos-table tr.pago-row-informado { box-shadow: inset 3px 0 0 var(--c-warn); padding-left: var(--gap-ctl); background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent); }
-  #pagos-table tr.pago-row-informado td { background: none; }
   /* Gastos: fila de lectura (cuadrito · descripción / categoría · cuenta · monto) */
   #gastos-table tbody tr.gm-row { display: block; padding: 0; border-bottom: 1px solid var(--c-border-soft); cursor: pointer; }
   #gastos-table tbody tr.gm-row::before { display: none; }
@@ -2647,6 +2640,48 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .gm-dia-total { font-variant-numeric: tabular-nums; }
 }
 
+/* iPad (641–1099px): Pagos y Cuotas también como lista (mismas reglas que
+   table.stack en celular), porque como tabla no entran sin desplazarse de costado. */
+@media (min-width: 641px) and (max-width: 1099px) {
+  :is(#pagos-table, #cuotas-table) thead { display: none; }
+  :is(#pagos-table, #cuotas-table), :is(#pagos-table, #cuotas-table) tbody { display: block; width: 100%; }
+  :is(#pagos-table, #cuotas-table) tr { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem var(--gap-ctl);
+                   padding: var(--row-pad) 0; border-bottom: 1px solid var(--c-border-soft); }
+  :is(#pagos-table, #cuotas-table) tbody td { display: block; order: 1; padding: 0; border: none; font-size: var(--fs-xs); color: var(--text-muted); }
+  :is(#pagos-table, #cuotas-table) tbody td:empty { display: none; }
+  :is(#pagos-table, #cuotas-table) td[data-lbl]::before { content: attr(data-lbl) " "; }
+  :is(#pagos-table, #cuotas-table) tbody td.col-title { order: -2; flex: 1 1 55%; min-width: 0; font-size: var(--fs-sm); color: var(--c-text); }
+  :is(#pagos-table, #cuotas-table) tbody td.col-amount { order: -1; margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--c-text); }
+  :is(#pagos-table, #cuotas-table) tbody td.col-act { order: 3; margin-left: auto; display: flex; gap: var(--gap-ctl); }
+  :is(#pagos-table, #cuotas-table) tbody td[colspan] { flex: 1 1 100%; text-align: center; }
+  #pagos-table tr.pago-match-row td { flex: 1 1 100%; }
+  :is(#pagos-table, #cuotas-table) tbody tr:not(:has(> td[colspan]))::before { content: ""; order: 0; flex-basis: 100%; height: 0; margin-top: -.25rem; }
+  :is(#pagos-table, #cuotas-table) tbody tr:not(:has(> td[colspan])) > td.col-title { flex-basis: 0; }
+}
+/* Pagos y Cuotas como lista (celular e iPad): cómo se reparten las líneas */
+@media (max-width: 1099px) {
+  /* Cuotas: tarjeta, persona y categoría / números */
+  #cuotas-table tbody tr:not(:has(> td[colspan]))::after { content: ""; order: 2; flex-basis: 100%; height: 0; margin-top: -.25rem; }
+  #cuotas-table tbody td[data-lbl] { order: 3; }
+  /* Pagos: datos / estado+acciones en la misma línea */
+  #pagos-table tbody tr:not(:has(> td[colspan]))::after { content: ""; order: 2; flex-basis: 100%; height: 0; margin-top: -.25rem; }
+  #pagos-table tbody td.pago-col-estado { order: 3; }
+  #pagos-table tbody td.col-act { order: 4; width: auto; }
+  #pagos-table .estado-tipo { background: none; padding: 0; font-weight: 400; color: inherit; font-size: inherit; }
+  #pagos-table .pago-row-vencido td:first-child { box-shadow: none; }
+  #pagos-table tr.pago-row-vencido { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--gap-ctl); }
+  #pagos-table .pago-row-informado td:first-child { box-shadow: none; }
+  #pagos-table tr.pago-row-informado { box-shadow: inset 3px 0 0 var(--c-warn); padding-left: var(--gap-ctl); background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent); }
+  #pagos-table tr.pago-row-informado td { background: none; }
+}
+
+/* Tablas anchas (≥1100px): la descripción / categoría ocupa lo que sobra y se corta
+   con "…", así la tabla nunca se desplaza de costado (como Movimientos). */
+@media (min-width: 1100px) {
+  #cuotas-table td.col-title { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .presup-arbol td:first-child { width: 100%; max-width: 0; }
+  .presup-arbol .arbol-txt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 /* Panel de edición de un movimiento */
 .gp-box { max-width: 440px; }
 .gp-body { display: flex; flex-direction: column; gap: .75rem; }
@@ -2855,10 +2890,13 @@ input.switch:checked::after { transform: translateX(20px); }
 .btn-action.btn-quitar { color: var(--text-muted); border-color: transparent; background: none; }
 .btn-action.btn-quitar:hover, .btn-action.btn-quitar:focus-visible { color: var(--c-danger-text); background: var(--c-danger-bg); }
 
-/* Visible solo en celular (≤640px) */
+/* Visible solo en celular (≤640px) / oculto en celular */
 .solo-celular { display: none; }
 @media (max-width: 640px) {
   .solo-celular { display: inline-flex; }
+  .no-celular { display: none; }
+  /* El origen (🤖 🖊) va primero en la línea de abajo, así el "…" nunca lo tapa */
+  .gm-sub .origen-icon { margin: 0 .3rem 0 0; }
   /* Categorías: barra con + Nueva y ⋯ Más; el resto, en la hoja */
   #cfg-tab-categorias .rules-header > :is(#btn-reload-categorias, #btn-toggle-all-keywords, #btn-sugerir-emojis,
     #btn-apply-rules-cat, #btn-export-rules-cat, label.btn, #btn-save-categorias) { display: none; }
@@ -2958,8 +2996,9 @@ input.switch:checked::after { transform: translateX(20px); }
 #log-table .log-col-nivel { width: 70px; }
 #log-table .log-col-origen { width: 160px; }
 #log-table .log-msg { word-break: break-all; white-space: pre-wrap; }
-/* Celular: cada entrada es un bloque — fecha, nivel y origen arriba; el mensaje abajo, a todo el ancho */
-@media (max-width: 640px) {
+/* Celular e iPad: cada entrada es un bloque — fecha, nivel y origen arriba; el mensaje
+   abajo, a todo el ancho (como tabla no entra al lado de la lista de Config) */
+@media (max-width: 1099px) {
   #log-table, #log-table tbody { display: block; }
   #log-table thead { display: none; }
   #log-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; padding: var(--row-pad) 0; border-bottom: 1px solid var(--c-border); }
@@ -3083,7 +3122,7 @@ label.cfg-fila { cursor: pointer; }
 /* Pantalla de inicio: una columna; ícono por cuenta en una fila */
 #cfg-tab-inicio .pwa-cols { display: block; margin: 0; }
 #cfg-tab-inicio .pwa-col { min-width: 0; }
-#iconos-list { display: flex; flex-direction: column; }
+#iconos-list { display: flex; flex-direction: column; container-type: inline-size; }
 .icono-fila {
   display: grid; align-items: center; gap: .5rem .6rem; padding: .5rem 0; border-top: 1px solid var(--c-border-soft);
   grid-template-columns: 2.5rem 8rem auto auto 4.5rem 4.5rem 2.25rem;
@@ -3102,7 +3141,9 @@ label.cfg-fila { cursor: pointer; }
 .icono-color .hex-input { width: 6.2rem; }
 .icono-fila .icon-fuente { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
 .icono-fila input[type="text"] { border: 1px solid var(--c-border-strong); min-width: 0; }
-@media (max-width: 899px) {
+/* Fila compacta según el ancho de la lista (no de la pantalla): al lado de la lista
+   de Config, en un iPad horizontal, la fila de una línea no entraba. */
+@container (max-width: 760px) {
   .icono-fila {
     grid-template-columns: 2.5rem minmax(0,1fr) minmax(0,1fr) 2.75rem;
     grid-template-areas: "prev cuenta cuenta quitar" "prev l1 l2 ." "bg bg fg fg";

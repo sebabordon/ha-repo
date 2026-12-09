@@ -204,6 +204,16 @@ def get_cuotas(
     # Los pagos manuales no tienen fuente ni persona: si el usuario filtra por
     # fuente o persona, no se suman al forecast (el total debe ser solo del filtro).
     pagos_incl = [] if (fuente or usuario) else list_pagos(estado='pendiente')
+    # Una serie recurrente puede tener varias filas pendientes (la vencida sin pagar y
+    # la del período siguiente, que se genera sola). Solo la ÚLTIMA se proyecta hacia
+    # adelante; las anteriores cuentan solo en su propio mes. Si no, la serie se
+    # sumaba dos veces desde el segundo período.
+    _PASO = {'mensual': 1, 'bimestral': 2, 'trimestral': 3}
+    ultima: dict = {}
+    for pago in pagos_incl:
+        if pago.get('recurrencia') in _PASO:
+            k = (pago.get('descripcion'), pago.get('moneda') or 'ARS', pago.get('recurrencia'))
+            ultima[k] = max(ultima.get(k, ''), str(pago.get('fecha_vencimiento') or '')[:10])
     for pago in pagos_incl:
         fv = pago.get('fecha_vencimiento') or ''
         if len(fv) < 7 or pago.get('monto') is None:
@@ -213,17 +223,19 @@ def get_cuotas(
         if filtro_moneda and moneda != filtro_moneda:
             continue
         informado = bool(pago.get('pagado_informado'))   # "pagado, a confirmar": la plata ya salió
-        if pago.get('recurrencia') == 'mensual':
+        paso = _PASO.get(pago.get('recurrencia'))
+        k = (pago.get('descripcion'), moneda, pago.get('recurrencia'))
+        if paso and ultima.get(k) == fv[:10]:
             ff     = pago.get('fecha_fin') or ''
             end    = ff[:7] if (ff and len(ff) >= 7) else horizon
             end    = min(end, horizon)
             mes    = fv[:7]
             if informado:
-                mes = _add_months(int(mes[:4]), int(mes[5:7]), 1)
+                mes = _add_months(int(mes[:4]), int(mes[5:7]), paso)
             while mes <= end:
                 _add_pago_mes(mes, amt, moneda)
                 y, m0 = int(mes[:4]), int(mes[5:7])
-                mes = _add_months(y, m0, 1)
+                mes = _add_months(y, m0, paso)
         elif not informado:
             _add_pago_mes(fv[:7], amt, moneda)
 

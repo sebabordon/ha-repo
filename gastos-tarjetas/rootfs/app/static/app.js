@@ -3066,6 +3066,14 @@ async function saveSplit(quitar = false) {
 const _mqCelular = window.matchMedia("(max-width: 640px)");
 const _mqTablaAngosta = window.matchMedia("(max-width: 1249px)");   // Movimientos sin Fuente/Persona
 const _mqSinPersona = window.matchMedia("(max-width: 1099px)");     // Movimientos sin Persona: la fila abre el panel
+// Presupuesto y Categorías como lista + panel (celular e iPad): como tabla no entran
+const _mqLista = window.matchMedia("(max-width: 1099px)");
+_mqLista.addEventListener?.("change", () => {
+  const cargado = id => document.getElementById(id)?.childElementCount > 0;
+  if (cargado("categorias-managed-list")) renderCategoriasManaged();
+  if (cargado("presup-table-wrap")) renderPresupuesto();
+  if (cargado("presup-u-table-wrap")) renderPresupuestoUsuario();
+});
 // Al pasar de celular a escritorio (o al revés) se redibuja lo que cambia de forma
 // (lista + panel ↔ tabla), con los datos que ya están en memoria. Solo lo ya cargado.
 _mqCelular.addEventListener?.("change", () => {
@@ -3113,7 +3121,7 @@ function _gastoRowCelular(g) {
       <button type="button" class="gm-main">
         <span class="gm-txt">
           <span class="gm-desc">${escHtml(g.descripcion_editada || g.descripcion)}</span>
-          <span class="gm-sub${g.categoria ? "" : " vacia"}">${sub.map(escHtml).join(" · ")}${_origenBadge(g.archivo_origen)}</span>
+          <span class="gm-sub${g.categoria ? "" : " vacia"}">${_origenBadge(g.archivo_origen)}${sub.map(escHtml).join(" · ")}</span>
         </span>
         <span class="gm-monto ${egreso ? "egreso" : "ingreso"}">${egreso ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}</span>
       </button>
@@ -6222,8 +6230,8 @@ function renderPresupuesto() {
     : "";
   const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado, tcNote) : "";
 
-  // Celular: lista de lectura con barra; tocar una fila abre el panel.
-  if (_mqCelular.matches) {
+  // Celular e iPad: lista de lectura con barra; tocar una fila abre el panel.
+  if (_mqLista.matches) {
     wrap.innerHTML = summaryHtml;
     wrap.appendChild(_presupLista(rows.map(r => {
       const budget = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.categoria] || 0);
@@ -6488,7 +6496,7 @@ function renderPresupuestoUsuario() {
   });
   const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado) : "";
 
-  if (_mqCelular.matches) {
+  if (_mqLista.matches) {
     wrap.innerHTML = summaryHtml;
     wrap.appendChild(_presupLista(rows.map(r => {
       const budget = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.usuario] || 0);
@@ -9815,8 +9823,8 @@ function renderCategoriasManaged() {
   // Categorías nuevas de nivel superior (sin padre) al final.
   (newByParent[""] || []).forEach(c => ordered.push({...c, _indent: false, _isParent: false}));
 
-  // Celular: lista de lectura (cuadrito, nombre, datos); tocar abre el panel.
-  if (_mqCelular.matches) { _renderCategoriasLista(wrap, ordered); return; }
+  // Celular e iPad: lista de lectura (cuadrito, nombre, datos); tocar abre el panel.
+  if (_mqLista.matches) { _renderCategoriasLista(wrap, ordered); return; }
 
   const tabla = document.createElement("table");
   tabla.className = "presup-table cat-arbol";
