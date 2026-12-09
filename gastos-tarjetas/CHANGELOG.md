@@ -1,3 +1,7 @@
+## 1.2.170
+
+- **Pagos:** se quitó la tabla "Vencimientos del mes", que repetía los pagos manuales de la sección de abajo. Lo que vence (tarjetas y pagos) ya está en "Para pagar" de Hoy, y los pagos manuales se siguen manejando en "Pagos manuales". También se quitó el endpoint `/api/vencimientos-mes`, que solo usaba esa tabla.
+
 ## 1.2.169
 
 **Arreglos de la auditoría de diseño** (Gastos, Gráficos, Pagos, Hoy y modo oscuro).

@@ -234,7 +234,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "resumen")     { loadHoy(); loadAyer(); loadSaldos(); loadVencimientos(); }
     if (tab.dataset.tab === "gastos" && !_gastosPedidos) loadGastos();   // se abrió antes que la precarga
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
-    if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencimientosMes(); }
+    if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
     if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
   });
@@ -1187,78 +1187,6 @@ async function testVencNotif() {
 
 document.getElementById("btn-test-venc-notif")?.addEventListener("click", testVencNotif);
 
-// ── Vencimientos del mes (tarjetas + pagos manuales fusionados) ─────────────
-async function loadVencimientosMes() {
-  loadVencProximos();   // la lista de la home depende de los mismos pagos
-  const tb = document.getElementById("venc-mes-tbody");
-  if (!tb) return;
-  let items = [];
-  try { items = (await (await api(`/api/vencimientos-mes`)).json()).items || []; }
-  catch (_) {}
-
-  const statsEl = document.getElementById("venc-mes-stats");
-  if (statsEl) {
-    const pend = items.filter(it => !it.pagado);
-    const totalArs = pend.reduce((s, it) => s + (it.monto_ars || 0), 0);
-    const totalUsd = pend.reduce((s, it) => s + (it.monto_usd || 0), 0);
-    if (!pend.length) {
-      statsEl.innerHTML = "";
-    } else {
-      let inner = `<div class="cq-stat-label">Total pendiente (${pend.length})</div><div class="cq-stat-val">`;
-      if (totalArs) inner += `<span class="cq-ars">${_fmtMoney(totalArs, "ARS")}</span>`;
-      if (totalUsd) inner += `<span class="cq-usd">${_fmtMoney(totalUsd, "USD")}</span>`;
-      inner += `</div>`;
-      statsEl.innerHTML = `<div class="cq-stat-cards"><div class="cq-stat-card">${inner}</div></div>`;
-    }
-  }
-
-  tb.replaceChildren();
-  if (!items.length) {
-    _setEmptyRow(tb, 5, "Nada vence este mes.", { label: "➕ Cargar un pago", onClick: _focusPagoForm });
-    return;
-  }
-  for (const it of items) {
-    const tr = document.createElement("tr");
-    if (it.pagado) tr.className = "row-paid";
-
-    const tdFecha = document.createElement("td");
-    tdFecha.textContent = _fmtDMY(it.fecha);
-    tr.appendChild(tdFecha);
-
-    const tdDesc = document.createElement("td");
-    tdDesc.className = "col-title";
-    tdDesc.textContent = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : it.descripcion;
-    tr.appendChild(tdDesc);
-
-    const tdTipo = document.createElement("td");
-    tdTipo.textContent = it.tipo === "tarjeta" ? "💳 Tarjeta" : "💰 Pago";
-    tr.appendChild(tdTipo);
-
-    const tdMonto = document.createElement("td");
-    tdMonto.className = "col-num col-amount";
-    tdMonto.textContent = [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""].filter(Boolean).join(" · ");
-    tr.appendChild(tdMonto);
-
-    const tdEstado = document.createElement("td");
-    if (it.pagado) {
-      const probable = it.tipo === "tarjeta" && !it.pago_confirmado;
-      const chip = document.createElement("span");
-      chip.className = `estado-chip ${probable ? "estado-detectado" : "estado-ok"}`;
-      chip.textContent = probable ? "✓ Probable" : "✓ Pagado";
-      tdEstado.appendChild(chip);
-    } else {
-      const chip = document.createElement("span");
-      chip.className = "estado-chip estado-pend";
-      chip.textContent = "Pendiente";
-      tdEstado.appendChild(chip);
-    }
-    tr.appendChild(tdEstado);
-
-    tb.appendChild(tr);
-  }
-}
-document.getElementById("btn-reload-venc-mes")?.addEventListener("click", loadVencimientosMes);
-
 // ── Pagos / vencimientos manuales (b2) ───────────────────────────────────────
 let _editingPagoId = null;
 
@@ -1324,7 +1252,7 @@ async function toggleAutoMonto(p) {
       json: { auto_monto: !p.auto_monto },
     });
     if (!r.ok) throw new Error();
-    loadPagos(); loadVencimientosMes();
+    loadPagos(); loadVencProximos();
   } catch (_) { showToast("No se pudo guardar", "err"); }
 }
 
@@ -1551,7 +1479,7 @@ async function savePago() {
     if (!r.ok) throw new Error();
     showToast(editing ? "Pago actualizado" : "Pago agregado");
     resetPagoForm();
-    loadPagos(); loadVencimientosMes();
+    loadPagos(); loadVencProximos();
   } catch (_) { showToast("Error al guardar el pago", "err"); }
 }
 
@@ -1563,7 +1491,7 @@ async function markPagoPaid(id) {
     showToast(siguiente
       ? `Pagado — próximo: ${_fmtDMY(siguiente.fecha_vencimiento)}`
       : "Marcado como pagado");
-    loadPagos(); loadVencimientosMes();
+    loadPagos(); loadVencProximos();
   } catch (_) { showToast("Error", "err"); }
 }
 
@@ -1574,7 +1502,7 @@ async function reabrirPago(id) {
       json: { estado: "pendiente" },
     });
     if (!r.ok) throw new Error();
-    showToast("Reabierto como pendiente"); loadPagos(); loadVencimientosMes();
+    showToast("Reabierto como pendiente"); loadPagos(); loadVencProximos();
   } catch (_) { showToast("No se pudo reabrir", "err"); }
 }
 
@@ -1583,7 +1511,7 @@ async function finalizarPago(id, desc) {
   try {
     const r = await api(`/api/pagos/${id}/finalizar`, { method: "POST" });
     if (!r.ok) throw new Error();
-    showToast("Serie finalizada"); loadPagos(); loadVencimientosMes();
+    showToast("Serie finalizada"); loadPagos(); loadVencProximos();
   } catch (_) { showToast("Error", "err"); }
 }
 
@@ -1594,7 +1522,7 @@ async function deletePago(id, desc) {
     if (!r.ok) throw new Error();
     showToast("Pago eliminado");
     if (_editingPagoId === id) resetPagoForm();
-    loadPagos(); loadVencimientosMes();
+    loadPagos(); loadVencProximos();
   } catch (_) { showToast("Error al eliminar", "err"); }
 }
 
@@ -2800,7 +2728,7 @@ function refreshAfterDataChange() {
   loadHierarchy().then(loadCategorias);
   loadImportaciones();
   loadVencimientos?.();
-  loadVencimientosMes?.();
+  loadVencProximos();
   loadCuentas();
 }
 
