@@ -1,3 +1,7 @@
+## 2.0.11
+
+- **Buscador estilo iOS en toda la app:** Movimientos, «Buscar un ajuste» de Config y «Buscar descripción» de Filtros usan el mismo campo gris redondeado con lupa de línea (sin el emoji 🔍), con letra de 17 en el celular. Mientras hay texto aparece la ⓧ adentro para borrarlo de un toque. En iPhone/iPad, al tocar el campo aparece «Cancelar» a la derecha: borra la búsqueda y cierra el teclado. En la compu, Esc borra (y si ya está vacío, sale del campo). Sin el borde azul de foco en táctil.
+
 ## 2.0.10
 
 - **Duplicados rediseñado para leerse de un vistazo:** cada par (PDF ↔ scraper, provisorio ↔ liquidado) y cada grupo de idénticos es un bloque propio, como en Movimientos. Arriba, en palabras, lo que importa para decidir: «✓ Mismo monto · 2 días de diferencia · descripción algo distinta» (en ámbar si los montos difieren). Cada movimiento va en una fila con ícono (📄 resumen, 🤖 scraper, ✅ liquidado, ⏳ provisorio), descripción en negrita y debajo **qué pasa al fusionar** («Queda · resumen» en verde, «Se borra · scraper» en rojo), fecha y categoría; el monto a la derecha (ingresos en verde) para comparar. Abajo *Fusionar* y *No es duplicado*. En los idénticos, cada copia numerada con persona y categoría y su «🗑 Borrar este». Se sacan los números internos (raws, #ids, Δ, % de similitud).

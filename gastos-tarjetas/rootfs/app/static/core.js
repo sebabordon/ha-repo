@@ -500,3 +500,24 @@ function _destroyAndCreate(id, config) {
   if (_charts[id]) { try { _charts[id].destroy(); } catch(_){} }
   _charts[id] = new Chart(canvas.getContext("2d"), config);
 }
+
+// ── Buscador (.buscador): ⓧ borra y deja el foco; "Cancelar" borra y cierra el
+// teclado; Esc borra (y, si ya estaba vacío, sale del campo). Avisan con "input"
+// para que cada buscador refiltre con su propia lógica.
+(function setupBuscadores() {
+  const limpiar = inp => { if (!inp || !inp.value) return; inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); };
+  // pointerdown: que el toque no le saque el foco al campo antes del click
+  document.addEventListener("pointerdown", e => {
+    if (e.target.closest(".buscador-x, .buscador-cancelar")) e.preventDefault();
+  });
+  document.addEventListener("click", e => {
+    const x = e.target.closest(".buscador-x");
+    if (x) { e.preventDefault(); const inp = x.parentElement.querySelector("input"); limpiar(inp); inp.focus(); return; }
+    const c = e.target.closest(".buscador-cancelar");
+    if (c) { const inp = c.closest(".buscador").querySelector("input"); limpiar(inp); inp.blur(); }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !e.target.matches?.(".buscador-campo input")) return;
+    if (e.target.value) limpiar(e.target); else e.target.blur();
+  });
+})();

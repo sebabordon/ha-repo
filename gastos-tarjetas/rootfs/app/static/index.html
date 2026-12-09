@@ -318,10 +318,10 @@
 
         <!-- Celular: buscador fijo arriba y filtros rápidos (el resto, en "Filtros") -->
         <div class="gm-buscar">
-          <label class="gm-buscar-campo">
-            <svg class="tab-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input type="search" id="gm-q" placeholder="Buscar comercio o categoría" aria-label="Buscar movimientos" autocomplete="off" enterkeyhint="search">
-          </label>
+          <div class="buscador">
+            <label class="buscador-campo"><svg class="buscador-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="gm-q" placeholder="Buscar comercio o categoría" aria-label="Buscar movimientos" autocomplete="off" enterkeyhint="search"><button type="button" class="buscador-x" tabindex="-1" aria-label="Borrar búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></label>
+            <button type="button" class="buscador-cancelar">Cancelar</button>
+          </div>
           <div class="gm-chips">
             <button type="button" class="cat-chip" id="gm-chip-mes" aria-haspopup="dialog">Meses</button>
             <button type="button" class="cat-chip" id="gm-chip-gastos" aria-pressed="false">Solo gastos</button>
@@ -356,7 +356,9 @@
             <select id="filter-mes" aria-label="Meses">
               <option value="">Meses</option>
             </select>
-            <input type="text" id="filter-desc" placeholder="🔍 Buscar descripción...">
+            <div class="buscador" id="filter-desc-wrap">
+              <label class="buscador-campo"><svg class="buscador-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="filter-desc" placeholder="Buscar descripción" aria-label="Buscar descripción" autocomplete="off" enterkeyhint="search"><button type="button" class="buscador-x" tabindex="-1" aria-label="Borrar búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></label>
+            </div>
             <select id="filter-moneda" aria-label="Monedas">
               <option value="">Monedas</option>
               <option value="ARS">ARS $</option>
@@ -756,8 +758,11 @@
 
       <!-- Buscador de ajustes (recorre todas las sub-solapas) -->
       <div class="cfg-search">
-        <input type="search" id="cfg-search" placeholder="🔍 Buscar un ajuste…"
-               aria-label="Buscar un ajuste de configuración" autocomplete="off" spellcheck="false">
+        <div class="buscador">
+          <label class="buscador-campo"><svg class="buscador-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="cfg-search" placeholder="Buscar un ajuste"
+                 aria-label="Buscar un ajuste de configuración" autocomplete="off" spellcheck="false" enterkeyhint="search"><button type="button" class="buscador-x" tabindex="-1" aria-label="Borrar búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></label>
+          <button type="button" class="buscador-cancelar">Cancelar</button>
+        </div>
         <div id="cfg-search-results" class="cfg-search-results" style="display:none"></div>
       </div>
 
