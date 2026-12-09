@@ -1,3 +1,9 @@
+## 1.2.160
+
+- **Hoy: tarjeta "Para categorizar".** Aparece solo si hay movimientos sin categoría, debajo de "Ayer" (en escritorio, en la columna de la derecha). Arranca cerrada, con el total en el título; abierta muestra los 5 más recientes. Tocar uno abre el panel de edición de siempre y, al guardar, sale de la lista. "Ver los N en Movimientos →" abre Gastos con el filtro "Sin categoría" y sin otros filtros, así se ven los mismos que cuenta la tarjeta.
+- **Hoy en escritorio: "Para pagar" ya no muestra "Y N más →"** cuando la lista de próximos vencimientos está a la vista en la misma pantalla. En el celular sigue, porque la lista queda abajo.
+- Arreglo: en Movimientos, los chips "Todas" y "Sin categoría" (y elegir una categoría) cambiaban por error los chips de Presupuesto, porque buscaban el primer chip "Todas" de la página. Ahora cada uno toca solo los suyos.
+
 ## 1.2.159
 
 - **Navegador en vivo para los scrapers con "Chrome local abierto aparte"** (Config → Cuentas → panel del scraper). Mientras corre, aparece la sección "🖥 Navegador en vivo" con la pantalla del Chrome del add-on: se puede tocar y escribir para resolver a mano un captcha o un código. Si el banco pide verificación, la sección se abre sola con el chip "Pide verificación", y "↗ Pantalla completa" la abre en otra pestaña (más cómodo en el celular). Por dentro: x11vnc sobre la pantalla virtual (solo 127.0.0.1) y noVNC 1.7.0; el websocket pasa por la app y exige la sesión del mismo usuario, sin puertos nuevos. Se agregó `websockets` para que el servidor acepte websockets.
