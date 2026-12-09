@@ -51,6 +51,8 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
+| Lista + detalle | `.cuentas-md` > `.cuentas-lista` (`.cuenta-fila` > `.cf-abrir`) + `.cuentas-detalle` | Config → Cuentas: lista a la izquierda y detalle al lado desde 900px; más angosto el detalle reemplaza a la lista y "← Cuentas" vuelve | 44 | |
+| Modo ordenar | botón "↕ Ordenar" ↔ "✓ Listo"; `.ordenando` muestra ▲▼ (`.cuenta-move-btn`) por fila y desactiva abrir | listas que se reordenan a mano (Cuentas) | 36 | |
 | Tarjeta plegable | `.hs-card` (`data-hs`; `data-hs-default="collapsed"` = arranca cerrada), `.cfg-section` | Hoy (Cuentas, Tarjetas, Para categorizar) y Config; recuerda abierta/cerrada por tarjeta | 44 | |
 | Navegador en vivo | `details.scraper-log-details#visor-<banco>` > `.scraper-visor-wrap` (iframe a `/visor/<banco>?embed=1`) + `.scraper-visor-pie` con `.btn.btn-sm` "↗ Pantalla completa"; chip `estado-chip estado-warn` "Pide verificación" | panel del scraper con "Chrome local abierto aparte"; visible solo mientras corre (`_visorVigilar`), se abre sola si pide captcha o código | 44 | sm |
 | Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
@@ -428,7 +430,8 @@ tercera línea para los números.
 
 En celular, Pagos manuales usa tres líneas: título y monto; datos; estado y
 acciones juntos (nunca botones solos en una línea). Un ajuste que se cambia rara
-vez (🔄 monto = último pagado) va en el menú ⋯, con un indicador en la fila.
+vez (🔄 monto = último pagado) va en el menú ⋯, con un indicador en la fila: junto al
+tipo, nunca pegado al monto (los montos deben quedar alineados fila por fila).
 
 **Formularios en celular:** dos columnas iguales con los campos a todo el ancho de
 su columna; texto largo, casilla y botón ocupan las dos. Un campo que no aplica se

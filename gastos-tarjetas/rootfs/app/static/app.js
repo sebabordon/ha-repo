@@ -1258,19 +1258,21 @@ async function loadPagos() {
     } else {
       tdT.appendChild(chip("estado-tipo", "Único"));
     }
-    tr.appendChild(tdT);
-    // Categoría
-    const tdC = document.createElement("td"); tdC.textContent = p.categoria || ""; tr.appendChild(tdC);
-    // Monto (🔄 = sigue al último pagado; se activa desde el menú ⋯)
-    const tdM = document.createElement("td");
-    tdM.className = "pago-col-monto col-num col-amount";
+    // 🔄 = el monto sigue al último pagado (se activa desde el menú ⋯). Va junto al
+    // tipo y no en el monto, para que los montos queden alineados fila por fila.
     if (!isPaid && p.auto_monto) {
       const ind = document.createElement("span");
       ind.className = "pago-auto-ind"; ind.textContent = "🔄";
       ind.title = "Monto = último pagado"; ind.setAttribute("role", "img");
       ind.setAttribute("aria-label", "Monto = último pagado");
-      tdM.appendChild(ind);
+      tdT.appendChild(ind);
     }
+    tr.appendChild(tdT);
+    // Categoría
+    const tdC = document.createElement("td"); tdC.textContent = p.categoria || ""; tr.appendChild(tdC);
+    // Monto
+    const tdM = document.createElement("td");
+    tdM.className = "pago-col-monto col-num col-amount";
     tdM.appendChild(document.createTextNode(_fmtPagoMonto(p)));
     tr.appendChild(tdM);
     // Estado
@@ -6590,9 +6592,66 @@ function renderCuentas() {
     _setEmpty(list, "Todavía no hay cuentas.", { label: "+ Crear cuenta", onClick: () => document.getElementById("btn-add-cuenta").click() });
     return;
   }
-  list.innerHTML = _cuentasData.map((c, i) => _renderCuentaCard(c, i)).join("");
-  // Auto-load movements for manual accounts
-  _cuentasData.filter(c => c.tipo === "manual").forEach(c => loadMovimientos(c.fuente));
+  // Lista de cuentas + detalle de la elegida (al costado desde 900px; en pantallas
+  // angostas el detalle reemplaza a la lista y "← Cuentas" vuelve).
+  if (_cuentaSel && !_cuentasData.some(c => c.fuente === _cuentaSel)) _cuentaSel = null;
+  const idxSel = _cuentasData.findIndex(c => c.fuente === _cuentaSel);
+  const sel = idxSel >= 0 ? _cuentasData[idxSel] : null;
+  list.className = "cuentas-md" + (sel ? " con-detalle" : "") + (_cuentasOrdenando ? " ordenando" : "");
+  list.innerHTML = `
+    <div class="cuentas-lista">${_cuentasData.map((c, i) => _renderCuentaFila(c, i)).join("")}</div>
+    <div class="cuentas-detalle">${sel ? _renderCuentaCard(sel, idxSel)
+      : `<p class="hint cd-vacio">Elegí una cuenta para ver y cambiar su configuración.</p>`}</div>`;
+  if (sel?.tipo === "manual") loadMovimientos(sel.fuente);
+  const bo = document.getElementById("btn-ordenar-cuentas");
+  if (bo) bo.textContent = _cuentasOrdenando ? "✓ Listo" : "↕ Ordenar";
+}
+
+let _cuentaSel = sessionStorage.getItem("cuenta-sel") || null;   // fuente abierta en el detalle
+let _cuentasOrdenando = false;
+
+function _cuentaAbrir(fuente) {
+  _cuentaSel = fuente || null;
+  if (_cuentaSel) sessionStorage.setItem("cuenta-sel", _cuentaSel);
+  else sessionStorage.removeItem("cuenta-sel");
+  renderCuentas();
+  // En pantalla angosta el detalle (o la lista, al volver) arranca desde arriba.
+  if (window.innerWidth < 900) document.getElementById("cfg-tab-cuentas")?.scrollIntoView({ block: "start" });
+}
+
+function toggleOrdenarCuentas() {
+  _cuentasOrdenando = !_cuentasOrdenando;
+  if (_cuentasOrdenando && window.innerWidth < 900) { _cuentaSel = null; sessionStorage.removeItem("cuenta-sel"); }
+  renderCuentas();
+}
+
+// Fila de la lista: cuadrito, nombre, "Tipo · Moneda · Origen" y saldo.
+function _renderCuentaFila(c, idx) {
+  const isManual = (c.tipo || "auto") === "manual";
+  const inst = c.scraper_instance_id ? _getInstanceById(c.scraper_instance_id) : null;
+  const estado = !inst ? "" : !inst.enabled ? " (pausado)"
+    : inst.estado === "ok" ? " ✓" : inst.estado === "running" ? " ⟳"
+    : (inst.estado === "error" || inst.estado === "session_expired") ? " ⚠" : "";
+  const origen = isManual ? "Manual" : inst ? "Scraper" + estado : c.parser_type ? "PDF" : "Auto";
+  const partes = [c.cuenta_tipo === "credit_card" ? "Tarjeta" : "Banco", c.moneda === "MULTI" ? "Multi" : c.moneda, origen];
+  if (!c.activa) partes.push("oculta en Hoy");
+  const monto = (v, mon) => `<span class="cuenta-saldo ${mon === "USD" ? "usd" : "ars"}${v < 0 ? " negativo" : ""}">${mon === "USD" ? "U$S" : "$"} ${_fmtSaldo(v)}</span>`;
+  const saldo = c.moneda === "MULTI" ? monto(c.saldo || 0, "ARS") + monto(c.saldo_usd || 0, "USD")
+              : c.moneda === "USD" ? monto(c.saldo_usd || 0, "USD") : monto(c.saldo || 0, "ARS");
+  const f = c.fuente, activa = f === _cuentaSel;
+  return `
+    <div class="cuenta-fila${activa ? " active" : ""}">
+      <button type="button" class="cf-abrir" onclick="_cuentaAbrir('${f}')"${activa ? ' aria-current="true"' : ""}
+              ${_cuentasOrdenando ? 'tabindex="-1"' : ""}>
+        ${_catTile(c.nombre).outerHTML}
+        <span class="li-main"><span class="li-title">${escHtml(c.nombre)}</span><span class="li-sub">${escHtml(partes.join(" · "))}</span></span>
+        <span class="cf-saldo">${saldo}</span>
+      </button>
+      <span class="cf-orden">
+        <button type="button" class="cuenta-move-btn" title="Subir" aria-label="Subir ${escHtml(c.nombre)}" onclick="moveCuenta('${f}',-1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+        <button type="button" class="cuenta-move-btn" title="Bajar" aria-label="Bajar ${escHtml(c.nombre)}" onclick="moveCuenta('${f}',1)" ${idx === _cuentasData.length - 1 ? "disabled" : ""}>▼</button>
+      </span>
+    </div>`;
 }
 
 function _renderCuentaCard(c, idx = 0) {
@@ -6631,13 +6690,6 @@ function _renderCuentaCard(c, idx = 0) {
   const monedaSel = `<select class="moneda-sel" title="Moneda de la cuenta"
     onchange="saveCuentaMoneda('${c.fuente}',this.value);this.blur()">${monedaOpts}</select>`;
 
-  // "activa" controla la visibilidad en el widget de saldos (banco) o en el
-  // widget de tarjetas (credit_card) — cada tipo vive en un solo widget.
-  const widgetLabel = c.cuenta_tipo === "credit_card" ? "widget de tarjetas" : "widget de saldos";
-  const widgetBtn = c.activa
-    ? `<button class="btn btn-sm" title="Ocultar del ${widgetLabel}" onclick="toggleCuentaActiva('${c.fuente}',0)">👁 Widget</button>`
-    : `<button class="btn btn-sm" title="Mostrar en el ${widgetLabel}" onclick="toggleCuentaActiva('${c.fuente}',1)">🚫 Widget</button>`;
-
   const cuentaTipo = c.cuenta_tipo || "bank";
   const tipoSel = `<select class="moneda-sel" title="Tipo de cuenta (afecta matching de transferencias y pagos)"
     onchange="saveCuentaTipo('${c.fuente}',this.value);this.blur()">
@@ -6673,14 +6725,6 @@ function _renderCuentaCard(c, idx = 0) {
     </div>`;
   }
 
-  // Acciones — siempre incluye "Eliminar cuenta" (con confirmación que cuenta gastos)
-  const actions = isManual
-    ? `${widgetBtn}
-       <button class="btn btn-sm btn-danger" onclick="deleteCuenta('${c.fuente}')">🗑 Eliminar cuenta</button>`
-    : `<button class="btn btn-sm" onclick="toggleCuentaEdit('${c.fuente}')">✏ Editar saldo</button>
-       ${widgetBtn}
-       <button class="btn btn-sm btn-danger" onclick="deleteCuenta('${c.fuente}')">🗑 Eliminar cuenta</button>`;
-
   // Movements section (manual accounts only)
   const movsSection = isManual ? `
     <div class="cuenta-movs">
@@ -6698,46 +6742,48 @@ function _renderCuentaCard(c, idx = 0) {
        </div>`
     : "";
 
-  // Collapsible: defaultea cerrado.  Recordamos preferencia por cuenta en localStorage.
-  const stored = localStorage.getItem(`cuenta-expanded-${c.fuente}`);
-  const expanded = stored === "1";
-  const toggleSym = expanded ? "−" : "+";
-
+  const f = c.fuente;
   return `
-  <div class="cuenta-card${expanded ? ' cuenta-card-expanded' : ''}" id="cuenta-card-${c.fuente}">
-    <div class="cuenta-header cuenta-header-clickable" onclick="toggleCuentaExpand('${c.fuente}')">
-      <span class="cuenta-reorder" onclick="event.stopPropagation()">
-        <button class="cuenta-move-btn" title="Subir" onclick="moveCuenta('${c.fuente}',-1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
-        <button class="cuenta-move-btn" title="Bajar" onclick="moveCuenta('${c.fuente}',1)" ${idx === _cuentasData.length - 1 ? 'disabled' : ''}>▼</button>
-      </span>
-      <button class="cuenta-collapse-btn" id="cuenta-toggle-${c.fuente}"
-              title="${expanded ? 'Colapsar' : 'Expandir'}">${toggleSym}</button>
-      <span class="cuenta-nombre" title="Click para renombrar"
-            onclick="event.stopPropagation();startRenameCuenta('${c.fuente}')">${escHtml(c.nombre)}</span>
+  <div class="cuenta-detalle" id="cuenta-card-${f}">
+    <div class="cd-head">
+      <button type="button" class="btn btn-sm cd-volver" onclick="_cuentaAbrir(null)">← Cuentas</button>
+      <h3 class="cd-titulo">${escHtml(c.nombre)}</h3>
       ${badge}
-      ${saldoDisplay}
-      <span onclick="event.stopPropagation()">${monedaSel}</span>
-      <span onclick="event.stopPropagation()" title="Tipo de cuenta (banco o tarjeta de crédito)">${tipoSel}</span>
     </div>
-    <div class="cuenta-body" id="cuenta-body-${c.fuente}" style="display:${expanded ? 'block' : 'none'}">
-      <div class="cuenta-meta">
-        ${c.fecha_actualizacion ? `Actualizado: ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos"}${!isManual ? ` · <code class="u-fs-xs">${c.fuente}</code>` : ""}
-      </div>
-      <div class="cuenta-actions">${actions}</div>
-      ${editSaldoRow}
-      <div class="cuenta-display-row">
-        <label class="cuenta-display-label">🎨 Color badge</label>
-        <input type="color" id="cd-col-${c.fuente}" value="${c.color || '#64748b'}" aria-label="Color badge">
-        <input type="text" id="cd-hex-${c.fuente}" class="hex-input" aria-label="Código hex"
-               value="${c.color || ''}" placeholder="#64748b" autocomplete="off" spellcheck="false">
-        <label class="cuenta-display-label u-ml-05">📛 Nombre corto</label>
-        <input type="text" id="cd-sn-${c.fuente}" class="sn-input" maxlength="12"
-               value="${escHtml(c.short_name||'')}" placeholder="${escHtml(c.nombre||c.fuente)}">
-        <button class="btn btn-sm btn-primary" onclick="saveCuentaDisplay('${c.fuente}')">✓</button>
-      </div>
-      ${movsSection}
-      ${parserSection}
-      ${scraperSection}
+    <div class="cd-saldo">
+      ${saldoDisplay}
+      ${isManual ? "" : `<button type="button" class="btn btn-sm" onclick="toggleCuentaEdit('${f}')">✎ Editar saldo</button>`}
+    </div>
+    ${editSaldoRow}
+    <div class="cuenta-meta">
+      ${c.fecha_actualizacion ? `Actualizado: ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos"}${!isManual ? ` · <code class="u-fs-xs">${f}</code>` : ""}
+    </div>
+    <div class="cd-campos">
+      <label>Nombre <input type="text" id="cd-nom-${f}" value="${escHtml(c.nombre || "")}"></label>
+      <label>Nombre corto <input type="text" id="cd-sn-${f}" class="sn-input" maxlength="12"
+             value="${escHtml(c.short_name || "")}" placeholder="${escHtml(c.nombre || f)}"></label>
+      <label>Moneda ${monedaSel}</label>
+      <label>Tipo ${tipoSel}</label>
+      <label class="cd-color">Color
+        <span class="u-flex u-gap-04 u-ac">
+          <input type="color" id="cd-col-${f}" value="${c.color || "#64748b"}" aria-label="Color de la cuenta">
+          <input type="text" id="cd-hex-${f}" class="hex-input" aria-label="Código hex"
+                 value="${c.color || ""}" placeholder="#64748b" autocomplete="off" spellcheck="false">
+        </span>
+      </label>
+    </div>
+    <label class="ui-check-row cd-check">
+      <input type="checkbox" ${c.activa ? "checked" : ""} onchange="toggleCuentaActiva('${f}', this.checked ? 1 : 0)">
+      Mostrar en Hoy
+    </label>
+    <div class="u-row-actions">
+      <button type="button" class="btn btn-primary" onclick="saveCuentaDatos('${f}')">💾 Guardar</button>
+    </div>
+    ${movsSection}
+    ${parserSection}
+    ${scraperSection}
+    <div class="cd-pie">
+      <button type="button" class="btn btn-sm btn-danger" onclick="deleteCuenta('${f}')">🗑 Eliminar cuenta</button>
     </div>
   </div>`;
 }
@@ -7008,29 +7054,6 @@ function _rcnBuildModal(data) {
         <button class="btn btn-primary" onclick="confirmRcnImport()">Confirmar e importar →</button>
       </div>
     </div>`;
-}
-
-// ── Toggle collapse/expand de cada cuenta ────────────────────────────────────
-
-function toggleCuentaExpand(fuente) {
-  const body  = document.getElementById(`cuenta-body-${fuente}`);
-  const card  = document.getElementById(`cuenta-card-${fuente}`);
-  const tog   = document.getElementById(`cuenta-toggle-${fuente}`);
-  if (!body || !tog) return;
-  const isOpen = body.style.display !== "none";
-  if (isOpen) {
-    body.style.display = "none";
-    tog.textContent = "+";
-    tog.title = "Expandir";
-    card?.classList.remove("cuenta-card-expanded");
-    localStorage.setItem(`cuenta-expanded-${fuente}`, "0");
-  } else {
-    body.style.display = "block";
-    tog.textContent = "−";
-    tog.title = "Colapsar";
-    card?.classList.add("cuenta-card-expanded");
-    localStorage.setItem(`cuenta-expanded-${fuente}`, "1");
-  }
 }
 
 // ── Scraper inline panel en cada cuenta auto (v0.4.1+) ───────────────────────
@@ -7551,24 +7574,25 @@ async function saveCuentaTipo(fuente, cuenta_tipo) {
   showToast(`Tipo actualizado: ${cuenta_tipo === "credit_card" ? "💳 Tarjeta" : "🏦 Banco"}`, "ok");
 }
 
-async function saveCuentaDisplay(fuente) {
+// Nombre, nombre corto y color de la cuenta, en un solo guardado. (Moneda, tipo y
+// "Mostrar en Hoy" se guardan al cambiarlos.)
+async function saveCuentaDatos(fuente) {
+  const nombre  = document.getElementById(`cd-nom-${fuente}`)?.value.trim();
   const colorEl = document.getElementById(`cd-col-${fuente}`);
   const hexEl   = document.getElementById(`cd-hex-${fuente}`);
   const snEl    = document.getElementById(`cd-sn-${fuente}`);
-  // Texto vacío = sin color propio
-  const color      = hexEl.value.trim() ? colorEl.value : null;
-  const short_name = snEl ? snEl.value.trim() : null;
-  const res = await api(`/api/cuentas/${fuente}`, {
-    method: "PUT",
-    json: { color, short_name: short_name || null },
-  });
-  if (!res.ok) { showToast("No se pudo guardar la apariencia", "err"); return; }
-  // loadSaldos actualiza _widgetCuentas (caché que usan los badges); debe
-  // completar ANTES de loadGastos para que los badges vean el color nuevo.
+  const body = {
+    color: hexEl.value.trim() ? colorEl.value : null,   // texto vacío = sin color propio
+    short_name: (snEl?.value.trim()) || null,
+  };
+  if (nombre) body.nombre = nombre;
+  const res = await api(`/api/cuentas/${fuente}`, { method: "PUT", json: body });
+  if (!res.ok) { showToast("No se pudo guardar la cuenta", "err"); return; }
+  // loadSaldos actualiza _widgetCuentas (caché de los badges): antes de loadGastos.
   await loadSaldos();
-  renderCuentas();
+  await loadCuentas();
   await loadGastos();
-  showToast("Apariencia guardada", "ok");
+  showToast("✓ Cuenta guardada", "ok");
 }
 
 async function moveCuenta(fuente, dir) {
@@ -7627,45 +7651,6 @@ async function deleteCuenta(fuente) {
   } catch (e) {
     showToast("✗ " + e.message, "err");
   }
-}
-
-function startRenameCuenta(fuente) {
-  const span = document.querySelector(`#cuenta-card-${fuente} .cuenta-nombre`);
-  if (!span || span.tagName === "INPUT") return; // already editing
-  const oldName = span.textContent.trim();
-
-  const inp = document.createElement("input");
-  inp.type = "text";
-  inp.value = oldName;
-  inp.className = "cuenta-nombre cuenta-nombre-edit";
-
-  let saved = false;
-  async function doSave() {
-    if (saved) return;
-    saved = true;
-    const newName = inp.value.trim();
-    if (!newName || newName === oldName) { loadCuentas(); return; }
-    const res = await api(`/api/cuentas/${fuente}`, {
-      method: "PUT",
-      json: {nombre: newName},
-    });
-    if (res.ok) {
-      showToast(`✓ Cuenta renombrada a "${newName}"`, "ok", 2000);
-      loadCuentas(); loadSaldos();
-    } else {
-      showToast("Error al renombrar", "err");
-      loadCuentas();
-    }
-  }
-
-  inp.addEventListener("keydown", e => {
-    if (e.key === "Enter")  { e.preventDefault(); doSave(); }
-    if (e.key === "Escape") { saved = true; loadCuentas(); }
-  });
-  inp.addEventListener("blur", () => doSave());
-
-  span.replaceWith(inp);
-  inp.focus(); inp.select();
 }
 
 async function loadMovimientos(fuente) {

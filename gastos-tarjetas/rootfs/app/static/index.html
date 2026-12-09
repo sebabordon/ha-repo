@@ -858,7 +858,10 @@
             <strong>PDF parser</strong>: alimentada por PDFs de resumen importados.
             <strong>Scraper</strong>: alimentada por un scraper (login automático).
           </p>
-          <button id="btn-add-cuenta" class="btn btn-primary">+ Crear cuenta</button>
+          <span class="u-flex u-gap-05 cuentas-botones">
+            <button id="btn-add-cuenta" class="btn btn-primary">+ Crear cuenta</button>
+            <button id="btn-ordenar-cuentas" class="btn" type="button" onclick="toggleOrdenarCuentas()">↕ Ordenar</button>
+          </span>
         </div>
         <div id="cuentas-list"></div>
       </div>

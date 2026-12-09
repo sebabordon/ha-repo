@@ -1,3 +1,9 @@
+## 1.2.163
+
+- **Config → Cuentas, nuevo diseño (celular, iPad y escritorio).** Las cuentas son una lista simple: cuadrito, nombre, "Tipo · Moneda · Origen" (Scraper ✓/⚠/pausado, PDF, Manual; "oculta en Hoy" si corresponde) y saldo. Al tocar una se abre su detalle: al costado desde 900px de ancho, y en pantallas más angostas reemplaza a la lista con "← Cuentas" para volver. El detalle junta saldo (✎ Editar saldo), nombre, nombre corto, moneda, tipo y color en un formulario ordenado con un solo 💾 Guardar, la casilla "Mostrar en Hoy" (reemplaza al botón "👁 Widget"), el PDF parser, el scraper y, al pie, 🗑 Eliminar cuenta. Las flechas ▲▼ de cada cuenta pasaron a un modo "↕ Ordenar" / "✓ Listo". Ya no se renombra tocando el nombre: se edita en el campo Nombre.
+- **Pagos manuales:** el indicador 🔄 (monto = último pagado) pasó de estar pegado al monto a estar junto al tipo, así los montos quedan alineados fila por fila. En el formulario de alta todos los campos y el botón tienen la misma altura.
+- El bloque del PDF parser usaba un fondo fijo que no cambiaba en modo oscuro; ahora usa el del tema.
+
 ## 1.2.162
 
 Repaso de diseño de las pantallas que faltaban (DESIGN.md), probado en celular y escritorio, claro y oscuro.
