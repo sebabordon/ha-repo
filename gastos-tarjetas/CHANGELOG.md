@@ -1,3 +1,7 @@
+## 2.0.20
+
+- **«Buscar» cierra el teclado, como en iOS:** en los buscadores (Movimientos, filtros y Config), tocar «Buscar» en el teclado del iPhone/iPad lo esconde y deja ver los resultados, que ya se filtran mientras se escribe. En la compu, Enter no saca el foco del campo.
+
 ## 2.0.19
 
 - **Sin destello al ir de Hoy a Movimientos:** al tocar un día, «Para categorizar» o una categoría de Presupuesto, Movimientos se abría mostrando un instante la lista completa que ya estaba cargada y recién después aplicaba el filtro. Ahora la lista vieja se reemplaza por las filas de carga hasta que llegan los movimientos filtrados.

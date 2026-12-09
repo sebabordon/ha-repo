@@ -574,6 +574,12 @@ function _destroyAndCreate(id, config) {
     if (e.key !== "Escape" || !e.target.matches?.(".buscador-campo input")) return;
     if (e.target.value) limpiar(e.target); else e.target.blur();
   });
+  // Como en iOS: «Buscar» del teclado cierra el teclado y deja ver los resultados
+  // (la lista ya se filtra mientras se escribe). En la compu el foco se queda.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches?.('input[type="search"]')) return;
+    if (matchMedia("(pointer: coarse)").matches) e.target.blur();
+  });
 })();
 
 // ── Menú contextual (mantener apretado / clic derecho) ───────────────────────
