@@ -427,6 +427,8 @@ para esto, aunque el motor no esté todavía:
 - Fechas visibles: `_fmtDMY` (dd/mm/aaaa). Montos: `_fmtNum2`; con símbolo `_fmtMoney` (`$` / `U$S`). No mostrar ISO ni usar `toFixed`.
 - Estados vacíos: `_setEmpty` / `_setEmptyRow` con `{titulo, texto, glifo}` (glifo `"buscar"` para filtros/búsquedas, `"lista"` por defecto) y, si hay un paso siguiente, una acción (se ve como texto azul, sin emoji). Estilo iOS: símbolo grande, título, una línea de ayuda.
 - Cargando: `_setEsqueleto(el)` / `_setEsqueletoRow(tbody, cols)` (filas grises con la forma de la lista), nunca «Cargando…» suelto en una lista.
+- Hover: todo `:hover` va dentro de `@media (any-hover: hover)` (si no, en el iPhone el resaltado queda pegado después de tocar). Si la regla también tiene `:focus-visible`, ese va afuera.
+- Atajos de teclado (app.js, al final): 1–6 solapas en el orden de la barra lateral, N nuevo movimiento, / y ⌘F buscar, ⌘S guarda el panel abierto, Esc cierra, ? abre la hoja «Atajos de teclado» (también en Config → Apariencia). Letras y números solos, nunca mientras se escribe en un campo. Un atajo nuevo se suma a la hoja.
 - Pantalla de arranque (iOS): imágenes en `static/arranque/` (app vacía, clara y oscura), generadas con `tools/gen_arranque.py`; barra de estado `black-translucent` (se ve la barra de la app).
 
 ## Hoy (solapa de inicio, antes "Resumen")

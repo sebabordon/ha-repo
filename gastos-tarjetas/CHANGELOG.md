@@ -1,3 +1,9 @@
+## 2.0.18
+
+- **Atajos de teclado (iPad con teclado y compu):** 1–6 cambian de solapa, N abre «Nuevo movimiento», / o ⌘F van al buscador, ⌘S guarda el panel abierto y Esc lo cierra. «?» abre la hoja «Atajos de teclado», que también está en Config → Apariencia. Las letras y números solos no hacen nada mientras se escribe en un campo.
+- **Hover solo con puntero:** el resaltado al pasar el mouse o el trackpad del iPad ya no queda pegado en el iPhone después de tocar un botón o una fila (todos los `:hover` quedan dentro de `@media (any-hover: hover)`).
+- **Split View:** revisadas las seis solapas en los anchos de Split View y Slide Over del iPad (320–981 px): nada se desborda y Movimientos se reacomoda en vivo. Por debajo de 400 px se esconde el mail de la barra de arriba, que quedaba cortado.
+
 ## 2.0.17
 
 - **Símbolos de línea en vez de emojis:** las secciones de Config llevan un cuadrito de color con un símbolo blanco, como Ajustes del iPhone, y los botones cambian los emojis a color (💾 🗑 🔔 🧹 🤖 🔄 🔍 …) por símbolos de línea del mismo color que el texto. Se hace en un solo lugar (`_simbolizar` en core.js), que también actúa cuando el JS reescribe un botón. Los íconos de categoría no cambian.

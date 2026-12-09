@@ -10538,3 +10538,68 @@ document.addEventListener("click", e => {
   txt.hidden = !txt.hidden;
   b.setAttribute("aria-expanded", String(!txt.hidden));
 });
+
+// ── Atajos de teclado (iPad con teclado y escritorio) ─────────────────────────
+// Letras y números solos solo cuando no se está escribiendo en un campo; ⌘ siempre.
+// La lista se ve con «?» o desde Config → Apariencia (el iPad no muestra los atajos de una web).
+const _ATAJOS_SOLAPAS = ["resumen", "gastos", "cuotas", "presupuesto", "graficos", "config"];
+const _ATAJOS_NOMBRES = ["Hoy", "Gastos", "Pagos", "Presupuesto", "Gráficos", "Config"];
+function _irASolapa(id) { document.querySelector(`.tab[data-tab="${id}"]`)?.click(); }
+function _enfocarBuscador() {
+  if (document.querySelector('.tab[data-tab="config"]')?.classList.contains("active")) {
+    const c = document.getElementById("cfg-search"); if (c?.offsetParent) { c.focus(); return; }
+  }
+  _irASolapa("gastos");
+  setTimeout(() => {
+    let q = ["gm-q", "filter-desc"].map(id => document.getElementById(id)).find(e => e?.offsetParent);
+    if (!q) {
+      const btn = document.getElementById("btn-toggle-filters");
+      if (btn?.getAttribute("aria-expanded") !== "true") btn?.click();
+      q = document.getElementById("filter-desc");
+    }
+    q?.focus(); q?.select?.();
+  });
+}
+function _abrirAtajos() {
+  const tecla = t => `<kbd class="tecla">${t}</kbd>`;
+  const fila = (teclas, txt) => `<div class="atajo"><span>${txt}</span><span class="atajo-teclas">${teclas.map(tecla).join("")}</span></div>`;
+  const cuerpo = document.createElement("div");
+  cuerpo.className = "atajos";
+  cuerpo.innerHTML = `
+    <div><div class="atajos-grupo">Ir a</div>${_ATAJOS_NOMBRES.map((n, i) => fila([String(i + 1)], n)).join("")}</div>
+    <div><div class="atajos-grupo">Acciones</div>${[
+      fila(["N"], "Nuevo movimiento"), fila(["/"], "Buscar"), fila(["⌘", "F"], "Buscar"),
+      fila(["⌘", "S"], "Guardar (en un panel)"), fila(["Esc"], "Cerrar o cancelar"), fila(["?"], "Ver estos atajos"),
+    ].join("")}</div>
+    <p class="atajos-nota">Las letras y números funcionan cuando no estás escribiendo en un campo.</p>`;
+  _abrirPanel("atajos", "Atajos de teclado", [cuerpo], [{ label: "Listo", primary: true, onClick: c => c() }], document.activeElement);
+}
+document.addEventListener("keydown", e => {
+  if (e.defaultPrevented || e.isComposing) return;
+  const el = e.target;
+  const escribiendo = el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  const cmd = e.metaKey || e.ctrlKey;
+  const dlg = _dlgStack[_dlgStack.length - 1];
+  if (cmd && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
+    if (!dlg) return;                       // sin panel abierto, ⌘S queda para el navegador
+    // Los paneles se agregan al final del body: el último botón principal visible es el del panel de arriba.
+    const btn = [...document.querySelectorAll(".hdr-accion.hdr-der, .modal-box .btn-primary")]
+      .reverse().find(b => b.offsetParent && !b.disabled);
+    if (btn) { e.preventDefault(); btn.click(); }
+    return;
+  }
+  if (cmd && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+    if (dlg) return;
+    e.preventDefault(); _enfocarBuscador(); return;
+  }
+  if (cmd || e.altKey || escribiendo || dlg) return;
+  if (e.key === "?") { e.preventDefault(); _abrirAtajos(); return; }
+  if (e.key === "/") { e.preventDefault(); _enfocarBuscador(); return; }
+  if (e.key === "n" || e.key === "N") {
+    e.preventDefault(); _irASolapa("gastos");
+    setTimeout(() => document.getElementById("btn-new-mov")?.click());
+    return;
+  }
+  const n = Number(e.key);
+  if (n >= 1 && n <= _ATAJOS_SOLAPAS.length) { e.preventDefault(); _irASolapa(_ATAJOS_SOLAPAS[n - 1]); }
+});
