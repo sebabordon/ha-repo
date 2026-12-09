@@ -2783,6 +2783,8 @@ input.switch:checked::after { transform: translateX(20px); }
 @media (min-width: 641px) and (max-width: 1099px) {
   #gastos-table .col-persona { display: none; }
   #gastos-table tbody tr:not(.gm-dia):not(.fila-nueva) { cursor: pointer; }   /* abre el panel */
+  /* ✂ y ✕ están en el panel que abre la fila: en la fila queda solo ✓ */
+  #gastos-table tbody tr:not(.fila-nueva) :is(.btn-split, .btn-quitar) { display: none; }
 }
 @media (min-width: 641px) and (max-width: 899px) {
   #gastos-table .col-cat-wrap .cat-input { width: 6rem; }
@@ -3163,7 +3165,7 @@ button.arbol-plegar:hover { background: var(--c-surface-2); color: var(--c-text)
     position: relative;
     min-height: var(--btn-h); min-width: var(--btn-h);
     padding-top: 0; padding-bottom: 0;
-    font-size: .9375rem;
+    font-size: var(--fs-sm);   /* 15 en táctil (subheadline de iOS) */
     line-height: 1.2;
     align-items: center;   /* si el botón es flex (ej. .solo-celular), el texto va centrado */
     justify-content: center;

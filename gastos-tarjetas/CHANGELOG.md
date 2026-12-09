@@ -1,3 +1,8 @@
+## 1.2.176
+
+- **Letra con la escala de Ajustes de iOS en iPhone/iPad:** en pantallas táctiles (y celular) los cuatro tamaños pasan a 13 / 15 / 17 / 20 px (footnote / subheadline / body / title 3 de iOS) con la letra por defecto, en vez de 11 / 13 / 16 / 19. Siguen escalando con Config → Interfaz y el texto de los campos nunca baja de 16 (iOS hace zoom). La familia ya era la del sistema (San Francisco). Los botones quedan en 15. Escritorio no cambia.
+- **Gastos → Movimientos en iPad (<1100px):** la fila muestra solo ✓; ✂ Dividir y ✕ Borrar quedan en el panel que se abre al tocar la fila. Con la letra nueva la tabla no entraba en un iPad vertical (se pasaba ~20px); así entra en 768, 1024 y 1180 sin desplazarse de costado y la descripción gana lugar.
+
 ## 1.2.175
 
 - **Pagos → "Pagado, a confirmar":** nueva opción en el menú ⋯ de un pago pendiente, para cuando ya lo pagaste (ej. por transferencia) pero todavía no aparece en ningún import. La fila queda en amarillo con el chip "A confirmar · 9/12", deja de avisar por push, sale de "Para pagar" en Hoy y no suma en Previsión de pagos (en los mensuales, la previsión arranca el mes siguiente). Cuando un import trae el movimiento, pasa sola a Pagados: para estos pagos alcanza con UN movimiento parecido (monto ± tolerancia, ±N días, misma categoría, igual que "Detectado"), no hace falta el monto exacto. "✓ Pagado" lo confirma a mano (ej. si fue en efectivo) y "↺ Volver a pendiente" lo deshace. Se guarda en la columna nueva `pagos.pagado_informado`.
