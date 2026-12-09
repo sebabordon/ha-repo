@@ -27,6 +27,8 @@
 <body>
   <nav class="navbar">
     <span class="brand">SnapBudget<span id="app-version" class="app-version"></span></span>
+    <!-- Nombre de la pantalla cuando su título grande ya no se ve (como la barra de iOS) -->
+    <span class="nav-pantalla" aria-hidden="true"></span>
     <div class="nav-right">
       <span id="user-email"></span>
       <a id="admin-link" href="/admin" style="display:none">⚙ Admin</a>
@@ -56,11 +58,11 @@
 
     <section id="tab-resumen" class="tab-content active">
       <div class="hs-stack">
-        <!-- Escritorio: fecha + título grande y "+ Movimiento" (en el celular, solo la fecha) -->
+        <!-- Fecha + título grande; "+ Movimiento" solo desde 641px -->
         <header class="hoy-cabecera">
           <div>
             <p class="hoy-fecha" id="hoy-fecha"></p>
-            <h2 class="hoy-titulo">Hoy</h2>
+            <h2 class="hoy-titulo pantalla-titulo">Hoy</h2>
           </div>
           <button type="button" class="btn btn-primary" id="hoy-nuevo">+ Movimiento</button>
         </header>
@@ -139,6 +141,7 @@
 
     <!-- ── Tab: Gráficos ──────────────────────────────────────────────── -->
     <section id="tab-graficos" class="tab-content">
+      <header class="pantalla-cab"><h2 class="pantalla-titulo">Gráficos</h2></header>
 
       <!-- Budget + Monthly fixed charts (reordenables) -->
       <div id="top-charts-wrap" class="top-charts-wrap">
@@ -301,6 +304,7 @@
 
     <!-- ── Tab: Gastos ────────────────────────────────────────────────── -->
     <section id="tab-gastos" class="tab-content">
+      <header class="pantalla-cab"><h2 class="pantalla-titulo">Gastos</h2></header>
 
       <!-- Gastos sub-tabs -->
       <div class="gtabs">
@@ -565,6 +569,7 @@
 
     <!-- ── Tab: Cuotas ───────────────────────────────────────────────────── -->
     <section id="tab-cuotas" class="tab-content">
+      <header class="pantalla-cab"><h2 class="pantalla-titulo">Pagos</h2></header>
 
       <div id="cq-sections">
       <div class="cq-section" data-sec="manuales">
@@ -704,13 +709,16 @@
     <!-- ── Tab: Cuentas ──────────────────────────────────────────────── -->
     <!-- ── Tab: Presupuesto ─────────────────────────────────────────────────── -->
     <section id="tab-presupuesto" class="tab-content">
+      <header class="pantalla-cab">
+        <h2 class="pantalla-titulo">Presupuesto</h2>
+        <button type="button" class="info-btn" aria-expanded="false" aria-controls="presup-info" aria-label="Cómo funciona el presupuesto">ⓘ</button>
+      </header>
       <div class="presup-header">
-        <h2>Presupuesto mensual</h2>
         <select id="presup-mes">
           <option value="">Seleccioná un mes</option>
         </select>
       </div>
-      <p class="rules-hint">
+      <p class="rules-hint info-texto" id="presup-info" hidden>
         Editá los presupuestos y compará con el gasto real del mes seleccionado.
         Cada cambio rige desde el mes elegido en adelante: los meses anteriores no
         se tocan y los siguientes lo heredan hasta que vuelvas a cambiarlo.
@@ -743,6 +751,7 @@
 
     <!-- ── Tab: Config ──────────────────────────────────────────────────────── -->
     <section id="tab-config" class="tab-content">
+      <header class="pantalla-cab"><h2 class="pantalla-titulo">Config</h2></header>
 
       <!-- Buscador de ajustes (recorre todas las sub-solapas) -->
       <div class="cfg-search">

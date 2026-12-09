@@ -232,6 +232,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     tab.classList.add("active");
     _tabMas.classList.toggle("active", tab.classList.contains("tab-en-mas"));
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
+    _navPantalla();
     if (tab.dataset.tab === "resumen")     { loadHoy(); loadAyer(); loadSaldos(); loadVencimientos(); }
     if (tab.dataset.tab === "gastos" && !_gastosPedidos) loadGastos();   // se abrió antes que la precarga
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
@@ -10353,3 +10354,33 @@ function showResult(el, msg, ok) { el.textContent = msg; el.className = ok?"ok":
     else if (e.key === "Escape") { input.focus(); box.style.display = "none"; }
   });
 })();
+
+
+// ── Título grande de pantalla ────────────────────────────────────────────────
+// Cuando el título grande (.pantalla-titulo) de la pantalla activa queda tapado por la
+// barra de arriba, la barra muestra el nombre en chico (como la barra de navegación
+// de iOS) y vuelve a "SnapBudget" al subir. Solo en táctil / angosto (ver style.css).
+const _navbar = document.querySelector(".navbar");
+const _navPantallaEl = document.querySelector(".nav-pantalla");
+function _navPantalla() {
+  const t = document.querySelector(".tab-content.active .pantalla-titulo");
+  const visible = t && t.offsetParent;
+  const tapado = visible && t.getBoundingClientRect().bottom <= _navbar.getBoundingClientRect().bottom;
+  if (_navPantallaEl) _navPantallaEl.textContent = visible ? t.textContent : "";
+  _navbar.classList.toggle("con-pantalla", !!tapado);
+}
+let _navPantallaRaf = 0;
+window.addEventListener("scroll", () => {
+  if (_navPantallaRaf) return;
+  _navPantallaRaf = requestAnimationFrame(() => { _navPantallaRaf = 0; _navPantalla(); });
+}, { passive: true });
+
+// ⓘ al lado de un título: muestra u oculta su explicación (aria-controls) en el lugar.
+document.addEventListener("click", e => {
+  const b = e.target.closest(".info-btn");
+  if (!b) return;
+  const txt = document.getElementById(b.getAttribute("aria-controls"));
+  if (!txt) return;
+  txt.hidden = !txt.hidden;
+  b.setAttribute("aria-expanded", String(!txt.hidden));
+});

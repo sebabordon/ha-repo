@@ -30,6 +30,8 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
 | Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
+| Título de pantalla | `header.pantalla-cab` > `h2.pantalla-titulo` | arriba de cada pantalla principal (Hoy, Gráficos, Gastos, Pagos, Presupuesto, Config); 2rem en escritorio, 34 en táctil; tapado por la barra, la barra muestra el nombre (`.navbar.con-pantalla`, `_navPantalla`) | — | 34 |
+| Info ⓘ | `button.info-btn` con `aria-controls` → `.info-texto[hidden]` | al lado de un título: abre/cierra en el lugar la explicación de la pantalla (Presupuesto) en vez de dejarla siempre a la vista | 28 (toque 44) | md |
 | Mantener apretado | clase `.al-mantener` (core.js dispara su `dblclick` a los ½ s y se come el toque siguiente) | en táctil, lo que en escritorio es doble clic: renombrar un chip de categoría, editar una palabra clave | — | — |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
