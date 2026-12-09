@@ -30,6 +30,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
 | Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
+| Mantener apretado | clase `.al-mantener` (core.js dispara su `dblclick` a los ½ s y se come el toque siguiente) | en táctil, lo que en escritorio es doble clic: renombrar un chip de categoría, editar una palabra clave | — | — |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
 | Casilla | `input[type=checkbox]` dentro de un `label` | opciones | 24 (fila 44) | |
@@ -290,6 +291,19 @@ cifra principal de Hoy (`.hoy-monto`, 2.5rem): una sola por pantalla.
   WCAG 2.5.8 exige ≥24px). Los botones se ven de 32 y tocan 44 (ver "Botones →
   Estilo iOS"). Checkboxes/radios: caja de 24px con la fila/label de 44px.
   Controles nuevos: reusar `.btn`/`.btn-sm`; si no, zona de toque de 44 en ese media query.
+- **Reacción al tocar (táctil):** sin el destello de Safari (`-webkit-tap-highlight-color`).
+  Al apoyar el dedo un botón o enlace baja a opacidad .55 y una fila que abre algo
+  (`.list-row[role=button]`, `tr.gm-row`, `.cat-fila`, `.presup-fila`, `.hoja-item`,
+  `.pago-menu-item`, `.hoy-mas`) se pinta con `--c-fill`; vuelve en 150 ms. Una fila
+  clickeable nueva lleva `role="button"` para entrar en la regla.
+- **Nada solo en un `title`:** en iPhone/iPad no hay mouse, así que un `title` nunca es
+  la única forma de saber algo. Si da información (estado, origen, qué hace una acción),
+  va escrita en la fila, en el panel que abre o en una frase fija de la sección; el
+  `title` queda como repetición para escritorio. Lo mismo con el doble clic: en táctil
+  se agrega `.al-mantener`. Hoy: "Desactualizadas: …" debajo del total de Cuentas,
+  fecha y estado del scraper al tocar una cuenta, "≈ ¿Pagada?" para el pago probable
+  de una tarjeta, "Origen: …" en el panel del movimiento, qué hace 🔄 Fusionar en
+  Duplicados y "· monto = último pagado" en la lista de Pagos.
 
 ## Color, radios y foco
 Todo color y radio sale de los tokens de `:root` (`style.css`): se usa el **rol**,

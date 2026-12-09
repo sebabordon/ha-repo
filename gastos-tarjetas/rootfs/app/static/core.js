@@ -1,3 +1,32 @@
+// iOS Safari solo aplica :active si hay algún listener de toque en la página.
+document.addEventListener("touchstart", () => {}, { passive: true });
+
+// Mantener apretado (táctil) = doble clic: lo que en escritorio se renombra o edita
+// con doble clic (chips de categoría, palabras clave) se hace en iPhone/iPad
+// manteniendo el dedo ~½ s sobre un elemento con la clase .al-mantener. Dispara su
+// "dblclick" de siempre y se come el toque que sigue, para no filtrar a la vez.
+(() => {
+  let t = null, x0 = 0, y0 = 0, comerClick = false;
+  const cancelar = () => { clearTimeout(t); t = null; };
+  document.addEventListener("touchstart", e => {
+    const el = e.target.closest?.(".al-mantener");
+    if (!el || e.touches.length !== 1) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    cancelar();
+    t = setTimeout(() => {
+      t = null; comerClick = true;
+      el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+    }, 500);
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (t && Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 10) cancelar();
+  }, { passive: true });
+  document.addEventListener("touchend", cancelar, { passive: true });
+  document.addEventListener("touchcancel", cancelar, { passive: true });
+  document.addEventListener("click", e => {
+    if (comerClick) { comerClick = false; e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
 /* core.js — piezas comunes de la interfaz de SnapBudget, usadas por todas las
    solapas: llamadas a la API, avisos y diálogos, formatos, listas, orden de
    tablas y gráficos. Se carga antes que app.js (script clásico: todo lo que

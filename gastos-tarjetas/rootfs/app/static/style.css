@@ -884,6 +884,11 @@ tbody tr:hover { background: var(--c-surface-2); }
   margin-top: .25rem;
 }
 .saldo-edit-row input { width: 90px; border: 1px solid var(--c-border-strong); }
+.saldo-edit-row { flex-wrap: wrap; }
+/* Fecha del saldo y estado del scraper (antes solo en el title) */
+.saldo-edit-info { flex-basis: 100%; font-size: var(--fs-xs); color: var(--text-muted); }
+.saldo-edit-info.mal { color: var(--c-danger-text); }
+.hs-aviso { margin: .25rem 0 0; font-size: var(--fs-xs); color: var(--c-danger-text); }
 .ce-edit-row { margin: .4rem 0 0; }
 .cuenta-meta-manual { margin: .2rem 0 0; color: var(--text-muted); font-size: var(--fs-xs); }
 
@@ -1095,6 +1100,7 @@ tbody tr:hover { background: var(--c-surface-2); }
 .venc-chip-badge.ok      { color: var(--color-ars); }
 .venc-chip-badge.vencido { color: var(--color-venc-urg, var(--c-danger)); }
 .venc-chip-badge.paid    { color: var(--text-ok); }
+.venc-chip-badge.probable, .hs-card .venc-chip-badge.probable { color: var(--c-warn-text); }
 
 /* ── Cuentas tab ─────────────────────────────────────────────────────────────*/
 
@@ -2664,8 +2670,11 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   :is(#pagos-table, #cuotas-table) tbody tr:not(:has(> td[colspan]))::before { content: ""; order: 0; flex-basis: 100%; height: 0; margin-top: -.25rem; }
   :is(#pagos-table, #cuotas-table) tbody tr:not(:has(> td[colspan])) > td.col-title { flex-basis: 0; }
 }
+.pago-auto-txt { display: none; }
 /* Pagos y Cuotas como lista (celular e iPad): cómo se reparten las líneas */
 @media (max-width: 1099px) {
+  #pagos-table .pago-auto-ind { display: none; }
+  #pagos-table .pago-auto-txt { display: inline; }
   /* Cuotas: tarjeta, persona y categoría / números */
   #cuotas-table tbody tr:not(:has(> td[colspan]))::after { content: ""; order: 2; flex-basis: 100%; height: 0; margin-top: -.25rem; }
   #cuotas-table tbody td[data-lbl] { order: 3; }
@@ -2694,6 +2703,8 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
 .gp-body label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--text-muted); }
 .gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: var(--fs-md); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
 .gp-body input[type="date"] { -webkit-appearance: none; appearance: none; }
+/* Qué hace la acción de una zona (antes solo en el title del botón) */
+.tw-zone-hint { margin: 0; padding: .2rem .6rem .4rem; font-size: var(--fs-xs); color: var(--text-muted); }
 .gp-original { margin: -.4rem 0 0; font-size: var(--fs-xs); color: var(--text-muted); overflow-wrap: anywhere; }
 .gp-original[hidden], .gp-cats[hidden], .gp-recordar[hidden] { display: none; }
 /* Categorías frecuentes: cuadrito + nombre, de un toque */
@@ -3236,3 +3247,24 @@ button.arbol-plegar:hover { background: var(--c-surface-2); color: var(--c-text)
   /* Íconos solos: cuadrados de 32 */
   :is(.btn.btn-action, .chart-ctrl-btn, .cuenta-move-btn, .btn.pago-more) { width: var(--btn-h); padding: 0; }
 }
+
+/* ── Reacción al tocar (estilo iOS) ─────────────────────────────────────────────
+   Sin el destello gris de Safari. En táctil, apoyar el dedo atenúa el botón (como
+   los botones de iOS) y oscurece la fila entera de las listas que abren algo
+   (como una celda de iOS). Al soltar vuelve en 150 ms. */
+html { -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse), (max-width: 640px) {
+  :is(button, .btn, a, label.switch-row, [role="button"]) { transition: opacity .15s, background-color .15s; }
+  :is(button, .btn, a):not(:disabled):active { opacity: .55; transition: none; }
+  /* Filas: se oscurece el fondo, no se atenúa el contenido */
+  :is(.list-row[role="button"], [role="button"].list-row, tr.gm-row, .cat-fila, .presup-fila,
+      .hoja-item, .pago-menu-item, .hoy-mas, button.list-row, .cuenta-row[role="button"]):active,
+  :is(.list-row[role="button"], button.list-row, .hoja-item, .pago-menu-item, .hoy-mas):not(:disabled):active {
+    opacity: 1; background-color: var(--c-fill); transition: none;
+  }
+  /* Al deslizar una fila de Movimientos no se marca (como en iOS) */
+  tr.gm-row:has(.gm-frente.moviendo):active { background-color: transparent; }
+}
+
+/* Mantener apretado (ver core.js): sin el menú de copiar ni la selección de texto de iOS */
+.al-mantener { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
