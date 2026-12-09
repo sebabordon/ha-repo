@@ -5871,7 +5871,7 @@ function _renderHomeAlerts(items) {
     const l = document.createElement("span"); l.className = "hs-alert-link"; l.textContent = link + " →";
     b.append(t, l); box.appendChild(b);
   };
-  const venc = items.filter(i => i.dias < 0 && i.tipo !== "tarjeta").length;
+  const venc = items.filter(i => i.dias < 0 && i.tipo !== "tarjeta" && !i.informado).length;
   if (venc) add("danger", `⚠ ${venc} pago${venc === 1 ? "" : "s"} manual${venc === 1 ? "" : "es"} vencido${venc === 1 ? "" : "s"} sin marcar`,
                 "Revisar", ir("cuotas", "pagos-table"));
 }
@@ -9264,16 +9264,40 @@ function _renderHoyPagar(items, horizonte) {
     const nombre = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : (it.descripcion || "Pago");
     const fecha = new Date(it.fecha + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" });
     const cuando = document.createElement("span");
-    cuando.className = "hoy-pagar-cuando" + (it.dias <= tUrg ? " urgente" : it.dias <= tPro ? " pronto" : "");
-    cuando.textContent = it.dias < 0 ? `Venció hace ${-it.dias} día${it.dias === -1 ? "" : "s"}, ${fecha}`
-                       : it.dias === 0 ? `Vence hoy, ${fecha}`
-                       : it.dias === 1 ? `Vence mañana, ${fecha}`
-                       : `En ${it.dias} días, ${fecha}`;
+    if (it.informado) {
+      // "Pagado, a confirmar": en amarillo hasta que un import lo encuentre
+      // mismo chip amarillo que en Pagos ("A confirmar · d/m", el día en que se marcó)
+      cuando.className = "estado-chip estado-informado";
+      cuando.textContent = `A confirmar · ${String(it.informado).slice(0, 10).split("-").slice(1).reverse().map(Number).join("/")}`;
+    } else {
+      cuando.className = "hoy-pagar-cuando" + (it.dias <= tUrg ? " urgente" : it.dias <= tPro ? " pronto" : "");
+      cuando.textContent = it.dias < 0 ? `Venció hace ${-it.dias} día${it.dias === -1 ? "" : "s"}, ${fecha}`
+                         : it.dias === 0 ? `Vence hoy, ${fecha}`
+                         : it.dias === 1 ? `Vence mañana, ${fecha}`
+                         : `En ${it.dias} días, ${fecha}`;
+    }
     const monto = [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""]
       .filter(Boolean).join(" · ");
     const tile = it.tipo === "tarjeta" ? _cuentaTile(it.fuente, nombre)
                : _catTile(it.categoria || nombre);
-    box.appendChild(_listRow(nombre, [cuando], monto, tile));
+    const row = _listRow(nombre, [cuando], monto, tile);
+    if (it.informado) row.classList.add("hoy-pagar-informado");
+    if (it.tipo === "pago") {
+      // Tocar un pago abre sus opciones: marcarlo pagado (o "a confirmar") sin ir a Pagos
+      row.tabIndex = 0;
+      row.setAttribute("role", "button");
+      const abrir = () => _abrirHoja("hoja-hoy-pago", nombre, [
+        ...(it.informado
+          ? [{ label: "✓ Pagado (ya lo vi en el banco)", onClick: () => markPagoPaid(it.id) },
+             { label: "↺ Volver a pendiente", onClick: () => reabrirPago(it.id) }]
+          : [{ label: "⏳ Pagado, a confirmar", onClick: () => informarPago(it.id) },
+             { label: "✓ Pagado", onClick: () => markPagoPaid(it.id) }]),
+        { label: "Ver en Pagos →", onClick: () => document.querySelector('.tab[data-tab="cuotas"]')?.click() },
+      ], row);
+      row.onclick = abrir;
+      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } };
+    }
+    box.appendChild(row);
   }
 
   if (ocultos > 0) {

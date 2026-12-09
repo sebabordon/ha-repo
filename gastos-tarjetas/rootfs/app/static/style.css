@@ -2481,6 +2481,9 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .hoy-pagar-cuando { font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
 .hoy-pagar-cuando.urgente { color: var(--c-danger-text); }
 .hoy-pagar-cuando.pronto { color: var(--c-warn-text); }
+/* "Pagado, a confirmar" en Hoy: misma marca amarilla que la fila de Pagos */
+.hoy-pagar-informado { box-shadow: inset 3px 0 0 var(--c-warn); background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent); padding-left: var(--gap-ctl); }
+#hoy-pagar [role="button"] { cursor: pointer; }
 .hoy-mas-fila { display: flex; justify-content: space-between; gap: var(--gap-ctl); margin-top: var(--gap-ctl); border-top: 1px solid var(--c-border-soft); }
 .hoy-mas-fila .hoy-mas { width: auto; margin: 0; border-top: 0; }
 .hoy-mas { display: block; margin-top: var(--gap-ctl); min-height: var(--tap); width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border-soft); padding: 0; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--color-accent); text-align: left; cursor: pointer; }

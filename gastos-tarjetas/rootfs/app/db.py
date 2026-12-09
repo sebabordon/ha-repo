@@ -2078,8 +2078,7 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
         })
 
     for p in list_pagos("pendiente"):
-        if p.get("pagado_informado"):
-            continue   # "pagado, a confirmar": ya no hay que pagarlo
+        # "pagado, a confirmar" sigue en la lista (en amarillo) hasta que se concilie
         fecha = str(p.get("fecha_vencimiento") or "")[:10]
         d = _dias(fecha)
         if d is None or fecha > tope.isoformat():
@@ -2090,6 +2089,7 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
             "tipo": "pago", "id": p["id"], "descripcion": p.get("descripcion", ""),
             "categoria": p.get("categoria") or "",
             "fecha": fecha, "dias": d,
+            "informado": p.get("pagado_informado") or None,
             "monto_ars": monto if moneda == "ARS" else 0.0,
             "monto_usd": monto if moneda == "USD" else 0.0,
         })

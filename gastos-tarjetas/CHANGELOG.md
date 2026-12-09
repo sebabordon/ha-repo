@@ -1,3 +1,7 @@
+## 1.2.178
+
+- **"Pagado, a confirmar" desde Hoy:** tocar un pago manual en "Para pagar" abre una hoja con "⏳ Pagado, a confirmar", "✓ Pagado" y "Ver en Pagos →", sin tener que ir a Pagos. El pago queda en la lista en amarillo (el mismo chip "A confirmar · 9/12" de Pagos en lugar del "Vence hoy" en rojo) hasta que un import lo encuentre y pase a Pagados; tocándolo de nuevo se confirma a mano o se vuelve a pendiente. Ya no cuenta en el aviso "pagos manuales vencidos sin marcar". En Pagos sigue igual.
+
 ## 1.2.177
 
 - **Ninguna tabla se desplaza de costado en iPad:** por debajo de 1100px Pagos y Cuotas se ven como la lista del celular (título y monto arriba, datos abajo, estado y botones al final), y Presupuesto y Config → Categorías usan la lista + panel del celular. En pantallas más anchas la descripción de Cuotas y la categoría de Presupuesto se cortan con "…". También: Gráficos va de a un gráfico por renglón por debajo de 1024px (la página se pasaba 40px), el Log de Config va en bloques, los botones de la barra de Categorías pasan a otro renglón si no entran y la fila de íconos de Config → Inicio se compacta según el ancho de la sección (en iPad horizontal se pasaba). Medido en 768, 1024 y 1180 con letra táctil, en celular y en escritorio.
