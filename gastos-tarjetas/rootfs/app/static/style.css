@@ -961,7 +961,7 @@ tbody tr:hover { background: var(--c-surface-2); }
 .venc-usd { color: var(--color-usd); font-weight: 600; }
 .venc-monto--has-rg  { cursor: pointer; }
 .venc-monto--has-rg:hover .venc-ars { opacity: .8; }
-.venc-monto--sin-rg .venc-ars { color: var(--color-toggle-rg); }  /* amber while toggled */
+.venc-monto--sin-rg .venc-ars { color: var(--c-warn-text); }  /* ámbar mientras se oculta RG */
 .venc-sin-rg-tag {
   font-size: var(--fs-xs);
   font-weight: 400;
@@ -2203,19 +2203,8 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
   text-align: center;
   flex-shrink: 0;
 }
-/* Modo "solo íconos" / "solo texto" para los botones de Pagos */
-body.pago-btns-icons .pa-text { display: none; }
-body.pago-btns-text  .pa-icon { display: none; }
-/* Icon-only mode: botones cuadrados */
-body.pago-btns-icons .btn.pago-action {
-  padding: 0;
-  width: 34px;
-  height: 34px;
-  justify-content: center;
-}
 @media (pointer: coarse) {
   .btn.pago-action { min-height: 38px; }
-  body.pago-btns-icons .btn.pago-action { width: 44px; height: 44px; }
 }
 .tw-card-row { background: var(--c-info-bg); }
 .tw-card-row:hover { background: var(--c-info-bg); }

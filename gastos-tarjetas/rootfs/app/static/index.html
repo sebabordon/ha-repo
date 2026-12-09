@@ -902,16 +902,7 @@
             </div>
           </div>
           <div class="ui-color-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Color toggle −RG</span>
-              <span class="ui-color-desc">monto ARS al hacer doble clic para ocultar RG</span>
-            </div>
-            <div class="ui-color-pick">
-              <input type="color" id="ui-col-tog" oninput="syncColorHex('tog')">
-              <input type="text" id="ui-hex-tog" class="hex-input" placeholder="#d97706" aria-label="Código hex" autocomplete="off" autocapitalize="off" spellcheck="false">
-            </div>
-          </div>
-          <div class="ui-color-row">
+            <div class="ui-color-row">
             <div class="ui-color-label">
               <span class="ui-color-name">Color de acento</span>
               <span class="ui-color-desc">navbar, botones primarios, chips activos</span>
@@ -1046,49 +1037,7 @@
           </div>
 
           <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Gráfico mensual (inicio)</span>
-              <span class="ui-color-desc">tamaño del gráfico de movimientos en la página principal</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-chart-home-mode">
-                <option value="normal">Normal</option>
-                <option value="compact">Compacto (mitad)</option>
-                <option value="hidden">Oculto</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Período por defecto en Gráficos</span>
-              <span class="ui-color-desc">meses a mostrar al abrir la tab Gráficos</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-graf-meses">
-                <option value="3">3 meses</option>
-                <option value="6">6 meses</option>
-                <option value="9">9 meses</option>
-                <option value="12">12 meses</option>
-                <option value="24">24 meses</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Moneda por defecto en Gráficos</span>
-              <span class="ui-color-desc">moneda seleccionada al abrir la tab Gráficos</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-graf-moneda">
-                <option value="ARS">ARS $</option>
-                <option value="USD">USD</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="ui-pref-row">
+            <div class="ui-pref-row">
             <div class="ui-color-label">
               <span class="ui-color-name">Pestañas</span>
               <span class="ui-color-desc">qué mostrar en los botones de navegación</span>
@@ -1103,40 +1052,7 @@
           </div>
 
           <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Botones de Pagos</span>
-              <span class="ui-color-desc">qué mostrar en los botones de acción (Pagar/Editar/Borrar…)</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-pago-btn-mode">
-                <option value="icons_text">Íconos + texto</option>
-                <option value="icons">Solo íconos</option>
-                <option value="text">Solo texto</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- ── Refresco automático ── -->
-          <div class="ui-pref-section">Refresco automático</div>
-
-          <div class="ui-pref-row">
-            <div class="ui-color-label">
-              <span class="ui-color-name">Refresco de widgets</span>
-              <span class="ui-color-desc">actualiza saldos y vencimientos en background mientras la app está abierta</span>
-            </div>
-            <div class="ui-pref-controls">
-              <select id="ui-widget-refresh">
-                <option value="0">Desactivado</option>
-                <option value="2">Cada 2 minutos</option>
-                <option value="5">Cada 5 minutos</option>
-                <option value="10">Cada 10 minutos</option>
-                <option value="15">Cada 15 minutos</option>
-                <option value="30">Cada 30 minutos</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- ── Widget de vencimientos ── -->
+            <!-- ── Widget de vencimientos ── -->
           <div class="ui-pref-section">Solapa Hoy</div>
 
           <div class="ui-pref-row">
@@ -1219,7 +1135,6 @@
             <span class="ui-prev-ars">$ 1.234.567 ARS</span>
             <span class="ui-prev-usd">USD 1.234,56</span>
             <span class="ui-prev-rg">RG 5617</span>
-            <span class="ui-prev-tog">$ 1.100.000 −RG</span>
             <span class="ui-prev-accent">Acento</span>
           </div>
         </div>
@@ -1310,24 +1225,7 @@
             Categorización
           </div>
           <div class="cfg-section-body" id="cfg-body-proc-categorizacion" style="display:none">
-        <h2>Categorización por IA</h2>
-        <p class="hint u-mb-1">
-          Cuando ninguna regla matchea, el gasto se categoriza con IA (Groq /
-          Gemini / Claude, según las API keys configuradas). Acá editás el prompt
-          y la lista de categorías sugeridas que se le envían.
-        </p>
-        <div class="u-flex u-gap-15 u-fwrap">
-          <div class="u-flex-260">
-            <label class="field-label">Categorías sugeridas <span class="hint">(una por línea)</span></label>
-            <textarea class="u-code-area" id="cat-categorias" rows="10"></textarea>
-          </div>
-          <div class="u-flex-260">
-            <label class="field-label">Prompt <span class="hint">placeholders: <code>{categorias}</code> <code>{desc}</code></span></label>
-            <textarea class="u-code-area" id="cat-prompt" rows="10"></textarea>
-            <p class="hint u-mt-03" id="cat-prompt-default"></p>
-          </div>
-        </div>
-        <h3 class="u-mt-125">Automatización con Gemini</h3>
+        <h2>Categorización con IA (Gemini)</h2>
         <p class="hint u-mb-06">
           Gemini recibe tus categorías reales y ejemplos de lo que categorizaste a mano,
           y resuelve en lote los gastos que ninguna regla matcheó. Corre después de cada
