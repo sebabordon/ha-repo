@@ -3031,7 +3031,9 @@ function _updateSplit() {
   out.classList.toggle("negativo", resto < 0);
   const error = resto < 0 ? "Las partes suman más que el movimiento." : "";
   document.getElementById("split-error").textContent = error;
-  document.getElementById("split-save").disabled = !!error || !partes.length || partes.some(p => !p.monto || !p.categoria);
+  const _splitMal = !!error || !partes.length || partes.some(p => !p.monto || !p.categoria);
+  document.getElementById("split-save").disabled = _splitMal;
+  document.getElementById("split-save-hdr").disabled = _splitMal;
 }
 
 async function saveSplit(quitar = false) {

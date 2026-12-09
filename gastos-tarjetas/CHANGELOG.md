@@ -1,3 +1,8 @@
+## 2.0.4
+
+- **Paneles con Cancelar y Guardar arriba, como en iOS (iPhone/iPad):** en editar/nuevo movimiento, Dividir, presupuesto de una categoría o persona y categoría (Config), la barra de arriba es *Cancelar · título · Guardar*, en azul y como texto; Guardar queda a mano aunque el teclado tape la parte de abajo. Se va la ✕. Abajo quedan solo las otras acciones (Borrar/Quitar, Dividir, Ver gastos, Probar); si no queda ninguna, el pie no se muestra. Los paneles sin nada para guardar llevan solo *Listo* arriba a la derecha. En Dividir, Guardar arriba se apaga igual que el de abajo mientras falten datos.
+- En escritorio los paneles no cambian (✕ arriba y Guardar abajo).
+
 ## 2.0.3
 
 - **Listas agrupadas en el celular, como Ajustes de iOS:** las pantallas (menos Hoy) van sobre el fondo gris y cada lista es un bloque blanco con esquinas redondeadas y 16 px a los costados. La línea entre filas arranca donde empieza el texto, después del ícono.

@@ -3351,3 +3351,24 @@ html { -webkit-tap-highlight-color: transparent; }
   .cfg-tab:is(:has(+ .cfg-nav-sep), :last-child) { border-radius: 0 0 10px 10px; }
   .cfg-tab:first-child, .cfg-nav-sep + .cfg-tab { border-radius: 10px 10px 0 0; }
 }
+
+/* ── Barra de panel estilo iOS (táctil): Cancelar · título · Guardar ──────────
+   Los botones .hdr-accion van en el .modal-header; en escritorio no se ven y el
+   panel sigue con ✕ y el Guardar abajo. En táctil la acción principal (y un
+   Cancelar repetido, .pie-cancelar) sale del pie; si el pie queda vacío, se oculta. */
+.hdr-accion { display: none; }
+@media (pointer: coarse), (max-width: 640px) {
+  .modal-box:has(.hdr-accion) .modal-header { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; gap: .25rem; padding: .35rem .5rem; }
+  .modal-box:has(.hdr-accion) .modal-title { grid-column: 2; grid-row: 1; text-align: center; font-size: calc(17rem/15); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .modal-box:has(.hdr-accion) .modal-close { display: none; }
+  .hdr-accion { display: inline-flex; align-items: center; grid-row: 1; min-height: var(--tap); padding: 0 .6rem;
+    border: 0; background: none; font: inherit; font-size: calc(17rem/15); color: var(--c-info-strong); cursor: pointer; }
+  .hdr-accion:disabled { color: var(--text-muted); opacity: .6; cursor: default; }
+  .modal-title .hdr-largo { display: none; }   /* título corto entre Cancelar y Guardar */
+  .hdr-izq { grid-column: 1; justify-self: start; }
+  .hdr-der { grid-column: 3; justify-self: end; font-weight: 600; }
+  .modal-box:has(.hdr-accion) .modal-footer > :is(.btn-primary, .pie-cancelar) { display: none; }
+  .modal-box:has(.hdr-accion) .modal-footer { justify-content: space-between; }
+  .modal-box:has(.hdr-accion) .modal-footer:not(:has(> :not(.btn-primary, .pie-cancelar, [hidden], [style*="display: none"]))) { display: none; }
+}

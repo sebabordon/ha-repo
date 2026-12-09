@@ -143,7 +143,16 @@ function _abrirPanel(id, titulo, cuerpo, acciones, origen) {
   const h = document.createElement("h3"); h.className = "modal-title"; h.id = id + "-titulo"; h.textContent = titulo;
   const x = document.createElement("button"); x.type = "button"; x.className = "modal-close";
   x.setAttribute("aria-label", "Cerrar"); x.textContent = "✕"; x.onclick = cerrar;
-  head.append(h, x);
+  // En táctil la barra de arriba es la de iOS: Cancelar · título · Guardar (o Listo
+  // si no hay nada que guardar); la acción principal sale del pie. Ver DESIGN.md.
+  const cancelar = document.createElement("button"); cancelar.type = "button";
+  cancelar.className = "hdr-accion hdr-izq"; cancelar.textContent = "Cancelar"; cancelar.onclick = cerrar;
+  const ppal = acciones.find(a => a.primary);
+  const ok = document.createElement("button"); ok.type = "button"; ok.className = "hdr-accion hdr-der";
+  ok.textContent = ppal ? ppal.label.replace(/^[^\p{L}\p{N}]+/u, "") : "Listo";
+  ok.onclick = ppal ? () => ppal.onClick(cerrar) : cerrar;
+  if (ppal) head.append(cancelar);
+  head.append(h, x, ok);
   const body = document.createElement("div"); body.className = "modal-body gp-body";
   body.append(...[].concat(cuerpo));
   const pie = document.createElement("div"); pie.className = "modal-footer gp-footer";
