@@ -3370,6 +3370,16 @@ function _gpCatCambio() {
 }
 document.getElementById("gp-cat").addEventListener("change", _gpCatCambio);
 
+// iPhone/iPad: las listas largas (categoría, persona y cuenta del panel; cuentas y
+// personas de Filtros) se eligen en una hoja con buscador en vez de la ruedita.
+if (matchMedia("(pointer: coarse)").matches) {
+  _selectComoHoja(document.getElementById("gp-cat"), { titulo: "Categoría", glyph: v => _catTile(v) });
+  _selectComoHoja(document.getElementById("gp-persona"), { titulo: "Persona" });
+  _selectComoHoja(document.getElementById("gp-cuenta"), { titulo: "Cuenta" });
+  _selectComoHoja(document.getElementById("filter-fuente"), { titulo: "Cuentas" });
+  _selectComoHoja(document.getElementById("filter-usuario"), { titulo: "Personas" });
+}
+
 function closeGastoPanel() {
   _hideDialog("gasto-panel");
   _panel = null;
