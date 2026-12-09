@@ -1,3 +1,7 @@
+## 2.0.2
+
+- **Pagos manuales: la explicación va detrás de un ⓘ** al lado del título, cerrada por defecto, igual que en Presupuesto. En el celular el título, el ⓘ y ▲▼ quedan en un renglón y la lista empieza mucho más arriba.
+
 ## 2.0.1
 
 - **Títulos grandes de pantalla, como en iOS:** Hoy, Gráficos, Gastos, Pagos, Presupuesto y Config llevan su nombre arriba a la izquierda, en 34 y negrita en iPhone/iPad (2rem en escritorio, como ya tenía Hoy). En Hoy la fecha va arriba en letra chica. Presupuesto pasa de "Presupuesto mensual" a "Presupuesto" con el mes debajo. En Config el título va solo en la portada (dentro de una sección sigue "‹ Config").
