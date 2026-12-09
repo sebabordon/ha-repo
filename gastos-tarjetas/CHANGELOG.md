@@ -1,3 +1,9 @@
+## 1.2.174
+
+- **Hoy → tarjeta del día:** ahora arranca en los gastos de hoy; si hoy todavía no hay ninguno, muestra los de ayer (antes arrancaba siempre en ayer). El título dice "Hoy", "Ayer" o el día ("Lunes, 7 dic"), y la flecha → llega hasta hoy. Lo decide `/api/stats/dia` cuando no recibe fecha.
+- **Hoy → tocar un gasto del día abre Gastos → Movimientos con solo esos movimientos:** uno si la fila es un solo gasto, todos si la fila junta varios ("3 movimientos"). Es un filtro más: el botón dice "Filtros (1)", aparece "✕ Limpiar filtros" y el resumen dice "3 movimientos de hoy"; "✕ Limpiar filtros" lo quita y vuelve a la lista completa. Se arma en la pantalla con los ids que ya traía el día, sin tocar `/api/gastos`.
+- Las flechas del día calculan la fecha en hora local (antes usaban UTC y de noche podían saltar un día de más).
+
 ## 1.2.173
 
 - **Pagos → botón ⋯ de cada fila:** ahora es el mismo tipo de botón que "✓ Pagado" / "↺ Reabrir" (chico, mismo alto y borde). Antes usaba el tamaño de botón de formulario y quedaba más alto y ancho que su vecino. En escritorio los dos miden 26px de alto; en celular/iPad, 44px con el ⋯ cuadrado. Queda en el catálogo de DESIGN.md como "Menú de fila ⋯".

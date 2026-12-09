@@ -103,13 +103,18 @@ def get_hoy(request: Request):
 
 @router.get("/stats/dia")
 def get_stats_dia(request: Request, fecha: Optional[str] = Query(None)):
-    """Resumen de un día (default: ayer, hora Argentina)."""
+    """Resumen de un día. Sin fecha: hoy (hora Argentina); si hoy todavía no hay
+    gastos, ayer."""
     require_auth(request)
     from datetime import datetime, timedelta, timezone
     import re
     art = timezone(timedelta(hours=-3))
+    hoy = datetime.now(art).strftime("%Y-%m-%d")
     if not fecha or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fecha):
-        fecha = (datetime.now(art) - timedelta(days=1)).strftime("%Y-%m-%d")
-    out = stats_dia(fecha)
-    out["hoy"] = datetime.now(art).strftime("%Y-%m-%d")
+        out = stats_dia(hoy)
+        if not out["count"]:
+            out = stats_dia((datetime.now(art) - timedelta(days=1)).strftime("%Y-%m-%d"))
+    else:
+        out = stats_dia(fecha)
+    out["hoy"] = hoy
     return out

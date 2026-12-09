@@ -218,7 +218,8 @@ _medirNavbar();
 // Hoy es lo primero que se ve: sus pedidos salen antes que el resto, y los gráficos
 // (que no se ven hasta abrir su solapa) esperan a que Hoy termine para no competir
 // con él en el servidor. No depende de los filtros de mes.
-let _ayerFecha = null;   // día que muestra "Ayer"; null = ayer (lo decide el server)
+let _ayerFecha = null;   // día que muestra la tarjeta del día; null = hoy, o ayer si hoy no hay gastos (lo decide el server)
+let _gastosIdsFiltro = null;   // {ids:Set, etiqueta}: Movimientos abierto desde una fila de Hoy
 const _hoyListo = Promise.allSettled([loadHoy(), loadAyer()]);
 _hoyListo.then(() => loadHoyCategorizar());
 
@@ -2600,7 +2601,7 @@ function _setGastosFilters(open) {
 
 const _GASTOS_FILTER_IDS = ["filter-fuente", "filter-usuario", "filter-mes", "filter-desc", "filter-moneda", "filter-tipo", "filter-import"];
 function _gastosFiltrosActivos() {
-  return _GASTOS_FILTER_IDS.filter(id => document.getElementById(id)?.value).length;
+  return _GASTOS_FILTER_IDS.filter(id => document.getElementById(id)?.value).length + (_gastosIdsFiltro ? 1 : 0);
 }
 function _gastosFiltrados() {
   return _gastosFiltrosActivos() > 0 || _sinCat || _selectedCats.size > 0;
@@ -2650,6 +2651,7 @@ document.getElementById("gm-chip-mes").addEventListener("click", e => {
   _abrirHoja("hoja-mes", "Mes", items, e.currentTarget);
 });
 function clearGastosFilters() {
+  _gastosIdsFiltro = null;
   _GASTOS_FILTER_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
   toggleAllCats();   // limpia categorías y recarga
 }
@@ -2766,6 +2768,9 @@ function _renderGastos() {
   if (tipo === "egreso")  gastos = gastos.filter(g => _isEgreso(g.monto));
   else if (tipo === "ingreso") gastos = gastos.filter(g => !_isEgreso(g.monto));
 
+  // Solo los movimientos elegidos desde Hoy
+  if (_gastosIdsFiltro) gastos = gastos.filter(g => _gastosIdsFiltro.ids.has(g.id));
+
   // Filter by descripción (texto libre) client-side
   const q = document.getElementById("filter-desc").value.trim().toLowerCase();
   if (q) gastos = gastos.filter(g => [g.descripcion_editada, g.descripcion, g.categoria]
@@ -2825,15 +2830,16 @@ function _renderGastos() {
 function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
   const el = document.getElementById("gastos-summary");
   const monedas = [["ARS", egARS, inARS], ["USD", egUSD, inUSD]].filter(([, eg, ing]) => eg || ing);
+  const nTxt = `${n} movimiento${n === 1 ? "" : "s"}${_gastosIdsFiltro ? " " + _gastosIdsFiltro.etiqueta : ""}`;
   if (_mqCelular.matches) {
-    el.innerHTML = `<div class="gs-n">${n} movimientos</div><div class="gs-totales">
+    el.innerHTML = `<div class="gs-n">${escHtml(nTxt)}</div><div class="gs-totales">
       <span class="gs-lbl">Egresos</span><span class="gs-lbl">Ingresos</span>` +
       monedas.map(([mon, eg, ing]) =>
         `<span class="monto egreso">${eg ? _fmtMoney(eg, mon) : "—"}</span>
          <span class="monto ingreso">${ing ? "+" + _fmtMoney(ing, mon) : "—"}</span>`).join("") + "</div>";
     return;
   }
-  let texto = `${n} movimientos`;
+  let texto = nTxt;
   monedas.forEach(([mon, eg, ing]) => {
     if (eg)  texto += ` — Egresos ${_fmtMoney(eg, mon)}`;
     if (ing) texto += ` · Ingresos +${_fmtMoney(ing, mon)}`;
@@ -9317,6 +9323,7 @@ function _verSinCategoria() {
   const esp = document.getElementById("chk-excluir-especiales"); if (esp) esp.checked = false;
   _selectedCats.clear();
   _sinCat = true;
+  _gastosIdsFiltro = null;
   document.querySelector('.tab[data-tab="gastos"]')?.click();
   renderCatChips(_catList);   // marca "Sin categoría" según _sinCat
   _renderSubChips();
@@ -9324,21 +9331,41 @@ function _verSinCategoria() {
   loadGastos();
 }
 
-// ── Ayer (día navegable, arranca en ayer; _ayerFecha se declara arriba) ─────────
+// Movimientos con solo estos ids (y ningún otro filtro), desde una fila de Hoy.
+// "✕ Limpiar filtros" lo quita como a cualquier otro filtro.
+function _verMovimientos(ids, etiqueta) {
+  ["filter-fuente", "filter-usuario", "filter-mes", "filter-moneda", "filter-import",
+   "filter-desc", "filter-tipo", "gm-q"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = "";
+  });
+  _selectedCats.clear();
+  _sinCat = false;
+  _gastosIdsFiltro = { ids: new Set(ids), etiqueta };
+  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  document.querySelector('.gtab[data-gtab="movimientos"]')?.click();
+  renderCatChips(_catList);
+  _renderSubChips();
+  _syncChipsRapidos();
+  loadGastos();
+}
+
+// ── Día de Hoy (navegable; sin fecha elegida el server da hoy, o ayer si hoy
+//    no hay gastos; _ayerFecha se declara arriba) ────────────────────────────────
 function ayerShift(d) {
-  const base = new Date((_ayerFecha || _ayerDefault()) + "T12:00:00");
+  const base = new Date((_ayerFecha || _diaISO(0)) + "T12:00:00");
   base.setDate(base.getDate() + d);
-  _ayerFecha = base.toISOString().slice(0, 10);
+  const p = n => String(n).padStart(2, "0");
+  _ayerFecha = `${base.getFullYear()}-${p(base.getMonth()+1)}-${p(base.getDate())}`;
   loadAyer();
 }
-function _ayerDefault() {
-  const d = new Date(); d.setDate(d.getDate() - 1);
+function _diaISO(delta) {
+  const d = new Date(); d.setDate(d.getDate() + delta);
   const p = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
 }
 async function loadAyer() {
   try {
-    // Solo "ayer" (sin fecha elegida) se guarda para la primera carga.
+    // Solo el día por defecto (sin fecha elegida) se guarda para la primera carga.
     if (_ayerFecha) {
       const r = await api(`/api/stats/dia?fecha=${_ayerFecha}`);
       if (r.ok) _renderAyer(await r.json());
@@ -9348,10 +9375,15 @@ async function loadAyer() {
 function _renderAyer(d) {
   _ayerFecha = d.fecha;
   const dt = new Date(d.fecha + "T12:00:00");
-  const esAyer = d.fecha === _ayerDefault();
+  const hoy = d.hoy || _diaISO(0);
+  const ayerD = new Date(hoy + "T12:00:00"); ayerD.setDate(ayerD.getDate() - 1);
+  const ayer = ayerD.toLocaleDateString("sv-SE");   // YYYY-MM-DD local
   const label = dt.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "short" });
-  document.getElementById("ayer-title").textContent = esAyer ? "Ayer" : label.charAt(0).toUpperCase() + label.slice(1);
-  document.getElementById("ayer-next").disabled = d.fecha >= _ayerDefault();
+  const titulo = d.fecha === hoy ? "Hoy" : d.fecha === ayer ? "Ayer" : label.charAt(0).toUpperCase() + label.slice(1);
+  document.getElementById("ayer-title").textContent = titulo;
+  document.getElementById("ayer-next").disabled = d.fecha >= hoy;
+  // "de hoy" / "de ayer" / "del lunes 7 dic", para el resumen de Movimientos
+  const deDia = d.fecha === hoy ? "de hoy" : d.fecha === ayer ? "de ayer" : `del ${label}`;
   const resumen = document.getElementById("ayer-resumen");
   const empty = document.getElementById("ayer-empty");
   const list = document.getElementById("ayer-list");
@@ -9368,13 +9400,21 @@ function _renderAyer(d) {
   const grupos = new Map();
   d.movimientos.forEach(m => {
     const k = m.descripcion + "\u0000" + m.categoria;
-    const g = grupos.get(k) || { ...m, monto: 0, n: 0 };
-    g.monto += m.monto; g.n += 1;
+    const g = grupos.get(k) || { ...m, monto: 0, n: 0, ids: [] };
+    g.monto += m.monto; g.n += 1; g.ids.push(m.id);
     grupos.set(k, g);
   });
   [...grupos.values()].sort((a, b) => b.monto - a.monto).forEach(g => {
     const detalle = [g.categoria, g.n > 1 ? `${g.n} movimientos` : _cuentaNombre(g.fuente)];
-    list.appendChild(_listRow(g.descripcion, [detalle.join(" · ")], _fmtMoney(g.monto, "ARS"), _catTile(g.categoria)));
+    const row = _listRow(g.descripcion, [detalle.join(" · ")], _fmtMoney(g.monto, "ARS"), _catTile(g.categoria));
+    // Tocar la fila abre Movimientos con solo esos movimientos
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", `${g.descripcion}: ver en Movimientos`);
+    const ver = () => _verMovimientos([...new Set(g.ids)], deDia);
+    row.onclick = ver;
+    row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ver(); } };
+    list.appendChild(row);
   });
   if (d.count > d.movimientos.length) {
     const p = document.createElement("p"); p.className = "hoy-card-meta";
