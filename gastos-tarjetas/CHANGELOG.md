@@ -1,3 +1,8 @@
+## 2.0.16
+
+- **Contraste de colores en modo claro (4,5 : 1, lo que pide Apple):** los montos de ingreso pasan del verde #16a34a (3,3 : 1) a #15803d (5,0 : 1); quien tenía guardado el verde viejo por defecto recibe el nuevo solo, y un color elegido a mano se respeta.
+- **«Vence pronto» legible:** el texto naranja de los chips de Pagos (2,2 : 1) y los días para vencer de las tarjetas (3,2 : 1) pasan a un naranja tostado (#b45309, 5,0 : 1). El borde de color sigue en el naranja vivo. Si el color de «pronto» está personalizado en Config → Apariencia, el texto usa ese. El modo oscuro no cambia: ya cumplía en todos los casos.
+
 ## 2.0.15
 
 - **Borrar al deslizar en Movimientos (iPhone/iPad):** deslizar un movimiento a la izquierda muestra *Categoría · Dividir · Borrar* (Borrar en rojo, al final, como en Mail). Deslizar hasta el fondo (más de ⅔ del ancho) estira el rojo a toda la fila y al soltar pide la confirmación de siempre; si se cancela, la fila vuelve a su lugar. Nunca borra sin preguntar.
