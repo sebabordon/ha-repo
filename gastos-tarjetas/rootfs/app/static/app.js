@@ -38,6 +38,7 @@ const UI_PREF_DEFAULTS = {
   graf_meses:            "6",          // último período elegido en Gráficos (lo guarda el propio selector)
   graf_moneda:           "ARS",        // última moneda elegida en Gráficos
   font_size:             15,
+  font_sistema:          true,         // iPhone/iPad: seguir el tamaño de letra de Ajustes (multiplica font_size)
   venc_show_proximos:    true,
   venc_show_rg5617:      true,
   venc_show_pdf_ref:     true,
@@ -104,7 +105,7 @@ function applyUiPrefs() {
   _montoDecimals = parseInt(getUiPref("decimals"), 10) || 0;
   // Font size
   const fs = getUiPref("font_size");
-  document.documentElement.style.fontSize = fs + "px";
+  document.documentElement.style.fontSize = _letraBase(fs) + "px";
   if (window.Chart) {
     // Gráficos con la misma letra que el resto (tamaño --fs-xs)
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
@@ -225,6 +226,9 @@ _hoyListo.then(() => loadHoyCategorizar());
 
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
+    // Como en iOS: volver a tocar la solapa activa con la página bajada la sube
+    // hasta arriba (sin recargar). Ya arriba, la toca como siempre (recarga).
+    if (tab.classList.contains("active") && window.scrollY > 0) { _subirArriba(); return; }
     // Si se cambia de pestaña con la página bajada, la nueva arranca desde arriba.
     if (window.scrollY > 0) window.scrollTo(0, 0);
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
@@ -887,6 +891,8 @@ function renderUiSettings() {
   const fsVal = document.getElementById("ui-font-size-val");
   if (fsEl)  fsEl.value = p.font_size;
   if (fsVal) fsVal.textContent = p.font_size + "px";
+  const fsSis = document.getElementById("ui-font-sistema");
+  if (fsSis) { fsSis.checked = p.font_sistema !== false; fsSis.closest(".cfg-fila").hidden = !_hayLetraSistema(); }
   setVal("ui-theme", p.theme);
   setVal("ui-dias-urgente",  p.dias_urgente);
   setVal("ui-dias-pronto",   p.dias_pronto);
@@ -976,8 +982,32 @@ function syncFontSize() {
   if (!el) return;
   const px = parseInt(el.value, 10);
   if (lbl) lbl.textContent = px + "px";
-  document.documentElement.style.fontSize = px + "px";   // live preview
+  const sis = document.getElementById("ui-font-sistema");
+  document.documentElement.style.fontSize = _letraBase(px, sis ? sis.checked : undefined) + "px";   // live preview
 }
+
+// ── Tamaño de letra del sistema (iPhone/iPad) ────────────────────────────────
+// Safari expone el tamaño elegido en Ajustes → Pantalla → Tamaño del texto con la
+// letra -apple-system-body (17px en el tamaño estándar). Si está activo, el tamaño de
+// Config → Apariencia se multiplica por esa proporción (tope 1,6× para que las
+// pantallas no se desarmen con los tamaños de Accesibilidad).
+function _hayLetraSistema() { return window.CSS?.supports?.("font", "-apple-system-body") || false; }
+function _factorLetraSistema() {
+  if (!_hayLetraSistema()) return 1;
+  const m = document.createElement("span");
+  m.style.cssText = "font:-apple-system-body;position:absolute;visibility:hidden";
+  document.body.appendChild(m);
+  const px = parseFloat(getComputedStyle(m).fontSize) || 17;
+  m.remove();
+  return Math.min(1.6, Math.max(.8, px / 17));
+}
+function _letraBase(px, sistema = getUiPref("font_sistema")) {
+  return Math.round(px * (sistema ? _factorLetraSistema() : 1) * 10) / 10;
+}
+// Si se cambió el tamaño en Ajustes con la app en segundo plano, al volver se aplica.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && _hayLetraSistema()) applyUiPrefs();
+});
 
 function _getUiColorInputs() {
   const get = k => {
@@ -1000,6 +1030,7 @@ function _getUiPrefInputs() {
     hoy_margen_ritmo:   (() => { const el = document.getElementById("ui-hoy-margen-ritmo"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.hoy_margen_ritmo : Math.max(0, n); })(),
     venc_proximos_dias: (() => { const el = document.getElementById("ui-venc-proximos-dias"); const n = el ? parseInt(el.value, 10) : NaN; return Number.isNaN(n) ? UI_PREF_DEFAULTS.venc_proximos_dias : n; })(),
     font_size:          num("ui-font-size",     UI_PREF_DEFAULTS.font_size),
+    font_sistema:       chk("ui-font-sistema",  UI_PREF_DEFAULTS.font_sistema),
     chart_anim:         chk("ui-chart-anim", false),
     venc_show_proximos: chk("ui-venc-show-proximos", true),
     venc_show_rg5617:   chk("ui-venc-show-rg5617",   true),
@@ -1050,6 +1081,16 @@ function resetUiSettings() {
   showToast("Configuración restablecida.", "ok", 2500);
 }
 
+// ── Volver arriba ─────────────────────────────────────────────────────────────
+// Como en iOS: tocar la barra de arriba (fuera de sus enlaces) o volver a tocar la
+// solapa activa sube hasta el principio. El botón ↑ sigue para mouse/teclado.
+function _subirArriba() {
+  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+document.querySelector(".navbar")?.addEventListener("click", e => {
+  if (e.target.closest("a, button, input, select")) return;
+  if (window.scrollY > 0) _subirArriba();
+});
 // ── Scroll-to-top button ──────────────────────────────────────────────────────
 window.addEventListener("scroll", () => {
   const btn = document.getElementById("btn-scroll-top");
@@ -1177,7 +1218,7 @@ async function loadVencNotifConfig() {
 
 async function saveVencNotifConfig(silencioso) {
   const dias = (document.getElementById("venc-notif-dias")?.value || "")
-    .split(",").map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+    .split(/[^\d]+/).map(s => parseInt(s, 10)).filter(n => !isNaN(n));   // "3,1", "3.1" o "3 1"
   const body = {
     venc_notif_activo:     document.getElementById("venc-notif-activo")?.checked || false,
     venc_notif_dias_antes: dias,
@@ -1494,7 +1535,7 @@ async function savePago() {
   if (!desc || !fecha) return showToast("Completá descripción y fecha", "err");
   const body = {
     descripcion:       desc,
-    monto:             f.monto.value || null,
+    monto:             f.monto.value.trim() ? _parseMonto(f.monto.value) : null,
     moneda:            f.moneda.value,
     fecha_vencimiento: fecha,
     recurrencia:       f.recur.value,

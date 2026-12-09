@@ -600,7 +600,7 @@
         </label>
         <label class="pago-field">
           <span>Monto</span>
-          <input id="pago-monto" type="number" step="0.01">
+          <input id="pago-monto" type="text" inputmode="decimal" autocomplete="off">
         </label>
         <label class="pago-field">
           <span>Moneda</span>
@@ -934,6 +934,7 @@
           <div class="cfg-grupo" data-autosave="saveUiSettings">
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tema</span></span><span class="cfg-valor"><select id="ui-theme"><option value="light">Claro</option><option value="dark">Oscuro</option><option value="auto">Automático</option></select></span></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tamaño de texto</span></span><span class="cfg-valor"><input type="range" id="ui-font-size" min="12" max="17" step="1" oninput="syncFontSize()"><span id="ui-font-size-val" class="cfg-unidad">15px</span></span></label>
+            <label class="cfg-fila" hidden><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Seguir el tamaño del iPhone</span><span class="cfg-fila-desc">Ajustes → Pantalla → Tamaño del texto</span></span><input type="checkbox" class="switch" role="switch" id="ui-font-sistema" onchange="syncFontSize()"></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Decimales en montos</span></span><span class="cfg-valor"><select id="ui-decimals"><option value="0">Sin decimales</option><option value="2">2 decimales</option></select></span></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Barra de solapas</span></span><span class="cfg-valor"><select id="ui-tab-icon-mode"><option value="icons_text">Íconos y texto</option><option value="icons">Solo íconos</option><option value="text">Solo texto</option></select></span></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Animar los gráficos</span></span><input type="checkbox" class="switch" role="switch" id="ui-chart-anim"></label>
@@ -1112,7 +1113,7 @@
           <h3 class="cfg-grupo-tit">Vencimientos</h3>
           <div class="cfg-grupo" data-autosave="saveVencNotifConfig">
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Avisarme de tarjetas y pagos por vencer</span></span><input type="checkbox" class="switch" role="switch" id="venc-notif-activo"></label>
-            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Días antes</span><span class="cfg-fila-desc">separados por coma · 0 = el mismo día</span></span><span class="cfg-valor"><input type="text" id="venc-notif-dias" class="cfg-texto cfg-texto-corto" placeholder="3,1" inputmode="numeric"></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Días antes</span><span class="cfg-fila-desc">separados por coma · 0 = el mismo día</span></span><span class="cfg-valor"><input type="text" id="venc-notif-dias" class="cfg-texto cfg-texto-corto" placeholder="3,1" inputmode="decimal"></span></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Hora</span></span><span class="cfg-valor"><input type="number" id="venc-notif-hora" min="0" max="23" step="1"> <span class="cfg-unidad">h</span></span></label>
           </div>
           <p class="cfg-grupo-pie">Un solo aviso por día cubre las tarjetas impagas y los pagos manuales pendientes.</p>

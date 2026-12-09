@@ -1,3 +1,9 @@
+## 2.0.13
+
+- **Volver arriba como en iOS:** volver a tocar la solapa activa (abajo en el celular, al costado en iPad/compu) con la pantalla bajada la sube hasta el principio, sin recargar; si ya está arriba, recarga como siempre. Tocar la barra de arriba (fuera de sus enlaces) también sube. El botón ↑ sigue para mouse y teclado.
+- **Teclados correctos en iPhone/iPad:** los campos de números enteros abren el teclado numérico; la tecla Enter dice «Listo» (o «Buscar» en los buscadores); en categorías, palabras clave, patrones, descripciones y códigos ya no se autocorrige ni se marca ortografía (no más «Merpago» → «Mer pago»); en nombres de cuentas y reglas cada palabra arranca en mayúscula. El monto de un pago nuevo acepta coma decimal (teclado decimal). «Días antes» del aviso de vencimientos abría un teclado sin coma: ahora usa el decimal y acepta «3,1», «3.1» o «3 1».
+- **Tamaño de letra del iPhone:** nuevo interruptor «Seguir el tamaño del iPhone» en Config → Apariencia (activo por defecto, solo aparece en iPhone/iPad). El tamaño de texto de la app se multiplica por el elegido en Ajustes → Pantalla → Tamaño del texto (con tope 1,6× para que las pantallas no se desarmen); se reaplica al volver a la app.
+
 ## 2.0.12
 
 - **Menú al mantener apretado un movimiento:** en iPhone/iPad, dejando el dedo ~½ s sobre un movimiento el fondo se desenfoca, la fila se levanta y aparece un menú (debajo, o arriba si no entra) con *Editar*, *Cambiar categoría*, *Dividir* y, separado y en rojo, *Borrar* (con la confirmación de siempre). Tocar afuera o Esc lo cierran. En la compu y en iPad con mouse/trackpad, clic derecho sobre la fila abre el mismo menú junto al puntero (sobre un campo se mantiene el menú del sistema). Tocar la fila y deslizarla siguen funcionando igual: es un atajo más, con las mismas acciones de siempre.

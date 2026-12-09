@@ -625,3 +625,30 @@ function _menuContextual({ items, fila = null, x = 0, y = 0, titulo = "Acciones"
     el._abrirMenu?.({ x: e.clientX, y: e.clientY });
   });
 })();
+
+// ── Teclados (iPhone/iPad) ───────────────────────────────────────────────────
+// Que cada campo abra el teclado justo: números enteros → teclado numérico; la tecla
+// Enter dice "Listo" (o "Buscar" en los buscadores); en categorías, palabras clave,
+// patrones y códigos no se autocorrige ni se marca ortografía; en nombres, cada
+// palabra arranca en mayúscula. Se aplica al cargar y, a los campos que se arman
+// después, al tocarlos (antes de que aparezca el teclado).
+const _TECLADO_LITERAL = ".cat-input, #pago-cat, #split-resto-cat, #cm-categoria, .rule-cat, .match-cat, .match-patron-a, .match-patron-b, .chips-entrada, .tag-input, .tag-edit-input, #t-inp, .hex-input, #ia-modelo, #gm-q, #filter-desc, #cfg-search, #gp-desc, .nv-desc, .desc-input";
+const _TECLADO_SIN_MAYUS = ".match-patron-a, .match-patron-b, .chips-entrada, .tag-input, .tag-edit-input, .hex-input, #ia-modelo";
+const _TECLADO_NOMBRE = "#cc-nombre, #cm-nombre, .match-nombre, [id^='cd-nom-'], [id^='ci-'][id$='-nombre']";
+function _ajustarTeclado(el) {
+  if (!(el instanceof HTMLInputElement) || el.dataset.teclado) return;
+  el.dataset.teclado = "1";
+  const tipo = el.type;
+  if (tipo === "number" && !el.hasAttribute("inputmode")) {
+    const paso = el.getAttribute("step");
+    if (!paso || Number.isInteger(Number(paso))) el.setAttribute("inputmode", "numeric");
+  }
+  if (["text", "search", "number", "email", "url", "tel"].includes(tipo) && !el.hasAttribute("enterkeyhint"))
+    el.setAttribute("enterkeyhint", tipo === "search" ? "search" : "done");
+  if (el.matches(_TECLADO_LITERAL)) { el.setAttribute("autocorrect", "off"); el.spellcheck = false; }
+  if (el.matches(_TECLADO_SIN_MAYUS) && !el.hasAttribute("autocapitalize")) el.setAttribute("autocapitalize", "off");
+  if (el.matches(_TECLADO_NOMBRE) && !el.hasAttribute("autocapitalize")) el.setAttribute("autocapitalize", "words");
+}
+document.addEventListener("DOMContentLoaded", () => document.querySelectorAll("input").forEach(_ajustarTeclado));
+document.addEventListener("touchstart", e => _ajustarTeclado(e.target), { passive: true, capture: true });
+document.addEventListener("focusin", e => _ajustarTeclado(e.target), true);
