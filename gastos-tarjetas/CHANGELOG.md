@@ -1,3 +1,7 @@
+## 1.2.165
+
+- **Arreglo: Config → Interfaz se veía desarmado** (filas en horizontal, campos fuera de pantalla, la sección de notificaciones y PWA corrida al costado). Al quitar los ajustes en 1.2.164 quedaron tres contenedores de fila abiertos sin cerrar en el HTML; se eliminaron.
+
 ## 1.2.164
 
 Menos ajustes en Config: se quitaron seis que ya no aportaban.
