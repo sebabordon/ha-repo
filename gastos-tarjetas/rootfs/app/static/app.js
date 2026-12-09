@@ -3182,6 +3182,7 @@ function _gastoRowCelular(g) {
     <div class="gm-acciones">
       <button type="button" class="gm-acc gm-acc-cat" tabindex="-1">${_GLIFO_CAT}<span>Categoría</span></button>
       <button type="button" class="gm-acc gm-acc-div" tabindex="-1">${_GLIFO_DIV}<span>Dividir</span></button>
+      <button type="button" class="gm-acc gm-acc-borrar" tabindex="-1">${_GLIFO_BORRAR.replace("<svg ", '<svg class="tab-glyph" ')}<span>Borrar</span></button>
     </div>
     <div class="gm-frente">
       <button type="button" class="gm-main">
@@ -3197,6 +3198,8 @@ function _gastoRowCelular(g) {
   tr.querySelector(".gm-frente").prepend(_catTile(g.categoria));
   tr.querySelector(".gm-acc-cat").onclick = () => { _cerrarDeslizada(); _elegirCategoria(g, tr); };
   tr.querySelector(".gm-acc-div").onclick = () => { _cerrarDeslizada(); openSplit(g, tr); };
+  tr.querySelector(".gm-acc-borrar").onclick = () => { _cerrarDeslizada(); deleteGasto(g.id); };
+  tr._borrar = () => deleteGasto(g.id);
   tr.querySelector(".gm-main").onclick = () => {
     if (_deslizada) { _cerrarDeslizada(); return; }
     openGastoPanel(g, tr);
@@ -3250,13 +3253,19 @@ function _elegirCategoria(g, tr) {
 // ── Deslizar una fila (celular) ───────────────────────────────────────────────
 // touch-action: pan-y en la fila deja el desplazamiento vertical al navegador;
 // el horizontal lo maneja esto. Una sola fila abierta a la vez.
-const _ANCHO_ACCIONES = 148;
+// Deslizar hasta el fondo (más de ⅔ del ancho) = Borrar, siempre con confirmación.
+const _ANCHO_ACCIONES = 222;
 let _deslizada = null, _toque = null;
 function _cerrarDeslizada() {
   if (!_deslizada) return;
   _deslizada.style.transform = "";
-  _deslizada.closest("tr")?.classList.remove("abierta");
+  _deslizada.closest("tr")?.classList.remove("abierta", "hasta-fondo");
+  _anchoAcciones(_deslizada, 0);
   _deslizada = null;
+}
+function _anchoAcciones(frente, px) {
+  const acc = frente.parentElement.querySelector(".gm-acciones");
+  if (acc) acc.style.width = px > _ANCHO_ACCIONES ? px + "px" : "";
 }
 (function _activarDeslizar() {
   const tbody = document.getElementById("gastos-body");
@@ -3266,7 +3275,8 @@ function _cerrarDeslizada() {
     if (_deslizada && _deslizada !== frente && !e.target.closest(".gm-acciones")) _cerrarDeslizada();
     if (!frente || e.touches.length !== 1) { _toque = null; return; }
     const t = e.touches[0];
-    _toque = { frente, x0: t.clientX, y0: t.clientY, base: frente === _deslizada ? -_ANCHO_ACCIONES : 0, horiz: null, x: 0 };
+    _toque = { frente, x0: t.clientX, y0: t.clientY, base: frente === _deslizada ? -_ANCHO_ACCIONES : 0, horiz: null, x: 0,
+               ancho: frente.offsetWidth, fondo: false };
   }, { passive: true });
   tbody.addEventListener("touchmove", e => {
     if (!_toque) return;
@@ -3277,16 +3287,37 @@ function _cerrarDeslizada() {
       if (_toque.horiz) _toque.frente.classList.add("moviendo");
     }
     if (!_toque.horiz) return;
-    _toque.x = Math.max(-_ANCHO_ACCIONES - 24, Math.min(0, _toque.base + dx));
+    _toque.x = Math.max(-_toque.ancho, Math.min(0, _toque.base + dx));
     _toque.frente.style.transform = `translateX(${_toque.x}px)`;
+    _anchoAcciones(_toque.frente, -_toque.x);
+    const fondo = -_toque.x > _toque.ancho * 2 / 3;
+    if (fondo !== _toque.fondo) {
+      _toque.fondo = fondo;
+      _toque.frente.closest("tr").classList.toggle("hasta-fondo", fondo);
+      if (fondo) navigator.vibrate?.(10);
+    }
   }, { passive: true });
   const fin = () => {
     if (!_toque) return;
-    const { frente, horiz, x } = _toque;
+    const { frente, horiz, x, fondo, ancho } = _toque;
     _toque = null;
     frente.classList.remove("moviendo");
     if (!horiz) return;
-    if (x < -_ANCHO_ACCIONES / 2) {
+    const tr = frente.closest("tr");
+    if (fondo) {
+      // Hasta el fondo: la fila se va del todo y se pide confirmación; si se cancela, vuelve.
+      if (_deslizada && _deslizada !== frente) _cerrarDeslizada();
+      frente.style.transform = `translateX(${-ancho}px)`;
+      _anchoAcciones(frente, ancho);
+      Promise.resolve(tr._borrar?.()).then(ok => {
+        if (ok) return;
+        tr.classList.remove("hasta-fondo", "abierta");
+        frente.style.transform = "";
+        _anchoAcciones(frente, 0);
+        if (_deslizada === frente) _deslizada = null;
+      });
+    } else if (x < -_ANCHO_ACCIONES / 2) {
+      _anchoAcciones(frente, 0);
       if (_deslizada && _deslizada !== frente) _cerrarDeslizada();
       frente.style.transform = `translateX(${-_ANCHO_ACCIONES}px)`;
       frente.closest("tr").classList.add("abierta");
@@ -5616,7 +5647,8 @@ loadSaldos();
 let _bgRefreshTimer = null;
 function _isEditingGastos() {
   const el = document.activeElement;
-  return !!(_panel || _split || _nuevoRow) || (el && document.getElementById("gastos-body")?.contains(el));
+  // Una fila deslizada (o con el dedo encima) también cuenta: redibujar la lista la cerraría.
+  return !!(_panel || _split || _nuevoRow || _deslizada || _toque) || (el && document.getElementById("gastos-body")?.contains(el));
 }
 function _bgRefresh() {
   const anyRunning = (_widgetCuentas || []).some(c => _scraperStatusColor(c) === "run");
@@ -7960,7 +7992,7 @@ async function deleteMovimiento(fuente, id) {
 }
 
 async function deleteGasto(id) {
-  showConfirm("¿Eliminar este gasto?", async () => {
+  return showConfirm("¿Eliminar este gasto?", async () => {
     const res = await api(`/api/gastos/${id}`, {method:"DELETE"});
     if (res.ok) { refreshAfterDataChange(); }
     else showToast("No se pudo eliminar el gasto.", "err");
