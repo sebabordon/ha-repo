@@ -875,33 +875,6 @@ tbody tr:hover { background: var(--c-surface-2); }
   gap: .75rem;
   margin-bottom: 1.25rem;
 }
-/* ── Próximos vencimientos (home) ─────────────────────────────────────────── */
-.vp-list { background: var(--c-surface); border: 1px solid var(--c-border); margin: 0 0 1.25rem; }
-
-.vp-row {
-  display: grid;
-  grid-template-columns: 4.2rem minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: .5rem;
-  padding: .3rem 0;
-  border-top: 1px solid var(--c-surface-3);
-  font-size: var(--fs-sm);
-}
-.vp-row:first-of-type { border-top: none; }
-.vp-badge {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-align: center;
-  padding: .1rem .35rem;
-  border-radius: var(--r-pill);
-  background: var(--c-border);
-  color: var(--c-text-3);
-  white-space: nowrap;
-}
-.vp-row.urgente .vp-badge { background: var(--color-venc-urg, var(--c-danger)); color: #fff; }
-.vp-row.pronto  .vp-badge { background: var(--color-venc-pronto, var(--c-warn)); color: #fff; }
-.vp-row.vencido .vp-badge { background: var(--c-danger-dark); color: #fff; }
-
 .venc-card {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
@@ -2425,9 +2398,6 @@ html[data-theme-resolved="dark"] canvas { filter: none; }
 html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 /* Badges con relleno sólido: en oscuro los tokens "danger/warn" son claros, así que
    se fijan fondos más saturados para que el texto blanco/oscuro mantenga contraste. */
-html[data-theme-resolved="dark"] .vp-row.vencido .vp-badge { background: #b91c1c; color: #fff; }
-html[data-theme-resolved="dark"] .vp-row.urgente .vp-badge { background: #dc2626; color: #fff; }
-html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b; color: #1a1a2e; }
 
 /* ── Pagos/Cuotas: secciones reordenables, estados y menú de acciones ───── */
 .cq-section { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--c-border); }
@@ -2545,21 +2515,11 @@ html[data-theme-resolved="dark"] .vp-row.pronto  .vp-badge { background: #f59e0b
 .hoy-barra-hoy { position: absolute; top: 0; bottom: -4px; left: var(--pos); transform: translateX(-50%); font-size: var(--fs-xs); font-weight: 700; color: var(--c-text); }
 .hoy-barra-hoy::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--c-text); }
 .hoy-pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--gap-ctl); font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.hoy-pagar-fila { display: flex; align-items: center; gap: var(--gap-block); }
-.hoy-pagar-fila .li-main { flex: 1; }
-.hoy-pagar-fila .li-title { font-size: var(--fs-md); font-weight: 600; }
 .hoy-pagar-cuando { font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
 .hoy-pagar-cuando.urgente { color: var(--c-danger-text); }
 .hoy-pagar-cuando.pronto { color: var(--c-warn-text); }
-.hoy-pagar-monto { text-align: right; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hoy-pagar-monto > span { display: block; }
-/* En una columna angosta (la de la derecha en escritorio) el monto baja debajo del
-   nombre, así el nombre y "Vence…" entran en un renglón. */
-#hoy-pagar { container-type: inline-size; }
-@container (max-width: 19rem) {
-  .hoy-pagar-fila { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .hoy-pagar-monto { grid-column: 2; text-align: left; }
-}
+.hoy-mas-fila { display: flex; justify-content: space-between; gap: var(--gap-ctl); margin-top: var(--gap-ctl); border-top: 1px solid var(--c-border-soft); }
+.hoy-mas-fila .hoy-mas { width: auto; margin: 0; border-top: 0; }
 .hoy-mas { display: block; margin-top: var(--gap-ctl); min-height: var(--tap); width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border-soft); padding: 0; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--color-accent); text-align: left; cursor: pointer; }
 html[data-theme-resolved="dark"] .hoy-mas { color: var(--c-text-2); }
 /* Cuadrito de categoría: color fijo por nombre (--h = tono), inicial adentro */
@@ -2611,8 +2571,8 @@ html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); 
 /* Sub-solapas (Gastos y Config) */
 
 /* Tarjetas / contenedores */
-.chart-card, .chart-box, .hs-card, .hoy-card, .vp-list { padding: var(--card-pad); border-radius: var(--r-md); }
-.chart-card, .vp-list, .cfg-section { margin-bottom: var(--gap-block); }
+.chart-card, .chart-box, .hs-card, .hoy-card { padding: var(--card-pad); border-radius: var(--r-md); }
+.chart-card, .cfg-section { margin-bottom: var(--gap-block); }
 .charts-grid { gap: var(--gap-block); }
 .cfg-section-header { padding: var(--card-pad); }
 .cfg-section-body, .cfg-tab-content { padding: var(--card-pad); }
@@ -2620,10 +2580,10 @@ html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); 
 /* Títulos: sección (h2) > subsección (h3) > encabezado de tarjeta */
 .tab-content h2 { font-size: var(--fs-lg); font-weight: 600; }
 .tab-content h3 { font-size: var(--fs-md); font-weight: 600; margin: var(--gap-block) 0 var(--gap-ctl); }
-.tab-content :is(.chart-title, .chart-box-title, .hs-card-title, .hoy-card-title, .vp-title) {
+.tab-content :is(.chart-title, .chart-box-title, .hs-card-title, .hoy-card-title) {
   font-size: var(--fs-sm); font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-muted);
 }
-.tab-content :is(.chart-title, .vp-title) { margin: 0 0 var(--gap-ctl); }
+.tab-content .chart-title { margin: 0 0 var(--gap-ctl); }
 .tab-content :is(.hs-card-title, .hoy-card-title) { margin: 0; }
 .tab-content .presup-section-title { margin: 0; }
 .chart-card--hidden .chart-title, #bud-chart-card.chart-card--hidden .chart-title { margin-bottom: 0; }
@@ -2635,7 +2595,7 @@ thead th { font-size: var(--fs-sm); }
 :is(.cuenta-movs-table, .rp-table, .cq-por-mes-table, #log-table) :is(th, td) { padding: var(--btn-sm-pad); font-size: var(--fs-sm); }
 
 /* Filas de lista (Ayer, Próximos vencimientos) */
-.list-row, .vp-row { padding: var(--row-pad) 0; font-size: var(--fs-sm); }
+.list-row { padding: var(--row-pad) 0; font-size: var(--fs-sm); }
 .list-row { display: flex; justify-content: space-between; gap: var(--gap-ctl); border-top: 1px solid var(--c-border-soft); }
 
 @media (max-width: 640px) {
@@ -2655,7 +2615,6 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
 .li-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--c-text); }
 .li-sub { display: flex; align-items: center; gap: var(--gap-ctl); font-size: var(--fs-xs); color: var(--text-muted); }
 .li-amount { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--fs-sm); }
-.vp-row.list-row { display: flex; }
 
 /* En celular toda tabla .stack se dibuja como la lista */
 @media (max-width: 640px) {
@@ -2838,13 +2797,11 @@ html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2p
 .hoy-col { display: contents; }
 .hoy-cabecera { order: 0; } #hoy-hero { order: 1; } #hs-alerts { order: 2; } #hoy-pagar { order: 3; }
 #ayer-card { order: 4; } .hs-card[data-hs="cuentas"] { order: 5; } .hs-card[data-hs="tarjetas"] { order: 6; }
-#venc-proximos-list { order: 7; }
 #hoy-categorizar { order: 4; }   /* después de Ayer (mismo order, viene después en el HTML) */
 .hoy-categorizar .hs-collapse .estado-chip { margin-left: auto; }
 .hoy-categorizar .list-row { cursor: pointer; }
 .hoy-categorizar .cat-tile.sin-cat { background: var(--c-border); color: var(--text-muted); }
 /* Escritorio: la lista de vencimientos ya está a la vista, "Y N más" sobra */
-@media (min-width: 900px) { .hoy-pagar .hoy-mas.con-lista { display: none; } }
 
 /* Gastos (escritorio): fila del día y cuadrito de categoría junto al campo */
 @media (min-width: 641px) {

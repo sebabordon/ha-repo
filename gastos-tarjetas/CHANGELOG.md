@@ -1,3 +1,7 @@
+## 1.2.161
+
+- **Hoy: "Para pagar" y "Próximos vencimientos" son una sola tarjeta.** Muestra los 3 vencimientos pendientes más cercanos; "Y N más ▾" la abre ahí mismo con el resto (hasta el horizonte de Config → Interfaz) y abierta ofrece "Ver menos ▴" y "Ver en Pagos →". Se quitó la lista aparte de próximos vencimientos, que repetía lo mismo. La opción de Interfaz ahora dice qué controla: los días que muestra "Para pagar" al abrirse (0 = todos).
+
 ## 1.2.160
 
 - **Hoy: tarjeta "Para categorizar".** Aparece solo si hay movimientos sin categoría, debajo de "Ayer" (en escritorio, en la columna de la derecha). Arranca cerrada, con el total en el título; abierta muestra los 5 más recientes. Tocar uno abre el panel de edición de siempre y, al guardar, sale de la lista. "Ver los N en Movimientos →" abre Gastos con el filtro "Sin categoría" y sin otros filtros, así se ven los mismos que cuenta la tarjeta.
