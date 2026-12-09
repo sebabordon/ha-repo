@@ -1,3 +1,12 @@
+## 1.2.166
+
+Arreglos rápidos de diseño (primera parte de la auditoría).
+
+- **Presupuesto:** los montos editables tenían otra letra que los fijos (más chicos y con cifras de ancho fijo); ahora usan el mismo tamaño y cifras tabulares en toda la tabla, así se alinean. El selector de moneda mostraba "AI" (cortado); ahora se lee "ARS"/"USD".
+- **Movimientos con la categoría vacía** (texto vacío en lugar de nula) se mostraban como una fila sin nombre en Presupuesto y Gráficos; ahora cuentan como "Sin categoría".
+- **Nombre de la cuenta en listas:** Para categorizar, Ayer, la lista de Gastos en celular y el aviso de pago confirmado muestran el nombre completo de la cuenta ("MercadoPago", "BBVA Master") en lugar del nombre corto, que queda para los chips angostos.
+- **Config sin títulos repetidos:** Procesamiento y Personas repetían el título de cada sección justo debajo; ahora queda uno solo (y los subtítulos internos pasan a subtítulo). En Datos se quitó el texto duplicado al lado de 🗑 Borrar.
+
 ## 1.2.165
 
 - **Arreglo: Config → Interfaz se veía desarmado** (filas en horizontal, campos fuera de pantalla, la sección de notificaciones y PWA corrida al costado). Al quitar los ajustes en 1.2.164 quedaron tres contenedores de fila abiertos sin cerrar en el HTML; se eliminaron.

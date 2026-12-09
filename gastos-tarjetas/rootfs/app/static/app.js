@@ -1248,7 +1248,7 @@ async function loadPagos() {
     const tdE = document.createElement("td");
     tdE.className = "pago-col-estado";
     if (isPaid && p.pagado_con) tdE.appendChild(chip("estado-ok", "✓ Pagado (auto)",
-      `Se dio por pagado solo: ${p.pagado_con.descripcion} del ${_fmtDMY(p.pagado_con.fecha)} (${_cuentaShortName(p.pagado_con.fuente)}), mismo monto exacto. Si no era este pago, volvelo a pendiente.`));
+      `Se dio por pagado solo: ${p.pagado_con.descripcion} del ${_fmtDMY(p.pagado_con.fecha)} (${_cuentaNombre(p.pagado_con.fuente)}), mismo monto exacto. Si no era este pago, volvelo a pendiente.`));
     else if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
     else if (detectado) tdE.appendChild(chip("estado-detectado", "🔍 Detectado" + (matches.length > 1 ? ` (${matches.length})` : "")));
     else if (vencido) tdE.appendChild(chip("estado-vencido", "Vencido"));
@@ -2974,7 +2974,7 @@ function _gastoRowCelular(g) {
   tr.className = "gm-row";
   tr.dataset.id = g.id;
   const egreso = _isEgreso(g.monto);
-  const sub = [g.categoria || "Sin categoría", _cuentaShortName(g.fuente)];
+  const sub = [g.categoria || "Sin categoría", _cuentaNombre(g.fuente)];
   if (g.usuario) sub.push(g.usuario);
   if (!_gastosPorDia) sub.push(_fechaCorta(g.fecha));
   tr.innerHTML = `<td class="gm">
@@ -5397,6 +5397,11 @@ function _cuentaNombre(fuente) {
 function _cuentaShortName(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
   return (c && (c.short_name || c.nombre)) || _FUENTE_LABELS[fuente] || fuente.replace(/_/g, " ");
+}
+// Nombre completo de la cuenta, para líneas de texto y listas (el corto queda para chips angostos).
+function _cuentaNombre(fuente) {
+  const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
+  return (c && c.nombre) || _cuentaShortName(fuente);
 }
 function _cuentaColor(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
@@ -9142,7 +9147,7 @@ function _renderHoyCategorizar(d) {
       .toLocaleDateString("es-AR", { day: "numeric", month: "short" });
     const monto = `${_isEgreso(g.monto) ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}`;
     const row = _listRow(g.descripcion_editada || g.descripcion,
-                         [`${fecha} · ${_cuentaShortName(g.fuente)}`], monto, tile);
+                         [`${fecha} · ${_cuentaNombre(g.fuente)}`], monto, tile);
     row.tabIndex = 0;
     row.setAttribute("role", "button");
     const abrir = () => openGastoPanel(g, null);
@@ -9222,7 +9227,7 @@ function _renderAyer(d) {
     grupos.set(k, g);
   });
   [...grupos.values()].sort((a, b) => b.monto - a.monto).forEach(g => {
-    const detalle = [g.categoria, g.n > 1 ? `${g.n} movimientos` : _cuentaShortName(g.fuente)];
+    const detalle = [g.categoria, g.n > 1 ? `${g.n} movimientos` : _cuentaNombre(g.fuente)];
     list.appendChild(_listRow(g.descripcion, [detalle.join(" · ")], _fmtMoney(g.monto, "ARS"), _catTile(g.categoria)));
   });
   if (d.count > d.movimientos.length) {
