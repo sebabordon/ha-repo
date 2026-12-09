@@ -4541,7 +4541,7 @@ function renderPdfScraperPairs() {
       `${escHtml(g.descripcion || "")} · <b>${_fmtNum2(Math.abs(parseFloat(g.monto)))}</b> ${escHtml(g.moneda)}` +
       `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
     const info = document.createElement("div");
-    info.style.flex = "1";
+    info.className = "dup-info";
     info.innerHTML = `${_fuenteBadge(pr.pdf.fuente)}` + line("📄", pr.pdf) + line("🤖", pr.scraper) +
       `<div class="hint">Δ monto ${pr.dmonto} · Δ ${pr.ddias} día(s) · similitud ${Math.round(pr.similitud * 100)}% · ` +
       `raws 🤖 ${escHtml((pr.scraper_raws || []).join(", ") || "—")} · 📄 ${escHtml((pr.pdf_raws || []).join(", ") || "—")}</div>`;
@@ -4605,7 +4605,7 @@ function renderProvisionalPairs() {
       `${g.categoria ? " · " + escHtml(g.categoria) : " · <i>sin categoría</i>"}</div>`;
     const a = pr.provisorio, b = pr.liquidado;
     const info = document.createElement("div");
-    info.style.flex = "1";
+    info.className = "dup-info";
     info.innerHTML = `${_fuenteBadge(a.fuente)}<span class="tw-item-date">${_fmtDMY(a.fecha)}</span> · ` +
       `<b>${_fmtNum2(Math.abs(parseFloat(a.monto)))}</b> ${escHtml(a.moneda)}` +
       line("⏳", a) + line("✅", b);
