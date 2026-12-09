@@ -6503,6 +6503,7 @@ function jumpToGastosFromPresup(categoria) {
   _selectedCats.clear();
   _selectedCats.add(categoria);
 
+  _limpiarListaGastos();
   // Activar la tab principal Gastos
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
@@ -9532,6 +9533,14 @@ function _renderHoyCategorizar(d) {
   mas.onclick = _verSinCategoria;
   body.appendChild(mas);
 }
+// Al saltar a Movimientos con un filtro nuevo, la lista vieja (sin filtrar) no debe verse
+// mientras llegan los datos: se reemplaza por las filas de carga.
+function _limpiarListaGastos() {
+  const tb = document.getElementById("gastos-body");
+  if (tb) _setEsqueletoRow(tb, 7);
+  const sum = document.getElementById("gastos-summary"); if (sum) sum.textContent = "";
+}
+
 // Movimientos con el filtro "Sin categoría" y sin otros filtros (todos los meses),
 // para que se vean los mismos que cuenta la tarjeta.
 function _verSinCategoria() {
@@ -9543,6 +9552,7 @@ function _verSinCategoria() {
   _selectedCats.clear();
   _sinCat = true;
   _gastosIdsFiltro = null;
+  _limpiarListaGastos();
   document.querySelector('.tab[data-tab="gastos"]')?.click();
   renderCatChips(_catList);   // marca "Sin categoría" según _sinCat
   _renderSubChips();
@@ -9560,6 +9570,7 @@ function _verMovimientos(ids, etiqueta) {
   _selectedCats.clear();
   _sinCat = false;
   _gastosIdsFiltro = { ids: new Set(ids), etiqueta };
+  _limpiarListaGastos();
   document.querySelector('.tab[data-tab="gastos"]')?.click();
   document.querySelector('.gtab[data-gtab="movimientos"]')?.click();
   renderCatChips(_catList);

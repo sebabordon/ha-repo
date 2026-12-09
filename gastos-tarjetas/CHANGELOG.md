@@ -1,3 +1,7 @@
+## 2.0.19
+
+- **Sin destello al ir de Hoy a Movimientos:** al tocar un día, «Para categorizar» o una categoría de Presupuesto, Movimientos se abría mostrando un instante la lista completa que ya estaba cargada y recién después aplicaba el filtro. Ahora la lista vieja se reemplaza por las filas de carga hasta que llegan los movimientos filtrados.
+
 ## 2.0.18
 
 - **Atajos de teclado (iPad con teclado y compu):** 1–6 cambian de solapa, N abre «Nuevo movimiento», / o ⌘F van al buscador, ⌘S guarda el panel abierto y Esc lo cierra. «?» abre la hoja «Atajos de teclado», que también está en Config → Apariencia. Las letras y números solos no hacen nada mientras se escribe en un campo.
