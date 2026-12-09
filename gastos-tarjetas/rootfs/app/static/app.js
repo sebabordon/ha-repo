@@ -10,7 +10,7 @@ const UI_COLOR_DEFAULTS = {
   cat_parent: "#111827", cat_child: "#4b5563",
   // Montos y gráficos (configurables)
   monto_egreso: "#1a1a2e",                  // montos que salen en listas y tablas (neutro)
-  egreso: "#dc2626", ingreso: "#16a34a",   // egresos: gráficos · ingresos: grilla + gráficos
+  egreso: "#dc2626", ingreso: "#15803d",   // egresos: gráficos · ingresos: grilla + gráficos
   presup: "#22c55e", real: "#eab308",       // chart Presupuesto vs Real
   venc_urg: "#dc2626", venc_pronto: "#f59e0b",  // urgencia de vencimientos
 };
@@ -57,9 +57,19 @@ function getUiPref(key) {
   return key in stored ? stored[key] : UI_PREF_DEFAULTS[key];
 }
 
+// Valores por defecto viejos: quien los tenga guardados recibe el nuevo (2.0.16: contraste 4,5:1).
+const UI_COLOR_DEFAULTS_VIEJOS = { ingreso: ["#16a34a"] };
+// Texto naranja de «vence pronto»: el naranja vivo queda para bordes; para letra, uno legible.
+const _VENC_PRONTO_TEXTO = { light: "#b45309", dark: "#fbbf24" };
+
 function applyUiColors() {
   const stored = JSON.parse(localStorage.getItem("ui_colors") || "{}");
+  let migrado = false;
+  for (const [k, viejos] of Object.entries(UI_COLOR_DEFAULTS_VIEJOS))
+    if (viejos.includes(String(stored[k] || "").toLowerCase())) { stored[k] = UI_COLOR_DEFAULTS[k]; migrado = true; }
+  if (migrado) localStorage.setItem("ui_colors", JSON.stringify(stored));
   const c = { ...UI_COLOR_DEFAULTS, ...stored };
+  const prontoPropio = c.venc_pronto !== UI_COLOR_DEFAULTS.venc_pronto;
   if (_isDarkTheme()) {
     for (const k of Object.keys(UI_COLOR_DARK)) if (c[k] === UI_COLOR_DEFAULTS[k]) c[k] = UI_COLOR_DARK[k];
   }
@@ -77,6 +87,8 @@ function applyUiColors() {
   root.style.setProperty("--color-real",        c.real);
   root.style.setProperty("--color-venc-urg",    c.venc_urg);
   root.style.setProperty("--color-venc-pronto", c.venc_pronto);
+  root.style.setProperty("--color-venc-pronto-texto",
+    prontoPropio ? c.venc_pronto : _VENC_PRONTO_TEXTO[_isDarkTheme() ? "dark" : "light"]);
 }
 
 // Resuelve el tema (claro/oscuro/auto), lo marca en <html> y adapta Chart.js.
@@ -1717,7 +1729,7 @@ async function loadMonthlyChart() {
   const ctx = document.getElementById("monthly-chart").getContext("2d");
 
   const _cEgr = _cssVar("--color-egreso", "#dc2626");
-  const _cIng = _cssVar("--color-ingreso", "#16a34a");
+  const _cIng = _cssVar("--color-ingreso", "#15803d");
 
   if (_monthlyChart) {
     _monthlyChart.data.labels = labels;

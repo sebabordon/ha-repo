@@ -966,7 +966,7 @@ tbody tr:hover { background: var(--c-surface-2); }
   font-weight: 600;
 }
 .venc-card.urgente  .venc-dias { color: var(--color-venc-urg, var(--c-danger)); }
-.venc-card.pronto   .venc-dias { color: var(--c-warn-strong); }
+.venc-card.pronto   .venc-dias { color: var(--color-venc-pronto-texto, var(--c-warn-text)); }
 .venc-card.ok       .venc-dias { color: var(--color-ars); }
 .venc-card.vencido  .venc-dias { color: var(--text-muted); }
 .venc-monto {
@@ -1054,7 +1054,7 @@ tbody tr:hover { background: var(--c-surface-2); }
 }
 .venc-chip:hover { background: var(--c-surface-2); }
 .venc-chip.urgente { border-left-color: var(--color-venc-urg, var(--c-danger)); color: var(--color-venc-urg, var(--c-danger-text)); }
-.venc-chip.pronto  { border-left-color: var(--color-venc-pronto, var(--c-warn)); color: var(--color-venc-pronto, var(--c-warn-strong)); }
+.venc-chip.pronto  { border-left-color: var(--color-venc-pronto, var(--c-warn)); color: var(--color-venc-pronto-texto, var(--c-warn-text)); }
 .venc-chip.ok      { border-left-color: var(--color-ars); }
 .venc-chip.vencido { border-left-color: var(--color-venc-urg, var(--c-danger)); color: var(--color-venc-urg, var(--c-danger-text)); }
 .venc-chip.paid    { border-left-color: var(--c-ok); color: var(--text-muted); font-weight: 500; }
@@ -1096,7 +1096,7 @@ tbody tr:hover { background: var(--c-surface-2); }
 .venc-chip-empty { color: var(--c-border-strong); font-weight: 600; }
 .venc-chip-badge { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
 .venc-chip-badge.urgente { color: var(--color-venc-urg, var(--c-danger)); }
-.venc-chip-badge.pronto  { color: var(--c-warn-strong); }
+.venc-chip-badge.pronto  { color: var(--color-venc-pronto-texto, var(--c-warn-text)); }
 .venc-chip-badge.ok      { color: var(--color-ars); }
 .venc-chip-badge.vencido { color: var(--color-venc-urg, var(--c-danger)); }
 .venc-chip-badge.paid    { color: var(--text-ok); }
