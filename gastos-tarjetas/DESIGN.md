@@ -24,6 +24,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas | 44 | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
+| Menú de fila ⋯ | `.btn.pago-action.pago-more` (`.pa-icon` "⋯", sin texto) | al lado de la acción primaria de la fila; mismo alto que ella (26 escritorio, cuadrado de 44 en táctil) | 44 | sm |
 | Sub-solapa | `.gtab` (solo texto) | secciones de Gastos; la elegida en negrita con subrayado; un renglón que en celular se desliza de costado | 44 | md |
 | Secciones de Config | `nav.cfg-tabs` > `.cfg-tab` (`.cfg-ico` emoji + `.tab-text`), grupos separados por `.cfg-nav-sep` | lista al costado desde 700px; en celular es la portada de Config y cada sección la reemplaza con "‹ Config" (`.cfg-volver`) | 44 | md |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |

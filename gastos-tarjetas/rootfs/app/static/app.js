@@ -1400,7 +1400,10 @@ async function loadPagos() {
     // Menú ⋯
     const menu = document.createElement("div"); menu.className = "pago-menu";
     const mb = document.createElement("button");
-    mb.className = "btn pago-more"; mb.textContent = "⋯";
+    // Mismo botón que "✓ Pagado" (pago-action + pa-icon) para que tengan el mismo alto
+    mb.type = "button"; mb.className = "btn pago-action pago-more";
+    const mbIco = document.createElement("span"); mbIco.className = "pa-icon"; mbIco.textContent = "⋯";
+    mb.appendChild(mbIco);
     mb.setAttribute("aria-haspopup", "menu"); mb.setAttribute("aria-expanded", "false");
     mb.setAttribute("aria-label", "Más acciones: " + p.descripcion);
     const list = document.createElement("div"); list.className = "pago-menu-list"; list.setAttribute("role", "menu");
