@@ -9,7 +9,8 @@ const UI_COLOR_DEFAULTS = {
   ars: "#15803d", usd: "#2563eb", rg: "#94a3b8", accent: "#16213e",
   cat_parent: "#111827", cat_child: "#4b5563",
   // Montos y gráficos (configurables)
-  egreso: "#dc2626", ingreso: "#16a34a",   // grilla + chart mes a mes
+  monto_egreso: "#1a1a2e",                  // montos que salen en listas y tablas (neutro)
+  egreso: "#dc2626", ingreso: "#16a34a",   // egresos: gráficos · ingresos: grilla + gráficos
   presup: "#22c55e", real: "#eab308",       // chart Presupuesto vs Real
   venc_urg: "#dc2626", venc_pronto: "#f59e0b",  // urgencia de vencimientos
 };
@@ -17,6 +18,7 @@ const UI_COLOR_DEFAULTS = {
 const UI_COLOR_DARK = {
   ars: "#4ade80", usd: "#60a5fa", rg: "#94a3b8", accent: "#3b4a7a",
   cat_parent: "#e5e7eb", cat_child: "#aab4c3",
+  monto_egreso: "#e5e7eb",
   egreso: "#f87171", ingreso: "#4ade80", presup: "#4ade80", real: "#facc15",
   venc_urg: "#f87171", venc_pronto: "#fbbf24",
 };
@@ -67,6 +69,7 @@ function applyUiColors() {
   root.style.setProperty("--color-accent",     c.accent);
   root.style.setProperty("--color-cat-parent", c.cat_parent);
   root.style.setProperty("--color-cat-child",  c.cat_child);
+  root.style.setProperty("--color-monto-egreso", c.monto_egreso);
   root.style.setProperty("--color-egreso",      c.egreso);
   root.style.setProperty("--color-ingreso",     c.ingreso);
   root.style.setProperty("--color-presup",      c.presup);
@@ -726,6 +729,7 @@ async function saveEspecialesConfig() {
 
 // ── Íconos PWA por fuente ────────────────────────────────────────────────────
 let _iconStyles = {};
+let _iconStylesCargados = false;
 
 async function loadIconosConfig() {
   try {
@@ -734,8 +738,23 @@ async function loadIconosConfig() {
     const d = await r.json();
     // Mostrar siempre las fuentes default + las overrides guardadas.
     _iconStyles = { ...(d.defaults || {}), ...(d.fuente_icon_styles || {}) };
+    _iconStylesCargados = true;
     _renderIconRows();
   } catch (e) { console.warn("loadIconosConfig:", e); }
+}
+
+// Cuadrito de una cuenta con el ícono de Config → Pantalla de inicio (fondo, letra
+// y siglas). Sin ícono configurado, el cuadrito de siempre con la inicial.
+function _cuentaTile(fuente, nombre) {
+  const st = _iconStyles[fuente];
+  if (!st || !st.bg) return _catTile(nombre);
+  const el = document.createElement("span");
+  el.className = "cat-tile cuenta-tile"; el.setAttribute("aria-hidden", "true");
+  el.style.background = st.bg; el.style.color = st.fg || "#fff";
+  const lineas = (st.lines || []).filter(x => String(x).trim());
+  if (lineas.length) el.append(...lineas.map(t => { const sp = document.createElement("span"); sp.textContent = t; return sp; }));
+  else el.textContent = (nombre || "?").charAt(0).toUpperCase();
+  return el;
 }
 
 function _renderIconRows() {
@@ -833,7 +852,7 @@ function renderUiSettings() {
   const storedC = JSON.parse(localStorage.getItem("ui_colors") || "{}");
   const c = { ...UI_COLOR_DEFAULTS, ...storedC };
   ["ars","usd","rg","accent","cat_parent","cat_child",
-   "egreso","ingreso","presup","real","venc_urg","venc_pronto"].forEach(k => {
+   "monto_egreso","egreso","ingreso","presup","real","venc_urg","venc_pronto"].forEach(k => {
     const picker = document.getElementById(`ui-col-${k}`);
     const hex    = document.getElementById(`ui-hex-${k}`);
     if (picker) picker.value = c[k];
@@ -947,7 +966,7 @@ function _getUiColorInputs() {
   };
   return { ars: get("ars"), usd: get("usd"), rg: get("rg"), accent: get("accent"),
            cat_parent: get("cat_parent"), cat_child: get("cat_child"),
-           egreso: get("egreso"), ingreso: get("ingreso"), presup: get("presup"), real: get("real"),
+           monto_egreso: get("monto_egreso"), egreso: get("egreso"), ingreso: get("ingreso"), presup: get("presup"), real: get("real"),
            venc_urg: get("venc_urg"), venc_pronto: get("venc_pronto") };
 }
 
@@ -1245,7 +1264,9 @@ let _editingPagoId = null;
 
 let _pagosShowPaid = false;
 
+// El formulario de pagos vive cerrado detrás de "+ Pago"; se abre para cargar o editar.
 function _focusPagoForm() {
+  document.getElementById("pago-form").hidden = false;
   const el = document.getElementById("pago-desc");
   el.scrollIntoView({ block: "center" }); el.focus();
 }
@@ -1269,7 +1290,7 @@ function resetPagoForm() {
   f.desc.value = ""; f.monto.value = ""; f.fecha.value = ""; f.fin.value = "";
   f.recur.value = "unico"; f.moneda.value = "ARS"; f.cat.value = ""; f.auto.checked = false;
   document.getElementById("btn-add-pago").textContent = "➕ Agregar";
-  document.getElementById("btn-cancel-pago").style.display = "none";
+  document.getElementById("pago-form").hidden = true;
   _syncPagoFin();
 }
 function _syncPagoFin() {
@@ -1293,8 +1314,7 @@ function editPago(p) {
   f.auto.checked = !!p.auto_monto;
   _syncPagoFin();
   document.getElementById("btn-add-pago").textContent = "💾 Guardar";
-  document.getElementById("btn-cancel-pago").style.display = "";
-  f.desc.focus();
+  _focusPagoForm();
 }
 
 async function toggleAutoMonto(p) {
@@ -1580,6 +1600,10 @@ async function deletePago(id, desc) {
 
 document.getElementById("btn-add-pago")?.addEventListener("click", savePago);
 document.getElementById("btn-cancel-pago")?.addEventListener("click", resetPagoForm);
+document.getElementById("btn-nuevo-pago")?.addEventListener("click", () => {
+  if (_editingPagoId != null) resetPagoForm();
+  _focusPagoForm();
+});
 document.getElementById("btn-reload-pagos")?.addEventListener("click", loadPagos);
 _setupCatAC(document.getElementById("pago-cat"), "");
 
@@ -5846,6 +5870,7 @@ async function _loadVencProximos() {
   if (!document.getElementById("hoy-pagar")) return;
   const horizonte = getUiPref("venc_proximos_dias");
   const aviso = getUiPref("dias_pronto");
+  if (!_iconStylesCargados) await loadIconosConfig();   // íconos de cuenta de "Para pagar"
   try {
     await _apiConCache(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`,
                        d => _renderVencProximos(horizonte, d.items || []));
@@ -9275,7 +9300,9 @@ function _renderHoyPagar(items, horizonte) {
                        : `En ${it.dias} días, ${fecha}`;
     const monto = [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""]
       .filter(Boolean).join(" · ");
-    box.appendChild(_listRow(nombre, [cuando], monto, _catTile(nombre)));
+    const tile = it.tipo === "tarjeta" ? _cuentaTile(it.fuente, nombre)
+               : _catTile(it.categoria || nombre);
+    box.appendChild(_listRow(nombre, [cuando], monto, tile));
   }
 
   if (ocultos > 0) {
@@ -9560,7 +9587,7 @@ function _drawBudgetChart() {
         tooltip: { callbacks: { label: _tipSerie } },
       },
       scales: {
-        x: { ticks: { maxRotation: 45, autoSkip: false } },
+        x: { ticks: { maxRotation: 0, autoSkip: false, callback: _tickRenglones } },
         y: { ticks: { callback: _tickK } },
       },
     },

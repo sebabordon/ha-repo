@@ -449,8 +449,13 @@ function _cmpBy(col, dir, val = (r, c) => r[c]) {
 }
 
 // ── Gráficos ──────────────────────────────────────────────────────────────────
-// Etiqueta de eje de los gráficos: 4500000 → "4500k" (un solo formato para todos).
-function _tickK(v) { return v >= 1000 ? `${(v/1000).toFixed(0)}k` : v; }
+// Etiqueta de eje de los gráficos: el mismo formato que los títulos (4500000 → "4.5M", 25000 → "25K").
+function _tickK(v) { return _fmtCompactKM(v); }
+// Eje de categorías sin inclinar: el nombre se parte en renglones por palabra.
+function _tickRenglones(v) {
+  const t = String(this.getLabelForValue ? this.getLabelForValue(v) : v);
+  return t.includes(" ") ? t.split(" ") : t;
+}
 // Textos del tooltip (un solo formato): "Serie: 1.234", "Categoría: 1.234" o solo "1.234".
 function _tipSerie(c) { return ` ${c.dataset.label}: ${_fmtNum(c.raw)}`; }
 function _tipCat(c)   { return ` ${c.label}: ${_fmtNum(c.raw)}`; }

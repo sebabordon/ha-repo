@@ -386,6 +386,9 @@ para esto, aunque el motor no esté todavía:
 - Ritmo: `estado-ok` "Vas bien", `estado-warn` "Vas rápido" (el % gastado supera al % del
   período en más del margen de Config → Interfaz → Solapa Hoy), `estado-vencido` "Te pasaste".
 - Rojo solo para alertas (vence en ≤ "días urgente", te pasaste); ámbar para "pronto".
+- Desde 900px, dos columnas: la principal (presupuesto, Para pagar, Ayer, Para categorizar)
+  y la lateral (Cuentas, Tarjetas). En "Para pagar" la tarjeta lleva el ícono de la cuenta
+  de Config → Pantalla de inicio (`_cuentaTile`); un pago manual, el de su categoría.
 - Ayer: lista con `_catTile`; mismo comercio y categoría en el día van en una fila ("3 movimientos").
 - Cada `.hs-card[data-hs]` se colapsa por separado y colapsada muestra su dato clave en el encabezado.
 - Lo impago va primero y destacado; lo pagado, en una línea. Cuentas en cero colapsadas.
@@ -457,9 +460,10 @@ oculta, no se deshabilita (iOS dibuja una fecha en el campo vacío).
 **2. Lista** — para mirar de un vistazo, sin ordenar ni editar: Ayer, Para pagar y
 Para categorizar. Siempre con `_listRow(título, [detalle], monto)`.
 
-**Color en tablas y listas:** montos en el color del texto. Solo se colorea cuando
-el color dice algo que el texto no: ingreso/egreso en Movimientos (colores
-configurables en Config → Interfaz). Fuera de tablas y listas rige "Color por
+**Color en tablas y listas:** montos en el color del texto. Los egresos van en el
+color del texto ("Monto de egreso", Config → Apariencia → Colores) y solo los
+ingresos en verde ("Ingreso"), con "+": el rojo queda para alertas. "Egreso en
+gráficos" es otro color, solo para las barras de los gráficos. Fuera de tablas y listas rige "Color por
 moneda". El estado se muestra con `.estado-chip`; lo pagado o terminado usa texto
 atenuado (`.row-paid`), nunca `opacity`.
 
