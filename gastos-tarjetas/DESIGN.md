@@ -293,6 +293,7 @@ cifra principal de Hoy (`.hoy-monto`, 2.5rem): una sola por pantalla.
   WCAG 2.5.8 exige ≥24px). Los botones se ven de 32 y tocan 44 (ver "Botones →
   Estilo iOS"). Checkboxes/radios: caja de 24px con la fila/label de 44px.
   Controles nuevos: reusar `.btn`/`.btn-sm`; si no, zona de toque de 44 en ese media query.
+- **Listas agrupadas (celular ≤640):** fondo de pantalla `--c-bg` y cada lista en un bloque `--c-surface` con radio 10 y 16 px de margen lateral; separador entre filas desde el texto (después del ícono), no desde el borde. Encabezado de grupo (p. ej. el día en Movimientos) afuera del bloque, gris y en mayúsculas chicas. «›» solo en filas que llevan a otra pantalla; las que abren hoja o panel no lo llevan. Hoy queda en tarjetas sueltas. Botones de relleno sobre el fondo gris, en `--c-surface`.
 - **Reacción al tocar (táctil):** sin el destello de Safari (`-webkit-tap-highlight-color`).
   Al apoyar el dedo un botón o enlace baja a opacidad .55 y una fila que abre algo
   (`.list-row[role=button]`, `tr.gm-row`, `.cat-fila`, `.presup-fila`, `.hoja-item`,

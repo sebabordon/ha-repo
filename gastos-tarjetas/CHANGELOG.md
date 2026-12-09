@@ -1,3 +1,10 @@
+## 2.0.3
+
+- **Listas agrupadas en el celular, como Ajustes de iOS:** las pantallas (menos Hoy) van sobre el fondo gris y cada lista es un bloque blanco con esquinas redondeadas y 16 px a los costados. La línea entre filas arranca donde empieza el texto, después del ícono.
+- **Movimientos:** un bloque por día; la fecha y el subtotal van arriba del bloque, en gris y mayúsculas chicas.
+- **Pagos, Cuotas, Presupuesto, Categorías, Transferencias, Duplicados y Previsión** quedan cada uno en su bloque; en Pagos se mantiene la barra roja/amarilla de vencido / a confirmar. Los botones de relleno y la caja de totales de Presupuesto pasan a blanco para leerse sobre el gris. La portada de Config queda alineada con el título y los grupos redondeados arriba y abajo.
+- iPad y escritorio no cambian.
+
 ## 2.0.2
 
 - **Pagos manuales: la explicación va detrás de un ⓘ** al lado del título, cerrada por defecto, igual que en Presupuesto. En el celular el título, el ⓘ y ▲▼ quedan en un renglón y la lista empieza mucho más arriba.

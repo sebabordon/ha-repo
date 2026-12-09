@@ -3289,7 +3289,6 @@ html { -webkit-tap-highlight-color: transparent; }
 /* Config: en angosto el título va solo en la portada (en una sección está "‹ Config") */
 @media (max-width: 699px) {
   #tab-config.cfg-con-seccion > .pantalla-cab { display: none; }
-  #tab-config > .pantalla-cab { padding-inline: 9px; }   /* alineado con el buscador y la lista */
 }
 /* ⓘ: botón redondo chico al lado del título; abre/cierra la explicación debajo */
 .info-btn { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 28px; height: 28px; padding: 0;
@@ -3297,3 +3296,58 @@ html { -webkit-tap-highlight-color: transparent; }
 .info-btn[aria-expanded="true"] { background: var(--c-info-bg); }
 .info-btn::before { content: ""; position: absolute; inset: -8px; }
 .info-texto[hidden] { display: none; }
+
+/* ── Listas agrupadas (celular, como Ajustes de iOS) ──────────────────────────
+   Fondo de página (--c-bg) alrededor; cada lista es un bloque --c-surface con
+   esquinas --r-lg-ish (10px) y la línea entre filas arranca donde empieza el texto
+   (después del ícono). Movimientos: un bloque por día con la fecha arriba, afuera.
+   Hoy ya es de tarjetas sueltas y no entra acá. iPad y escritorio no cambian. */
+@media (max-width: 640px) {
+  .tab-content:not(#tab-resumen),
+  html[data-theme-resolved="dark"] .tab-content:not(#tab-resumen) { background: none; border: 0; padding-inline: 16px; }
+  #tab-config .cfg-tab-content { padding-inline: 0; }
+
+  /* Bloque */
+  :is(.presup-lista, .cat-lista) { background: var(--c-surface); border-radius: 10px; overflow: hidden; }
+  :is(.presup-lista, .cat-lista) .list-row { position: relative; border-top: 0; padding-inline: 12px; }
+  :is(.presup-lista, .cat-lista) .list-row.is-child { padding-left: calc(12px + 1.5rem); }
+  /* Separador que arranca en el texto (12 de margen + 34 de ícono + 12 de espacio) */
+  :is(.presup-lista, .cat-lista) .list-row + .list-row::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 58px; height: 1px; background: var(--c-border-soft); }
+  :is(.presup-lista, .cat-lista) .list-row.is-child + .list-row::before,
+  :is(.presup-lista, .cat-lista) .list-row.is-child::before { left: calc(58px + 1.5rem); }
+
+  /* Movimientos: la fecha del día va afuera (sobre el fondo) y el día es un bloque */
+  #gastos-table tbody tr.gm-dia > td { background: none; border-bottom: 0; padding: 1rem 4px .35rem;
+    font-size: var(--fs-xs); letter-spacing: .02em; text-transform: uppercase; }
+  #gastos-table tbody tr.gm-row { border-bottom: 0; }
+  #gastos-table tbody tr.gm-row > td.gm { background: var(--c-surface); }
+  #gastos-table tbody :is(tr.gm-dia, tr:first-child) + tr.gm-row > td.gm,
+  #gastos-table tbody tr.gm-row:first-child > td.gm { border-top-left-radius: 10px; border-top-right-radius: 10px; }
+  #gastos-table tbody tr.gm-row:is(:has(+ tr.gm-dia), :last-child) > td.gm { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+  #gastos-table tbody tr.gm-row + tr.gm-row > td.gm::before {
+    content: ""; position: absolute; top: 0; left: 60px; right: 0; height: 1px; background: var(--c-border-soft); z-index: 3; }
+
+  /* Pagos y Cuotas: la lista en un bloque */
+  :is(#pagos-table, #cuotas-table) tbody { background: var(--c-surface); border-radius: 10px; overflow: hidden; }
+  :is(#pagos-table, #cuotas-table) tbody tr { border-bottom: 0; padding-inline: 12px; }
+  :is(#pagos-table, #cuotas-table) tbody tr + tr:not(.pago-match-row) { box-shadow: inset 0 1px var(--c-border-soft); }
+  /* La barra de color de vencido / a confirmar sigue, junto con la línea de arriba */
+  #pagos-table tbody tr.pago-row-vencido:is(tr + tr, tr) { box-shadow: inset 3px 0 0 var(--c-danger), inset 0 1px var(--c-border-soft); }
+  #pagos-table tbody tr.pago-row-informado:is(tr + tr, tr) { box-shadow: inset 3px 0 0 var(--c-warn), inset 0 1px var(--c-border-soft); }
+
+  /* Lo que queda sobre el fondo gris: botones de relleno y cajas, en blanco para que contrasten */
+  .tab-content:not(#tab-resumen) :is(.rules-header, .cq-sec-head, .gastos-acciones, .presup-header, .presup-section-header, .tw-toolbar) > .btn:not(.btn-primary):not(.btn-pagado):not(.btn-danger),
+  .tab-content:not(#tab-resumen) .cq-sec-move > .btn { background: var(--c-surface); }
+  .presup-summary { background: var(--c-surface); border-color: transparent; }
+  /* Buscador fijo y resumen de Movimientos: sobre el fondo (el pegajoso tapa con el mismo color) */
+  :is(.gm-buscar, .gastos-sticky) { background: var(--c-bg); }
+  /* Previsión: la matriz en un bloque */
+  .cq-por-mes-wrap { background: var(--c-surface); border-radius: 10px; border: 0; }
+  /* Transferencias y Duplicados: cada zona es un bloque */
+  .tab-content .tw-zone { background: var(--c-surface); border-color: transparent; border-radius: 10px; }
+  /* Portada de Config: mismos márgenes que el resto y grupos redondeados abajo también */
+  #tab-config > :is(.cfg-search, .cfg-tabs) { padding-inline: 0; background: none; }
+  .cfg-tab:is(:has(+ .cfg-nav-sep), :last-child) { border-radius: 0 0 10px 10px; }
+  .cfg-tab:first-child, .cfg-nav-sep + .cfg-tab { border-radius: 10px 10px 0 0; }
+}
