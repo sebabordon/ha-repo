@@ -228,6 +228,7 @@ _medirNavbar();
 // con él en el servidor. No depende de los filtros de mes.
 let _ayerFecha = null;   // día que muestra "Ayer"; null = ayer (lo decide el server)
 const _hoyListo = Promise.allSettled([loadHoy(), loadAyer()]);
+_hoyListo.then(() => loadHoyCategorizar());
 
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
@@ -325,7 +326,8 @@ document.querySelectorAll(".hs-card[data-hs]").forEach(card => {
     apply(collapsed);
     localStorage.setItem(key, collapsed ? "1" : "0");
   });
-  apply(localStorage.getItem(key) === "1");
+  const guardado = localStorage.getItem(key);
+  apply(guardado === null ? card.dataset.hsDefault === "collapsed" : guardado === "1");
 });
 
 // ── UI settings (Interfaz tab) ────────────────────────────────────────────────
@@ -2401,9 +2403,9 @@ function startRenameCat(chip, oldCat) {
 function toggleSinCat() {
   _sinCat = !_sinCat;
   if (_sinCat) _selectedCats.clear();
-  document.querySelectorAll(".cat-chip:not(.cat-todos):not(.cat-sincat)").forEach(c => c.classList.remove("active"));
+  document.querySelectorAll("#cat-chips .cat-chip:not(.cat-todos):not(.cat-sincat)").forEach(c => c.classList.remove("active"));
   document.querySelector(".cat-sincat")?.classList.toggle("active", _sinCat);
-  document.querySelector(".cat-todos")?.classList.toggle("active", !_sinCat && _selectedCats.size === 0);
+  document.querySelector("#cat-chips .cat-todos")?.classList.toggle("active", !_sinCat && _selectedCats.size === 0);
   loadGastos();
 }
 
@@ -2460,13 +2462,13 @@ function tapSubCat(childCat) {
 }
 
 function _syncChipUI() {
-  document.querySelectorAll(".cat-chip:not(.cat-todos):not(.cat-sincat):not(.cat-sub)").forEach(c => {
+  document.querySelectorAll("#cat-chips .cat-chip:not(.cat-todos):not(.cat-sincat):not(.cat-sub)").forEach(c => {
     const direct = _selectedCats.has(c.textContent);
     const hasChild = (_catHierarchy[c.textContent] || []).some(ch => _selectedCats.has(ch));
     c.classList.toggle("active", direct || hasChild);
   });
   document.querySelector(".cat-sincat")?.classList.remove("active");
-  document.querySelector(".cat-todos")?.classList.toggle("active", _selectedCats.size === 0);
+  document.querySelector("#cat-chips .cat-todos")?.classList.toggle("active", _selectedCats.size === 0);
 }
 
 function toggleCat(cat) {
@@ -2489,8 +2491,8 @@ function toggleCat(cat) {
 function toggleAllCats() {
   _sinCat = false;
   _selectedCats.clear();
-  document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
-  document.querySelector(".cat-todos")?.classList.add("active");
+  document.querySelectorAll("#cat-chips .cat-chip, #cat-subchips .cat-chip").forEach(c => c.classList.remove("active"));
+  document.querySelector("#cat-chips .cat-todos")?.classList.add("active");
   const row = document.getElementById("cat-subchips");
   if (row) { row.style.display = "none"; row.innerHTML = ""; }
   loadGastos();
@@ -2647,6 +2649,7 @@ function refreshAfterDataChange() {
   loadSaldos();
   loadHoy();
   loadAyer();
+  loadHoyCategorizar();
   loadHierarchy().then(loadCategorias);
   loadImportaciones();
   loadVencimientos?.();
@@ -2872,7 +2875,7 @@ function openSplit(g, tr) {
   document.getElementById("split-total").textContent = _fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda);
   document.getElementById("split-cats").replaceChildren(..._catList.map(c => new Option(c, c)));
   document.getElementById("split-partes").replaceChildren();
-  document.getElementById("split-resto-cat").value = tr.querySelector(".cat-input")?.value ?? g.categoria ?? "";
+  document.getElementById("split-resto-cat").value = tr?.querySelector(".cat-input")?.value ?? g.categoria ?? "";
   document.getElementById("split-quitar").style.display = g.partes ? "" : "none";
   (g.partes || [{}]).forEach(addSplitParte);
   _showDialog("split-modal", closeSplit);
@@ -2942,7 +2945,7 @@ async function saveSplit(quitar = false) {
   closeSplit();
   showToast(quitar ? "División quitada" : "✓ Movimiento dividido", "ok", 2500);
   const filtraCat = _sinCat || _selectedCats.size || document.getElementById("chk-excluir-especiales")?.checked;
-  if (filtraCat) await loadGastos();
+  if (filtraCat || !tr) await loadGastos();
   else {
     // Sin filtro de categoría los totales no cambian: se redibuja solo la fila.
     Object.assign(g, { categoria: restoCat, partes: undefined, resto: undefined });
@@ -2952,7 +2955,7 @@ async function saveSplit(quitar = false) {
     }
     tr.replaceWith(_gastoRow(g));
   }
-  loadMonthlyChart(); loadCharts(); loadBudgetChart(); loadHoy(); loadAyer();
+  loadMonthlyChart(); loadCharts(); loadBudgetChart(); loadHoy(); loadAyer(); loadHoyCategorizar();
   loadHierarchy().then(loadCategorias);
 }
 
@@ -3196,6 +3199,7 @@ async function saveGastoPanel() {
   }
   if (oks.includes(false)) { showToast("No se pudo guardar todo.", "err"); return; }
   closeGastoPanel();
+  if (!tr) { refreshAfterDataChange(); return; }   // abierto desde Hoy, sin fila de tabla
   if (cambioFecha) { await loadGastos(); loadMonthlyChart(); loadCharts(); loadBudgetChart(); }
   else tr.replaceWith(_gastoRow(g));
 }
@@ -5724,7 +5728,7 @@ async function _loadVencProximos() {
 }
 function _renderVencProximos(box, horizonte, items) {
   _renderHomeAlerts(items);
-  _renderHoyPagar(items);
+  _renderHoyPagar(items, horizonte > 0 && items.some(it => it.dias <= horizonte));
   if (!(horizonte > 0)) { box.style.display = "none"; return; }
   items = items.filter(it => it.dias <= horizonte);
   box.replaceChildren();
@@ -9125,7 +9129,7 @@ function _renderHoy(d) {
 
 // "Para pagar": lo más urgente de los vencimientos próximos (tarjetas y pagos
 // manuales). Lo llama _loadVencProximos con la misma lista.
-function _renderHoyPagar(items) {
+function _renderHoyPagar(items, conLista = false) {
   const box = document.getElementById("hoy-pagar");
   if (!box) return;
   box.replaceChildren();
@@ -9160,7 +9164,7 @@ function _renderHoyPagar(items) {
 
   if (pend.length > 1) {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "hoy-mas";
+    b.type = "button"; b.className = "hoy-mas" + (conLista ? " con-lista" : "");
     b.textContent = `Y ${pend.length - 1} más →`;
     b.onclick = () => {
       const lista = document.getElementById("venc-proximos-list");
@@ -9169,6 +9173,64 @@ function _renderHoyPagar(items) {
     };
     box.appendChild(b);
   }
+}
+
+// "Para categorizar": movimientos sin categoría, los 5 más recientes. Se oculta
+// si no hay ninguno. Tocar una fila abre el panel de edición de siempre.
+async function loadHoyCategorizar() {
+  if (!document.getElementById("hoy-categorizar")) return;
+  try { await _apiConCache(`/api/hoy/sin-categoria`, _renderHoyCategorizar); }
+  catch (e) { console.warn("loadHoyCategorizar:", e); }
+}
+function _renderHoyCategorizar(d) {
+  const card = document.getElementById("hoy-categorizar");
+  const body = document.getElementById("hs-body-categorizar");
+  if (!card || !body) return;
+  const total = d.total || 0;
+  card.hidden = !total;
+  if (!total) { body.replaceChildren(); return; }
+  document.getElementById("hoy-categorizar-total").textContent = String(total);
+  body.replaceChildren();
+  (d.items || []).forEach(g => {
+    const tile = _catTile("");
+    tile.removeAttribute("data-cat");   // que el repintado de emojis no lo pise
+    tile.removeAttribute("style");
+    tile.textContent = "?";
+    tile.classList.add("sin-cat");
+    tile.classList.remove("cat-tile-emoji");
+    const fecha = new Date(String(g.fecha).slice(0, 10) + "T12:00:00")
+      .toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+    const monto = `${_isEgreso(g.monto) ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}`;
+    const row = _listRow(g.descripcion_editada || g.descripcion,
+                         [`${fecha} · ${_cuentaShortName(g.fuente)}`], monto, tile);
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    const abrir = () => openGastoPanel(g, null);
+    row.onclick = abrir;
+    row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } };
+    body.appendChild(row);
+  });
+  const mas = document.createElement("button");
+  mas.type = "button"; mas.className = "hoy-mas";
+  mas.textContent = total > 5 ? `Ver los ${total} en Movimientos →` : "Ver en Movimientos →";
+  mas.onclick = _verSinCategoria;
+  body.appendChild(mas);
+}
+// Movimientos con el filtro "Sin categoría" y sin otros filtros (todos los meses),
+// para que se vean los mismos que cuenta la tarjeta.
+function _verSinCategoria() {
+  ["filter-fuente", "filter-usuario", "filter-mes", "filter-moneda", "filter-import",
+   "filter-desc", "filter-tipo", "gm-q"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = "";
+  });
+  const esp = document.getElementById("chk-excluir-especiales"); if (esp) esp.checked = false;
+  _selectedCats.clear();
+  _sinCat = true;
+  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  renderCatChips(_catList);   // marca "Sin categoría" según _sinCat
+  _renderSubChips();
+  _syncChipsRapidos();
+  loadGastos();
 }
 
 // ── Ayer (día navegable, arranca en ayer; _ayerFecha se declara arriba) ─────────

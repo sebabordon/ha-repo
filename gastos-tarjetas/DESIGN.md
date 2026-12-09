@@ -51,7 +51,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
-| Tarjeta plegable | `.hs-card`, `.cfg-section` | Hoy y Config | 44 | |
+| Tarjeta plegable | `.hs-card` (`data-hs`; `data-hs-default="collapsed"` = arranca cerrada), `.cfg-section` | Hoy (Cuentas, Tarjetas, Para categorizar) y Config; recuerda abierta/cerrada por tarjeta | 44 | |
 | Navegador en vivo | `details.scraper-log-details#visor-<banco>` > `.scraper-visor-wrap` (iframe a `/visor/<banco>?embed=1`) + `.scraper-visor-pie` con `.btn.btn-sm` "↗ Pantalla completa"; chip `estado-chip estado-warn` "Pide verificación" | panel del scraper con "Chrome local abierto aparte"; visible solo mientras corre (`_visorVigilar`), se abre sola si pide captcha o código | 44 | sm |
 | Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
 | Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` (+ `.cat-tile-emoji` si la categoría tiene emoji: Noto Emoji monocromático, del color del cuadrito; si no, la inicial) | a la izquierda de una fila de lista (`_listRow(…, lead)`); en la tabla de Gastos de escritorio, chico, junto al campo de categoría (`.col-cat-wrap`) y se actualiza al guardar | no se toca | sm |

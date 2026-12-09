@@ -58,6 +58,17 @@ def get_forecast(
     return stats_forecast(meses_futuro=meses, meses_historico=historico, exclude_income_cats=excl)
 
 
+@router.get("/hoy/sin-categoria")
+def get_hoy_sin_categoria(request: Request):
+    """Tarjeta "Para categorizar" de Hoy: cuántos movimientos no tienen
+    categoría (mismo criterio que el filtro "Sin categoría" de Movimientos) y
+    los 5 más recientes, con los campos que usa el panel de edición."""
+    require_auth(request)
+    from db import list_gastos
+    todos = list_gastos(sin_categoria=True)
+    return {"total": len(todos), "items": todos[:5]}
+
+
 @router.get("/hoy")
 def get_hoy(request: Request):
     """Datos de la solapa Hoy: el período en curso (con el ciclo de cobro, si

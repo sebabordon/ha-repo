@@ -92,6 +92,18 @@
         <!-- Lo próximo a pagar -->
         <section class="hoy-card hoy-pagar" id="hoy-pagar" aria-label="Para pagar" hidden></section>
 
+        <!-- Movimientos sin categoría: los 5 más recientes (cerrada por defecto) -->
+        <section class="hs-card hoy-categorizar" data-hs="categorizar" data-hs-default="collapsed"
+                 id="hoy-categorizar" aria-label="Para categorizar" hidden>
+          <h2 class="hs-card-title">
+            <button type="button" class="hs-collapse" aria-expanded="false" aria-controls="hs-body-categorizar">
+              <span class="hs-arrow" aria-hidden="true">▸</span> Para categorizar
+              <span class="estado-chip estado-pend" id="hoy-categorizar-total"></span>
+            </button>
+          </h2>
+          <div class="hs-card-body" id="hs-body-categorizar"></div>
+        </section>
+
         <section class="hs-card" data-hs="cuentas" aria-label="Cuentas">
           <h2 class="hs-card-title">
             <button type="button" class="hs-collapse" aria-expanded="true" aria-controls="hs-body-cuentas">

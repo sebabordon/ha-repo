@@ -2839,6 +2839,12 @@ html[data-theme-resolved="dark"] .gp-cat-btn.active { box-shadow: inset 0 0 0 2p
 .hoy-cabecera { order: 0; } #hoy-hero { order: 1; } #hs-alerts { order: 2; } #hoy-pagar { order: 3; }
 #ayer-card { order: 4; } .hs-card[data-hs="cuentas"] { order: 5; } .hs-card[data-hs="tarjetas"] { order: 6; }
 #venc-proximos-list { order: 7; }
+#hoy-categorizar { order: 4; }   /* después de Ayer (mismo order, viene después en el HTML) */
+.hoy-categorizar .hs-collapse .estado-chip { margin-left: auto; }
+.hoy-categorizar .list-row { cursor: pointer; }
+.hoy-categorizar .cat-tile.sin-cat { background: var(--c-border); color: var(--text-muted); }
+/* Escritorio: la lista de vencimientos ya está a la vista, "Y N más" sobra */
+@media (min-width: 900px) { .hoy-pagar .hoy-mas.con-lista { display: none; } }
 
 /* Gastos (escritorio): fila del día y cuadrito de categoría junto al campo */
 @media (min-width: 641px) {
