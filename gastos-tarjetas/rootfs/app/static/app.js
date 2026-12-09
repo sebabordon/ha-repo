@@ -3038,6 +3038,7 @@ async function saveSplit(quitar = false) {
 // En celular cada movimiento es una fila de lectura: la categoría se cambia en el
 // lugar y el resto se edita en un panel (tocando la fila).
 const _mqCelular = window.matchMedia("(max-width: 640px)");
+const _mqTablaAngosta = window.matchMedia("(max-width: 1249px)");   // Movimientos sin Fuente/Persona
 // Al pasar de celular a escritorio (o al revés) se redibuja lo que cambia de forma
 // (lista + panel ↔ tabla), con los datos que ya están en memoria. Solo lo ya cargado.
 _mqCelular.addEventListener?.("change", () => {
@@ -3811,7 +3812,9 @@ document.getElementById("btn-new-mov").addEventListener("click", async () => {
   if (_nuevoRow) { _nuevoRow.querySelector(".nv-desc").focus(); return; }
   const cuentas = await _traerCuentasManuales();
   if (!cuentas.length) { showToast("Primero creá una cuenta manual en Config → Cuentas.", "err"); return; }
-  if (_mqCelular.matches) _abrirPanelNuevo(cuentas);
+  // La fila en línea necesita las columnas Cuenta y Persona, que se esconden por
+  // debajo de 1250px (ver style.css): ahí se usa el panel, como en el celular.
+  if (_mqCelular.matches || _mqTablaAngosta.matches) _abrirPanelNuevo(cuentas);
   else _abrirFilaNueva(cuentas);
 });
 

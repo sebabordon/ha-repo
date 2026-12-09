@@ -1,3 +1,8 @@
+## 1.2.171
+
+- **Gastos → Movimientos en iPad y ventanas angostas:** la tabla ya no se desplaza de costado. Por debajo de 1250px se esconde la columna Fuente y por debajo de 1100px también Persona; por debajo de 900px el campo de categoría y los márgenes de las celdas se angostan. Probado en 768, 1024, 1180 y 1280px: la tabla entra justa en todos.
+- Con esas columnas escondidas, "+ Movimiento" abre el panel de alta (el del celular, con cuenta y persona) en lugar de la fila en línea, que necesita esas columnas.
+
 ## 1.2.170
 
 - **Pagos:** se quitó la tabla "Vencimientos del mes", que repetía los pagos manuales de la sección de abajo. Lo que vence (tarjetas y pagos) ya está en "Para pagar" de Hoy, y los pagos manuales se siguen manejando en "Pagos manuales". También se quitó el endpoint `/api/vencimientos-mes`, que solo usaba esa tabla.

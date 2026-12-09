@@ -444,6 +444,10 @@ Pagos manuales, Cuotas, Previsión, Presupuesto.
   matrices con una moneda por columna, el símbolo va en el encabezado.
 - En ≤640px, `class="stack"` la convierte en lista: `.col-title` y `.col-amount`
   arriba, el resto debajo (`data-lbl` rotula los números), `.col-act` al final.
+- Una tabla nunca se desplaza de costado: la descripción se corta con "…" y, si no
+  alcanza, se esconden columnas de la menos a la más necesaria. Movimientos: Fuente
+  por debajo de 1250px, Persona por debajo de 1100px; sin esas columnas, el alta usa
+  el panel en lugar de la fila en línea.
   La Previsión es una matriz: ahí se desplaza horizontalmente.
 
 En celular la primera línea lleva solo título y monto; el resto empieza siempre
