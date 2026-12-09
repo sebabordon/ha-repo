@@ -1303,7 +1303,9 @@ async function loadPagos() {
     const vencido   = !isPaid && String(p.fecha_vencimiento).slice(0, 10) < hoy;
 
     const tr = document.createElement("tr");
+    const informado = !isPaid && !!p.pagado_informado;   // "pagado, a confirmar"
     if (isPaid) tr.className = "pago-row-paid";
+    else if (informado) tr.className = "pago-row-informado";
     else if (vencido) tr.className = "pago-row-vencido";
 
     // Vence
@@ -1344,8 +1346,10 @@ async function loadPagos() {
     const tdE = document.createElement("td");
     tdE.className = "pago-col-estado";
     if (isPaid && p.pagado_con) tdE.appendChild(chip("estado-ok", "✓ Pagado (auto)",
-      `Se dio por pagado solo: ${p.pagado_con.descripcion} del ${_fmtDMY(p.pagado_con.fecha)} (${_cuentaNombre(p.pagado_con.fuente)}), mismo monto exacto. Si no era este pago, volvelo a pendiente.`));
+      `Se dio por pagado solo: ${p.pagado_con.descripcion} del ${_fmtDMY(p.pagado_con.fecha)} (${_cuentaNombre(p.pagado_con.fuente)}). Si no era este pago, volvelo a pendiente.`));
     else if (isPaid) tdE.appendChild(chip("estado-ok", "✓ Pagado"));
+    else if (informado) tdE.appendChild(chip("estado-informado", `A confirmar · ${String(p.pagado_informado).slice(0, 10).split("-").slice(1).reverse().map(Number).join("/")}`,
+      "Lo diste por pagado; pasa solo a Pagados cuando el movimiento aparezca en un import."));
     else if (detectado) tdE.appendChild(chip("estado-detectado", "🔍 Detectado" + (matches.length > 1 ? ` (${matches.length})` : "")));
     else if (vencido) tdE.appendChild(chip("estado-vencido", "Vencido"));
     else tdE.appendChild(chip("estado-pend", "Pendiente"));
@@ -1416,6 +1420,8 @@ async function loadPagos() {
       list.appendChild(b);
     };
     if (!isPaid) {
+      if (informado) item("↺", "Volver a pendiente", () => reabrirPago(p.id));
+      else item("⏳", "Pagado, a confirmar", () => informarPago(p.id));
       item("✎", "Editar", () => editPago(p));
       item("🔄", p.auto_monto ? "Dejar monto fijo" : "Monto = último pagado", () => toggleAutoMonto(p));
       if (p.recurrencia !== "unico") item("■", "Finalizar serie", () => finalizarPago(p.id, p.descripcion));
@@ -1495,6 +1501,17 @@ async function markPagoPaid(id) {
     showToast(siguiente
       ? `Pagado — próximo: ${_fmtDMY(siguiente.fecha_vencimiento)}`
       : "Marcado como pagado");
+    loadPagos(); loadVencProximos();
+  } catch (_) { showToast("Error", "err"); }
+}
+
+// "Pagado, a confirmar": queda pendiente hasta que la conciliación encuentre el
+// movimiento en un import (ver conciliar_pagos_exactos).
+async function informarPago(id) {
+  try {
+    const r = await api(`/api/pagos/${id}`, { method: "PUT", json: { pagado_informado: _hoyLocal() } });
+    if (!r.ok) throw new Error();
+    showToast("Pagado, a confirmar: pasa a Pagados cuando aparezca en un import");
     loadPagos(); loadVencProximos();
   } catch (_) { showToast("Error", "err"); }
 }
@@ -4865,10 +4882,10 @@ function renderRules() {
         <span class="rule-num">#${i + 1}</span>
         <input class="rule-cat" data-i="${i}" value="${escHtml(rule.categoria)}" placeholder="Nombre de categoría" list="cat-datalist" autocomplete="off">
         <label class="rule-especial-label" title="Categoría especial: se excluye de totales y gráficos">
-          <input type="checkbox" class="rule-especial-chk" data-i="${i}" ${rule.especial ? "checked" : ""}> Especial
+          Especial <input type="checkbox" class="switch rule-especial-chk" role="switch" data-i="${i}" ${rule.especial ? "checked" : ""}>
         </label>
         <label class="rule-especial-label" title="Solo aplica a egresos (monto positivo)">
-          <input type="checkbox" class="rule-solo-egresos-chk" data-i="${i}" ${rule.solo_egresos ? "checked" : ""}> Solo egresos
+          Solo egresos <input type="checkbox" class="switch rule-solo-egresos-chk" role="switch" data-i="${i}" ${rule.solo_egresos ? "checked" : ""}>
         </label>
         ${_buildFuentesPickerHtml(i, rule.fuentes || [])}
         <button type="button" class="btn btn-sm" onclick="openRulePreview(${i})">▶ Probar</button>
@@ -6902,8 +6919,8 @@ function _renderCuentaCard(c, idx = 0) {
       </label>
     </div>
     <label class="ui-check-row cd-check">
-      <input type="checkbox" ${c.activa ? "checked" : ""} onchange="toggleCuentaActiva('${f}', this.checked ? 1 : 0)">
       Mostrar en Hoy
+      <input type="checkbox" class="switch" role="switch" ${c.activa ? "checked" : ""} onchange="toggleCuentaActiva('${f}', this.checked ? 1 : 0)">
     </label>
     <div class="u-row-actions">
       <button type="button" class="btn btn-primary" onclick="saveCuentaDatos('${f}')">💾 Guardar</button>
@@ -7262,8 +7279,8 @@ function _renderInstanceFullPanel(c, inst) {
       return `
         <div class="scraper-field scraper-field-checkbox">
           <label>
-            <input id="ci-${inst.id}-${campo.key}" type="checkbox" ${checked}>
             ${escHtml(campo.label)}
+            <input id="ci-${inst.id}-${campo.key}" type="checkbox" class="switch" role="switch" ${checked}>
           </label>
           ${hintHtml}
         </div>`;
@@ -7299,8 +7316,8 @@ function _renderInstanceFullPanel(c, inst) {
       </div>
       <div class="scraper-field scraper-field-checkbox sf-al-pie">
         <label>
-          <input id="ci-${inst.id}-enabled" type="checkbox" ${inst.enabled ? "checked" : ""}>
           Activa
+          <input id="ci-${inst.id}-enabled" type="checkbox" class="switch" role="switch" ${inst.enabled ? "checked" : ""}>
         </label>
       </div>
     </div>`;
@@ -8527,8 +8544,8 @@ function _buildScraperCard(banco, data) {
       return `
         <div class="scraper-field scraper-field-checkbox">
           <label>
-            <input id="scr-${banco}-${campo.key}" type="checkbox" ${checked}>
             ${escHtml(campo.label)}
+            <input id="scr-${banco}-${campo.key}" type="checkbox" class="switch" role="switch" ${checked}>
           </label>
           ${hintHtml}
         </div>`;
@@ -8574,12 +8591,10 @@ function _buildScraperCard(banco, data) {
   card.id = `scraper-card-${banco}`;
   card.innerHTML = `
     <div class="scraper-card-header" onclick="_toggleScraperCard('${banco}')">
-      <label class="scraper-toggle" onclick="event.stopPropagation()">
-        <input type="checkbox" id="scr-${banco}-enabled"
-               ${enabled ? "checked" : ""}
-               onchange="_toggleScraperEnabled('${banco}', this.checked)">
-        <span class="scraper-toggle-slider"></span>
-      </label>
+      <input type="checkbox" class="switch" role="switch" id="scr-${banco}-enabled"
+             aria-label="Activar ${banco}" onclick="event.stopPropagation()"
+             ${enabled ? "checked" : ""}
+             onchange="_toggleScraperEnabled('${banco}', this.checked)">
       <span class="scraper-name">${escHtml(data.nombre || banco)}</span>
       <span class="scraper-status-badge ${badgeClass}">${badgeText}</span>
       <span class="u-fs-sm u-muted u-ml-auto">▼</span>

@@ -40,7 +40,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acciones al deslizar | `.gm-acciones` (`.gm-acc-cat`, `.gm-acc-div`) detrás de `.gm-frente` | deslizar una fila a la izquierda: Categoría / Dividir | 44 | xs |
 | Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
 | Emoji de categoría | `.cat-emoji-inp` dentro de `.cat-emoji-cell` (con cuadrito de muestra) | columna Ícono de Config → Categorías; guarda un solo carácter (`_primerGrafema`); el gris es la sugerencia (`_sugerirEmoji`) | 44 | lg |
-| Interruptor | `input[type=checkbox].switch[role=switch]` | sí/no de un ajuste (filas de Config) y "Recordar" la categoría en el panel | 30 (fila 44) | sm |
+| Interruptor | `input[type=checkbox].switch[role=switch]`, **texto a la izquierda y el interruptor a la derecha** | todo sí/no: filas de Config, "Sin especiales", "Mostrar todos", "Monto = último pagado", "Activa" de scrapers y cuentas, "Especial"/"Solo egresos" de reglas, "Auto (30s)" del log. Las casillas quedan solo para elegir varios de una lista o filas de una tabla | 30 (fila 44) | sm |
 | Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords; y las listas de Config: `textarea[data-chips]` oculto se dibuja como `.chips-editor` (Enter agrega, × quita) | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | `.badge` | origen de un movimiento | no se toca | xs |
@@ -71,11 +71,26 @@ nunca el azul por defecto de iOS.
 
 ## Botones
 
+### Estilo iOS (desde 1.2.175)
+- Todo botón con caja es **relleno tenue sin borde** (iOS "bordered"): `--c-fill`
+  (gris translúcido, sirve en claro y oscuro), radio `--r-md` (8). Sin bordes grises.
+  Mismo estilo para `.chart-ctrl-btn`, `.chart-toggle-btn`, `.btn-copy-log`,
+  `.btn-refresh-movs`, `.cuenta-move-btn`, `.tw-sug-btn-ign`.
+- **Tamaño en táctil** (`pointer: coarse` o ≤640px): se ven de `--btn-h` (32) con letra
+  de 15px; un `::before` invisible lleva la zona de toque a 44 (Apple pide 44×44 de
+  toque, no de botón visible). Íconos solos: cuadrados de 32. La ✕ de los paneles
+  (`.modal-close`) es un círculo gris de 30. El bloque va al final de `style.css`.
+- Escritorio: tamaños de siempre (chico 26, normal ~34).
+- Si un botón está en una barra flex con algo de 44 (un interruptor con su label),
+  la barra lleva `align-items: center` para que el botón no se estire.
+- Botones de texto sin caja (`.hoy-mas`, `.hs-collapse`, `.hs-zero-toggle`,
+  `.btn-aparte`) son filas de 44: el "plain" de iOS.
+
 ### Clases base (CSS en `static/style.css`)
 - `.btn` — botón base.
 - `.btn-primary` — acción principal (azul). Uno por grupo/fila.
 - `.btn-danger` — acción destructiva (rojo): borrar, etc.
-- `.btn-pagado` — verde, marcar pagado.
+- `.btn-pagado` — relleno verde tenue, marcar pagado.
 - `.btn-sm` — variante chica (barras de herramientas).
 - `.pago-action` — botones de acción de la tabla de Pagos (icono+texto).
 
@@ -265,9 +280,9 @@ cifra principal de Hoy (`.hoy-monto`, 2.5rem): una sola por pantalla.
   oscuros (navbar) usar un gris claro propio, nunca `--text-muted`.
 - **Objetivos táctiles:** en `pointer: coarse` o ≤640px los controles
   (`.btn`, selects, inputs, tabs, íconos-solo) miden ≥`--tap` (44px, Apple HIG;
-  WCAG 2.5.8 exige ≥24px). Checkboxes/radios: caja de 24px con la fila/label de
-  44px. Controles nuevos: reusar `.btn`/`.btn-sm` o respetar `min-height: var(--tap)`
-  en ese media query.
+  WCAG 2.5.8 exige ≥24px). Los botones se ven de 32 y tocan 44 (ver "Botones →
+  Estilo iOS"). Checkboxes/radios: caja de 24px con la fila/label de 44px.
+  Controles nuevos: reusar `.btn`/`.btn-sm`; si no, zona de toque de 44 en ese media query.
 
 ## Color, radios y foco
 Todo color y radio sale de los tokens de `:root` (`style.css`): se usa el **rol**,
@@ -367,7 +382,12 @@ para esto, aunque el motor no esté todavía:
   (se quitó en 1.2.170 porque repetía los pagos manuales).
 - Secciones de la solapa (`.cq-section`) se reordenan con ▲▼/arrastre; orden en localStorage `cuotas_section_order`.
 - Tablas con histórico: pendientes primero, finalizados/pagados colapsados bajo un botón "▸ Nombre (N)" (`.pago-paid-toggle`); nunca atenuar filas con `opacity`.
-- Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtMoney`.
+- Estados como chips `.estado-chip` (`estado-pend|ok|vencido|detectado|informado|tipo`); fechas dd/mm/aaaa vía `_fmtDMY`; montos con `_fmtMoney`.
+- **Pagado, a confirmar** (`pagos.pagado_informado`, menú ⋯ "⏳ Pagado, a confirmar"): el pago
+  sigue pendiente pero en amarillo (`.estado-informado` "A confirmar · 9/12", fila
+  `.pago-row-informado`). No avisa por push, no va en "Para pagar" ni en la previsión. Pasa
+  solo a Pagados cuando la conciliación encuentra UN movimiento parecido (mismo criterio que
+  "Detectado"); "✓ Pagado" lo confirma a mano y "↺ Volver a pendiente" lo deshace.
 - Una acción primaria por fila + menú ⋯ (`.pago-menu`) para secundarias y destructivas.
 - Encabezados ordenables: `th[data-sort]` + `aria-sort`.
 

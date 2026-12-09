@@ -77,8 +77,8 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
   .chart-title { flex-wrap: wrap; }
   .chart-title > .u-ctrl-group { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
 }
-.chart-toggle-btn { margin-left: auto; background: none; border: 1px solid var(--c-border-strong); cursor: pointer; color: var(--text-muted); line-height: 1.4; flex-shrink: 0; }
-.chart-toggle-btn:hover { background: var(--c-surface-3); color: var(--c-text-2); }
+.chart-toggle-btn { margin-left: auto; background: var(--c-fill); border: 1px solid transparent; cursor: pointer; color: var(--c-text-2); line-height: 1.4; flex-shrink: 0; }
+.chart-toggle-btn:hover { background: var(--c-fill-hover); color: var(--c-text); }
 #monthly-chart { max-height: 260px; }
 .chart-card--compact #monthly-chart { max-height: 130px; }
 .chart-card--hidden { padding-bottom: .75rem; margin-bottom: .9rem; }
@@ -270,18 +270,24 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 
 .btn {
   padding: .4rem 1rem;
-  border: 1px solid #aaa;
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
+  /* Estilo iOS "bordered": relleno tenue, sin borde visible (el borde
+     transparente conserva el tamaño), radio 8 (ver DESIGN.md "Botones") */
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--c-fill);
+  color: var(--c-text);
+  font-weight: 500;
   cursor: pointer;
   font-size: var(--fs-md);
   white-space: nowrap;
 }
-.btn:hover { background: var(--c-surface-3); }
-.btn.btn-primary { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
+.btn:hover { background: var(--c-fill-hover); }
+.btn.btn-primary { background: var(--color-accent); color: #fff; border-color: transparent; }
 .btn.btn-primary:hover { background: #0f3460; }
-.btn.btn-danger { background: var(--c-danger-bg); color: var(--c-danger-text); border-color: var(--c-danger-border); }
-.btn.btn-danger:hover { background: var(--c-danger-bg); }
+.btn.btn-danger { background: var(--c-danger-bg); color: var(--c-danger-text); border-color: transparent; }
+.btn.btn-danger:hover { background: color-mix(in srgb, var(--c-danger-bg) 80%, var(--c-danger)); }
+.btn.btn-pagado { background: var(--c-ok-bg); color: var(--text-ok); font-weight: 600; }
+.btn.btn-pagado:hover { background: color-mix(in srgb, var(--c-ok-bg) 85%, var(--c-ok)); }
 .btn.btn-sm { padding: .25rem .6rem; font-size: var(--fs-sm); }
 .btn.btn-action { padding: 0; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
 .fecha-input {
@@ -422,7 +428,7 @@ tbody tr:hover { background: var(--c-surface-2); }
 }
 .cat-ac-item:hover,
 .cat-ac-item.active { background: var(--c-surface-3); }
-.btn-dirty { background: var(--c-warn); color: #fff; border-color: var(--c-warn-strong); }
+.btn-dirty { background: var(--c-warn); color: #fff; border-color: transparent; }
 .btn-dirty:hover { background: var(--c-warn-strong); }
 
 .usuario-select { border: 1px solid var(--c-border); background: var(--c-surface); cursor: pointer; }
@@ -722,8 +728,8 @@ tbody tr:hover { background: var(--c-surface-2); }
 .chart-ctrls {
   display: flex; gap: .2rem; align-items: center; flex-shrink: 0;
 }
-.chart-ctrl-btn { background: none; border: 1px solid var(--c-border); color: var(--c-text-3); cursor: pointer; line-height: 1.4; transition: background .12s; }
-.chart-ctrl-btn:hover:not(:disabled) { background: var(--c-surface-3); color: var(--color-accent); }
+.chart-ctrl-btn { background: var(--c-fill); border: 1px solid transparent; color: var(--c-text-2); cursor: pointer; line-height: 1.4; transition: background .12s; }
+.chart-ctrl-btn:hover:not(:disabled) { background: var(--c-fill-hover); color: var(--c-text); }
 .chart-ctrl-btn:disabled { opacity: .3; cursor: default; }
 .chart-ctrl-del:hover:not(:disabled) { background: var(--c-danger-bg); color: var(--c-danger-text); border-color: var(--c-danger-border); }
 .chart-total {
@@ -1376,8 +1382,7 @@ tbody tr:hover { background: var(--c-surface-2); }
     font-size: var(--fs-md) !important;
   }
 
-  /* Áreas táctiles más cómodas (Apple recomienda ~44px) */
-  .btn.btn-action { min-width: 40px; min-height: 38px; }
+  /* Áreas táctiles: los botones se ven de --btn-h y tocan 44 (ver "Botones" al final) */
   .usuario-select, .cat-input, .fecha-input { min-height: 38px; }
   .cat-chip, .tag { min-height: 32px; }
 }
@@ -1405,30 +1410,6 @@ tbody tr:hover { background: var(--c-surface-2); }
   font-size: var(--fs-md);
   flex: 1;
 }
-.scraper-toggle {
-  position: relative;
-  display: inline-block;
-  width: 36px; height: 20px;
-  flex-shrink: 0;
-}
-.scraper-toggle input { opacity: 0; width: 0; height: 0; }
-.scraper-toggle-slider {
-  position: absolute; inset: 0;
-  background: var(--c-border-strong); border-radius: var(--r-pill);
-  transition: background .2s;
-  cursor: pointer;
-}
-.scraper-toggle-slider:before {
-  content: "";
-  position: absolute;
-  width: 14px; height: 14px;
-  left: 3px; top: 3px;
-  background: var(--c-surface); border-radius: 50%;
-  transition: transform .2s;
-}
-.scraper-toggle input:checked + .scraper-toggle-slider { background: var(--color-accent); }
-.scraper-toggle input:checked + .scraper-toggle-slider:before { transform: translateX(16px); }
-
 .scraper-status-badge {
   font-size: var(--fs-xs);
   padding: .15rem .5rem;
@@ -1497,7 +1478,7 @@ tbody tr:hover { background: var(--c-surface-2); }
   color: var(--c-text-2);
   cursor: pointer;
 }
-.scraper-field-checkbox input[type="checkbox"] {
+.scraper-field-checkbox input[type="checkbox"]:not(.switch) {
   width: 1rem;
   height: 1rem;
   cursor: pointer;
@@ -1569,12 +1550,12 @@ tbody tr:hover { background: var(--c-surface-2); }
 .scraper-movs-details summary:hover { color: var(--c-text-2); }
 
 /* Copy-log button */
-.btn-copy-log { margin-left: auto; background: var(--c-surface-3); border: 1px solid var(--c-border); cursor: pointer; color: var(--text-muted); line-height: 1.4; }
-.btn-copy-log:hover { background: var(--c-border); color: #1e293b; }
+.btn-copy-log { margin-left: auto; background: var(--c-fill); border: 1px solid transparent; cursor: pointer; color: var(--c-text-2); line-height: 1.4; }
+.btn-copy-log:hover { background: var(--c-fill-hover); color: var(--c-text); }
 
 /* Refresh-movs button */
-.btn-refresh-movs { margin-left: auto; background: none; border: 1px solid var(--c-border); cursor: pointer; color: var(--text-muted); line-height: 1.4; }
-.btn-refresh-movs:hover { color: var(--c-text-2); border-color: var(--c-border-strong); }
+.btn-refresh-movs { margin-left: auto; background: var(--c-fill); border: 1px solid transparent; cursor: pointer; color: var(--c-text-2); line-height: 1.4; }
+.btn-refresh-movs:hover { background: var(--c-fill-hover); color: var(--c-text); }
 
 .scraper-shot-wrap { margin-top: .35rem; }
 /* Navegador en vivo (noVNC del Chrome del add-on) */
@@ -1856,9 +1837,9 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 }
 
 .cuenta-move-btn {
-  background: none;
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-sm);
+  background: var(--c-fill);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
   width: 2.25rem;
   height: 2.25rem;
   line-height: 1;
@@ -1871,8 +1852,7 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
   justify-content: center;
 }
 .cuenta-move-btn:hover:not(:disabled) {
-  background: var(--c-border);
-  border-color: #94a3b8;
+  background: var(--c-fill-hover);
 }
 .cuenta-move-btn:disabled {
   opacity: .3;
@@ -1935,7 +1915,8 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 .gtab-content.active   { display: block; }
 
 /* ── Transfer workspace ───────────────────────────────────────────────────────── */
-.tw-toolbar { display: flex; gap: .5rem; margin-bottom: .85rem; }
+.tw-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .85rem; }
+.tw-toolbar > .btn { flex-shrink: 0; }
 
 .tw-queue-section {
   margin-bottom: .85rem;
@@ -2070,8 +2051,8 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 .tw-sug-row { background: var(--c-warn-bg); }
 .tw-sug-row:hover { background: var(--c-warn-bg); }
 .tw-sug-btn-pair { font-size: var(--fs-xs); padding: .12rem .45rem; flex-shrink: 0; }
-.tw-sug-btn-ign  { font-size: var(--fs-xs); padding: .12rem .45rem; flex-shrink: 0; color: var(--text-muted); background: none; border: 1px solid var(--c-border-strong); }
-.tw-sug-btn-ign:hover { color: var(--c-danger-text); border-color: var(--c-danger-border); background: var(--c-danger-bg); }
+.tw-sug-btn-ign  { font-size: var(--fs-xs); padding: .12rem .45rem; flex-shrink: 0; color: var(--c-text-2); }
+.tw-sug-btn-ign:hover { color: var(--c-danger-text); background: var(--c-danger-bg); }
 
 /* ── Cuotas tab ───────────────────────────────────────────────────────────── */
 .cq-stat-cards {
@@ -2206,9 +2187,6 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
   text-align: center;
   flex-shrink: 0;
 }
-@media (pointer: coarse) {
-  .btn.pago-action { min-height: 38px; }
-}
 .tw-card-row { background: var(--c-info-bg); }
 .tw-card-row:hover { background: var(--c-info-bg); }
 #tw-card-section > .tw-zone-title { background: var(--c-info-bg); color: #0369a1; border-color: #bae6fd; }
@@ -2234,21 +2212,19 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
    AA 2.5.8 exige ≥24px). En celular/touch los controles ganan alto mínimo
    --tap; los íconos-solo y checkboxes se agrandan sin deformar el layout. ── */
 @media (pointer: coarse), (max-width: 640px) {
-  .btn, button.tab, .cfg-tab, .btn-sm,
+  button.tab, .cfg-tab,
   select, input[type="date"], input[type="number"], input[type="text"],
   input[type="email"], input[type="password"], input[type="search"] {
     min-height: var(--tap);
   }
-  .btn, .btn-sm { min-width: var(--tap); }
-  .btn.pago-action { min-height: var(--tap); }
-  .btn-sm { padding-top: .35rem; padding-bottom: .35rem; }
-  /* Íconos-solo: cuadrado de toque completo */
-  .chart-ctrl-btn, .chart-toggle-btn, .drag-handle, .saldo-chip-refresh {
+  /* Íconos sueltos (sin caja): cuadrado de toque completo */
+  .drag-handle {
     min-width: var(--tap); min-height: var(--tap);
     display: inline-flex; align-items: center; justify-content: center;
   }
+  .chart-ctrl-btn, .chart-toggle-btn { display: inline-flex; align-items: center; justify-content: center; }
   .saldo-chip-refresh { min-width: 32px; min-height: 32px; }
-  .cuenta-move-btn { min-width: 32px; min-height: 32px; height: auto; width: auto; }
+  .cuenta-move-btn { height: auto; width: auto; }
   /* Checkboxes/radios: caja de 24px + fila clickeable de 44px */
   input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; flex: 0 0 24px; }
   label:has(> input[type="checkbox"]), label:has(> input[type="radio"]),
@@ -2384,6 +2360,10 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .estado-pend { background: var(--c-info-bg); color: var(--c-info-strong); }
 .estado-ok { background: var(--c-ok-bg); color: var(--text-ok); }
 .estado-vencido { background: var(--c-danger-bg); color: var(--c-danger-text); }
+/* "Pagado, a confirmar": amarillo hasta que el movimiento aparezca en un import */
+.estado-informado { background: var(--c-warn-bg); color: var(--c-warn-text); }
+.pago-row-informado td { background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent); }
+.pago-row-informado td:first-child { box-shadow: inset 3px 0 0 var(--c-warn); }
 #pagos-table .pago-col-fecha, #pagos-table .pago-col-monto { white-space: nowrap; }
 #pagos-table .pago-col-monto { text-align: right; font-variant-numeric: tabular-nums; }
 #pagos-table .pago-col-monto #pagos-table .pago-col-acc { width: 1%; white-space: nowrap; }
@@ -2396,7 +2376,6 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 /* ⋯ es un .pago-action sin texto: mismo alto, letra y borde que "✓ Pagado";
    en táctil, cuadrado de --tap. */
 .btn.pago-more { justify-content: center; font-weight: 700; }
-@media (pointer: coarse), (max-width: 640px) { .btn.pago-more { min-width: var(--tap); } }
 .pago-menu-list { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .25rem; flex-direction: column; }
 .pago-menu.open .pago-menu-list { display: flex; }
 .pago-menu-item { white-space: nowrap; background: none; border: 0; text-align: left; padding: .5rem .6rem; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--c-text); cursor: pointer; min-height: 36px; }
@@ -2446,7 +2425,7 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .hs-card .saldo-chip-refresh { order: 2; position: static; flex: 0 0 32px; }
 .hs-card .saldo-chip > .saldo-chip-btn:only-of-type:first-child { margin-right: calc(32px + .25rem); }
 .hs-card .saldo-edit-row { order: 3; flex-basis: 100%; padding-bottom: .4rem; }
-.hs-zero-toggle { width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border); padding: .5rem 0 0; text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--text-muted); cursor: pointer; min-height: 32px; }
+.hs-zero-toggle { width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border); padding: .5rem 0 0; text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--text-muted); cursor: pointer; min-height: var(--tap); }
 
 .hs-card .venc-chipwrap { border-top: 1px solid var(--c-border); padding: .35rem 0; }
 .hs-card .venc-chipwrap:first-child { border-top: 0; }
@@ -2538,7 +2517,7 @@ html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); 
 
 /* Botones: dos tamaños. Los botones auxiliares usan el chico. */
 .btn.btn-sm, .btn.pago-action, .chart-ctrl-btn, .chart-toggle-btn, .btn-copy-log, .btn-refresh-movs {
-  padding: var(--btn-sm-pad); font-size: var(--fs-sm); border-radius: var(--r-sm);
+  padding: var(--btn-sm-pad); font-size: var(--fs-sm); border-radius: var(--r-md);
 }
 /* Barras y encabezados de sección: siempre botón chico. El normal queda para
    formularios y diálogos. */
@@ -2632,6 +2611,9 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
   .pago-form .pago-field-btns .btn { flex: 1; }
   #pagos-table .pago-row-vencido td:first-child { box-shadow: none; }
   #pagos-table tr.pago-row-vencido { box-shadow: inset 3px 0 0 var(--c-danger); padding-left: var(--gap-ctl); }
+  #pagos-table .pago-row-informado td:first-child { box-shadow: none; }
+  #pagos-table tr.pago-row-informado { box-shadow: inset 3px 0 0 var(--c-warn); padding-left: var(--gap-ctl); background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent); }
+  #pagos-table tr.pago-row-informado td { background: none; }
   /* Gastos: fila de lectura (cuadrito · descripción / categoría · cuenta · monto) */
   #gastos-table tbody tr.gm-row { display: block; padding: 0; border-bottom: 1px solid var(--c-border-soft); cursor: pointer; }
   #gastos-table tbody tr.gm-row::before { display: none; }
@@ -2869,7 +2851,7 @@ input.switch:checked::after { transform: translateX(20px); }
 .cat-kw-cell.is-child { padding-left: 2.6rem; }
 /* ✕ de borrar en la fila de Gastos: discreto hasta que se lo apunta (color, no opacidad) */
 .btn-action.btn-quitar { color: var(--text-muted); border-color: transparent; background: none; }
-.btn-action.btn-quitar:hover, .btn-action.btn-quitar:focus-visible { color: var(--c-danger-text); border-color: var(--c-danger-border); }
+.btn-action.btn-quitar:hover, .btn-action.btn-quitar:focus-visible { color: var(--c-danger-text); background: var(--c-danger-bg); }
 
 /* Visible solo en celular (≤640px) */
 .solo-celular { display: none; }
@@ -3169,3 +3151,39 @@ button.arbol-plegar:hover { background: var(--c-surface-2); color: var(--c-text)
 #tab-presupuesto .presup-arbol td input.presup-input { border-color: transparent; background: transparent; text-align: right; }
 #tab-presupuesto .presup-arbol tr:hover td input.presup-input,
 #tab-presupuesto .presup-arbol td input.presup-input:focus { border-color: var(--c-border-strong); background: var(--c-surface); }
+
+/* ══ Botones estilo iOS (táctil) ═══════════════════════════════════════════════
+   Apple pide 44×44 de ZONA DE TOQUE, no de botón visible. Todos los botones con
+   caja se ven de --btn-h (32) con letra de 15px, y un ::before invisible lleva
+   la zona de toque a 44 de alto. Va al final para pisar los tamaños de cada
+   pantalla. Ver DESIGN.md "Botones". */
+@media (pointer: coarse), (max-width: 640px) {
+  :is(.btn, .btn.btn-sm, .btn.pago-action, .btn.btn-action, .chart-ctrl-btn, .chart-toggle-btn,
+      .btn-copy-log, .btn-refresh-movs, .cuenta-move-btn, .tw-sug-btn-ign) {
+    position: relative;
+    min-height: var(--btn-h); min-width: var(--btn-h);
+    padding-top: 0; padding-bottom: 0;
+    font-size: .9375rem;
+    line-height: 1.2;
+    align-items: center;   /* si el botón es flex (ej. .solo-celular), el texto va centrado */
+    justify-content: center;
+  }
+  /* ✕ de cerrar paneles: círculo gris de 30 (como iOS), toca 44 */
+  .modal-close { position: relative; width: 30px; height: 30px; border-radius: 50%; background: var(--c-fill);
+                 display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; padding: 0; }
+  .modal-close::before { content: ""; position: absolute; inset: -7px; }
+  /* Menú ⋯: filas de 44 con letra de 16, como un menú de iOS */
+  .pago-menu-item { min-height: var(--tap); font-size: var(--fs-md); }
+  /* Alta de pago: mismos 32 que el resto */
+  .pago-form .pago-field-btns .btn { height: var(--btn-h); }
+  /* La ✕ de las etiquetas: se ve chica, pero toca 32×32 */
+  .tag-x { position: relative; }
+  .tag-x::before { content: ""; position: absolute; inset: -8px; }
+  :is(.btn, .chart-ctrl-btn, .chart-toggle-btn, .btn-copy-log, .btn-refresh-movs,
+      .cuenta-move-btn, .tw-sug-btn-ign)::before {
+    content: ""; position: absolute;
+    inset: calc((var(--btn-h) - var(--tap)) / 2) -3px;
+  }
+  /* Íconos solos: cuadrados de 32 */
+  :is(.btn.btn-action, .chart-ctrl-btn, .cuenta-move-btn, .btn.pago-more) { width: var(--btn-h); padding: 0; }
+}

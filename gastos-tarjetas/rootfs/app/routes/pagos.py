@@ -100,6 +100,9 @@ def put_pago(pago_id: int, body: dict, request: Request):
         fields["auto_monto"] = 1 if body["auto_monto"] else 0
     if "estado" in body and body["estado"] in ("pendiente", "pagado"):
         fields["estado"] = body["estado"]
+    if "pagado_informado" in body:
+        # "Pagado, a confirmar": la fecha en que el usuario lo dio por pagado (o null)
+        fields["pagado_informado"] = _valid_fecha(body["pagado_informado"]) if body["pagado_informado"] else None
     update_pago(pago_id, fields)
     return {"ok": True}
 
