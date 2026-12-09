@@ -2789,6 +2789,19 @@ input.switch:checked::after { transform: translateX(20px); }
    larga sin espacios ya no ensancha la tabla más allá de su contenedor. */
 #gastos-table td.desc-cell { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+/* iPad y ventanas angostas: para que la tabla entre sin desplazarse de costado se
+   esconden columnas, de la menos a la más necesaria: Fuente (<1250px), Persona
+   (<1100px); por debajo de 900px el campo de categoría y las celdas se angostan. */
+@media (min-width: 641px) and (max-width: 1249px) {
+  #gastos-table .col-fuente { display: none; }
+}
+@media (min-width: 641px) and (max-width: 1099px) {
+  #gastos-table .col-persona { display: none; }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  #gastos-table .col-cat-wrap .cat-input { width: 6rem; }
+  #gastos-table :is(th, td) { padding-left: .35rem; padding-right: .35rem; }
+}
 .col-cat-wrap { display: flex; align-items: center; gap: .5rem; }
 .col-cat-wrap .cat-tile { width: 1.75rem; height: 1.75rem; border-radius: var(--r-sm); font-size: var(--fs-xs); }
 .col-cat-wrap .cat-input { flex: 1; min-width: 0; }
