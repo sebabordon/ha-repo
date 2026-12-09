@@ -1,3 +1,13 @@
+## 1.2.168
+
+**Categorías y Presupuesto comparten el mismo árbol** (iPad y escritorio).
+
+- La primera columna de las dos pantallas es ahora la misma fila: flecha para plegar (solo en las categorías con subcategorías), cuadrito con el ícono y nombre; las subcategorías van sangradas. Presupuesto ahora muestra los íconos de las categorías.
+- Plegar una categoría en una pantalla la pliega también en la otra (es el mismo árbol) y se recuerda en el dispositivo.
+- **Config → Categorías:** la tabla de campos (ícono, padre, especial) se reemplazó por la lista de lectura: nombre, cantidad de palabras clave y la marca "Especial". Tocar una fila abre el panel de edición (nombre, ícono, padre, especial, palabras clave, solo egresos, probar, borrar), el mismo que ya se usaba en el celular. "+ Nueva" también abre el panel; se quitó el botón 💾 Guardar (cada panel guarda lo suyo). "🔑 Ver keywords" muestra las palabras debajo de cada nombre.
+- **Presupuesto:** el monto se edita en el mismo lugar, con la misma letra y alineación que los montos fijos; el borde del campo aparece al pasar el mouse o al editarlo.
+- En el celular las listas de Categorías y Presupuesto no cambian.
+
 ## 1.2.167
 
 **Config rediseñada, estilo Ajustes del iPhone** (celular, iPad y escritorio).

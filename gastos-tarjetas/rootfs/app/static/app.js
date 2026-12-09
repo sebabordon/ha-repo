@@ -5970,6 +5970,41 @@ async function saveTcConfig() {
 function _presupBarCls(pct) { return pct >= 100 ? "over" : pct >= 80 ? "warn" : ""; }
 function _presupSigned(n)   { return (n >= 0 ? "+" : "") + _fmtNum2(n); }
 // Resumen arriba de la tabla: presupuestado, gastado, diferencia y % usado.
+// ── Árbol de categorías: la misma fila en Config → Categorías y en Presupuesto ──
+// Chevron (solo padres, pliega sus hijas) + cuadrito + nombre; las hijas van
+// sangradas. Lo plegado es uno solo para las dos pantallas: es el mismo árbol.
+const _arbolPlegadas = new Set(JSON.parse(localStorage.getItem("arbol-plegadas") || "[]"));
+function _arbolPlegar(nombre, redibujar) {
+  if (_arbolPlegadas.has(nombre)) _arbolPlegadas.delete(nombre); else _arbolPlegadas.add(nombre);
+  localStorage.setItem("arbol-plegadas", JSON.stringify([..._arbolPlegadas]));
+  redibujar();
+}
+function _arbolOculta(padreNombre) { return !!padreNombre && _arbolPlegadas.has(padreNombre); }
+// o: {nombre, padre (tiene hijas), hijo, tile (opcional), sub (texto chico opcional), redibujar}
+function _arbolNombre(o) {
+  const c = document.createElement("span");
+  c.className = "arbol-nombre" + (o.hijo ? " is-hijo" : "") + (o.padre ? " is-padre" : "");
+  if (o.padre) {
+    const abierta = !_arbolPlegadas.has(o.nombre);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "arbol-plegar"; b.textContent = "›";
+    b.setAttribute("aria-expanded", String(abierta));
+    b.setAttribute("aria-label", (abierta ? "Plegar " : "Desplegar ") + o.nombre);
+    b.onclick = e => { e.stopPropagation(); _arbolPlegar(o.nombre, o.redibujar); };
+    c.append(b);
+  } else if (!o.hijo) {
+    const esp = document.createElement("span"); esp.className = "arbol-plegar"; esp.setAttribute("aria-hidden", "true");
+    c.append(esp);
+  }
+  c.append(o.tile || _catTile(o.nombre));
+  const txt = document.createElement("span"); txt.className = "arbol-txt";
+  const n = document.createElement(o.padre ? "strong" : "span"); n.textContent = o.nombre; n.title = o.nombre;
+  txt.append(n);
+  if (o.sub) { const sb = document.createElement("span"); sb.className = "arbol-sub"; sb.textContent = o.sub; txt.append(sb); }
+  c.append(txt);
+  return c;
+}
+
 function _presupSummaryHtml(totalPresup, totalGastado, extra = "") {
   const diff = totalPresup - totalGastado;
   const pct  = totalPresup > 0 ? Math.round(totalGastado / totalPresup * 100) : 0;
@@ -6208,24 +6243,15 @@ function renderPresupuesto() {
     return;
   }
 
+  const filasVis = rows.filter(r => !(r._indent && _arbolOculta(r.parent)));
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
-    <table class="presup-table presup-budget">
+    <table class="presup-table presup-budget presup-arbol">
       ${_presupHeadHtml("sortPresup", _presupSort, "categoria", "Categoría")}
       <tbody>
-        ${rows.map(r => {
+        ${filasVis.map((r, fi) => {
           const isUsd   = r.moneda_presup === "USD";
           const budget  = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.categoria] || 0);
-          const nameCss = r._indent
-            ? "style=\"padding-left:1.6rem;color:var(--color-cat-child)\""
-            : "";
-          const catCaret = r.tiene_hijos
-            ? `<span class="cat-caret u-muted u-fs-xs u-mr-025">▸</span>`
-            : `<span style="display:inline-block;width:.9rem"></span>`;
-          const catName = r.tiene_hijos
-            ? `<strong class="u-cat-parent">${escHtml(r.categoria)}</strong>`
-            : escHtml(r.categoria);
-          const prefix  = r._indent ? "└ " : "";
           const usdBadge = isUsd
             ? `<span class="presup-usd-badge">USD</span>`
             : "";
@@ -6271,7 +6297,7 @@ function renderPresupuesto() {
                <span class="presup-usd-hint">U$D ${_fmtNum2(r.gastado_usd)}</span>`
             : `<span class="u-num">${_fmtNum2(r.gastado)}</span>`;
           return `<tr${r._indent ? " class=\"presup-child-row\"" : ""}>
-            <td ${nameCss}>${prefix}${catCaret}${catName}</td>
+            <td data-arbol="${fi}"></td>
             <td>${budgetCell}</td>
             <td>${gastadoCell}</td>
             ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
@@ -6289,6 +6315,10 @@ function renderPresupuesto() {
     </table>
     </div>`;
 
+  wrap.querySelectorAll("td[data-arbol]").forEach(td => {
+    const r = filasVis[+td.dataset.arbol];
+    td.append(_arbolNombre({ nombre: r.categoria, padre: r.tiene_hijos, hijo: r._indent, redibujar: renderPresupuesto }));
+  });
   // Wire "↗ ver gastos" buttons (data-attr + .onclick: robusto ante apóstrofos en la categoría)
   wrap.querySelectorAll("[data-presup-jump]").forEach(b => {
     b.onclick = () => jumpToGastosFromPresup(b.dataset.presupJump);
@@ -9542,7 +9572,6 @@ document.getElementById("bud-mes").addEventListener("change", loadBudgetChart);
 // ── Categorías manager ────────────────────────────────────────────────────────
 
 let _categoriasManaged = [];
-let _expandedCats      = new Set();
 let _showAllKeywords   = false;
 
 async function _fetchRules() {
@@ -9563,13 +9592,6 @@ async function loadCategoriasManaged() {
   const res  = await api(`/api/categorias/managed`);
   const data = await res.json();
   _categoriasManaged = (data.categorias || []).map(c => ({...c}));
-  renderCategoriasManaged();
-}
-
-function _isCatExpanded(nombre) { return _showAllKeywords || _expandedCats.has(nombre); }
-
-function toggleCatExpand(nombre) {
-  if (_expandedCats.has(nombre)) _expandedCats.delete(nombre); else _expandedCats.add(nombre);
   renderCategoriasManaged();
 }
 
@@ -9599,27 +9621,6 @@ function removeKeywordFromCat(nombre, kw) {
   const rule = _rules.find(r => r.categoria === nombre);
   if (!rule) return;
   rule.palabras = rule.palabras.filter(p => p !== kw);
-  _doSaveRules();
-  renderCategoriasManaged();
-}
-
-// Edición in-place de un keyword (doble clic en el chip): reemplaza la palabra
-// en su mismo lugar, preservando el orden. Vacío → quita; duplicado en la misma
-// categoría → solo quita la vieja; sin cambios → no hace nada.
-function renameKeywordInCat(nombre, oldKw, newKw) {
-  newKw = (newKw || "").trim();
-  const rule = _rules.find(r => r.categoria === nombre);
-  if (!rule) { renderCategoriasManaged(); return; }
-  const idx = rule.palabras.indexOf(oldKw);
-  if (idx === -1) { renderCategoriasManaged(); return; }
-  if (newKw === oldKw) { renderCategoriasManaged(); return; }
-  if (!newKw) {
-    rule.palabras.splice(idx, 1);
-  } else if (rule.palabras.some((p, i) => i !== idx && p.toLowerCase() === newKw.toLowerCase())) {
-    rule.palabras.splice(idx, 1);
-  } else {
-    rule.palabras[idx] = newKw;
-  }
   _doSaveRules();
   renderCategoriasManaged();
 }
@@ -9758,7 +9759,6 @@ function renderCategoriasManaged() {
     return;
   }
 
-  const allNombres = _categoriasManaged.map(c => c.nombre).filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
 
   // Separate new (unsaved) items from established tree
   const withIdx  = _categoriasManaged.map((c, i) => ({...c, _i: i}));
@@ -9791,238 +9791,42 @@ function renderCategoriasManaged() {
   // Categorías nuevas de nivel superior (sin padre) al final.
   (newByParent[""] || []).forEach(c => ordered.push({...c, _indent: false, _isParent: false}));
 
-  // Duplicate keyword map: kw.toLowerCase() → Set of category names that have it
-  const kwOwners = new Map();
-  _rules.forEach(r => {
-    (r.palabras || []).forEach(kw => {
-      const k = kw.toLowerCase();
-      if (!kwOwners.has(k)) kwOwners.set(k, new Set());
-      kwOwners.get(k).add(r.categoria);
-    });
-  });
-
   // Celular: lista de lectura (cuadrito, nombre, datos); tocar abre el panel.
   if (_mqCelular.matches) { _renderCategoriasLista(wrap, ordered); return; }
 
-  const tableRows = [];
-  ordered.forEach(c => {
-    const opts = allNombres
-      .filter(n => n !== c.nombre)
-      .map(n => `<option value="${escHtml(n)}"${c.parent_nombre === n ? " selected" : ""}>${escHtml(n)}</option>`)
-      .join("");
-    const expanded    = !c._new && _isCatExpanded(c.nombre);
-    const rule        = _rules.find(r => r.categoria === c.nombre) || {palabras: [], solo_egresos: false};
-    const kwCount     = rule.palabras.length;
-    const kwBadge     = kwCount ? `<span style="font-size:var(--fs-xs);color:var(--text-muted);margin-left:.3rem">(${kwCount})</span>` : "";
-    const caret       = `<span class="cat-caret u-muted u-fs-xs u-mr-025">${expanded ? "▾" : "▸"}</span>`;
-    const nameCell = c._new
-      ? `<input class="cat-name-inp" data-i="${c._i}" value="${escHtml(c.nombre||"")}" placeholder="Nombre de categoría" style="width:100%;box-sizing:border-box">`
-      : `<span class="cat-name-static u-pointer" data-nombre="${escHtml(c.nombre)}" title="Click para ver/ocultar keywords · Doble clic para renombrar">${caret}${
-          c._isParent
-            ? `<strong class="u-cat-parent">${escHtml(c.nombre)}</strong>`
-            : escHtml(c.nombre)
-        }</span>`;
-    const indentStyle = c._indent ? "padding-left:1.6rem;color:var(--color-cat-child)" : "";
-    const prefix      = c._indent ? "└ " : "";
-
-    tableRows.push(`<tr${c._indent ? ' class="presup-child-row"' : ""}>
-      <td style="${indentStyle}">${prefix}${nameCell}${!c._new ? kwBadge : ""}</td>
-      <td data-lbl="Ícono"><span class="cat-emoji-cell" data-i="${c._i}"><input class="cat-emoji-inp" data-i="${c._i}" value="${escHtml(c.emoji || "")}" placeholder="${escHtml(_sugerirEmoji(c.nombre))}" aria-label="Emoji de ${escHtml(c.nombre || "la categoría")}" autocomplete="off" spellcheck="false"></span></td>
-      <td data-lbl="Padre"><select class="cat-parent-sel" aria-label="Categoría padre de ${escHtml(c.nombre || '')}" data-i="${c._i}" style="width:100%;max-width:220px">
-        <option value="">—</option>${opts}
-      </select></td>
-      <td class="u-center" data-lbl="Especial"><input type="checkbox" class="cat-especial-chk" aria-label="Categoría especial: ${escHtml(c.nombre || "")}" data-i="${c._i}"${c.especial ? " checked" : ""}></td>
-      <td class="u-nowrap">
-        ${(!c._new && !c._indent) ? `<button class="btn btn-sm cat-addsub-btn" data-parent="${escHtml(c.nombre)}" title="Agregar subcategoría">+</button>` : ""}
-        ${c._new ? `<button class="btn btn-sm btn-danger" data-del="${c._i}">✕</button>` : ""}
-      </td>
-    </tr>`);
-
-    if (expanded) {
-      const chips = (rule.palabras || []).map(kw => {
-        const owners = kwOwners.get(kw.toLowerCase());
-        const isDup  = owners && (owners.size > 1 || !owners.has(c.nombre));
-        return `<span class="tag${isDup ? " tag-dup" : ""}" title="${isDup ? "Esta palabra ya está en otra categoría" : ""}">
-          <span class="tag-label cat-kw-label" title="Doble clic para editar" data-nombre="${escHtml(c.nombre)}" data-kw="${escHtml(kw)}">${escHtml(kw)}</span>
-          <button class="tag-x cat-kw-remove" type="button" data-nombre="${escHtml(c.nombre)}" data-kw="${escHtml(kw)}">×</button>
-        </span>`;
-      }).join("");
-      tableRows.push(`<tr class="presup-child-row">
-        <td colspan="5" class="cat-kw-cell${c._indent ? " is-child" : ""}">
-          <div style="display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;min-height:1.8rem">
-            ${chips || '<span style="color:var(--c-border-strong);font-size:var(--fs-sm)">Sin keywords — escribí una y presioná Enter</span>'}
-            <input class="cat-kw-input tag-input u-minw-140" data-nombre="${escHtml(c.nombre)}"
-                   placeholder="Agregar…">
-          </div>
-          <div class="u-mt-04 u-flex u-ac u-gap-1">
-            <label class="u-fs-sm u-text-3 u-iflex u-ac u-gap-03 u-pointer">
-              <input type="checkbox" class="cat-solo-egresos" data-nombre="${escHtml(c.nombre)}"${rule.solo_egresos ? " checked" : ""}> Solo egresos
-            </label>
-            <button class="btn btn-sm cat-preview-btn" data-nombre="${escHtml(c.nombre)}">▶ Probar</button>
-            <button class="btn btn-sm btn-danger u-ml-auto" data-del="${c._i}">Borrar</button>
-          </div>
-        </td>
-      </tr>`);
-    }
+  const tabla = document.createElement("table");
+  tabla.className = "presup-table cat-arbol";
+  tabla.innerHTML = `<thead><tr><th>Categoría</th><th class="cat-arbol-num">Palabras clave</th><th></th><th></th></tr></thead>`;
+  const cuerpo = document.createElement("tbody");
+  ordered.filter(c => !c._new && !(c._indent && _arbolOculta(c.parent_nombre))).forEach(c => {
+    const rule = _rules.find(r => r.categoria === c.nombre);
+    const kws  = rule ? rule.palabras : [];
+    const tr = document.createElement("tr");
+    tr.className = "cat-arbol-fila" + (c._indent ? " presup-child-row" : "");
+    tr.tabIndex = 0; tr.setAttribute("role", "button");
+    tr.setAttribute("aria-label", `Editar ${c.nombre}`);
+    const tdN = document.createElement("td");
+    tdN.append(_arbolNombre({ nombre: c.nombre, padre: c._isParent, hijo: c._indent,
+      tile: _catTileEditado(c.nombre, c.emoji),
+      sub: _showAllKeywords && kws.length ? kws.join(" · ") : "",
+      redibujar: renderCategoriasManaged }));
+    const tdK = document.createElement("td"); tdK.className = "cat-arbol-num u-muted";
+    tdK.textContent = kws.length ? String(kws.length) : "—";
+    const tdE = document.createElement("td"); tdE.className = "cat-arbol-num";
+    if (c.especial) { const ch = document.createElement("span"); ch.className = "estado-chip"; ch.textContent = "Especial"; tdE.append(ch); }
+    const tdV = document.createElement("td"); tdV.className = "cat-arbol-ir"; tdV.setAttribute("aria-hidden", "true"); tdV.textContent = "›";
+    tr.append(tdN, tdK, tdE, tdV);
+    const abrir = () => _panelCategoria(c._i, tr);
+    tr.onclick = abrir;
+    tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrir(); } };
+    cuerpo.append(tr);
   });
-
-  wrap.innerHTML = `<div class="table-wrap"><table class="presup-table">
-    <thead><tr>
-      <th>Categoría</th><th>Ícono</th><th>Categoría padre</th>
-      <th class="u-center">Especial</th><th></th>
-    </tr></thead>
-    <tbody>${tableRows.join("")}</tbody>
-  </table></div>`;
-
-  // Ícono: cuadrito de muestra + campo para el emoji (vacío = inicial; el gris es la sugerencia)
-  wrap.querySelectorAll(".cat-emoji-cell").forEach(cell => {
-    const c = _categoriasManaged[+cell.dataset.i];
-    const muestra = () => {
-      const t = _catTileEditado(c.nombre, c.emoji);
-      cell.querySelector(".cat-tile")?.remove();
-      cell.prepend(t);
-    };
-    muestra();
-    const inp = cell.querySelector(".cat-emoji-inp");
-    inp.addEventListener("change", () => {
-      const e = _primerGrafema(inp.value);
-      inp.value = e;
-      if ((c.emoji || "") === e) return;
-      c.emoji = e || null;
-      muestra();
-      if (!c._new) saveCategoriasManaged();
-    });
-  });
-  // Parent selector
-  wrap.querySelectorAll(".cat-parent-sel").forEach(sel => {
-    sel.addEventListener("change", () => {
-      _categoriasManaged[+sel.dataset.i].parent_nombre = sel.value || null;
-      saveCategoriasManaged();
-    });
-  });
-  // Especial checkbox
-  wrap.querySelectorAll(".cat-especial-chk").forEach(chk => {
-    chk.addEventListener("change", () => {
-      _categoriasManaged[+chk.dataset.i].especial = chk.checked ? 1 : 0;
-      saveCategoriasManaged();
-    });
-  });
-  // New category name input
-  wrap.querySelectorAll(".cat-name-inp").forEach(inp => {
-    inp.addEventListener("input", () => { _categoriasManaged[+inp.dataset.i].nombre = inp.value.trim(); });
-    inp.addEventListener("keydown", e => {
-      if (e.key !== "Enter") return;
-      e.preventDefault();
-      _categoriasManaged[+inp.dataset.i].nombre = inp.value.trim();
-      saveCategoriasManaged();
-    });
-  });
-  // Delete category
-  wrap.querySelectorAll("[data-del]").forEach(btn => {
-    btn.addEventListener("click", () => { _categoriasManaged.splice(+btn.dataset.del, 1); renderCategoriasManaged(); });
-  });
-  // Agregar subcategoría a una categoría padre (se inserta debajo del padre)
-  wrap.querySelectorAll(".cat-addsub-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const idx = _categoriasManaged.push({nombre: "", parent_nombre: btn.dataset.parent, especial: 0, _new: true}) - 1;
-      renderCategoriasManaged();
-      document.querySelector(`.cat-name-inp[data-i="${idx}"]`)?.focus();
-    });
-  });
-  // Remove keyword chip
-  wrap.querySelectorAll(".cat-kw-remove").forEach(btn => {
-    btn.addEventListener("click", () => removeKeywordFromCat(btn.dataset.nombre, btn.dataset.kw));
-  });
-  // Editar keyword in-place (doble clic en el chip)
-  wrap.querySelectorAll(".cat-kw-label").forEach(label => {
-    label.addEventListener("dblclick", () => {
-      const nombre = label.dataset.nombre;
-      const oldKw  = label.dataset.kw;
-      const inp = document.createElement("input");
-      inp.className = "tag-input";
-      inp.value = oldKw;
-      inp.style.cssText = "width:" + Math.max(60, oldKw.length * 8 + 22) +
-        "px;border:1px solid var(--c-border-strong);border-radius:var(--r-sm);padding:.15rem .4rem;font-size:var(--fs-sm);box-sizing:border-box";
-      let done = false;
-      const finish = (save) => {
-        if (done) return; done = true;
-        if (save) renameKeywordInCat(nombre, oldKw, inp.value);
-        else renderCategoriasManaged();
-      };
-      inp.addEventListener("keydown", e => {
-        if (e.key === "Enter")  { e.preventDefault(); finish(true); }
-        if (e.key === "Escape") { e.preventDefault(); finish(false); }
-      });
-      inp.addEventListener("blur", () => finish(true));
-      label.replaceWith(inp);
-      inp.focus(); inp.select();
-    });
-  });
-  // Add keyword on Enter
-  wrap.querySelectorAll(".cat-kw-input").forEach(inp => {
-    inp.addEventListener("keydown", e => {
-      if (e.key !== "Enter") return;
-      e.preventDefault();
-      addKeywordToCat(inp.dataset.nombre, inp.value);
-      inp.value = "";
-    });
-  });
-  // Solo egresos toggle
-  wrap.querySelectorAll(".cat-solo-egresos").forEach(chk => {
-    chk.addEventListener("change", () => {
-      const rule = _rules.find(r => r.categoria === chk.dataset.nombre);
-      if (rule) { rule.solo_egresos = chk.checked; _doSaveRules(); }
-    });
-  });
-  // Probar (dry-run preview)
-  wrap.querySelectorAll(".cat-preview-btn").forEach(btn => {
-    btn.addEventListener("click", () => openCatPreview(btn.dataset.nombre));
-  });
-  // Click simple = expandir/colapsar keywords · Doble clic = renombrar
-  wrap.querySelectorAll(".cat-name-static").forEach(span => {
-    let clickTimer = null;
-    span.addEventListener("click", () => {
-      // Esperamos por un posible doble clic antes de togglear.
-      if (clickTimer) return;
-      clickTimer = setTimeout(() => { clickTimer = null; toggleCatExpand(span.dataset.nombre); }, 220);
-    });
-    span.addEventListener("dblclick", () => {
-      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
-      const oldNombre = span.dataset.nombre;
-      const inp = document.createElement("input");
-      inp.value = oldNombre;
-      inp.style.cssText = "border:1px solid var(--c-border-strong);border-radius:var(--r-sm);padding:.2rem .4rem;font-size:var(--fs-sm);width:100%;box-sizing:border-box";
-      let saved = false;
-      async function doSave() {
-        if (saved) return; saved = true;
-        const newNombre = inp.value.trim();
-        if (!newNombre || newNombre === oldNombre) { loadCategoriasManaged(); return; }
-        const res = await api(`/api/categorias/rename`, {
-          method: "POST",
-          json: {old: oldNombre, new: newNombre},
-        });
-        if (res.ok) showToast(`✓ "${oldNombre}" → "${newNombre}"`, "ok", 2500);
-        else showToast("Error al renombrar", "err", 0);
-        loadCategoriasManaged();
-        loadCategorias();  // actualiza los chips de gastos
-      }
-      inp.addEventListener("keydown", e => {
-        if (e.key === "Enter")  { e.preventDefault(); doSave(); }
-        if (e.key === "Escape") { saved = true; renderCategoriasManaged(); }
-      });
-      inp.addEventListener("blur", doSave);
-      span.replaceWith(inp);
-      inp.focus(); inp.select();
-    });
-  });
+  tabla.append(cuerpo);
+  const tw = document.createElement("div"); tw.className = "table-wrap"; tw.append(tabla);
+  wrap.replaceChildren(tw);
 }
 
 async function saveCategoriasManaged() {
-  // Sync any name inputs still in the DOM
-  document.querySelectorAll(".cat-name-inp").forEach(inp => {
-    const i = +inp.dataset.i;
-    if (_categoriasManaged[i]) _categoriasManaged[i].nombre = inp.value.trim();
-  });
   const items = _categoriasManaged.filter(c => (c.nombre || "").trim());
   const res = await api(`/api/categorias/managed`, {
     method: "PUT",
@@ -10085,15 +9889,8 @@ document.getElementById("inp-import-rules-cat").addEventListener("change", async
   e.target.value = "";
 });
 
-document.getElementById("btn-add-categoria").addEventListener("click", e => {
-  if (_mqCelular.matches) { _panelCategoria(null, e.currentTarget); return; }
-  _categoriasManaged.push({nombre: "", parent_nombre: null, especial: 0, _new: true});
-  renderCategoriasManaged();
-  const inputs = document.querySelectorAll(".cat-name-inp");
-  if (inputs.length) inputs[inputs.length - 1].focus();
-});
+document.getElementById("btn-add-categoria").addEventListener("click", e => _panelCategoria(null, e.currentTarget));
 
-document.getElementById("btn-save-categorias").addEventListener("click", saveCategoriasManaged);
 // Celular: las acciones secundarias de Categorías van en una hoja (mismas que la barra).
 document.getElementById("btn-cat-mas").addEventListener("click", e => {
   const ir = id => () => document.getElementById(id).click();
