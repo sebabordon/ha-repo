@@ -2482,7 +2482,10 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .hoy-pagar-cuando.urgente { color: var(--c-danger-text); }
 .hoy-pagar-cuando.pronto { color: var(--c-warn-text); }
 /* "Pagado, a confirmar" en Hoy: misma marca amarilla que la fila de Pagos */
-.hoy-pagar-informado { box-shadow: inset 3px 0 0 var(--c-warn); background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent); padding-left: var(--gap-ctl); }
+/* El fondo sale .6rem a cada lado (margen negativo) para que el ícono y el texto
+   queden alineados con las demás filas y la barra no los pise. */
+.list-row.hoy-pagar-informado { box-shadow: inset 3px 0 0 var(--c-warn); background: color-mix(in srgb, var(--c-warn-bg) 45%, transparent);
+  margin-inline: -.6rem; padding-inline: .6rem; }
 #hoy-pagar [role="button"] { cursor: pointer; }
 .hoy-mas-fila { display: flex; justify-content: space-between; gap: var(--gap-ctl); margin-top: var(--gap-ctl); border-top: 1px solid var(--c-border-soft); }
 .hoy-mas-fila .hoy-mas { width: auto; margin: 0; border-top: 0; }
