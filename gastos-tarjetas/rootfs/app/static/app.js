@@ -10393,6 +10393,14 @@ function _navPantalla() {
   const tapado = visible && t.getBoundingClientRect().bottom <= _navbar.getBoundingClientRect().bottom;
   if (_navPantallaEl) _navPantallaEl.textContent = visible ? t.textContent : "";
   _navbar.classList.toggle("con-pantalla", !!tapado);
+  // Buscador fijo de Movimientos: con la lista pasando por debajo lleva una
+  // línea abajo (como la barra de búsqueda de iOS), así no se ve cortado.
+  const bus = document.querySelector(".tab-content.active .gm-buscar");
+  if (bus && bus.offsetParent) {
+    const pegado = bus.getBoundingClientRect().top <= _navbar.getBoundingClientRect().bottom + 1
+      && window.scrollY > 0;
+    bus.classList.toggle("pegado", pegado);
+  }
 }
 let _navPantallaRaf = 0;
 window.addEventListener("scroll", () => {

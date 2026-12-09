@@ -3342,6 +3342,12 @@ html { -webkit-tap-highlight-color: transparent; }
   .presup-summary { background: var(--c-surface); border-color: transparent; }
   /* Buscador fijo y resumen de Movimientos: sobre el fondo (el pegajoso tapa con el mismo color) */
   :is(.gm-buscar, .gastos-sticky) { background: var(--c-bg); }
+  /* El buscador fijo tapa de borde a borde; con la lista por debajo, línea abajo */
+  .gm-buscar { margin-inline: -16px; padding-inline: 16px; }
+  .gm-buscar.pegado { box-shadow: 0 1px 0 var(--c-border); }
+  /* Movimientos: margen adentro del bloque (ícono y monto no tocan el borde) */
+  .gm-frente { padding-inline: 12px; }
+  #gastos-table tbody tr.gm-row + tr.gm-row > td.gm::before { left: calc(12px + 2.25rem + var(--gap-block)); }
   /* Previsión: la matriz en un bloque */
   .cq-por-mes-wrap { background: var(--c-surface); border-radius: 10px; border: 0; }
   /* Transferencias y Duplicados: cada zona es un bloque */

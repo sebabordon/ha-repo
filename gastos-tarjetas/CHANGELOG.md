@@ -1,3 +1,7 @@
+## 2.0.7
+
+- **Movimientos en el celular (corrección de las listas agrupadas de 2.0.3):** el ícono y el monto ya no tocan los bordes del bloque del día (12 px de margen adentro, y la línea entre filas arranca en el texto). El buscador fijo de arriba tapa de borde a borde y, cuando la lista pasa por debajo, lleva una línea fina abajo, así no se ven los botones cortados asomando.
+
 ## 2.0.6
 
 - **Scrapers: horario con variación aleatoria.** Cada corrida automática cae al azar ± 15 minutos alrededor de su horario (por ejemplo, cada 4 h queda entre 3 h 30 y 4 h 30 desde la anterior), con un sorteo nuevo cada vez: los intervalos no se repiten y el banco no ve siempre la misma hora exacta. Se ajusta en Config → Importación → Scrapers → *Variación del horario* (0 a 60 min; 0 = horario exacto) y se aplica al guardar, sin reiniciar. Si una corrida se adelanta no se repite el mismo turno.
