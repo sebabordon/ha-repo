@@ -5717,44 +5717,17 @@ function loadVencProximos() {
   return _vencProxInflight;
 }
 async function _loadVencProximos() {
-  const box = document.getElementById("venc-proximos-list");
-  if (!box) return;
+  if (!document.getElementById("hoy-pagar")) return;
   const horizonte = getUiPref("venc_proximos_dias");
   const aviso = getUiPref("dias_pronto");
   try {
     await _apiConCache(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`,
-                       d => _renderVencProximos(box, horizonte, d.items || []));
+                       d => _renderVencProximos(horizonte, d.items || []));
   } catch (_) { /* sin red: queda lo que había */ }
 }
-function _renderVencProximos(box, horizonte, items) {
+function _renderVencProximos(horizonte, items) {
   _renderHomeAlerts(items);
-  _renderHoyPagar(items, horizonte > 0 && items.some(it => it.dias <= horizonte));
-  if (!(horizonte > 0)) { box.style.display = "none"; return; }
-  items = items.filter(it => it.dias <= horizonte);
-  box.replaceChildren();
-  if (!items.length) { box.style.display = "none"; return; }
-  box.style.display = "";
-  const tUrg = getUiPref("dias_urgente"), tPro = getUiPref("dias_pronto");
-
-  const head = document.createElement("div");
-  head.className = "vp-title";
-  head.textContent = `Próximos vencimientos (${horizonte} días)`;
-  box.appendChild(head);
-
-  for (const it of items) {
-    const cls = it.dias < 0 ? "vencido" : it.dias <= tUrg ? "urgente" : it.dias <= tPro ? "pronto" : "ok";
-    const cuando = it.dias < 0 ? `−${-it.dias}d` : it.dias === 0 ? "hoy" : `${it.dias}d`;
-    const badge = document.createElement("span");
-    badge.className = "vp-badge";
-    badge.textContent = cuando;
-    badge.title = it.dias < 0 ? `Venció hace ${-it.dias} día${-it.dias === 1 ? "" : "s"}` : it.dias === 0 ? "Vence hoy" : `Vence en ${it.dias} día${it.dias === 1 ? "" : "s"}`;
-    const row = _listRow(
-      it.tipo === "tarjeta" ? "💳 " + _cuentaNombre(it.fuente) : "💰 " + (it.descripcion || ""),
-      [badge, _fmtDMY(it.fecha)],
-      [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""].filter(Boolean).join(" · "));
-    row.classList.add("vp-row", cls);
-    box.appendChild(row);
-  }
+  _renderHoyPagar(items, horizonte);
 }
 
 // Avisos de la solapa Hoy: pagos manuales vencidos sin marcar. Lo próximo a
@@ -9129,49 +9102,59 @@ function _renderHoy(d) {
 
 // "Para pagar": lo más urgente de los vencimientos próximos (tarjetas y pagos
 // manuales). Lo llama _loadVencProximos con la misma lista.
-function _renderHoyPagar(items, conLista = false) {
+// "Para pagar": lo pendiente por fecha. Cerrada muestra los 3 primeros; "Y N más ▾"
+// la abre ahí mismo con todo lo que vence dentro del horizonte de Config → Interfaz
+// (sin horizonte, todo lo que trae el pedido).
+const _HOY_PAGAR_VISIBLES = 3;
+let _hoyPagarAbierta = false;
+let _hoyPagarUltimo = null;   // [items, horizonte] para redibujar al abrir/cerrar
+function _renderHoyPagar(items, horizonte) {
+  _hoyPagarUltimo = [items, horizonte];
   const box = document.getElementById("hoy-pagar");
   if (!box) return;
   box.replaceChildren();
   const pend = items.slice().sort((a, b) => a.dias - b.dias);
   if (!pend.length) { box.hidden = true; return; }
   box.hidden = false;
-  const it = pend[0];
   const head = document.createElement("div"); head.className = "hoy-card-head";
   const h = document.createElement("h2"); h.className = "hoy-card-title"; h.textContent = "Para pagar";
   head.appendChild(h); box.appendChild(head);
 
-  const fila = document.createElement("div"); fila.className = "hoy-pagar-fila";
-  const nombre = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : (it.descripcion || "Pago");
-  const tile = _catTile(nombre);
-  const main = document.createElement("div"); main.className = "li-main";
-  const t = document.createElement("div"); t.className = "li-title"; t.textContent = nombre; t.title = nombre;
-  const fecha = new Date(it.fecha + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" });
-  const cuando = document.createElement("div");
+  const enHorizonte = horizonte > 0 ? pend.filter(it => it.dias <= horizonte) : pend;
+  const todos = enHorizonte.length > _HOY_PAGAR_VISIBLES ? enHorizonte : pend.slice(0, _HOY_PAGAR_VISIBLES);
+  const ocultos = todos.length - _HOY_PAGAR_VISIBLES;
+  const mostrar = _hoyPagarAbierta && ocultos > 0 ? todos : todos.slice(0, _HOY_PAGAR_VISIBLES);
   const tUrg = getUiPref("dias_urgente"), tPro = getUiPref("dias_pronto");
-  cuando.className = "hoy-pagar-cuando" + (it.dias <= tUrg ? " urgente" : it.dias <= tPro ? " pronto" : "");
-  cuando.textContent = it.dias < 0 ? `Venció hace ${-it.dias} día${it.dias === -1 ? "" : "s"}, ${fecha}`
-                     : it.dias === 0 ? `Vence hoy, ${fecha}`
-                     : it.dias === 1 ? `Vence mañana, ${fecha}`
-                     : `Vence en ${it.dias} días, ${fecha}`;
-  main.append(t, cuando);
-  const monto = document.createElement("div"); monto.className = "hoy-pagar-monto";
-  if (it.monto_ars) { const s = document.createElement("span"); s.className = "ars-val"; s.textContent = _fmtMoney(it.monto_ars, "ARS"); monto.appendChild(s); }
-  if (it.monto_usd) { const s = document.createElement("span"); s.className = "usd-val"; s.textContent = _fmtMoney(it.monto_usd, "USD"); monto.appendChild(s); }
-  if (!monto.childElementCount) monto.textContent = "—";
-  fila.append(tile, main, monto);
-  box.appendChild(fila);
+  for (const it of mostrar) {
+    const nombre = it.tipo === "tarjeta" ? _cuentaNombre(it.fuente) : (it.descripcion || "Pago");
+    const fecha = new Date(it.fecha + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" });
+    const cuando = document.createElement("span");
+    cuando.className = "hoy-pagar-cuando" + (it.dias <= tUrg ? " urgente" : it.dias <= tPro ? " pronto" : "");
+    cuando.textContent = it.dias < 0 ? `Venció hace ${-it.dias} día${it.dias === -1 ? "" : "s"}, ${fecha}`
+                       : it.dias === 0 ? `Vence hoy, ${fecha}`
+                       : it.dias === 1 ? `Vence mañana, ${fecha}`
+                       : `En ${it.dias} días, ${fecha}`;
+    const monto = [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""]
+      .filter(Boolean).join(" · ");
+    box.appendChild(_listRow(nombre, [cuando], monto, _catTile(nombre)));
+  }
 
-  if (pend.length > 1) {
+  if (ocultos > 0) {
+    const pie = document.createElement("div"); pie.className = "hoy-mas-fila";
     const b = document.createElement("button");
-    b.type = "button"; b.className = "hoy-mas" + (conLista ? " con-lista" : "");
-    b.textContent = `Y ${pend.length - 1} más →`;
-    b.onclick = () => {
-      const lista = document.getElementById("venc-proximos-list");
-      if (lista && lista.style.display !== "none") lista.scrollIntoView({ block: "start", behavior: "smooth" });
-      else document.querySelector('.tab[data-tab="cuotas"]')?.click();
-    };
-    box.appendChild(b);
+    b.type = "button"; b.className = "hoy-mas";
+    b.setAttribute("aria-expanded", String(_hoyPagarAbierta));
+    b.textContent = _hoyPagarAbierta ? "Ver menos ▴" : `Y ${ocultos} más ▾`;
+    b.onclick = () => { _hoyPagarAbierta = !_hoyPagarAbierta; _renderHoyPagar(..._hoyPagarUltimo); };
+    pie.appendChild(b);
+    if (_hoyPagarAbierta) {
+      const ir = document.createElement("button");
+      ir.type = "button"; ir.className = "hoy-mas";
+      ir.textContent = "Ver en Pagos →";
+      ir.onclick = () => document.querySelector('.tab[data-tab="cuotas"]')?.click();
+      pie.appendChild(ir);
+    }
+    box.appendChild(pie);
   }
 }
 

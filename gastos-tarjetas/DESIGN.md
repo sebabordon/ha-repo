@@ -132,7 +132,10 @@ Ninguna ocupa alto arriba: las barras fijas se pegan debajo de `--navbar-h`, sin
 - **Hoy** desde 641px: título "Hoy" y "+ Movimiento" arriba, tarjetas sueltas sobre el
   fondo; en dos columnas desde 900px (la de la derecha, 17.5rem como mínimo).
 - Una tarjeta que puede caer en la columna angosta acomoda su contenido con
-  `@container` (ej. "Para pagar": el monto baja debajo del nombre en menos de 19rem).
+  `@container` si hace falta.
+- **Para pagar** es la única lista de vencimientos de Hoy: 3 a la vista, "Y N más ▾" la
+  abre ahí mismo (hasta el horizonte de Config → Interfaz) y abierta ofrece
+  "Ver menos ▴" y "Ver en Pagos →".
 
 ## Barra de solapas abajo (celular, ≤640px)
 - Cinco lugares: **Hoy · Gastos · Pagos · Presup · Más**. Las solapas con `.tab-en-mas`
@@ -431,8 +434,8 @@ vez (🔄 monto = último pagado) va en el menú ⋯, con un indicador en la fil
 su columna; texto largo, casilla y botón ocupan las dos. Un campo que no aplica se
 oculta, no se deshabilita (iOS dibuja una fecha en el campo vacío).
 
-**2. Lista** — para mirar de un vistazo, sin ordenar ni editar: Ayer y Próximos
-vencimientos. Siempre con `_listRow(título, [detalle], monto)`.
+**2. Lista** — para mirar de un vistazo, sin ordenar ni editar: Ayer, Para pagar y
+Para categorizar. Siempre con `_listRow(título, [detalle], monto)`.
 
 **Color en tablas y listas:** montos en el color del texto. Solo se colorea cuando
 el color dice algo que el texto no: ingreso/egreso en Movimientos (colores
