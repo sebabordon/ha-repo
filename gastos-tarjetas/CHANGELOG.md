@@ -1,3 +1,9 @@
+## 1.2.177
+
+- **Ninguna tabla se desplaza de costado en iPad:** por debajo de 1100px Pagos y Cuotas se ven como la lista del celular (título y monto arriba, datos abajo, estado y botones al final), y Presupuesto y Config → Categorías usan la lista + panel del celular. En pantallas más anchas la descripción de Cuotas y la categoría de Presupuesto se cortan con "…". También: Gráficos va de a un gráfico por renglón por debajo de 1024px (la página se pasaba 40px), el Log de Config va en bloques, los botones de la barra de Categorías pasan a otro renglón si no entran y la fila de íconos de Config → Inicio se compacta según el ancho de la sección (en iPad horizontal se pasaba). Medido en 768, 1024 y 1180 con letra táctil, en celular y en escritorio.
+- **Previsión de pagos contaba dos veces las series mensuales:** si una serie tenía dos filas pendientes (la vencida sin pagar y la del mes siguiente, ej. Automovil 10/12 y 10/01), las dos se proyectaban hasta el final, y desde el segundo mes el pago se sumaba doble (enero daba $2.718.488 en vez de $1.449.019). Ahora solo la última fila de cada serie se proyecta; las anteriores cuentan en su mes. De paso, bimestrales y trimestrales se proyectan cada 2 y 3 meses (antes solo en su vencimiento).
+- **Movimientos en celular:** el 🤖 / 🖊 de origen va al principio de la línea de abajo, así el "…" no lo tapa. "✕ Limpiar filtros" dice "✕ Limpiar" en celular para que entre al lado de "+ Movimiento" y "Filtros".
+
 ## 1.2.176
 
 - **Letra con la escala de Ajustes de iOS en iPhone/iPad:** en pantallas táctiles (y celular) los cuatro tamaños pasan a 13 / 15 / 17 / 20 px (footnote / subheadline / body / title 3 de iOS) con la letra por defecto, en vez de 11 / 13 / 16 / 19. Siguen escalando con Config → Interfaz y el texto de los campos nunca baja de 16 (iOS hace zoom). La familia ya era la del sistema (San Francisco). Los botones quedan en 15. Escritorio no cambia.

@@ -480,6 +480,11 @@ Pagos manuales, Cuotas, Previsión, Presupuesto.
   el panel en lugar de la fila en línea. Sin Persona, tocar la fila (fuera de sus
   campos y botones) abre el panel de edición del celular, para no perder ningún dato.
   La Previsión es una matriz: ahí se desplaza horizontalmente.
+- Por debajo de 1100px (iPad) Pagos y Cuotas usan la misma lista que `stack` en
+  celular; Presupuesto y Config → Categorías usan la lista + panel del celular; el
+  Log de Config va en bloques. En ≥1100px la descripción de Cuotas y la categoría de
+  Presupuesto se cortan con "…". Los gráficos van de a uno por renglón por debajo
+  de 1024px.
 
 En celular la primera línea lleva solo título y monto; el resto empieza siempre
 en la segunda, para que las filas no cambien según el largo del texto. Cuotas usa
@@ -542,7 +547,7 @@ atenuado (`.row-paid`), nunca `opacity`.
 - **Pie de panel o diálogo:** 💾 Guardar a la derecha y, si borra o deshace algo,
   `.btn-aparte` (chico, sin relleno) solo en la punta izquierda. Nunca pegado a Guardar.
 
-## Categorías y Presupuesto en celular (fila de lectura + panel)
+## Categorías y Presupuesto en celular e iPad <1100px (fila de lectura + panel)
 - **Categorías:** lista `.cat-lista` de filas `_listRow` con `.cat-tile`; las
   subcategorías van sangradas debajo de su padre. Tocar abre `_panelCategoria`
   (nombre, ícono, padre, especial, palabras clave, solo egresos); pie con 🗑 Borrar
@@ -552,4 +557,4 @@ atenuado (`.row-paid`), nunca `opacity`.
   la diferencia con signo a la derecha y la barra de avance a todo el ancho. Tocar abre
   el panel (monto mensual y moneda; 🗑 Quitar aparte, 🔍 Ver gastos, 💾 Guardar). En
   una categoría padre el panel solo explica que su presupuesto es la suma de las hijas.
-- En escritorio siguen las tablas con edición en línea.
+- En escritorio (≥1100px) siguen las tablas con edición en línea.
