@@ -1,3 +1,9 @@
+## 2.0.14
+
+- **Listas largas en una hoja (iPhone/iPad):** en el panel *Editar*, Categoría, Persona y Cuenta dejan de abrir la ruedita del sistema: son filas con el valor elegido a la derecha y ›, que abren la hoja de siempre (con los cuadritos de color en categorías y la opción actual marcada). Lo mismo para Cuentas y Personas en *Filtros*. En la compu quedan los selects de siempre; las listas cortas (Tipo, Moneda, etc.) tampoco cambian.
+- **Buscador en las hojas largas:** toda hoja con más de 8 opciones (categorías, meses, cuentas…) lleva un buscador arriba que filtra sin acentos ni mayúsculas, con ⓧ para borrar y Enter para elegir la primera; la hoja no cambia de alto al filtrar. Incluye la hoja de deslizar → Categoría y la de Meses.
+- **Hojas encima de los paneles:** una hoja abierta desde el panel de edición quedaba detrás del panel; ahora aparece arriba.
+
 ## 2.0.13
 
 - **Volver arriba como en iOS:** volver a tocar la solapa activa (abajo en el celular, al costado en iPad/compu) con la pantalla bajada la sube hasta el principio, sin recargar; si ya está arriba, recarga como siempre. Tocar la barra de arriba (fuera de sus enlaces) también sube. El botón ↑ sigue para mouse y teclado.

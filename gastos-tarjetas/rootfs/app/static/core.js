@@ -210,6 +210,30 @@ function _abrirHoja(id, titulo, items, origen, onClose) {
     hoja.appendChild(b);
   });
   fondo.appendChild(hoja);
+  // Listas largas: buscador arriba (sin acentos ni mayúsculas). La hoja conserva su
+  // alto mientras se filtra, para que no salte.
+  if (items.length > 8) {
+    const norm = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const bus = document.createElement("div");
+    bus.className = "buscador hoja-buscador";
+    bus.innerHTML = `<label class="buscador-campo"><svg class="buscador-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>` +
+      `<input type="search" placeholder="Buscar" aria-label="Buscar en ${escHtml(titulo)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">` +
+      `<button type="button" class="buscador-x" tabindex="-1" aria-label="Borrar búsqueda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg></button></label>`;
+    h.after(bus);
+    const inp = bus.querySelector("input");
+    const vacio = document.createElement("p"); vacio.className = "hoja-vacia"; vacio.textContent = "Sin resultados"; vacio.hidden = true;
+    hoja.appendChild(vacio);
+    hoja.style.minHeight = hoja.offsetHeight + "px";
+    inp.addEventListener("input", () => {
+      const q = norm(inp.value.trim());
+      let n = 0;
+      hoja.querySelectorAll(".hoja-item").forEach(b => { const ok = !q || norm(b.textContent).includes(q); b.hidden = !ok; if (ok) n++; });
+      vacio.hidden = n > 0;
+    });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); hoja.querySelector(".hoja-item:not([hidden])")?.click(); }
+    });
+  }
   // Arranca en la opción elegida (listas largas, como las categorías).
   const actual = hoja.querySelector(".hoja-item.active") || hoja.querySelector(".hoja-item");
   actual?.focus({ preventScroll: true });
@@ -652,3 +676,48 @@ function _ajustarTeclado(el) {
 document.addEventListener("DOMContentLoaded", () => document.querySelectorAll("input").forEach(_ajustarTeclado));
 document.addEventListener("touchstart", e => _ajustarTeclado(e.target), { passive: true, capture: true });
 document.addEventListener("focusin", e => _ajustarTeclado(e.target), true);
+
+// ── Select largo como fila (iPhone/iPad) ─────────────────────────────────────
+// En táctil, un <select> con muchas opciones abre la ruedita del sistema, donde no
+// se puede buscar. _selectComoHoja lo oculta y pone en su lugar una fila con el
+// valor elegido y ›; al tocarla se abre la hoja (con buscador si es larga). El
+// select sigue siendo el dato: elegir le pone el valor y dispara "change", y la
+// fila se actualiza sola cuando el código cambia el valor o las opciones.
+function _selectComoHoja(sel, { titulo, glyph } = {}) {
+  if (!sel || sel._comoHoja) return;
+  sel._comoHoja = true;
+  const fila = document.createElement("button");
+  fila.type = "button"; fila.className = "sel-fila";
+  fila.setAttribute("aria-haspopup", "dialog");
+  const txt = document.createElement("span"); txt.className = "sel-fila-valor";
+  fila.appendChild(txt);
+  const nombre = () => titulo || sel.getAttribute("aria-label") || sel.closest("label")?.firstChild?.textContent?.trim() || "Elegir";
+  const refrescar = () => {
+    const o = sel.selectedOptions[0];
+    txt.textContent = o ? o.textContent.replace(/^└\s*/, "") : "";
+    fila.classList.toggle("vacia", !sel.value);
+    fila.setAttribute("aria-label", `${nombre()}: ${txt.textContent || "—"}`);
+    fila.disabled = sel.disabled;
+  };
+  // El código pone .value / .selectedIndex directo (sin "change"): se intercepta acá.
+  for (const prop of ["value", "selectedIndex"]) {
+    const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
+    Object.defineProperty(sel, prop, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); refrescar(); } });
+  }
+  new MutationObserver(refrescar).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected", "disabled"] });
+  sel.addEventListener("change", refrescar);
+  fila.onclick = e => {
+    e.preventDefault();
+    const items = [...sel.options].filter(o => !o.hidden && !o.disabled).map(o => ({
+      label: o.textContent,
+      active: o.value === sel.value,
+      glyph: glyph && o.value ? glyph(o.value) : null,
+      onClick: () => { if (sel.value === o.value) return; sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); },
+    }));
+    _abrirHoja("hoja-select", nombre(), items, fila);
+  };
+  sel.hidden = true;
+  sel.after(fila);
+  refrescar();
+  return fila;
+}
