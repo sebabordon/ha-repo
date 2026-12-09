@@ -577,6 +577,7 @@
         <div class="rules-header cq-sec-head">
           <span class="drag-handle cq-sec-handle" title="Arrastrar para reordenar" aria-hidden="true">⠿</span>
           <h2>Pagos manuales</h2>
+          <button type="button" class="info-btn" aria-expanded="false" aria-controls="pagos-info" aria-label="Cómo funcionan los pagos manuales">ⓘ</button>
           <span class="cq-sec-move">
             <button type="button" class="btn btn-sm cq-move-up" title="Subir sección" aria-label="Subir sección">▲</button>
             <button type="button" class="btn btn-sm cq-move-down" title="Bajar sección" aria-label="Bajar sección">▼</button>
@@ -584,7 +585,7 @@
           <button id="btn-nuevo-pago" class="btn btn-sm btn-primary" type="button">+ Pago</button>
           <button id="btn-reload-pagos" class="btn" title="Recargar">↺</button>
         </div>
-      <p class="rules-hint">
+      <p class="rules-hint info-texto" id="pagos-info" hidden>
         Servicios, alquiler, expensas… cosas que no se scrapean. Te aviso por push
         con la antelación que configures en <strong>Config → 🔔 Avisos</strong> (el
         mismo aviso cubre tarjetas y estos pagos). Los <strong>recurrentes</strong>

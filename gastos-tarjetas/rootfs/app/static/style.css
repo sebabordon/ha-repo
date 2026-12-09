@@ -2361,6 +2361,8 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .cq-section.dragging { opacity: .5; }
 .cq-sec-head { align-items: center; gap: .5rem; }
 .cq-sec-head h2 { margin: 0; }
+/* ⓘ pegado al título de la sección (el h2 no se estira) */
+.rules-header.cq-sec-head h2:has(+ .info-btn) { flex: 0 1 auto; }
 .cq-sec-handle { cursor: grab; color: var(--text-muted); }
 .cq-sec-move { margin-left: auto; display: inline-flex; gap: .25rem; }
 .cq-sec-head > .btn:not(.btn-sm), .cq-sec-head > #btn-cq-load { margin-left: 0; }
