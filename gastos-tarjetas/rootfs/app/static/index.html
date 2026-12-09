@@ -115,6 +115,7 @@
           </h2>
           <div class="hs-card-body" id="hs-body-cuentas">
             <div id="hs-totals" class="hs-totals"></div>
+            <p id="hs-cuentas-aviso" class="hs-aviso" hidden></p>
             <div id="saldos-widget" class="saldos-widget"></div>
           </div>
         </section>
@@ -523,6 +524,7 @@
             PDF ↔ scraper (mismo movimiento, descripción distinta)
             <span class="tw-col-count" id="dupps-count"></span>
           </div>
+          <p class="tw-zone-hint">🔄 Fusionar deja el gasto del resumen (PDF), borra el del scraper y conserva la categoría.</p>
           <div class="rp-filters" style="padding:.3rem .6rem">
             <label>Ventana (días) <input class="u-w-4r" type="number" id="dupps-dias" value="5" min="0" max="31"></label>
             <label>Tolerancia monto ($) <input class="u-w-45r" type="number" id="dupps-tol" value="0" min="0" step="0.5"></label>
@@ -538,6 +540,7 @@
             <span class="tw-col-count" id="dupprov-count"></span>
             <button class="btn btn-sm btn-primary" id="dupprov-all" onclick="mergeAllProvisional()" style="display:none;margin-left:auto">🔄 Fusionar todos</button>
           </div>
+          <p class="tw-zone-hint">🔄 Fusionar deja el liquidado, borra el provisorio y conserva la categoría que le pusiste.</p>
           <div id="dupprov-list"></div>
         </div>
 
@@ -1255,6 +1258,7 @@
         </label>
         <label>Persona <select id="gp-persona"></select></label>
         <label>Fecha <input type="date" id="gp-fecha"></label>
+        <p class="gp-original gp-solo-editar" id="gp-origen" hidden></p>
       </div>
       <div class="modal-footer gp-footer">
         <!-- Borrar va solo, chico y en la otra punta: no se toca queriendo guardar -->

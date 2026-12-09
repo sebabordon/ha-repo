@@ -1,3 +1,17 @@
+## 2.0.0
+
+Versión 2.0: el rediseño de la interfaz con las pautas de Apple (iPhone/iPad), que vino de 1.2.171 a 1.2.179 (botones e interruptores de iOS, escala de letra de Ajustes, hojas inferiores, Movimientos y Pagos que entran en iPad sin desplazarse de costado, "Pagado, a confirmar") y sigue con la revisión de lo que faltaba:
+
+- **Reacción al tocar:** en iPhone/iPad, al apoyar el dedo los botones se atenúan y las filas que abren algo (Hoy, Movimientos, Categorías, Presupuesto, hojas y menú ⋯) se oscurecen, como en iOS; al deslizar una fila de Movimientos no se marca. Se sacó el destello gris que agregaba Safari al tocar.
+- **Nada queda escondido en un texto que solo aparece con el mouse:**
+  - Hoy → Cuentas: si el punto está rojo, debajo del total dice cuáles están desactualizadas; al tocar una cuenta se ve la fecha del saldo y el estado del último scrape (en rojo si falló, con el error).
+  - Hoy → Tarjetas: el pago probable (hay un Pago de Tarjeta por el monto, sin emparejar) dice "≈ ¿Pagada?" en amarillo, distinto del "✓ Pagada" confirmado.
+  - Tarjetas: el monto sin RG 5617 se ve tocando el monto una vez (antes era doble clic, que en iPhone hace zoom).
+  - El panel de un movimiento dice de dónde vino: "Origen: 🤖 scraper", "🖊 cargado a mano" o "📄 resumen <archivo>".
+  - Duplicados explica arriba de cada lista qué hace 🔄 Fusionar.
+  - En la lista de Pagos (celular/iPad) el 🔄 pasa a decir "· monto = último pagado".
+- **Mantener apretado** en iPhone/iPad hace lo que en escritorio es doble clic: renombrar un chip de categoría del filtro de Gastos y editar una palabra clave.
+
 ## 1.2.179
 
 - **Hoy → Para pagar:** en un pago "a confirmar", la barrita amarilla se encimaba con el ícono (una regla general de las filas le sacaba el margen). Ahora el fondo amarillo sale un poco a cada lado y el ícono y el texto quedan alineados con las demás filas.

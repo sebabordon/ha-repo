@@ -1332,7 +1332,10 @@ async function loadPagos() {
       ind.className = "pago-auto-ind"; ind.textContent = "🔄";
       ind.title = "Monto = último pagado"; ind.setAttribute("role", "img");
       ind.setAttribute("aria-label", "Monto = último pagado");
-      tdT.appendChild(ind);
+      // En la lista (celular/iPad) va escrito: el title no se ve con el dedo
+      const txt = document.createElement("span");
+      txt.className = "pago-auto-txt"; txt.textContent = " · monto = último pagado";
+      tdT.append(ind, txt);
     }
     tr.appendChild(tdT);
     // Categoría
@@ -2429,7 +2432,8 @@ function renderCatChips(cats) {
     const chip = document.createElement("span");
     chip.className = `cat-chip${_selectedCats.has(cat)?" active":""}`;
     chip.textContent = cat;
-    chip.title = "Click para filtrar · Doble clic para renombrar";
+    chip.classList.add("al-mantener");
+    chip.title = "Click para filtrar · Doble clic (o mantener apretado) para renombrar";
     chip.onclick = () => toggleCat(cat);
     chip.ondblclick = (e) => { e.stopPropagation(); startRenameCat(chip, cat); };
     container.appendChild(chip);
@@ -3234,6 +3238,13 @@ function openGastoPanel(g, tr) {
   const orig = el("gp-original");
   orig.textContent = g.descripcion_editada && g.descripcion_editada !== g.descripcion ? `En el resumen: ${g.descripcion}` : "";
   orig.hidden = !orig.textContent;
+  // De dónde vino (en la fila es solo el ícono 🤖 🖊 📄, con la explicación en un title)
+  const ao = g.archivo_origen;
+  const origen = el("gp-origen");
+  origen.textContent = !ao ? "" : ao === "manual" ? "Origen: 🖊 cargado a mano"
+                     : ao === "scraper" ? "Origen: 🤖 scraper (día a día, período abierto)"
+                     : `Origen: 📄 resumen ${ao}`;
+  origen.hidden = !origen.textContent;
   _gpCatsFrecuentes(g.categoria);
   el("gp-recordar").checked = true;
   _gpCatCambio();
@@ -4879,7 +4890,7 @@ function renderRules() {
     const tagsHtml = rule.palabras.map((w, j) => {
       const isDup = dupes.has(w.toLowerCase());
       return `<span class="tag${isDup ? " tag-dup" : ""}" title="${isDup ? "Esta palabra ya está en otra regla" : ""}">
-        <span class="tag-label" title="Doble clic para editar" ondblclick="editTag(${i},${j})">${escHtml(w)}</span>
+        <span class="tag-label al-mantener" title="Doble clic (o mantener apretado) para editar" ondblclick="editTag(${i},${j})">${escHtml(w)}</span>
         <button class="tag-x" type="button" onclick="removeTag(${i},${j})">×</button>
       </span>`;
     }).join("");
@@ -5266,13 +5277,23 @@ function _updateHomeSummaryDot() {
   const dot = document.getElementById("home-summary-dot");
   if (!dot) return;
   const conEstado = (_widgetCuentas || []).filter(c => c.activa && _scraperStatusColor(c));
-  if (!conEstado.length) { dot.style.display = "none"; return; }
+  if (!conEstado.length) {
+    dot.style.display = "none";
+    const aviso = document.getElementById("hs-cuentas-aviso"); if (aviso) aviso.hidden = true;
+    return;
+  }
   const malas = conEstado.filter(c => ["warn", "err"].includes(_scraperStatusColor(c)));
   dot.style.display = "";
   dot.className = "hs-dot " + (malas.length ? "bad" : "ok");
   dot.title = malas.length
     ? "Desactualizadas: " + malas.map(c => c.nombre || c.fuente).join(", ")
     : "Todas las cuentas están al día";
+  // En táctil el title no se ve: el detalle va escrito debajo del total
+  const aviso = document.getElementById("hs-cuentas-aviso");
+  if (aviso) {
+    aviso.hidden = !malas.length;
+    aviso.textContent = malas.length ? "Desactualizadas: " + malas.map(c => c.nombre || c.fuente).join(", ") : "";
+  }
 }
 
 function _saldoChipMonto(saldo, moneda) {
@@ -5433,6 +5454,7 @@ function renderSaldos(cuentas) {
           <span class="saldo-chip-monto">${montoHtml}</span>
         </button>
         <div class="saldo-edit-row" id="saldo-edit-${c.fuente}" style="display:none">
+          <span class="saldo-edit-info${scrape === "err" || scrape === "warn" ? " mal" : ""}">${escHtml(fechaTitle)}${escHtml(scrapeTtl)}</span>
           ${editInputs}
           <button class="btn btn-sm btn-primary" onclick="saveSaldo('${c.fuente}')">✓</button>
         </div>
@@ -5662,12 +5684,12 @@ function renderVencimientos(items) {
     // ARS amounts → green, USD amounts → blue
     const arsStr   = arsSum > 0 ? `<span class="venc-ars">$ ${_fmtNum2(arsSum)}</span>` : "";
     const usdStr   = usdSum > 0 ? `<span class="venc-usd"> · U$S ${_fmtNum2(usdSum)}</span>` : "";
-    // Store raw values as data-attrs for the RG-5617 toggle (double-click)
+    // Store raw values as data-attrs for the RG-5617 toggle (tocar el monto)
     const hasRg = rg5617 > 0.5 && arsSum > 0;
     const montoHtml = (arsStr || usdStr)
       ? `<div class="venc-monto${hasRg ? " venc-monto--has-rg" : ""}"` +
         ` data-ars-full="${arsSum.toFixed(2)}" data-rg5617="${rg5617.toFixed(2)}"` +
-        `${hasRg ? ' title="Doble clic: ver sin RG 5617"' : ""}>${arsStr}${usdStr}</div>` : "";
+        `${hasRg ? ' role="button" tabindex="0" title="Tocar: ver sin RG 5617"' : ""}>${arsStr}${usdStr}</div>` : "";
 
     const fuenteCls = "venc-fuente";  // name always grey; colour is on the amounts
 
@@ -5729,7 +5751,7 @@ function renderVencimientos(items) {
       arsSum > 0 ? `<span class="ars-val">$ ${_fmtNum(arsSum)}</span>` : "",
       usdSum > 0 ? _saldoChipMonto(usdSum, "USD") : "",
     ].filter(Boolean).join(" · ");
-    vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, chipMonto, fullCard,
+    vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, probable: !v.pago_confirmado && !!v.pago_probable, chipMonto, fullCard,
                                fechaStr, proxVenc: v.proximo_venc };
   });
 
@@ -5782,7 +5804,9 @@ function renderVencimientos(items) {
     // Estado del vencimiento (si hay resumen importado).
     const impaga = !!(v && !v.pagada);
     let badge = "";
-    if (v && v.pagada) badge = `<span class="venc-chip-badge paid">✓ Pagada</span>`;
+    // Confirmado (emparejado) vs probable (hay un pago por el monto, sin emparejar): a la vista, no en un title
+    if (v && v.probable) badge = `<span class="venc-chip-badge probable">≈ ¿Pagada?</span>`;
+    else if (v && v.pagada) badge = `<span class="venc-chip-badge paid">✓ Pagada</span>`;
     else if (v) badge = `<span class="venc-chip-badge ${v.cls}">${escHtml(v.diasTxt)}</span>`;
 
     // Impaga: el monto grande es lo que hay que pagar; el consumo va abajo.
@@ -5885,9 +5909,11 @@ function toggleVencDetail(fuente) {
 loadVencimientos();
 
 // Double-click on an ARS amount to toggle the RG-5617-free view
-document.getElementById("vencimientos-widget").addEventListener("dblclick", e => {
+// Tocar el monto alterna con/sin RG 5617 (antes era doble clic, que en iPhone hace zoom)
+document.getElementById("vencimientos-widget").addEventListener("click", e => {
   const monto = e.target.closest(".venc-monto--has-rg");
   if (!monto) return;
+  e.stopPropagation();
   const full   = parseFloat(monto.dataset.arsFull  || "0");
   const rg5617 = parseFloat(monto.dataset.rg5617   || "0");
   const span   = monto.querySelector(".venc-ars");
@@ -5896,12 +5922,12 @@ document.getElementById("vencimientos-widget").addEventListener("dblclick", e =>
   if (toggled) {
     const sinRg = full - rg5617;
     span.innerHTML = `$ ${_fmtNum2(sinRg)}<span class="venc-sin-rg-tag"> −RG</span>`;
-    monto.title = "Doble clic: ver total";
+    monto.title = "Tocar: ver total";
   } else {
     span.textContent = `$ ${_fmtNum2(full)}`;
-    monto.title = "Doble clic: ver sin RG 5617";
+    monto.title = "Tocar: ver sin RG 5617";
   }
-});
+}, true);   // captura: que el toque no abra/cierre la tarjeta
 
 // ── Presupuesto tab ───────────────────────────────────────────────────────────
 let _presupItems    = [];  // [{categoria, monto_mensual, moneda}]
@@ -8283,7 +8309,7 @@ function renderUserRules() {
     const tagsHtml = rule.palabras.map((w, j) => {
       const isDup = dupes.has(w.toLowerCase());
       return `<span class="tag${isDup ? " tag-dup" : ""}" title="${isDup ? "Esta palabra ya está en otra regla" : ""}">
-        <span class="tag-label" title="Doble clic para editar" ondblclick="editUserTag(${i},${j})">${escHtml(w)}</span>
+        <span class="tag-label al-mantener" title="Doble clic (o mantener apretado) para editar" ondblclick="editUserTag(${i},${j})">${escHtml(w)}</span>
         <button class="tag-x" type="button" onclick="removeUserTag(${i},${j})">×</button>
       </span>`;
     }).join("");
