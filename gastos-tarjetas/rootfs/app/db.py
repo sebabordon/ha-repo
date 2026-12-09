@@ -3101,7 +3101,7 @@ def _base_where(fuente=None, usuario=None, mes=None, meses=None, extra="", moned
 
 def stats_by_category(fuente=None, usuario=None, mes=None, meses=6, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(fuente, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
-    q = f"""SELECT COALESCE(categoria,'Sin categoría') AS cat,
+    q = f"""SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
               ROUND(SUM({_EGRESO_EXPR}),2) AS total,
               COUNT(DISTINCT id) AS cnt
             FROM gastos_lineas {where}
@@ -4054,7 +4054,7 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
     """
     where_ars, params_ars = _base_where(mes=mes, moneda='ARS')
     q_actual = f"""
-        SELECT COALESCE(categoria,'Sin categoría') AS cat,
+        SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
                ROUND(SUM({_EGRESO_EXPR}), 2) AS gastado
         FROM gastos_lineas {where_ars}
         GROUP BY cat
@@ -4082,7 +4082,7 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
         where_usd, params_usd = _base_where(mes=mes, moneda='USD')
         # Use the stored tc_ars on each transaction (set at import time); fall back to tc_actual.
         q_usd = f"""
-            SELECT COALESCE(categoria,'Sin categoría') AS cat,
+            SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
                    ROUND(SUM(CASE WHEN CAST(monto AS REAL) > 0
                                   THEN CAST(monto AS REAL) * COALESCE(tc_ars, ?)
                                   ELSE 0 END), 2) AS gastado_ars,

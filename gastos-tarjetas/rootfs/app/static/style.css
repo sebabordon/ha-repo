@@ -1204,6 +1204,9 @@ tbody tr:hover { background: var(--c-surface-2); }
 }
 .presup-input,
 .presup-u-input { width: 120px; border: 1px solid var(--c-border); text-align: right; font-variant-numeric: tabular-nums; }
+/* Mismo tamaño y cifras para los montos fijos y los editables: el campo toma la letra de su celda. */
+.presup-table td { font-variant-numeric: tabular-nums; }
+#tab-presupuesto .presup-table td input:is(.presup-input, .presup-u-input) { font-size: inherit; }   /* le gana al "campo compacto" de tablas */
 .progress-bar-wrap {
   width: 100px;
   height: 8px;
@@ -1248,10 +1251,10 @@ tbody tr:hover { background: var(--c-surface-2); }
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
-.presup-moneda-sel { border: 1px solid var(--c-border-strong); background: transparent; color: inherit; cursor: pointer; width: 3.4rem; flex: 0 0 auto; box-sizing: border-box; }
+.presup-moneda-sel { border: 1px solid var(--c-border-strong); background: transparent; color: inherit; cursor: pointer; width: 4.4rem; flex: 0 0 auto; box-sizing: border-box; }
 /* Reserva el ancho del selector de moneda en filas sin selector (padres y Total),
    para que el monto sumado quede alineado con los inputs de las filas hoja. */
-.presup-moneda-spacer { display: inline-block; width: 3.4rem; flex: 0 0 auto; }
+.presup-moneda-spacer { display: inline-block; width: 4.4rem; flex: 0 0 auto; }
 
 .presup-summary {
   display: flex;

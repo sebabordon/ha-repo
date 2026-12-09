@@ -834,7 +834,6 @@
           </div>
           <div class="cfg-section-body" id="cfg-body-pers-rules" style="display:none">
             <div class="rules-header">
-              <h2>Reglas de asignación de persona</h2>
               <button id="btn-add-user-rule" class="btn">+ Nueva regla</button>
               <button id="btn-apply-user-rules" class="btn">🔄 Reaplicar a todos</button>
               <button id="btn-export-user-rules" class="btn btn-sm">⬇ Exportar</button>
@@ -1222,7 +1221,7 @@
             Categorización
           </div>
           <div class="cfg-section-body" id="cfg-body-proc-categorizacion" style="display:none">
-        <h2>Categorización con IA (Gemini)</h2>
+        <h3>Con IA (Gemini)</h3>
         <p class="hint u-mb-06">
           Gemini recibe tus categorías reales y ejemplos de lo que categorizaste a mano,
           y resuelve en lote los gastos que ninguna regla matcheó. Corre después de cada
@@ -1248,7 +1247,7 @@
           <span class="u-msg-ok" id="cat-save-msg"></span>
         </div>
 
-        <h2 class="u-mt-2">Categorías especiales fijas</h2>
+        <h3 class="u-mt-2">Categorías especiales fijas</h3>
         <p class="hint u-mb-1">
           Categorías siempre excluidas de totales y gráficos (transferencias,
           pagos de tarjeta). Se suman a las que marques "Especial" en la pestaña
@@ -1277,7 +1276,7 @@
           <input type="checkbox" id="chk-include-rg5617" checked>
           Incluir devoluciones RG 5617 (DEV PERCEPCION / CR.RG)
         </label>
-        <h2>Importación — Reglas de dedup</h2>
+        <h3>Reglas de dedup</h3>
         <p class="hint u-mb-1">
           Cuando un movimiento llega con una descripción genérica/temporal y ya existe
           uno con descripción específica (o viceversa) para el mismo monto y fecha,
@@ -1344,7 +1343,6 @@
             Período — ciclo de cobro
           </div>
           <div class="cfg-section-body" id="cfg-body-proc-periodo" style="display:none">
-        <h2>Período — Ciclo de cobro</h2>
         <p class="hint u-mb-1">
           Si cobrás cerca de fin de mes, tu "mes contable" no coincide con el mes
           calendario. Con el ciclo activo, los <strong>gráficos, estadísticas y
@@ -1406,7 +1404,6 @@
             Vencimientos — confirmación de pago
           </div>
           <div class="cfg-section-body" id="cfg-body-proc-vencimientos" style="display:none">
-        <h2>Vencimientos — Confirmación de pago</h2>
         <p class="hint u-mb-1">
           El widget de vencimientos marca un <strong>tilde verde</strong> cuando el
           pago de la tarjeta está <strong>emparejado</strong> con la transferencia.
@@ -1539,7 +1536,6 @@
             <optgroup label="Por importación" id="delete-import-optgroup"></optgroup>
           </select>
           <button id="btn-delete-all" class="btn btn-danger">🗑 Borrar</button>
-          <span class="danger-hint">Eliminá por fuente o por importación individual. Útil para reimportar un resumen sin perder el resto.</span>
         </div>
       </div>
 
