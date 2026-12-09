@@ -54,6 +54,7 @@ def _cfg() -> dict:
         "ejemplos":  max(0, min(200, int(g("ia_ejemplos") or 40))),
         "aprender":  bool(g("ia_aprender_reglas")),
         "historial": bool(g("ia_usar_historial")),
+        "mayoria":   max(50, min(100, int(g("ia_historial_mayoria") or 80))),
     }
 
 
@@ -223,22 +224,33 @@ def categorize_batch(items: list[dict]) -> dict[int, str]:
     return _categorize_batch(items)[0]
 
 
-def _historial(descs: list[str]) -> dict[str, str]:
-    """Categoría manual más usada para cada descripción exacta (case-insensitive)."""
+def _historial(descs: list[str], mayoria: int = 80) -> tuple[dict[str, str], set[str]]:
+    """
+    Para cada descripción exacta (sin distinguir mayúsculas) con historial manual:
+    si la categoría más usada llega a `mayoria` % de las veces, se reutiliza.
+    Si no (p. ej. «Transferencia: Varios», que se usa para cosas muy distintas),
+    la descripción es ambigua: se devuelve aparte para dejarla a mano.
+    """
     from db import _conn
     res: dict[str, str] = {}
+    ambiguas: set[str] = set()
     if not descs:
-        return res
+        return res, ambiguas
     with _conn() as conn:
         for d in descs:
-            row = conn.execute(
+            rows = conn.execute(
                 """SELECT categoria, COUNT(*) n FROM gastos
                    WHERE UPPER(descripcion)=UPPER(?) AND categoria_fuente='manual'
                      AND categoria IS NOT NULL AND categoria!=''
-                   GROUP BY categoria ORDER BY n DESC LIMIT 1""", (d,)).fetchone()
-            if row:
-                res[d] = row["categoria"]
-    return res
+                   GROUP BY categoria ORDER BY n DESC""", (d,)).fetchall()
+            if not rows:
+                continue
+            total = sum(r["n"] for r in rows)
+            if rows[0]["n"] * 100 >= mayoria * total:
+                res[d] = rows[0]["categoria"]
+            else:
+                ambiguas.add(d)
+    return res, ambiguas
 
 
 def categorize_pending(limit: int = 300, force: bool = False) -> dict:
@@ -269,13 +281,16 @@ def categorize_pending(limit: int = 300, force: bool = False) -> dict:
 
     resolved: dict[str, tuple[str, str]] = {}   # desc → (categoria, fuente)
 
-    # 1) historial manual
+    # 1) historial manual (solo con mayoría clara; las ambiguas quedan para elegir a mano)
+    ambiguas: set[str] = set()
     if c["historial"]:
-        for d, cat in _historial(list(by_desc)).items():
+        hist, ambiguas = _historial(list(by_desc), c["mayoria"])
+        for d, cat in hist.items():
             resolved[d] = (cat, "historial")
 
-    # 2) Gemini en lote, una consulta por descripción distinta
-    pend = [d for d in by_desc if d not in resolved and d not in _unresolved]
+    # 2) Gemini en lote, una consulta por descripción distinta. Las ambiguas no van:
+    #    si vos mismo la categorizás de formas distintas, la IA tampoco puede saber.
+    pend = [d for d in by_desc if d not in resolved and d not in ambiguas and d not in _unresolved]
     idx = {i: d for i, d in enumerate(pend)}
     items = []
     for i, d in idx.items():

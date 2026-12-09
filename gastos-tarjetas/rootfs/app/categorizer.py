@@ -172,10 +172,15 @@ async def categorize(descripcion: str, monto: float = 0.0, fuente: str = "") -> 
     if GEMINI_API_KEY:
         try:
             import asyncio
-            from ai_categorizer import categorize_batch, _historial
-            hist = await asyncio.to_thread(_historial, [descripcion])
-            if descripcion in hist:
-                return hist[descripcion], "historial"
+            from ai_categorizer import categorize_batch, _historial, _cfg
+            c = _cfg()
+            if c["historial"]:
+                hist, ambiguas = await asyncio.to_thread(_historial, [descripcion], c["mayoria"])
+                if descripcion in hist:
+                    return hist[descripcion], "historial"
+                if descripcion in ambiguas:
+                    # La categorizás a mano de formas distintas: queda para que la elijas vos.
+                    return None, None
             res = await asyncio.to_thread(
                 categorize_batch,
                 [{"i": 0, "desc": descripcion, "monto": monto, "fuente": fuente}])

@@ -127,13 +127,26 @@ function _syncFondo() {
   }
 }
 window._syncFondo = _syncFondo;
+// Capa más alta entre los diálogos abiertos (menos `salvo`).
+function _zTope(salvo) {
+  return Math.max(0, ..._dlgStack.map(d => d.el !== salvo && d.el.isConnected && d.el.style.display !== "none"
+    ? parseInt(getComputedStyle(d.el).zIndex) || 0 : 0));
+}
+window._zTope = _zTope;
 function _showDialog(el, onClose) {
   if (typeof el === "string") el = document.getElementById(el);
   const i = _dlgStack.findIndex(d => d.el === el);
   if (i >= 0) _dlgStack.splice(i, 1);
+  // Lo que se abre queda siempre encima de lo que ya estaba abierto (p. ej. «Probar»
+  // desde el panel de una categoría): con la misma capa ganaría el que está después
+  // en la página, y los diálogos fijos del HTML están antes que los armados en JS.
+  el.style.zIndex = "";
+  el.style.display = "";
+  const base = parseInt(getComputedStyle(el).zIndex) || 0;
+  const tope = _zTope(el);
+  if (tope >= base) el.style.zIndex = String(tope + 1);
   _dlgStack.push({ el, onClose });
   el.onclick = e => { if (e.target === el) onClose(); };
-  el.style.display = "";
   _syncFondo();
   return el;
 }
@@ -142,7 +155,7 @@ function _hideDialog(el) {
   if (!el) return;
   const i = _dlgStack.findIndex(d => d.el === el);
   if (i >= 0) _dlgStack.splice(i, 1);
-  if (el.dataset.dialogJs) el.remove(); else el.style.display = "none";
+  if (el.dataset.dialogJs) el.remove(); else { el.style.display = "none"; el.style.zIndex = ""; }
   _syncFondo();
 }
 function _buildDialog(id, html, onClose) {

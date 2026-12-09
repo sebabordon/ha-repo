@@ -94,6 +94,7 @@ _DEFAULT_CONFIG: dict = {
     "ia_lote": 30,                      # movimientos por request a Gemini
     "ia_ejemplos": 40,                  # ejemplos manuales que se le muestran
     "ia_usar_historial": True,          # reusar categoría manual de la misma descripción
+    "ia_historial_mayoria": 80,         # % mínimo de la categoría más usada para reusarla; si no llega, queda a mano
     "ia_aprender_reglas": False,        # crear regla (keyword) con lo que resuelve la IA
     # ── Categorías especiales fijas (excluidas de totales/gráficos) ──────────
     # Antes hardcodeadas en db.py (_BUILTIN_SPECIALS). Editables desde la UI;

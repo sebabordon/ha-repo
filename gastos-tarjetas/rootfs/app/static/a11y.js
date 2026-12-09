@@ -164,6 +164,9 @@
       box.append(h, p, foot);
       ov.appendChild(box);
       document.body.appendChild(ov);
+      // Siempre encima de lo que esté abierto (paneles, hojas…), aunque hayan subido de capa.
+      const tope = window._zTope?.() || 0;
+      if (tope >= 400) ov.style.zIndex = String(tope + 1);
       window._syncFondo?.();
 
       const close = ok => {
