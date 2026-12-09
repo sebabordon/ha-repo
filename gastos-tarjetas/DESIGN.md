@@ -21,7 +21,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Botón chico | `.btn.btn-sm` (y todo `.btn` en barras y encabezados) | barras, filas | 44 | sm |
 | Principal / destructivo / pagado | `.btn-primary` / `.btn-danger` / `.btn-pagado` | color de un botón | como su base | |
 | Botón de archivo | `label.btn` + `input[type=file]` oculto | Importar | 44 | como su base |
-| Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas | 44 | sm |
+| Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas (en Movimientos <1100px queda solo ✓: ✂ y ✕ están en el panel que abre la fila) | 32 (toque 44) | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
 | Menú de fila ⋯ | `.btn.pago-action.pago-more` (`.pa-icon` "⋯", sin texto) | al lado de la acción primaria de la fila; mismo alto que ella (26 escritorio, cuadrado de 44 en táctil) | 44 | sm |
@@ -256,16 +256,20 @@ inline de `index.html` y `app.js`: `font-size:var(--fs-sm)`). Nunca valores
 sueltos en rem/px. Los tokens son rem: escalan con la preferencia de tamaño de
 Interfaz (`html { font-size }`, default 15px); `body` es `--fs-md`.
 
-| Token | Valor | Uso |
-|---|---|---|
-| `--fs-xs` | .75rem | badges, tags, hints, fechas, metadata (mínimo permitido) |
-| `--fs-sm` | .85rem | labels, headers y cuerpo de tabla, botones, tabs |
-| `--fs-md` | 1rem (táctil: mínimo 16px) | texto principal, inputs |
-| `--fs-lg` | 1.25rem | títulos de sección, cifras destacadas |
+| Token | Escritorio | Táctil / celular (iOS) | Uso |
+|---|---|---|---|
+| `--fs-xs` | .75rem | 13rem/15 → 13px (footnote) | badges, tags, hints, fechas, metadata (mínimo permitido) |
+| `--fs-sm` | .85rem | 1rem → 15px (subheadline) | labels, headers y cuerpo de tabla, botones, tabs |
+| `--fs-md` | 1rem | 17rem/15 → 17px (body), nunca <16px | texto principal, inputs |
+| `--fs-lg` | 1.25rem | 20rem/15 → 20px (title 3) | títulos de sección, cifras destacadas |
+
+En táctil (`pointer: coarse`) o ≤640px los tokens siguen la escala de **Ajustes de
+iOS** (13 / 15 / 17 / 20 con la letra por defecto de 15px) y siguen escalando con
+Config → Interfaz. La familia ya es la del sistema (San Francisco en iPhone/iPad).
 
 Son **cuatro tamaños** y no se agregan más. Reglas: mismo rol = mismo token; no
 bajar de `--fs-xs`; los iconos pueden usar `em` relativo a su texto. En pantallas
-táctiles `--fs-md` sube a 16px para que iOS no haga zoom en los campos.
+táctiles `--fs-md` nunca baja de 16px para que iOS no haga zoom en los campos.
 **Una sola familia:** la del `body`; botones y campos la heredan (monoespaciada
 solo para códigos y logs). Los gráficos usan la misma familia en `--fs-xs`.
 **Páginas aparte** (ingreso, administración, carga rápida) cargan `static/base.css`, igual que la app: ahí viven el reset, los tokens, la letra y el tema oscuro. Nunca se redefinen en cada página.

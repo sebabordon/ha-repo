@@ -74,7 +74,17 @@
 }
 
 html { font-size: 15px; }   /* default; la app lo cambia según Config → Interfaz */
-@media (pointer: coarse) { :root { --fs-md: max(16px, 1rem); } }
+/* Táctil (iPhone/iPad) y celular: escala de Ajustes de iOS. Con la letra por
+   defecto (15px) da 13 / 15 / 17 / 20 (footnote / subheadline / body / title3) y
+   escala igual con Config → Interfaz. --fs-md nunca baja de 16 (iOS hace zoom). */
+@media (pointer: coarse), (max-width: 640px) {
+  :root {
+    --fs-xs: calc(13rem / 15);
+    --fs-sm: 1rem;
+    --fs-md: max(16px, calc(17rem / 15));
+    --fs-lg: calc(20rem / 15);
+  }
+}
 
 /* Los controles no heredan la letra solos: sin esto salen en Arial */
 button, input, select, textarea { font-family: inherit; }
