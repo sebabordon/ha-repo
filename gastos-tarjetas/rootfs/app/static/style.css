@@ -2807,7 +2807,7 @@ input.switch:checked::after { transform: translateX(20px); }
    Celular y tablet: una sola columna; las .hoy-col no existen (display: contents)
    y el orden lo dan estos "order". El título grande y "+ Movimiento" son de escritorio. */
 .hoy-cabecera { display: block; }
-.hoy-titulo, #hoy-nuevo { display: none; }
+#hoy-nuevo { display: none; }
 .hoy-col { display: contents; }
 .hoy-cabecera { order: 0; } #hoy-hero { order: 1; } #hs-alerts { order: 2; } #hoy-pagar { order: 3; }
 #ayer-card { order: 4; } .hs-card[data-hs="cuentas"] { order: 5; } .hs-card[data-hs="tarjetas"] { order: 6; }
@@ -2869,7 +2869,6 @@ input.switch:checked::after { transform: translateX(20px); }
   #tab-resumen { padding: 0; border: 0; background: none; }
   .hs-stack { max-width: none; }
   .hoy-cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-block); }
-  .hoy-titulo { display: block; margin: .1rem 0 0; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
   #hoy-nuevo { display: inline-flex; }
 }
 @media (min-width: 1024px) {
@@ -3268,3 +3267,31 @@ html { -webkit-tap-highlight-color: transparent; }
 
 /* Mantener apretado (ver core.js): sin el menú de copiar ni la selección de texto de iOS */
 .al-mantener { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ── Título grande de cada pantalla (como el large title de iOS) ──────────────
+   Hoy, Gráficos, Gastos, Pagos, Presupuesto y Config. Escritorio: 2rem; táctil y
+   celular: 34 (escala con Config → Interfaz). Al quedar tapado, la barra de arriba
+   muestra el nombre (.navbar.con-pantalla, ver _navPantalla). */
+.pantalla-cab { display: flex; align-items: center; gap: var(--gap-ctl); margin: 0 0 var(--gap-block); }
+.tab-content .pantalla-titulo { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--c-text); }
+.hoy-titulo { margin-top: .1rem; }
+.nav-pantalla { display: none; }
+@media (pointer: coarse), (max-width: 640px) {
+  .tab-content .pantalla-titulo { font-size: calc(34rem / 15); font-weight: 700; letter-spacing: -.01em; }
+  .hoy-fecha { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .02em; }
+}
+@media (pointer: coarse), (max-width: 1023px) {
+  .navbar.con-pantalla .brand { display: none; }
+  .navbar.con-pantalla .nav-pantalla { display: block; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+}
+/* Config: en angosto el título va solo en la portada (en una sección está "‹ Config") */
+@media (max-width: 699px) {
+  #tab-config.cfg-con-seccion > .pantalla-cab { display: none; }
+  #tab-config > .pantalla-cab { padding-inline: 9px; }   /* alineado con el buscador y la lista */
+}
+/* ⓘ: botón redondo chico al lado del título; abre/cierra la explicación debajo */
+.info-btn { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--c-fill); color: var(--c-info-strong); font: inherit; font-size: var(--fs-md); line-height: 1; cursor: pointer; }
+.info-btn[aria-expanded="true"] { background: var(--c-info-bg); }
+.info-btn::before { content: ""; position: absolute; inset: -8px; }
+.info-texto[hidden] { display: none; }

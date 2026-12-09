@@ -1,3 +1,9 @@
+## 2.0.1
+
+- **Títulos grandes de pantalla, como en iOS:** Hoy, Gráficos, Gastos, Pagos, Presupuesto y Config llevan su nombre arriba a la izquierda, en 34 y negrita en iPhone/iPad (2rem en escritorio, como ya tenía Hoy). En Hoy la fecha va arriba en letra chica. Presupuesto pasa de "Presupuesto mensual" a "Presupuesto" con el mes debajo. En Config el título va solo en la portada (dentro de una sección sigue "‹ Config").
+- **Nombre de la pantalla en la barra al desplazarse:** cuando el título grande queda tapado, la barra de arriba muestra "Pagos", "Gastos", etc. en vez de "SnapBudget", y vuelve al subir (iPhone/iPad).
+- **Presupuesto: la explicación va detrás de un ⓘ** al lado del título, cerrada por defecto, para que no ocupe lugar.
+
 ## 2.0.0
 
 Versión 2.0: el rediseño de la interfaz con las pautas de Apple (iPhone/iPad), que vino de 1.2.171 a 1.2.179 (botones e interruptores de iOS, escala de letra de Ajustes, hojas inferiores, Movimientos y Pagos que entran en iPad sin desplazarse de costado, "Pagado, a confirmar") y sigue con la revisión de lo que faltaba:
