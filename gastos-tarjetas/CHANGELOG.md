@@ -1,3 +1,14 @@
+## 1.2.162
+
+Repaso de diseño de las pantallas que faltaban (DESIGN.md), probado en celular y escritorio, claro y oscuro.
+
+- **Pagos → Previsión:** en el celular los dos totales (próximo mes y total adeudado) van lado a lado en vez de uno por renglón; los meses no se parten en dos líneas ("Dic 26") y la columna del mes queda fija a la izquierda al desplazar la tabla de costado.
+- **Config → Log en el celular:** cada entrada es un bloque (fecha, nivel y origen arriba; el mensaje abajo a todo el ancho). Antes el mensaje quedaba fuera de la pantalla.
+- **Textos de ayuda de Config:** la clase `.hint` (30 usos) no tenía estilo y se veía como texto común, negro y grande; ahora es gris y chica como el resto de las ayudas.
+- **Gráficos en el celular:** el título de cada gráfico ocupa su renglón y los controles (flechas, mes, tamaño) van debajo; antes el título quedaba apretado en dos o tres líneas.
+- **Gráficos → Presupuesto vs real:** lo gastado sin categoría aparecía como un chip vacío y una barra sin nombre; ahora dice "Sin categoría".
+- Limpieza: estilos en línea de Config (Procesamiento, Datos, Log, Cuentas) y Gráficos pasados a clases; la sección de Config apagada por su casilla usa la clase `cfg-apagado` en vez de tocar `opacity` desde JS. Sin cambios de comportamiento.
+
 ## 1.2.161
 
 - **Hoy: "Para pagar" y "Próximos vencimientos" son una sola tarjeta.** Muestra los 3 vencimientos pendientes más cercanos; "Y N más ▾" la abre ahí mismo con el resto (hasta el horizonte de Config → Interfaz) y abierta ofrece "Ver menos ▴" y "Ver en Pagos →". Se quitó la lista aparte de próximos vencimientos, que repetía lo mismo. La opción de Interfaz ahora dice qué controla: los días que muestra "Para pagar" al abrirse (0 = todos).

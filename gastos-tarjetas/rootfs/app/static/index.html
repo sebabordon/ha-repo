@@ -139,7 +139,7 @@
     <section id="tab-graficos" class="tab-content">
 
       <!-- Budget + Monthly fixed charts (reordenables) -->
-      <div id="top-charts-wrap" style="display:flex;flex-direction:column;gap:1.25rem;margin-bottom:1.25rem">
+      <div id="top-charts-wrap" class="top-charts-wrap">
         <div class="chart-card" id="bud-chart-card">
           <div class="chart-title">
             <span id="bud-chart-title-text">Presupuesto vs real</span>
@@ -157,7 +157,7 @@
             <div id="bud-cat-chips"></div>
           </div>
           <canvas id="budget-chart"></canvas>
-          <div id="bud-chart-empty" style="display:none;text-align:center;padding:1.5rem 0;color:var(--text-muted);font-size:var(--fs-md)">
+          <div id="bud-chart-empty" class="chart-empty" style="display:none">
             No hay presupuesto ni gastos registrados para este mes.
           </div>
         </div>
@@ -218,7 +218,7 @@
         </span>
       </div>
 
-      <div style="display:flex;justify-content:flex-end;margin-bottom:.4rem">
+      <div class="u-flex u-jend u-mb-04">
         <button class="btn btn-sm" onclick="openChartModal()">+ Chart</button>
       </div>
       <div id="charts-grid" class="charts-grid"></div>
@@ -1330,12 +1330,12 @@
           y resuelve en lote los gastos que ninguna regla matcheó. Corre después de cada
           importación de scrapers y una vez por hora.
         </p>
-        <div style="display:flex;flex-direction:column;gap:.45rem">
+        <div class="u-flex u-col u-gap-04">
           <label><input type="checkbox" id="ia-auto"> Categorizar automáticamente los gastos sin categoría</label>
           <label><input type="checkbox" id="ia-historial"> Reusar la categoría manual de la misma descripción (sin gastar IA)</label>
           <label><input type="checkbox" id="ia-aprender"> Crear una regla (keyword) con cada categoría que resuelve la IA</label>
           <div class="u-flex u-gap-1 u-fwrap u-ac">
-            <label>Modelo <input type="text" id="ia-modelo" style="width:12rem"></label>
+            <label>Modelo <input class="u-w-12r" type="text" id="ia-modelo"></label>
             <label>Lote <input class="u-w-45r" type="number" id="ia-lote" min="1" max="100"></label>
             <label>Ejemplos <input class="u-w-45r" type="number" id="ia-ejemplos" min="0" max="200"></label>
           </div>
@@ -1356,7 +1356,7 @@
           pagos de tarjeta). Se suman a las que marques "Especial" en la pestaña
           Categorías. Una por línea.
         </p>
-        <div style="max-width:420px">
+        <div class="u-maxw-420">
           <textarea class="u-code-area" id="especiales-builtin" rows="5"></textarea>
         </div>
         <div class="u-row-actions">
@@ -1374,7 +1374,7 @@
             Importación — dedup
           </div>
           <div class="cfg-section-body" id="cfg-body-proc-importacion" style="display:none">
-        <label class="import-opt-row" style="margin:.4rem 0 1.25rem;display:flex;align-items:center;gap:.5rem;font-size:var(--fs-md)"
+        <label class="import-opt-row u-flex u-ac u-gap-05 u-fs-md u-my-opt"
                title="Las devoluciones de percepción RG 5617 (DEV PERCEPCION / CR.RG) se importan por defecto para mostrar el gasto real. El widget de vencimientos las excluye del total a pagar ya que el banco las descuenta automáticamente. Desmarcá si no querés verlas en la lista de gastos.">
           <input type="checkbox" id="chk-include-rg5617" checked>
           Incluir devoluciones RG 5617 (DEV PERCEPCION / CR.RG)
@@ -1418,7 +1418,7 @@
           <label><input type="checkbox" id="dedup-pdf-auto"> Fusionar solos los duplicados entre el resumen PDF y el scraper</label>
           <div class="u-flex u-gap-1 u-fwrap u-mt-04">
             <label>Ventana (días) <input class="u-w-4r" type="number" id="dedup-pdf-dias" min="0" max="31"></label>
-            <label>Tolerancia monto ($) <input type="number" id="dedup-pdf-tol" min="0" step="0.01" style="width:5rem"></label>
+            <label>Tolerancia monto ($) <input class="u-w-5r" type="number" id="dedup-pdf-tol" min="0" step="0.01"></label>
           </div>
           <p class="hint">
             Después de cada corrida de scrapers y de cada PDF subido, busca el mismo movimiento (consumo o ingreso) cargado
@@ -1428,7 +1428,7 @@
             Lo dudoso se revisa a mano en Gastos → Duplicados.
           </p>
           <label class="field-label">Cuentas que se comparan <span class="hint">(valen para la fusión automática y para Duplicados)</span></label>
-          <div id="dedup-pdf-cuentas" style="display:flex;gap:.4rem 1rem;flex-wrap:wrap"></div>
+          <div id="dedup-pdf-cuentas" class="u-flex u-fwrap u-gap-04-1"></div>
         </div>
 
         <div class="u-row-actions">
@@ -1460,13 +1460,12 @@
           <span>Activar ciclo de cobro</span>
         </label>
 
-        <div id="periodo-body" style="opacity:.5;pointer-events:none">
+        <div id="periodo-body" class="cfg-apagado">
           <div class="u-mb-1">
             <label class="field-label">Delta de días
               <span class="hint">(cuántos días antes de fin de mes cobrás)</span>
             </label>
-            <input type="number" id="periodo-delta" min="0" max="28" value="2"
-                   style="width:90px;font:inherit"
+            <input type="number" id="periodo-delta" min="0" max="28" value="2" class="u-input-90"
                    oninput="renderPeriodoPreview()">
             <p class="hint u-mt-04" id="periodo-preview"></p>
           </div>
@@ -1475,14 +1474,14 @@
             <label class="field-label">Excepciones por mes
               <span class="hint">(opcional: meses donde cobraste un día distinto)</span>
             </label>
-            <p class="hint" style="margin:.2rem 0 .5rem">
+            <p class="hint u-my-hint">
               Una por línea, formato <code>YYYY-MM = delta</code>. La clave es el
               <strong>mes en que cae el movimiento</strong> (el mes del sueldo), no
               el período al que querés mandarlo. El delta corre la fecha esos días
               hacia adelante: para que un sueldo cruce al mes siguiente, el delta
               tiene que alcanzar el fin de mes.
             </p>
-            <p class="hint" style="margin:.2rem 0 .5rem">
+            <p class="hint u-my-hint">
               Ej.: cobraste el <strong>26-nov</strong> (nov tiene 30 días) y querés
               que cuente para <strong>diciembre</strong> → poné <code>2025-11 = 5</code>
               (26 + 5 = 1-dic). Con <code>4</code> no cruza (26 + 4 = 30-nov). Ojo:
@@ -1526,13 +1525,12 @@
           <span>Activar confirmación heurística (badge amarillo)</span>
         </label>
 
-        <div id="venc-match-body" style="opacity:.5;pointer-events:none">
+        <div id="venc-match-body" class="cfg-apagado">
           <div class="u-mb-1">
             <label class="field-label">Ventana de días
               <span class="hint">(± días alrededor de la fecha de vencimiento)</span>
             </label>
-            <input type="number" id="venc-match-dias" min="0" max="60" value="8"
-                   style="width:90px;font:inherit">
+            <input type="number" id="venc-match-dias" min="0" max="60" value="8" class="u-input-90">
           </div>
 
           <div class="u-mb-1">
@@ -1563,7 +1561,7 @@
             <label class="field-label">Categorías que cuentan como pago
               <span class="hint">(una por línea; un pago a veces queda como transferencia)</span>
             </label>
-            <p class="hint" style="margin:.2rem 0 .5rem">
+            <p class="hint u-my-hint">
               El badge solo mira gastos en estas categorías. Default:
               <code>Pago de Tarjeta</code>. Agregá las que uses para tus pagos
               (ej. <code>Transferencia Intercuentas</code>) si quedan en otra categoría.
@@ -1620,7 +1618,7 @@
           backup. Esta acción no se puede deshacer.
         </p>
         <label class="btn btn-danger u-pointer">⬆ Restaurar desde backup (.zip)
-          <input type="file" id="inp-import-backup" accept=".zip" style="display:none">
+          <input type="file" id="inp-import-backup" accept=".zip" hidden>
         </label>
 
         <h2 class="u-mt-2">⚠ Borrar datos</h2>
@@ -1629,7 +1627,7 @@
           reimportar un resumen sin perder el resto. Esta acción no se puede deshacer.
         </p>
         <div class="danger-zone">
-          <select id="delete-target" aria-label="Qué borrar" style="min-width:240px">
+          <select id="delete-target" class="u-minw-240" aria-label="Qué borrar">
             <option value="" disabled selected>Seleccioná fuente o importación…</option>
             <option value="__all__">⚠ Todas las fuentes</option>
             <optgroup label="Por fuente">
@@ -1655,11 +1653,11 @@
           Todos los eventos de la app: runs de scrapers, importaciones, errores y avisos.
           Se conservan hasta 2000 entradas recientes.
         </p>
-        <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem">
-          <select id="log-filter-source" aria-label="Filtrar log por fuente" style="min-width:160px">
+        <div class="u-flex u-gap-06 u-fwrap u-ac u-mb-08">
+          <select id="log-filter-source" aria-label="Filtrar log por fuente">
             <option value="">Todos los orígenes</option>
           </select>
-          <select id="log-filter-level" aria-label="Filtrar log por nivel" style="min-width:130px">
+          <select id="log-filter-level" aria-label="Filtrar log por nivel">
             <option value="">Todos los niveles</option>
             <option value="INFO">INFO</option>
             <option value="WARNING">WARNING</option>
@@ -1675,9 +1673,9 @@
           <table class="u-fs-sm u-mono" id="log-table">
             <thead>
               <tr>
-                <th style="width:140px">Timestamp</th>
-                <th style="width:70px">Nivel</th>
-                <th style="width:160px">Origen</th>
+                <th class="log-col-ts">Timestamp</th>
+                <th class="log-col-nivel">Nivel</th>
+                <th class="log-col-origen">Origen</th>
                 <th>Mensaje</th>
               </tr>
             </thead>
