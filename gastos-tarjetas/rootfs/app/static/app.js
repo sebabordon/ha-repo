@@ -396,8 +396,7 @@ function renderPeriodoState() {
   const on = document.getElementById("periodo-activo")?.checked;
   const body = document.getElementById("periodo-body");
   if (body) {
-    body.style.opacity = on ? "1" : ".5";
-    body.style.pointerEvents = on ? "auto" : "none";
+    body.classList.toggle("cfg-apagado", !on);
   }
   renderPeriodoPreview();
 }
@@ -472,8 +471,7 @@ function renderVencMatchState() {
   const on = document.getElementById("venc-match-activo")?.checked;
   const body = document.getElementById("venc-match-body");
   if (body) {
-    body.style.opacity = on ? "1" : ".5";
-    body.style.pointerEvents = on ? "auto" : "none";
+    body.classList.toggle("cfg-apagado", !on);
   }
 }
 
@@ -6650,11 +6648,11 @@ function _renderCuentaCard(c, idx = 0) {
   // Saldo edit row (auto only — manual recalculated from movements)
   let editSaldoRow;
   if (isManual) {
-    editSaldoRow = `<p class="cuenta-meta" style="padding:.1rem 1rem .5rem;color:var(--text-muted);font-size:var(--fs-xs)">
+    editSaldoRow = `<p class="cuenta-meta cuenta-meta-manual">
       Saldo calculado automáticamente de los movimientos.</p>`;
   } else if (isMulti) {
     editSaldoRow = `
-    <div class="saldo-edit-row" id="ce-edit-${c.fuente}" style="display:none;padding:0 1rem .75rem;flex-wrap:wrap">
+    <div class="saldo-edit-row ce-edit-row u-fwrap" id="ce-edit-${c.fuente}" style="display:none">
       <label class="u-fs-sm u-self-center">ARS</label>
       <input class="u-w-110" id="ce-inp-ars-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo||0)}"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
@@ -6667,7 +6665,7 @@ function _renderCuentaCard(c, idx = 0) {
   } else {
     const curVal = isUsd ? (c.saldo_usd||0) : (c.saldo||0);
     editSaldoRow = `
-    <div class="saldo-edit-row" id="ce-edit-${c.fuente}" style="display:none;padding:0 1rem .75rem">
+    <div class="saldo-edit-row ce-edit-row" id="ce-edit-${c.fuente}" style="display:none">
       <input class="u-w-110" id="ce-inp-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(curVal)}"
              onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
       <button class="btn btn-sm btn-primary" onclick="saveCuentaSaldo('${c.fuente}')">✓</button>
@@ -7068,7 +7066,7 @@ function _renderCuentaScraperInline(c) {
       <details class="cuenta-scraper-details">
         <summary>🤖 Scraper</summary>
         ${combo}
-        <p style="font-size:var(--fs-sm);color:var(--text-muted);margin:.5rem 0">
+        <p class="hint u-my-05">
           Esta cuenta no tiene un scraper asignado. Elegí uno del combo, o creá uno nuevo.
         </p>
       </details>`;
@@ -7139,15 +7137,15 @@ function _renderInstanceFullPanel(c, inst) {
   // Schedule + nombre + enabled toggle
   const headerRow = `
     <div class="scraper-field-row">
-      <div class="scraper-field" style="flex:2 1 200px">
+      <div class="scraper-field sf-ancho">
         <label for="ci-${inst.id}-nombre">Nombre</label>
         <input id="ci-${inst.id}-nombre" type="text" value="${escHtml(inst.nombre)}">
       </div>
-      <div class="scraper-field" style="flex:1 1 150px">
+      <div class="scraper-field sf-medio">
         <label for="ci-${inst.id}-schedule">Frecuencia</label>
         ${_scheduleSelect(`ci-${inst.id}-schedule`, inst.schedule || tdef.schedule_default)}
       </div>
-      <div class="scraper-field scraper-field-checkbox" style="flex:0 0 auto;align-self:end">
+      <div class="scraper-field scraper-field-checkbox sf-al-pie">
         <label>
           <input id="ci-${inst.id}-enabled" type="checkbox" ${inst.enabled ? "checked" : ""}>
           Activa
@@ -9289,7 +9287,8 @@ async function loadBudgetChart() {
     return;
   }
 
-  const vs = data.vs_actual || [];
+  // Lo gastado sin categoría llega con nombre vacío: se rotula como en Movimientos.
+  const vs = (data.vs_actual || []).map(d => d.categoria ? d : { ...d, categoria: "Sin categoría" });
   _budgetAllData = vs.filter(d => d.presupuesto > 0 || d.gastado > 0);
   _budgetData    = _budgetAllData.filter(d => !d.parent);   // top-level para chips
   _budgetAllCats = _budgetData.map(d => d.categoria);
@@ -10229,7 +10228,7 @@ async function loadLogs() {
         <td class="u-nowrap">${escHtml(_fmtLogTs(e.ts))}</td>
         <td><span class="log-level log-${(e.level||"").toLowerCase()}">${escHtml(e.level||"")}</span></td>
         <td class="u-break">${escHtml(e.source||"")}</td>
-        <td style="word-break:break-all;white-space:pre-wrap">${escHtml(e.message||"")}</td>
+        <td class="log-msg">${escHtml(e.message||"")}</td>
       </tr>`;
     });
     tbody.innerHTML = rows.join("");

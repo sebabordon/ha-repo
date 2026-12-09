@@ -72,6 +72,11 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 
 .chart-card { background: var(--c-surface); border: 1px solid var(--c-border); margin-bottom: 1.25rem; }
 .chart-title { display: flex; align-items: center; gap: .5rem; }
+/* Celular: el título del gráfico va entero en su renglón y los controles debajo, a la derecha */
+@media (max-width: 640px) {
+  .chart-title { flex-wrap: wrap; }
+  .chart-title > .u-ctrl-group { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
+}
 .chart-toggle-btn { margin-left: auto; background: none; border: 1px solid var(--c-border-strong); cursor: pointer; color: var(--text-muted); line-height: 1.4; flex-shrink: 0; }
 .chart-toggle-btn:hover { background: var(--c-surface-3); color: var(--c-text-2); }
 #monthly-chart { max-height: 260px; }
@@ -462,6 +467,8 @@ tbody tr:hover { background: var(--c-surface-2); }
 
 .rules-header { display: flex; gap: .75rem; align-items: center; margin-bottom: .5rem; }
 .rules-header h2 { flex: 1; }
+/* Texto de ayuda (Config y formularios): atenuado y chico, como .rules-hint */
+.hint { color: var(--text-muted); font-size: var(--fs-sm); font-weight: 400; }
 .rules-hint { color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: 1.25rem; }
 
 .rule-card {
@@ -865,6 +872,8 @@ tbody tr:hover { background: var(--c-surface-2); }
   margin-top: .25rem;
 }
 .saldo-edit-row input { width: 90px; border: 1px solid var(--c-border-strong); }
+.ce-edit-row { padding: 0 1rem .75rem; }
+.cuenta-meta-manual { padding: .1rem 1rem .5rem; color: var(--text-muted); font-size: var(--fs-xs); }
 
 /* ── Vencimientos widget ─────────────────────────────────────────────────────*/
 
@@ -1505,6 +1514,10 @@ tbody tr:hover { background: var(--c-surface-2); }
   color: var(--c-ok-strong);
   margin-top: .2rem;
 }
+/* Anchos de la fila Nombre · Frecuencia · Activa (se acomodan en una o dos líneas) */
+.scraper-field.sf-ancho { flex: 2 1 200px; }
+.scraper-field.sf-medio { flex: 1 1 150px; }
+.scraper-field.sf-al-pie { flex: 0 0 auto; align-self: end; min-height: var(--tap); }
 .scraper-field-checkbox {
   display: flex;
   flex-direction: column;
@@ -2112,8 +2125,10 @@ tbody tr:hover { background: var(--c-surface-2); }
   border: 1px solid var(--c-border);
   border-radius: var(--r-md);
   padding: .8rem 1.25rem;
-  min-width: 180px;
+  flex: 0 1 12rem;     /* dos por renglón en el celular, sin estirarse en escritorio */
+  min-width: 0;
 }
+@media (max-width: 640px) { .cq-stat-card { flex: 1 1 0; padding: .6rem .8rem; } }
 .cq-stat-label {
   font-size: var(--fs-xs);
   color: var(--text-muted);
@@ -2136,6 +2151,11 @@ tbody tr:hover { background: var(--c-surface-2); }
 
 .cq-por-mes-table td:first-child,
 .cq-por-mes-table th:first-child { text-align: left; }
+.cq-por-mes-table td:first-child { white-space: nowrap; }
+/* La matriz se desplaza de costado: el mes queda fijo a la izquierda */
+.cq-por-mes-table :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--c-surface); }
+.cq-por-mes-table thead th:first-child { background: var(--c-surface-2); }
+.cq-por-mes-table td { font-variant-numeric: tabular-nums; }
 .cq-por-mes-table tbody tr:hover { background: var(--c-info-bg); }
 
 .cq-past td { color: var(--text-muted); }
@@ -2959,6 +2979,35 @@ input.cuenta-nombre-edit { border: 1px solid var(--c-border-strong); border-radi
 .u-w-110 { width: 110px !important; }
 .u-w-4r { width: 4rem !important; }
 .u-w-45r { width: 4.5rem !important; }
+.u-w-5r { width: 5rem !important; }
+.u-w-12r { width: 12rem; max-width: 100%; }
+.u-maxw-420 { max-width: 420px; }
+.u-minw-240 { min-width: min(240px, 100%); }
+.u-input-90 { width: 90px; font: inherit; }
+.u-my-opt { margin: .4rem 0 1.25rem; }
+.u-my-hint { margin: .2rem 0 .5rem; }
+.u-my-05 { margin: .5rem 0; }
+.u-mb-08 { margin-bottom: .8rem; }
+.u-mb-04 { margin-bottom: .4rem; }
+.top-charts-wrap { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 1.25rem; }
+.chart-empty { text-align: center; padding: 1.5rem 0; color: var(--text-muted); font-size: var(--fs-md); }
+.u-gap-04-1 { gap: .4rem 1rem; }
+/* Sección de Config apagada por su casilla "Activar": se ve, pero no se edita */
+.cfg-apagado { opacity: .5; pointer-events: none; }
+#log-table .log-col-ts { width: 140px; }
+#log-table .log-col-nivel { width: 70px; }
+#log-table .log-col-origen { width: 160px; }
+#log-table .log-msg { word-break: break-all; white-space: pre-wrap; }
+/* Celular: cada entrada es un bloque — fecha, nivel y origen arriba; el mensaje abajo, a todo el ancho */
+@media (max-width: 640px) {
+  #log-table, #log-table tbody { display: block; }
+  #log-table thead { display: none; }
+  #log-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; padding: var(--row-pad) 0; border-bottom: 1px solid var(--c-border); }
+  #log-table td { display: block; padding: 0; border: 0; }
+  #log-table td:nth-child(1), #log-table td:nth-child(3) { font-size: var(--fs-xs); color: var(--text-muted); }
+  #log-table td.log-msg { flex-basis: 100%; word-break: break-word; }
+  #log-table td[colspan] { flex-basis: 100%; }
+}
 .u-minw-140 { min-width: 140px !important; }
 .u-center { text-align: center !important; }
 .u-nowrap { white-space: nowrap !important; }
