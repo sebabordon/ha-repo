@@ -132,7 +132,7 @@ def notify_current_user(force: bool = False) -> int:
     # Pagos / vencimientos MANUALES (feature b2): mismos umbrales de antelación.
     for p in list_pagos(estado="pendiente"):
         fv = p.get("fecha_vencimiento")
-        if not fv:
+        if not fv or p.get("pagado_informado"):   # "pagado, a confirmar": no avisar
             continue
         try:
             due = date.fromisoformat(str(fv)[:10])

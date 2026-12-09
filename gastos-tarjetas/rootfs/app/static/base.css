@@ -36,6 +36,9 @@
   --c-border-soft:   #eeeeee;   /* separadores muy suaves                    */
   --c-surface-2:     #f8fafc;   /* fondos sutiles (headers, filas alternas)  */
   --c-surface-3:     #f1f5f9;   /* hover / fondos de apoyo                   */
+  --c-fill:          rgba(120,120,128,.12);   /* relleno de botón (iOS tertiary fill) */
+  --c-fill-hover:    rgba(120,120,128,.2);
+  --btn-h:           32px;      /* alto visible de botón en táctil (iOS); toque = --tap */
   --c-text-2:        #374151;   /* texto secundario fuerte                   */
   --c-text-3:        #475569;   /* texto secundario                          */
   --c-danger:        #dc2626;   /* acción/estado destructivo (sólido)        */
@@ -93,6 +96,7 @@ html[data-theme-resolved="dark"] {
   --text-muted: #9aa8ba;  --text-ok: #4ade80;
   --c-border: #334155;  --c-border-strong: #475569;  --c-border-soft: #2b3a4f;
   --c-surface-2: #182234;  --c-surface-3: #27364b;
+  --c-fill: rgba(120,120,128,.24);  --c-fill-hover: rgba(120,120,128,.34);
   --c-danger: #f87171;  --c-danger-text: #fca5a5;  --c-danger-dark: #fecaca;
   --c-danger-bg: #3b1d24;  --c-danger-border: #7f1d1d;
   --c-ok: #22c55e;  --c-ok-strong: #4ade80;  --c-ok-bg: #12301f;

@@ -211,7 +211,7 @@
         </select>
         <button id="btn-refresh-charts" class="btn btn-sm">↺ Actualizar</button>
         <label class="chk-especiales" title="Ocultar categorías especiales (Transferencias, Pagos de tarjeta, etc.)">
-          <input type="checkbox" id="chk-excluir-especiales-graf" checked> Sin especiales
+          Sin especiales <input type="checkbox" class="switch" role="switch" id="chk-excluir-especiales-graf" checked>
         </label>
         <span id="cross-filter-badge" style="display:none" class="cross-filter-badge">
           <span id="cross-filter-label"></span>
@@ -364,7 +364,7 @@
             </select>
             <button id="btn-load" class="btn" title="Recargar" aria-label="Recargar">↺</button>
             <label class="chk-especiales" title="Ocultar categorías especiales (Transferencias, Pagos de tarjeta, etc.)">
-              <input type="checkbox" id="chk-excluir-especiales" checked> Sin especiales
+              Sin especiales <input type="checkbox" class="switch" role="switch" id="chk-excluir-especiales" checked>
             </label>
             <button id="btn-toggle-import-filter" class="btn btn-sm" title="Filtrar por importación" aria-expanded="false">Importación +</button>
           </div>
@@ -424,7 +424,7 @@
           <button id="btn-tw-autosugerir" class="btn btn-sm btn-primary">⚡ Auto-sugerir</button>
           <button id="btn-tw-refresh" class="btn btn-sm">↺ Actualizar</button>
           <label class="chk-especiales u-ml-05" title="Mostrar todos los movimientos de cuentas, no solo los que tienen match automático">
-            <input type="checkbox" id="chk-tw-show-all"> Mostrar todos
+            Mostrar todos <input type="checkbox" class="switch" role="switch" id="chk-tw-show-all">
           </label>
         </div>
 
@@ -612,8 +612,8 @@
           <input id="pago-fin" type="date">
         </label>
         <label class="pago-field pago-field-chk pf-full" title="Cuando el pago se detecta o se marca pagado, el monto se actualiza con el del último gasto que matchea (y el mes siguiente arranca con ese importe)">
-          <input id="pago-auto" type="checkbox">
           <span>🔄 Monto = último pagado</span>
+          <input id="pago-auto" type="checkbox" class="switch" role="switch">
         </label>
         <div class="pago-field pago-field-btns pf-full">
           <button id="btn-add-pago" class="btn btn-primary">➕ Agregar</button>
@@ -658,7 +658,7 @@
           <option value="USD">USD $</option>
         </select>
         <label class="chk-especiales" title="Ocultar categorías especiales">
-          <input type="checkbox" id="cq-chk-excluir-especiales" checked> Sin especiales
+          Sin especiales <input type="checkbox" class="switch" role="switch" id="cq-chk-excluir-especiales" checked>
         </label>
       </div>
 
@@ -1203,7 +1203,7 @@
           </select>
           <button class="btn btn-sm" onclick="loadLogs()">↺ Actualizar</button>
           <label class="u-flex u-ac u-gap-03 u-pointer u-fs-sm">
-            <input type="checkbox" id="log-autorefresh" onchange="toggleLogAutorefresh()"> Auto (30s)
+            Auto (30s) <input type="checkbox" class="switch" role="switch" id="log-autorefresh" onchange="toggleLogAutorefresh()">
           </label>
           <button class="btn btn-danger btn-sm u-ml-auto" onclick="clearLogs()">🗑 Borrar todo</button>
         </div>
@@ -1303,7 +1303,7 @@
         <div class="rp-filters">
           <label>Desde <input type="date" id="rp-desde"></label>
           <label>Hasta <input type="date" id="rp-hasta"></label>
-          <label class="rp-manuales-label" id="rp-manuales-row"><input type="checkbox" id="rp-manuales"> Incluir manuales</label>
+          <label class="rp-manuales-label" id="rp-manuales-row">Incluir manuales <input type="checkbox" class="switch" role="switch" id="rp-manuales"></label>
           <button id="btn-rp-run" class="btn btn-primary btn-sm" onclick="runRulePreview()">🔍 Buscar</button>
         </div>
         <!-- Hidden spans used to pass column header labels into the dynamically rendered table -->

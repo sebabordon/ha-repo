@@ -405,6 +405,12 @@ def init_db():
             conn.execute("ALTER TABLE pagos ADD COLUMN gasto_id INTEGER")
         if "gasto_descartado" not in pcols:
             conn.execute("ALTER TABLE pagos ADD COLUMN gasto_descartado INTEGER")
+        # Migración: pagado_informado = fecha (YYYY-MM-DD) en que el usuario dijo
+        # "lo pagué" sin que el movimiento esté todavía en un import. El pago sigue
+        # 'pendiente' (así lo sigue buscando la conciliación) pero no avisa, no va
+        # en "Para pagar" ni en la previsión. Al encontrarse el movimiento pasa a 'pagado'.
+        if "pagado_informado" not in pcols:
+            conn.execute("ALTER TABLE pagos ADD COLUMN pagado_informado TEXT")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS gastos (
@@ -1598,11 +1604,24 @@ def conciliar_pagos_exactos() -> int:
     with _conn() as conn:
         pend = conn.execute(
             "SELECT * FROM pagos WHERE estado = 'pendiente' AND monto IS NOT NULL "
-            "AND date(substr(fecha_vencimiento,1,10), ?) <= date('now','-3 hours')",
+            "AND (date(substr(fecha_vencimiento,1,10), ?) <= date('now','-3 hours') "
+            "     OR pagado_informado IS NOT NULL)",
             (f"-{dias} days",)).fetchall()
         usados = {r[0] for r in conn.execute(
             "SELECT gasto_id FROM pagos WHERE gasto_id IS NOT NULL").fetchall()}
     for p in pend:
+        if p["pagado_informado"]:
+            # El usuario ya dijo que lo pagó: alcanza con UN movimiento parecido
+            # (mismo criterio que "Detectado": monto ± tolerancia, ±N días, categoría).
+            cand = [m["id"] for m in find_pago_gasto_matches(dict(p))
+                    if m["id"] not in usados and m["id"] != p["gasto_descartado"]]
+            if len(cand) == 1:
+                with _conn() as conn:
+                    conn.execute("UPDATE pagos SET gasto_id = ? WHERE id = ?", (cand[0], p["id"]))
+                mark_pago_pagado(p["id"])
+                usados.add(cand[0])
+                marcados += 1
+                continue
         monto = abs(float(p["monto"]))
         if monto <= 0:
             continue
@@ -1662,12 +1681,16 @@ def add_pago(descripcion: str, monto, moneda: str, fecha_vencimiento: str,
 
 def update_pago(pago_id: int, fields: dict) -> None:
     cols = {"descripcion", "monto", "moneda", "fecha_vencimiento",
-            "recurrencia", "estado", "categoria", "fecha_fin", "auto_monto"}
+            "recurrencia", "estado", "categoria", "fecha_fin", "auto_monto",
+            "pagado_informado"}
     sets, params = [], []
     if fields.get("estado") == "pendiente":
         # Volver a pendiente un pago que se dio por pagado solo = ese movimiento
         # no era el pago: se descarta para que no se vuelva a marcar con él.
-        sets.append("gasto_descartado = COALESCE(gasto_id, gasto_descartado), gasto_id = NULL")
+        # También deja de estar "a confirmar".
+        sets.append("gasto_descartado = COALESCE(gasto_id, gasto_descartado), gasto_id = NULL, "
+                    "pagado_informado = NULL")
+        fields = {k: v for k, v in fields.items() if k != "pagado_informado"}
     for k, v in fields.items():
         if k in cols:
             sets.append(f"{k} = ?")
@@ -2055,6 +2078,8 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
         })
 
     for p in list_pagos("pendiente"):
+        if p.get("pagado_informado"):
+            continue   # "pagado, a confirmar": ya no hay que pagarlo
         fecha = str(p.get("fecha_vencimiento") or "")[:10]
         d = _dias(fecha)
         if d is None or fecha > tope.isoformat():

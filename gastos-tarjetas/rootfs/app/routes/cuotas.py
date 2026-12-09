@@ -212,16 +212,19 @@ def get_cuotas(
         moneda = pago.get('moneda') or 'ARS'
         if filtro_moneda and moneda != filtro_moneda:
             continue
+        informado = bool(pago.get('pagado_informado'))   # "pagado, a confirmar": la plata ya salió
         if pago.get('recurrencia') == 'mensual':
             ff     = pago.get('fecha_fin') or ''
             end    = ff[:7] if (ff and len(ff) >= 7) else horizon
             end    = min(end, horizon)
             mes    = fv[:7]
+            if informado:
+                mes = _add_months(int(mes[:4]), int(mes[5:7]), 1)
             while mes <= end:
                 _add_pago_mes(mes, amt, moneda)
                 y, m0 = int(mes[:4]), int(mes[5:7])
                 mes = _add_months(y, m0, 1)
-        else:
+        elif not informado:
             _add_pago_mes(fv[:7], amt, moneda)
 
     por_mes_list = sorted(por_mes.values(), key=lambda x: x['mes'])
