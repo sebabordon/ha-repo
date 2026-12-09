@@ -466,16 +466,45 @@ function _sugerirEmoji(nombre) {
   return "";
 }
 // Estado vacío: mensaje + acción sugerida opcional ({label, onClick})
+// Estado vacío estilo iOS: símbolo grande, título, una línea de ayuda y la acción como texto azul.
+// msg: texto suelto, o {titulo, texto, glifo} con glifo = "buscar" | "lista".
+const _GLIFOS_VACIO = {
+  buscar: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>',
+  lista:  '<path d="M4 13l2.5-7h11l2.5 7v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+};
 function _emptyState(msg, action) {
+  const m = typeof msg === "string" ? { texto: msg } : msg;
   const box = document.createElement("div");
   box.className = "empty-state";
-  const p = document.createElement("p"); p.textContent = msg; box.appendChild(p);
+  box.insertAdjacentHTML("beforeend", `<svg class="empty-glifo" viewBox="0 0 24 24" aria-hidden="true">${_GLIFOS_VACIO[m.glifo || "lista"]}</svg>`);
+  if (m.titulo) { const h = document.createElement("p"); h.className = "empty-titulo"; h.textContent = m.titulo; box.appendChild(h); }
+  if (m.texto)  { const p = document.createElement("p"); p.className = "empty-texto";  p.textContent = m.texto;  box.appendChild(p); }
   if (action) {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "btn btn-sm"; b.textContent = action.label;
+    b.type = "button"; b.className = "empty-accion";
+    // La acción va como texto azul, sin el emoji ni el «+» del vocabulario de botones.
+    b.textContent = action.label.replace(/^[^\p{L}\p{N}]+/u, "");
     b.onclick = action.onClick; box.appendChild(b);
   }
   return box;
+}
+// Mientras carga una lista: filas grises con la forma de la lista (grupos de filas con ícono, dos renglones y monto).
+function _esqueleto(grupos = [4, 3]) {
+  const box = document.createElement("div");
+  box.className = "esqueleto";
+  box.setAttribute("aria-busy", "true");
+  box.setAttribute("aria-label", "Cargando…");
+  const anchos = [["70%", "45%"], ["55%", "60%"], ["80%", "40%"], ["60%", "50%"]];
+  box.innerHTML = grupos.map(n => `<div class="esq-dia"></div><div class="esq-grupo">${
+    anchos.slice(0, n).map(([a, b]) => `<div class="esq-fila"><i class="esq-ico"></i><span><i style="width:${a}"></i><i style="width:${b}"></i></span><i class="esq-monto"></i></div>`).join("")
+  }</div>`).join("");
+  return box;
+}
+function _setEsqueleto(el) { el.replaceChildren(_esqueleto()); }
+function _setEsqueletoRow(tbody, cols) {
+  const tr = document.createElement("tr"), td = document.createElement("td");
+  tr.className = "esq-tr"; td.colSpan = cols; td.appendChild(_esqueleto());
+  tr.appendChild(td); tbody.replaceChildren(tr);
 }
 function _setEmpty(el, msg, action) { el.replaceChildren(_emptyState(msg, action)); }
 function _setEmptyRow(tbody, cols, msg, action) {
@@ -722,3 +751,77 @@ function _selectComoHoja(sel, { titulo, glyph } = {}) {
   refrescar();
   return fila;
 }
+
+// ── Símbolos de línea en lugar de emojis (DESIGN.md → «Símbolos») ────────────
+// Los botones se siguen escribiendo con el vocabulario de emojis («💾 Guardar»);
+// acá el emoji del principio se cambia por un símbolo de línea del color del texto.
+// Un MutationObserver lo reaplica cuando el JS reescribe el texto de un botón.
+const _SIMBOLOS = {
+  "💾": '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  "🗑": '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  "🔄": '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  "♻": '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  "❌": '<path d="M6 6l12 12M18 6L6 18"/>',
+  "➕": '<path d="M12 5v14M5 12h14"/>',
+  "🔍": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>',
+  "🔑": '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
+  "🏷": '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+  "⚡": '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  "🤖": '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  "🔔": '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  "🔕": '<path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8"/><path d="M10 20.5a2 2 0 0 0 4 0M4 4l16 16"/>',
+  "🧹": '<path d="M14 4l-4 8M6 12h8l2 8H4z"/><path d="M8 16v4M12 16v4"/>',
+  "▶": '<path d="M8 5v14l11-7z"/>',
+  "✂": '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 18M8 15.5L20 6"/>',
+  "↩": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  "⬇": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  "⬆": '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+  "↕": '<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>',
+  "⚠": '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+  "✏": '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  "🖊": '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  "📄": '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+  "📋": '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3h6v4H9zM9 12h6M9 16h6"/>',
+  "📦": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  "🖼": '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/>',
+  "⏳": '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>',
+  "⏱": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4"/>',
+  "👁": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  "🚫": '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  "⛔": '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/>',
+  "⚙": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  "📅": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  "💳": '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+};
+function _svgSimbolo(paths, cls = "simbolo") {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+}
+const _RE_SIMBOLO = new RegExp("^\\s*(" + Object.keys(_SIMBOLOS).join("|") + ")\\uFE0F?\\s*", "u");
+function _simbolizarBoton(b) {
+  const t = b.firstChild;
+  if (!t || t.nodeType !== 3) return;
+  const m = t.textContent.match(_RE_SIMBOLO);
+  if (!m) return;
+  // Sin texto después (botón de solo ícono): se deja el emoji, que ya tiene su aria-label.
+  const resto = t.textContent.slice(m[0].length);
+  if (!resto.trim() && !t.nextSibling) return;
+  t.textContent = resto;
+  b.insertAdjacentHTML("afterbegin", _svgSimbolo(_SIMBOLOS[m[1]]));
+}
+const _SEL_SIMBOLO = "button, .btn, [role=button], .ctx-item";
+function _simbolizar(root) {
+  if (root.nodeType !== 1) return;
+  if (root.matches(_SEL_SIMBOLO)) _simbolizarBoton(root);
+  root.querySelectorAll(_SEL_SIMBOLO).forEach(_simbolizarBoton);
+}
+document.addEventListener("DOMContentLoaded", () => {
+  _simbolizar(document.body);
+  new MutationObserver(muts => {
+    for (const m of muts) {
+      if (m.type === "characterData") { const b = m.target.parentElement?.closest(_SEL_SIMBOLO); if (b) _simbolizarBoton(b); continue; }
+      const b = m.target.closest?.(_SEL_SIMBOLO);
+      if (b) _simbolizarBoton(b);
+      m.addedNodes.forEach(_simbolizar);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+});

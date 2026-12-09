@@ -2420,8 +2420,30 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 .estado-btn:hover { filter: brightness(.95); }
 
 /* ── Estados vacíos y barra fija de Gastos ───────────────────────────────── */
-.empty-state { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1.5rem .5rem; color: var(--text-muted); text-align: center; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: 3rem 1.5rem 2.5rem; color: var(--text-muted); text-align: center; }
 .empty-state p { margin: 0; }
+.empty-glifo { width: 46px; height: 46px; margin-bottom: .5rem; fill: none; stroke: var(--text-muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.empty-titulo { font-size: var(--fs-lg); font-weight: 700; color: var(--c-text); max-width: 22rem; overflow-wrap: anywhere; }
+.empty-texto { font-size: var(--fs-md); max-width: 20rem; }
+.empty-accion { margin-top: .6rem; border: 0; background: none; padding: .5rem .75rem; min-height: 44px; font: inherit; font-size: 1.0625rem; color: var(--c-info-strong); cursor: pointer; }
+.empty-accion:hover { text-decoration: underline; }
+/* Cargando: filas grises con la forma de la lista */
+.esqueleto { padding: .25rem 0 1rem; }
+.esq-dia { width: 90px; height: 10px; border-radius: 6px; background: var(--c-fill); margin: 1.1rem 0 .45rem; }
+.esq-grupo { background: var(--c-surface); border-radius: var(--r-lg, 12px); overflow: hidden; border: 1px solid var(--c-border-soft); }
+.esq-fila { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.esq-fila + .esq-fila { border-top: 1px solid var(--c-border-soft); }
+.esq-fila i { display: block; border-radius: 6px; background: var(--c-fill); }
+.esq-ico { width: 36px; height: 36px; flex: none; border-radius: 9px !important; }
+.esq-fila > span { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+.esq-fila > span i { height: 13px; } .esq-fila > span i + i { height: 10px; }
+.esq-monto { width: 72px; height: 14px; flex: none; }
+.esqueleto { animation: esq-latido 1.4s ease-in-out infinite; }
+@keyframes esq-latido { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } }
+tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transparent !important; }
+#gastos-table tbody tr.esq-tr { display: block; }
+#gastos-table tbody tr.esq-tr::before { display: none; }
 .gastos-sticky { position: sticky; top: var(--navbar-h, 52px); z-index: 15; background: var(--c-surface); padding: .25rem 0; }
 /* En celular se va con el scroll: sumada a las pestañas ocupaba demasiado alto. */
 @media (max-width: 640px) {
@@ -3063,7 +3085,16 @@ input.switch:checked::after { transform: translateX(20px); }
 }
 .cfg-tab:hover { background: var(--c-surface-2); }
 .cfg-tab.active { background: var(--c-surface-3); font-weight: 600; border: 0; }
-.cfg-ico { width: 1.5rem; text-align: center; font-size: 1.05em; flex: none; }
+/* Ícono de sección: cuadrito de color con símbolo blanco, como Ajustes del iPhone */
+.cfg-ico { width: 29px; height: 29px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.cfg-ico svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.cfg-ico svg .relleno { fill: #fff; }
+.ico-naranja { background: #ff9500; } .ico-azul { background: #007aff; } .ico-verde { background: #34c759; }
+.ico-indigo { background: #5856d6; } .ico-violeta { background: #af52de; } .ico-rojo { background: #ff3b30; }
+.ico-gris { background: #8e8e93; }
+/* Símbolo de línea al principio de un botón (core.js → _simbolizar): toma el color del texto */
+.simbolo { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .35em; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cfg-tab .tab-text { line-height: 1.2; }
 .cfg-nav-sep { height: .6rem; }
 
@@ -3092,6 +3123,10 @@ label.cfg-fila { cursor: pointer; }
 .cfg-fila-nota { font-size: var(--fs-xs); color: var(--text-muted); min-height: 0; padding-top: 0; border-top: 0; margin: 0; }
 .cfg-fila-nota:empty { display: none; }
 .cfg-valor { display: inline-flex; align-items: center; gap: .4rem; color: var(--c-text-2); flex: none; font-variant-numeric: tabular-nums; }
+/* Fila con un valor de texto que puede ser largo (p. ej. «permiso bloqueado por el navegador»):
+   el valor se parte en renglones en vez de pisar el nombre */
+.cfg-fila-texto > .cfg-fila-txt { flex: 0 0 auto; }
+.cfg-fila-texto > .cfg-valor { flex: 1 1 auto; min-width: 0; justify-content: flex-end; text-align: right; }
 .cfg-unidad { font-size: var(--fs-sm); color: var(--text-muted); }
 .cfg-fila input[type="number"] { width: 5.5rem; text-align: right; }
 .cfg-fila .cfg-texto { width: 12rem; }

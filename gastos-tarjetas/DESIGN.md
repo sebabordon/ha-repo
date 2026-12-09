@@ -26,7 +26,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
 | Menú de fila ⋯ | `.btn.pago-action.pago-more` (`.pa-icon` "⋯", sin texto) | al lado de la acción primaria de la fila; mismo alto que ella (26 escritorio, cuadrado de 44 en táctil) | 44 | sm |
 | Control segmentado | `.gtabs[role=tablist]` > `.gtab[role=tab]` (solo texto) | secciones de Gastos; pista gris `--c-fill` radio 9, opciones del mismo ancho, la elegida en pastilla `--c-surface` con sombra (`aria-selected`); a todo el ancho en celular, al ancho de los textos en iPad/escritorio | 32 | 13 |
-| Secciones de Config | `nav.cfg-tabs` > `.cfg-tab` (`.cfg-ico` emoji + `.tab-text`), grupos separados por `.cfg-nav-sep` | lista al costado desde 700px; en celular es la portada de Config y cada sección la reemplaza con "‹ Config" (`.cfg-volver`) | 44 | md |
+| Secciones de Config | `nav.cfg-tabs` > `.cfg-tab` (`.cfg-ico.ico-<color>` cuadrito de color con símbolo de línea blanco, como Ajustes del iPhone + `.tab-text`), grupos separados por `.cfg-nav-sep` | lista al costado desde 700px; en celular es la portada de Config y cada sección la reemplaza con "‹ Config" (`.cfg-volver`) | 44 | md |
 | Barra de solapas abajo (celular) | `.tabs` fija abajo + `.tab-glyph` (ícono de línea) + `#tab-mas` | navegación principal en ≤640px | 44 | xs |
 | Navegación a la izquierda | `.tabs` en columna + `.tab-glyph` | tira de íconos en 641–1023px, barra lateral en ≥1024px | 56 / 44 | xs / md |
 | Hoja inferior | `_abrirHoja(id, título, items, origen)` → `.hoja` / `.hoja-item` | elegir entre pocas opciones en celular ("Más") | 44 | md |
@@ -123,9 +123,11 @@ Todo botón de acción lleva **emoji + texto**, en ese orden: `💾 Guardar`.
 | Editar | ✎ | | Reabrir | ↺ |
 | Dividir en partes | ✂ | | | |
 
-Iconos en glifo de texto (✓ ■ ✎ ↺ ⬇ ↩ ⇄) heredan el color del botón →
-preferidos cuando el icono debe seguir el color (ej. rojo de `.btn-danger`).
-Emojis a color (💾 🗑 🔔…) para el resto.
+**Desde 2.0.17 los emojis a color no se ven:** se sigue escribiendo el vocabulario
+(«💾 Guardar») y `_simbolizar` (core.js) cambia el emoji del principio de cada botón
+por un símbolo de línea (`svg.simbolo`, tabla `_SIMBOLOS`) del color del texto. Un emoji
+nuevo del vocabulario necesita su símbolo en `_SIMBOLOS`; si no, se ve a color.
+Los glifos de texto (✓ ✕ ✎ ↺ ⇄ ←) quedan como están.
 
 ## Toggles de display (icono / texto / ambos)
 Patrón: el label se parte en dos `<span>` con clases propias, y una clase en
@@ -423,7 +425,9 @@ para esto, aunque el motor no esté todavía:
 
 ## Formatos y estados vacíos
 - Fechas visibles: `_fmtDMY` (dd/mm/aaaa). Montos: `_fmtNum2`; con símbolo `_fmtMoney` (`$` / `U$S`). No mostrar ISO ni usar `toFixed`.
-- Estados vacíos: `_setEmpty` / `_setEmptyRow` con mensaje y, si hay un paso siguiente, una acción.
+- Estados vacíos: `_setEmpty` / `_setEmptyRow` con `{titulo, texto, glifo}` (glifo `"buscar"` para filtros/búsquedas, `"lista"` por defecto) y, si hay un paso siguiente, una acción (se ve como texto azul, sin emoji). Estilo iOS: símbolo grande, título, una línea de ayuda.
+- Cargando: `_setEsqueleto(el)` / `_setEsqueletoRow(tbody, cols)` (filas grises con la forma de la lista), nunca «Cargando…» suelto en una lista.
+- Pantalla de arranque (iOS): imágenes en `static/arranque/` (app vacía, clara y oscura), generadas con `tools/gen_arranque.py`; barra de estado `black-translucent` (se ve la barra de la app).
 
 ## Hoy (solapa de inicio, antes "Resumen")
 - Celular y tablet, una columna (`.hs-stack`, máx. 760px): fecha → **cuánto queda** del
