@@ -4180,6 +4180,24 @@ def ingresos_periodo(mes: str, categorias: list[str], tc_actual: float | None = 
     return round(total, 2)
 
 
+def gastado_usd_periodo(mes: str, tc_actual: float | None = None) -> tuple[float, float]:
+    """
+    Lo gastado en dólares en el período `mes`, con el mismo filtro que
+    stats_presupuesto_vs_actual (sin especiales): (dólares, equivalente en pesos
+    con el dólar de cada gasto o `tc_actual`). Lo usa Hoy para el desglose.
+    """
+    if not tc_actual:
+        return (0.0, 0.0)
+    where, params = _base_where(mes=mes, moneda="USD")
+    with _conn() as conn:
+        r = conn.execute(
+            f"""SELECT COALESCE(SUM(CASE WHEN CAST(monto AS REAL) > 0 THEN CAST(monto AS REAL) END), 0) AS usd,
+                       COALESCE(SUM(CASE WHEN CAST(monto AS REAL) > 0
+                                         THEN CAST(monto AS REAL) * COALESCE(tc_ars, ?) END), 0) AS ars
+                  FROM gastos_lineas {where}""", [tc_actual] + params).fetchone()
+    return (round(float(r["usd"] or 0), 2), round(float(r["ars"] or 0), 2))
+
+
 def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> list[dict]:
     """
     Returns categories with a budget OR actual spending in `mes`.

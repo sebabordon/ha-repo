@@ -9526,6 +9526,18 @@ function _renderHoy(d) {
   pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")} · ${Math.round(pctGasto)}%`),
              el("span", null, `de ${_fmtMoney(d.presupuesto, "ARS")}`));
   box.appendChild(pie);
+  _hoyDesgloseUsd(d, box, el);
+}
+
+// Debajo de la barra: cuánto de lo gastado fue en dólares (solo si hubo).
+// El total de arriba ya los incluye, pasados a pesos con el dólar de su fecha.
+function _hoyDesgloseUsd(d, box, el) {
+  const usd = Number(d.gastado_usd) || 0;
+  if (!(usd > 0)) return;
+  const p = el("p", "hoy-desg");
+  p.append("De eso, ", el("b", null, _fmtMoney(usd, "USD")),
+           ` en dólares (≈ ${_fmtMoney(Number(d.gastado_usd_ars) || 0, "ARS")}).`);
+  box.appendChild(p);
 }
 
 // Hoy contra ingresos: cuánto queda de lo que entró en el período (categorías de
@@ -9572,6 +9584,7 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
   pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")}` + (ok ? ` · ${Math.round(pctGasto)}%` : "")),
              el("span", null, `de ${_fmtMoney(ing, "ARS")}`));
   box.appendChild(pie);
+  _hoyDesgloseUsd(d, box, el);
 }
 
 // "Para pagar": lo más urgente de los vencimientos próximos (tarjetas y pagos
