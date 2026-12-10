@@ -232,6 +232,7 @@ _medirNavbar();
 // Hoy es lo primero que se ve: sus pedidos salen antes que el resto, y los gráficos
 // (que no se ven hasta abrir su solapa) esperan a que Hoy termine para no competir
 // con él en el servidor. No depende de los filtros de mes.
+let _hoyPeriodo = null;  // período que muestra la tarjeta principal de Hoy; null = el actual
 let _ayerFecha = null;   // día que muestra la tarjeta del día; null = hoy, o ayer si hoy no hay gastos (lo decide el server)
 let _gastosIdsFiltro = null;   // {ids:Set, etiqueta}: Movimientos abierto desde una fila de Hoy
 const _hoyListo = Promise.allSettled([loadHoy(), loadAyer()]);
@@ -9384,7 +9385,8 @@ function _saveBudPrefs(patch) {
 // ── Solapa Hoy: presupuesto del período y a qué ritmo ─────────────────────────
 // /api/hoy da el período en curso (respeta el ciclo de cobro) y los totales del
 // presupuesto sumados igual que la tabla de Presupuesto.
-let _hoyPeriodo = null;   // período que muestra la tarjeta principal; null = el actual
+// (_hoyPeriodo se declara arriba, junto a _ayerFecha: loadHoy corre al arrancar,
+//  antes de llegar a esta parte del archivo)
 async function loadHoy() {
   if (!document.getElementById("hoy-hero")) return;
   try {
