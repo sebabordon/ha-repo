@@ -35,7 +35,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Mantener apretado | clase `.al-mantener` (core.js dispara su `dblclick` a los ½ s y se come el toque siguiente) | en táctil, lo que en escritorio es doble clic: renombrar un chip de categoría, editar una palabra clave | — | — |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
-| Texto editable en tabla | descripción (`.desc-display`, subrayado de puntos al pasar el mouse, clic para editar) y categoría (`.cat-input` sin marco ni fondo; el marco aparece al pasar el mouse por la celda, al editar o con cambios sin guardar) | filas existentes de Movimientos en escritorio con mouse; la fila de alta y el táctil muestran el campo con marco | 38 | sm |
+| Texto editable en tabla | descripción (`.desc-display`, subrayado de puntos al pasar el mouse, clic para editar); categoría en Movimientos (`.cat-input`) y monto en Presupuesto (`.presup-input`): sin marco ni fondo, el marco (`--c-border-strong`) aparece al pasar el mouse **por la celda** (no por la fila), al editar o con cambios sin guardar | filas existentes de Movimientos y Presupuesto en escritorio con mouse; la fila de alta y el táctil muestran el campo con marco | 38 | sm |
 | Casilla | `input[type=checkbox]` dentro de un `label` | opciones | 24 (fila 44) | |
 | Chip de filtro | `.cat-chip` (`.active`) | elegir categorías | 32 | sm |
 | Chip rápido | `.cat-chip` en `.gm-chips` (`#gm-chip-mes`, `#gm-chip-gastos`, `#gm-chip-sincat`) | filtros de un toque arriba de Movimientos (celular) | 32 | sm |
