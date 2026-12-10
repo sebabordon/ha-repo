@@ -3746,6 +3746,11 @@ def sync_reservas_mp(inserted: list, log_fn=None) -> None:
       saldo.
     · Reserva existente → se aplica el neto de los movimientos insertados en
       este run (los únicos que todavía no cuentan en su saldo).
+    · Reserva vaciada → si un retiro deja el saldo en 0 o menos, la Reserva se
+      vació (al borrarla, MP devuelve todo con un «desde Reserva»): saldo a 0 y
+      cuenta inactivada (activa=0, sale de Hoy). Puede quedar negativo porque
+      los rendimientos no se ven. MP no tiene API que liste las Reservas, así
+      que vaciada es la única señal de que ya no está.
 
     Convención de monto (gastos): hacia Reserva = egreso de la cuenta (+) =
     ingreso a la Reserva, así que el saldo de la Reserva suma `monto`.
@@ -3794,14 +3799,15 @@ def sync_reservas_mp(inserted: list, log_fn=None) -> None:
                 "SELECT auto_saldo FROM cuentas WHERE fuente=?", (fuente,)
             ).fetchone()
             if not existe:
+                inicial = max(round(neto, 2), 0.0)
                 conn.execute(
                     "INSERT INTO cuentas (fuente,nombre,saldo,saldo_usd,moneda,"
                     " fecha_actualizacion,activa,auto_saldo,tipo,cuenta_tipo,orden) "
                     "VALUES (?,?,?,0,'ARS',date('now'),0,1,'auto','bank',?)",
-                    (fuente, nombre, round(neto, 2), _next_orden(conn)),
+                    (fuente, nombre, inicial, _next_orden(conn)),
                 )
                 _log(f"Reserva: cuenta «{nombre}» creada (oculta en Hoy) con saldo "
-                     f"inicial ${neto:,.2f} (neto de sus movimientos; ajustalo con ✎ si hace falta)")
+                     f"inicial ${inicial:,.2f} (neto de sus movimientos; ajustalo con ✎ si hace falta)")
             elif rid in nuevos_run and existe["auto_saldo"]:
                 delta = round(nuevos_run[rid], 2)
                 conn.execute(
@@ -3809,6 +3815,16 @@ def sync_reservas_mp(inserted: list, log_fn=None) -> None:
                     "WHERE fuente=?", (delta, fuente),
                 )
                 _log(f"Reserva: «{nombre}» {'+' if delta >= 0 else '-'}${abs(delta):,.2f}")
+                # Un retiro que la deja en 0 o menos = Reserva vaciada/borrada.
+                saldo = conn.execute(
+                    "SELECT saldo FROM cuentas WHERE fuente=?", (fuente,)
+                ).fetchone()["saldo"]
+                if delta < 0 and float(saldo) <= 0:
+                    conn.execute(
+                        "UPDATE cuentas SET saldo=0, activa=0 WHERE fuente=?", (fuente,)
+                    )
+                    _log(f"Reserva: «{nombre}» quedó vacía (${float(saldo):,.2f} estimado) "
+                         f"— saldo en 0 y cuenta inactivada")
 
 
 def create_cuenta_auto(nombre: str, moneda: str = "ARS",
