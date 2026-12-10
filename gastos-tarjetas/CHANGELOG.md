@@ -1,3 +1,8 @@
+## 2.0.27
+
+- **La categoría se ve como texto en la tabla de Movimientos (escritorio):** igual que la descripción, ya no lleva marco todo el tiempo; el marco del campo aparece al pasar el mouse por la celda, al editarla o si tiene un cambio sin guardar. La fila de alta y las pantallas táctiles siguen mostrando el campo con marco.
+- **Barra lateral sin letras recortadas:** los nombres de las solapas cortaban las patas de la «g» de Config y de la «p» de Pagos y Presupuesto (alto de línea 1 con el desborde oculto). Se agranda la caja del texto hacia abajo sin mover nada; vale también para la barra de abajo del celular.
+
 ## 2.0.26
 
 - **Origen del movimiento dentro de la etiqueta de la cuenta (escritorio):** en Movimientos, el 🤖/📄/🖊 caía debajo de la etiqueta de la cuenta porque la columna es angosta, y era chico. Ahora va adentro de la misma etiqueta, a la izquierda del nombre, un poco más grande y del color del texto: una nube con flecha para lo bajado del banco (antes el robot), una hoja para el resumen y un lápiz para lo cargado a mano. Pasando el mouse sigue diciendo de dónde vino. En el celular no cambia.

@@ -404,6 +404,13 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
 
 .cat-input { border: 1px solid var(--c-border); width: 130px; }
 .cat-input.dirty { border-color: var(--c-warn); }
+/* Escritorio con mouse: en la tabla de Movimientos la categoría se ve como texto
+   (igual que la descripción) y el marco del campo aparece al pasar el mouse por la
+   celda o al editarla. Con cambios sin guardar (.dirty) el marco queda a la vista. */
+@media (any-hover: hover) {
+  #gastos-table tbody tr:not(.fila-nueva) .cat-input:not(:focus):not(.dirty) { border-color: transparent; background-color: transparent; }
+  #gastos-table tbody tr:not(.fila-nueva) td:hover .cat-input:not(:focus):not(.dirty) { border-color: var(--c-border); background-color: var(--c-surface); }
+}
 
 /* Description inline edit */
 .desc-cell { cursor: pointer; max-width: 280px; }
@@ -2295,7 +2302,7 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
     min-width: 0; min-height: var(--tap); padding: 0 .1rem; border: 0; border-radius: 0; background: none; overflow: hidden;
     font: inherit; font-size: var(--fs-xs); font-weight: 500; color: var(--text-muted); cursor: pointer;
   }
-  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .2em; margin-bottom: -.2em; }  /* sin cortar las patas de g/p */
   .tabs .tab.active, .tab-mas.active { background: none; color: var(--color-accent); font-weight: 700; }
   html[data-theme-resolved="dark"] :is(.tabs .tab.active, .tab-mas.active) { background: none; color: var(--c-text); }
   .tab-glyph { display: block; }
@@ -2895,7 +2902,7 @@ input.switch:checked::after { transform: translateX(20px); }
   @media (any-hover: hover) { .tabs .tab:hover { background: var(--c-surface-3); } }
   .tabs .tab.active { background: var(--c-surface); color: var(--c-text); font-weight: 700; box-shadow: 0 0 0 1px var(--c-border); }
   .tabs .tab-glyph { display: block; width: 22px; height: 22px; flex: none; }
-  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .tab-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .2em; margin-bottom: -.2em; }  /* sin cortar las patas de g/p */
   .tabs .tab-extra { display: none; }                       /* "Presupuesto" → "Presup" en la tira */
   body.tab-mode-text .tabs .tab-glyph, body.tab-mode-icons .tabs .tab-text { display: none; }
   .tabs .tab[data-tab="graficos"] { order: 5; }
