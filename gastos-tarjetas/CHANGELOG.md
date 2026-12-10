@@ -1,3 +1,7 @@
+## 2.0.23
+
+- **«Transferencia: Varios» recientes, para revisar:** las que el historial había puesto como Magdalena desde el 09/10/2026 (últimos dos meses) vuelven a quedar sin categoría y aparecen en «Para categorizar». Las anteriores quedan como estaban. Solo toca las que seguían con origen «historial»: si alguna ya la cambiaste a mano, no se toca. Corre una sola vez (migración `historial_transferencias_varios_v1`).
+
 ## 2.0.22
 
 - **El historial solo reusa una categoría con mayoría clara:** al categorizar solo, «Reusar la categoría que pusiste a mano» copiaba la categoría más usada para el mismo texto aunque ganara por poco; así, todas las «Transferencia: Varios» nuevas quedaban como Magdalena (16 de 49 a mano). Ahora solo la copia si llega a un porcentaje mínimo, configurable en Config → Categorización → «Mayoría para reusar» (80 % por defecto). Si no llega, el movimiento queda en «Para categorizar» para que lo elijas vos, sin pasar por la IA. Vale para la categorización en lote y para la de un movimiento suelto. Los que ya se categorizaron así no se tocan (quedan marcados con origen «historial»).
