@@ -1,3 +1,7 @@
+## 2.0.29
+
+- **Persona y moneda también como texto:** en la tabla de Movimientos (Persona) y en Presupuesto (la moneda al lado del monto), los menús ya no muestran marco ni flecha todo el tiempo; aparecen al pasar el mouse por la celda o al abrirlos, igual que la categoría y el monto. Nada se mueve al aparecer. Con eso, toda la fila edita de la misma manera. La fila de alta y las pantallas táctiles no cambian.
+
 ## 2.0.28
 
 - **Presupuesto y Movimientos editan igual:** el monto del presupuesto mostraba el marco con el mouse en cualquier parte de la fila; ahora, como la categoría en Movimientos, solo al pasar por la celda del número. Los dos usan el mismo color de marco.
