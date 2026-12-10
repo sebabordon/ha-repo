@@ -1,4 +1,4 @@
-## 2.0.34
+## 2.0.35
 
 - **Saldo de MercadoPago: ya no se ancla a un reporte viejo.** En la 2.0.33, si el reporte de liberaciones del día todavía no estaba, tomaba el último que hubiera (uno de mayo) y le sumaba seis meses de movimientos: el saldo quedó en negativo. Ahora solo se ancla con un reporte que llegue hasta el cierre de ayer; si no hay, se usa el delta de siempre por ese run.
 - El reporte se pide con período cerrado (los últimos 3 días hasta ayer 23:59), así MP lo genera en minutos en vez de esperar a que termine el día, y se pide solo cuando falta el de ayer (en vez de cada hora). El umbral «Settlement report — umbral (horas)» vuelve a valer solo para el settlement.
