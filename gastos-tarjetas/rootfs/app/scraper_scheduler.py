@@ -472,6 +472,14 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
                         result.log_lines, adjust_cuenta_saldo, get_cuenta_saldo,
                     )
 
+        # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
+        if "mercadopago" in emitted_fuentes or banco == "mercadopago":
+            try:
+                from db import sync_reservas_mp
+                sync_reservas_mp(inserted_dicts, result.log_lines.append)
+            except Exception as exc:
+                logger.warning("[scheduler] reservas MP: %s", exc)
+
         # Actualizar status de la instancia (incluye el log del delta)
         from datetime import datetime as _dt
         now_iso = _dt.utcnow().isoformat()
@@ -788,6 +796,14 @@ async def run_instance_now(instance_id: int, data_dir: str | None = None) -> dic
                         fuente, moneda, inserted_movs,
                         result.log_lines, adjust_cuenta_saldo, get_cuenta_saldo,
                     )
+
+        # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
+        if "mercadopago" in emitted_fuentes or banco == "mercadopago":
+            try:
+                from db import sync_reservas_mp
+                sync_reservas_mp(inserted_dicts, result.log_lines.append)
+            except Exception as exc:
+                logger.warning("[scheduler] reservas MP: %s", exc)
 
         # Actualizar status (incluye el log del delta de saldo)
         from datetime import datetime as _dt

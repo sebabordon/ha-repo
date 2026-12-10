@@ -3734,6 +3734,83 @@ def create_cuenta_manual(nombre: str, moneda: str = "ARS") -> dict:
             "fecha_actualizacion": None}
 
 
+def sync_reservas_mp(inserted: list, log_fn=None) -> None:
+    """
+    Cuentas de las Reservas de MercadoPago («Reserva Guita», …), una por
+    reserva_id que traen los movimientos (raw_data.reserva_id/_nombre/_dir).
+
+    · Reserva nueva → se crea la cuenta (auto_saldo=1, oculta en Hoy: activa=0)
+      con saldo = neto de todos sus movimientos ya guardados (hacia suma,
+      desde resta). Es un punto de partida: no conoce lo que había antes del
+      primer movimiento importado ni los rendimientos; se corrige con ✎ Editar
+      saldo.
+    · Reserva existente → se aplica el neto de los movimientos insertados en
+      este run (los únicos que todavía no cuentan en su saldo).
+
+    Convención de monto (gastos): hacia Reserva = egreso de la cuenta (+) =
+    ingreso a la Reserva, así que el saldo de la Reserva suma `monto`.
+    """
+    def _log(msg):
+        if log_fn:
+            log_fn(msg)
+
+    def _info(raw):
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except Exception:
+                return None
+        raw = raw or {}
+        rid = raw.get("reserva_id")
+        return (rid, raw.get("reserva_nombre") or "") if rid else None
+
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT monto, raw_data FROM movimientos_raw "
+            "WHERE fuente='mercadopago' AND raw_data LIKE '%\"reserva_id\"%' "
+            "AND estado IN ('new','imported','matched','ignored')"
+        ).fetchall()
+        historial: dict = {}
+        nombres: dict = {}
+        for r in rows:
+            inf = _info(r["raw_data"])
+            if not inf:
+                continue
+            rid, nombre = inf
+            historial[rid] = historial.get(rid, 0.0) + float(r["monto"])
+            if nombre:
+                nombres[rid] = nombre
+
+        nuevos_run: dict = {}
+        for d in inserted or []:
+            inf = _info(d.get("raw_data"))
+            if inf:
+                nuevos_run[inf[0]] = nuevos_run.get(inf[0], 0.0) + float(d["monto"])
+
+        for rid, neto in historial.items():
+            fuente = f"mp_reserva_{rid.replace('-', '')[:8]}"
+            nombre = f"Reserva {nombres.get(rid) or rid[:8]}"
+            existe = conn.execute(
+                "SELECT auto_saldo FROM cuentas WHERE fuente=?", (fuente,)
+            ).fetchone()
+            if not existe:
+                conn.execute(
+                    "INSERT INTO cuentas (fuente,nombre,saldo,saldo_usd,moneda,"
+                    " fecha_actualizacion,activa,auto_saldo,tipo,cuenta_tipo,orden) "
+                    "VALUES (?,?,?,0,'ARS',date('now'),0,1,'auto','bank',?)",
+                    (fuente, nombre, round(neto, 2), _next_orden(conn)),
+                )
+                _log(f"Reserva: cuenta «{nombre}» creada (oculta en Hoy) con saldo "
+                     f"inicial ${neto:,.2f} (neto de sus movimientos; ajustalo con ✎ si hace falta)")
+            elif rid in nuevos_run and existe["auto_saldo"]:
+                delta = round(nuevos_run[rid], 2)
+                conn.execute(
+                    "UPDATE cuentas SET saldo=saldo+?, fecha_actualizacion=date('now') "
+                    "WHERE fuente=?", (delta, fuente),
+                )
+                _log(f"Reserva: «{nombre}» {'+' if delta >= 0 else '-'}${abs(delta):,.2f}")
+
+
 def create_cuenta_auto(nombre: str, moneda: str = "ARS",
                        scraper_instance_id: Optional[int] = None,
                        scraper_product_key: Optional[str] = None) -> dict:
