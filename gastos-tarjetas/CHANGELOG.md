@@ -1,3 +1,9 @@
+## 2.0.30
+
+- **Hoy contra ingresos:** la tarjeta principal de Hoy tiene arriba un selector «Presupuesto | Ingresos». Con Ingresos compara lo gastado en el período contra lo que entró: cuánto te queda, el porcentaje que ahorrás («Ahorrás 45%») o, si gastaste de más, «Gastás más de lo que entra». Usa el mismo período que el resto de Hoy (respeta el ciclo de cobro) y pasa los dólares a pesos. Si todavía no entró nada, lo dice en vez de mostrar una barra. La app recuerda qué base elegiste.
+- **Qué cuenta como ingreso, en Config:** nueva sección Config → Pagos y período → «Ingresos» con la lista de categorías que cuentan (por defecto «Ingresos»). Incluye sus subcategorías y nunca cuenta las especiales. Al agregar una categoría sugiere las que ya existen.
+- La lista de chips de Config acepta sugerencias (`data-chips-list`), y el control segmentado de Gastos ya no afecta a otros controles iguales en la página.
+
 ## 2.0.29
 
 - **Persona y moneda también como texto:** en la tabla de Movimientos (Persona) y en Presupuesto (la moneda al lado del monto), los menús ya no muestran marco ni flecha todo el tiempo; aparecen al pasar el mouse por la celda o al abrirlos, igual que la categoría y el monto. Nada se mueve al aparecer. Con eso, toda la fila edita de la misma manera. La fila de alta y las pantallas táctiles no cambian.

@@ -4017,6 +4017,39 @@ def save_presupuestos(items: list[dict], mes: str | None = None):
         _save_presup_vigencia(conn, "presupuesto_vigencia", "categoria", incoming, mes)
 
 
+def ingresos_periodo(mes: str, categorias: list[str], tc_actual: float | None = None) -> float:
+    """
+    Ingresos del período `mes` (respeta el ciclo de cobro, como el presupuesto):
+    créditos (monto < 0) en las `categorias` elegidas y sus subcategorías, sin las
+    especiales. Los dólares se pasan a pesos con el tc de cada movimiento (o
+    `tc_actual`). Devuelve un número positivo.
+    """
+    children_map = _get_categorias_children_map()
+    cats: set[str] = set()
+    for c in categorias:
+        c = (c or "").strip()
+        if c:
+            cats.add(c)
+            cats.update(_get_all_descendants(c, children_map))
+    if not cats:
+        return 0.0
+    ph = ",".join("?" * len(cats))
+    total = 0.0
+    with _conn() as conn:
+        for moneda in ("ARS", "USD"):
+            if moneda == "USD" and not tc_actual:
+                continue
+            where, params = _base_where(mes=mes, moneda=moneda,
+                                        extra=f"CAST(monto AS REAL) < 0 AND TRIM(categoria) IN ({ph})")
+            factor = "1" if moneda == "ARS" else "COALESCE(tc_ars, ?)"
+            pre = [] if moneda == "ARS" else [tc_actual]
+            row = conn.execute(
+                f"SELECT COALESCE(SUM(-CAST(monto AS REAL) * {factor}), 0) AS t FROM gastos_lineas {where}",
+                pre + params + sorted(cats)).fetchone()
+            total += float(row["t"] or 0)
+    return round(total, 2)
+
+
 def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> list[dict]:
     """
     Returns categories with a budget OR actual spending in `mes`.

@@ -87,8 +87,12 @@ def get_hoy(request: Request):
     hasta = hoy
     while _periodo_de_fecha((hasta + timedelta(days=1)).isoformat()) == periodo:
         hasta += timedelta(days=1)
-    filas = stats_presupuesto_vs_actual(periodo, tc_actual=_get_tc_actual())
+    tc = _get_tc_actual()
+    filas = stats_presupuesto_vs_actual(periodo, tc_actual=tc)
     top = [f for f in filas if not f.get("parent")]
+    from db import ingresos_periodo
+    from user_config import read_user_config, config_default
+    cats_ing = read_user_config().get("hoy_ingresos_categorias") or config_default("hoy_ingresos_categorias")
     return {
         "hoy": hoy.isoformat(),
         "periodo": periodo,
@@ -98,6 +102,8 @@ def get_hoy(request: Request):
         "dias_transcurridos": (hoy - desde).days + 1,
         "presupuesto": round(sum(float(f.get("presupuesto") or 0) for f in top), 2),
         "gastado": round(sum(float(f.get("gastado") or 0) for f in top), 2),
+        "ingresos": ingresos_periodo(periodo, list(cats_ing), tc_actual=tc),
+        "ingresos_categorias": list(cats_ing),
     }
 
 

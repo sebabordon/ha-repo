@@ -33,6 +33,7 @@ const UI_PREF_DEFAULTS = {
   dias_urgente:          3,
   dias_pronto:           7,
   hoy_margen_ritmo:      10,           // Hoy: puntos de % de gasto por encima del % del mes para avisar "Vas rápido"
+  hoy_base:              "presupuesto", // Hoy: la tarjeta compara contra el presupuesto o contra los ingresos
   chart_anim:            false,        // animación de los gráficos
   venc_proximos_dias:    30,           // horizonte de la lista "Próximos vencimientos" de la home (0 = ocultar)
   graf_meses:            "6",          // último período elegido en Gráficos (lo guarda el propio selector)
@@ -254,7 +255,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
   });
 });
 
@@ -273,7 +274,7 @@ _tabMas.addEventListener("click", () => {
 // ── Gastos sub-tabs ────────────────────────────────────────────────────────────
 document.querySelectorAll(".gtab").forEach(tab => {
   tab.addEventListener("click", () => {
-    document.querySelectorAll(".gtab").forEach(t => { t.classList.remove("active"); t.setAttribute("aria-selected", "false"); });
+    tab.parentElement.querySelectorAll(".gtab").forEach(t => { t.classList.remove("active"); t.setAttribute("aria-selected", "false"); });
     document.querySelectorAll(".gtab-content").forEach(p => p.classList.remove("active"));
     tab.classList.add("active"); tab.setAttribute("aria-selected", "true");
     document.getElementById(`gtab-${tab.dataset.gtab}`).classList.add("active");
@@ -377,6 +378,7 @@ function _chipsMontar(ta) {
   caja.className = "chips-editor";
   const entrada = document.createElement("input");
   entrada.type = "text"; entrada.className = "tag-input chips-entrada";
+  if (ta.dataset.chipsList) entrada.setAttribute("list", ta.dataset.chipsList);   // sugerencias (p. ej. categorías)
   entrada.placeholder = ta.placeholder ? `Agregar (ej. ${ta.placeholder})` : "Agregar";
   entrada.setAttribute("aria-label", "Agregar a " + (ta.getAttribute("aria-label") || "la lista"));
   const items = () => (ta.value || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -628,6 +630,31 @@ function renderVencMatchState() {
   const body = document.getElementById("venc-match-body");
   if (body) {
     body.classList.toggle("cfg-apagado", !on);
+  }
+}
+
+async function loadIngresosConfig() {
+  try {
+    const r = await api(`/api/config/ingresos`);
+    if (!r.ok) return;
+    const d = await r.json();
+    const ta = document.getElementById("ingresos-categorias");
+    if (ta) ta.value = (d.hoy_ingresos_categorias || []).join("\n");
+  } catch (e) { console.warn("loadIngresosConfig:", e); }
+}
+
+async function saveIngresosConfig() {
+  const msgEl = document.getElementById("ingresos-save-msg");
+  const cats = (document.getElementById("ingresos-categorias")?.value || "")
+                 .split("\n").map(s => s.trim()).filter(Boolean);
+  try {
+    const r = await api(`/api/config/ingresos`, { method: "PUT", json: { hoy_ingresos_categorias: cats } });
+    if (r.ok) {
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
+      loadHoy();   // la tarjeta de Hoy se actualiza enseguida
+    } else if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = "Error al guardar"; }
+  } catch (e) {
+    if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = "Error al guardar"; }
   }
 }
 
@@ -9377,10 +9404,35 @@ function _renderHoy(d) {
     if (text != null) e.textContent = text;
     return e;
   };
+  // Presupuesto | Ingresos: la misma tarjeta compara contra una u otra base (se recuerda).
+  const base = getUiPref("hoy_base") === "ingresos" ? "ingresos" : "presupuesto";
+  const seg = el("div", "gtabs hoy-base");
+  seg.setAttribute("role", "tablist");
+  seg.setAttribute("aria-label", "Comparar lo gastado contra");
+  [["presupuesto", "Presupuesto"], ["ingresos", "Ingresos"]].forEach(([k, txt]) => {
+    const b = el("button", "gtab" + (k === base ? " active" : ""));
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(k === base));
+    b.appendChild(el("span", "tab-text", txt));
+    b.onclick = () => {
+      if (k === base) return;
+      const stored = JSON.parse(localStorage.getItem("ui_prefs") || "{}");
+      stored.hoy_base = k;
+      localStorage.setItem("ui_prefs", JSON.stringify(stored));
+      _renderHoy(d);
+      box.querySelector(`.hoy-base [aria-selected="true"]`)?.focus();
+    };
+    seg.appendChild(b);
+  });
+  box.appendChild(seg);
+
   const head = el("div", "hoy-card-head");
   const titulo = el("h2", "hoy-card-title");
   head.appendChild(titulo);
   box.appendChild(head);
+
+  if (base === "ingresos") { _renderHoyIngresos(d, box, head, titulo, mes, el); return; }
 
   if (!(d.presupuesto > 0)) {
     titulo.textContent = `Presupuesto de ${mes}`;
@@ -9427,6 +9479,46 @@ function _renderHoy(d) {
   const pie = el("div", "hoy-pie");
   pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")} · ${Math.round(pctGasto)}%`),
              el("span", null, `de ${_fmtMoney(d.presupuesto, "ARS")}`));
+  box.appendChild(pie);
+}
+
+// Hoy contra ingresos: cuánto queda de lo que entró en el período (categorías de
+// Config → Pagos y período → Ingresos, con subcategorías y sin especiales).
+function _renderHoyIngresos(d, box, head, titulo, mes, el) {
+  const ing = Number(d.ingresos) || 0;
+  if (!(ing > 0)) {
+    titulo.textContent = `Ingresos de ${mes}`;
+    box.appendChild(el("p", "hoy-frase",
+      `Todavía no entraron ingresos en ${mes}. Gastaste ${_fmtMoney(d.gastado, "ARS")}.`));
+    return;
+  }
+  const restante = ing - d.gastado;
+  const pctGasto = d.gastado / ing * 100;
+  const pctMes = d.dias_transcurridos / d.dias_total * 100;
+  const ok = restante >= 0;
+  head.appendChild(el("span", "estado-chip " + (ok ? "estado-ok" : "estado-vencido"),
+    ok ? `Ahorrás ${Math.round(restante / ing * 100)}%` : "Gastás más de lo que entra"));
+  titulo.textContent = ok ? `Te queda de lo que entró en ${mes}` : `Gastaste de más en ${mes}`;
+  box.appendChild(el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS")));
+  // Si se gastó más de lo que entró, un porcentaje (p. ej. 1900%) no dice nada: montos.
+  box.appendChild(el("p", "hoy-frase", ok
+    ? `Entraron ${_fmtMoney(ing, "ARS")} y gastaste el ${Math.round(pctGasto)}%.`
+    : `Entraron ${_fmtMoney(ing, "ARS")} y gastaste ${_fmtMoney(d.gastado, "ARS")}.`));
+  const barra = el("div", "hoy-barra");
+  barra.setAttribute("role", "img");
+  barra.setAttribute("aria-label", `Gastado ${Math.round(pctGasto)}% de los ingresos con ${Math.round(pctMes)}% del período transcurrido`);
+  const marca = el("span", "hoy-barra-hoy", "hoy");
+  marca.setAttribute("aria-hidden", "true");
+  marca.style.setProperty("--pos", `${Math.min(pctMes, 100)}%`);
+  const pista = el("div", "hoy-barra-pista");
+  const gasto = el("div", "hoy-barra-gasto" + (ok ? "" : " danger"));
+  gasto.style.setProperty("--pct", `${Math.min(pctGasto, 100)}%`);
+  pista.appendChild(gasto);
+  barra.append(marca, pista);
+  box.appendChild(barra);
+  const pie = el("div", "hoy-pie");
+  pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")}` + (ok ? ` · ${Math.round(pctGasto)}%` : "")),
+             el("span", null, `de ${_fmtMoney(ing, "ARS")}`));
   box.appendChild(pie);
 }
 
