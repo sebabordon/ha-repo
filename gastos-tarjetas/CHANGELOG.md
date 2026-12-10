@@ -1,3 +1,8 @@
+## 2.0.39
+
+- **La cuenta de una Reserva de MercadoPago se inactiva sola cuando la Reserva desaparece.** MP no tiene una API que liste las Reservas, pero al borrar una devuelve toda la plata con un «desde Reserva». Si un retiro deja el saldo de la cuenta en 0 o menos (puede quedar negativo porque los rendimientos no se ven), el saldo pasa a 0 y se apaga el interruptor Widget, así sale de Hoy. El log del run lo avisa.
+- Si una Reserva ya estaba vacía la primera vez que se la ve, su cuenta se crea con saldo 0 en vez de negativo.
+
 ## 2.0.38
 
 - **Cuentas de las Reservas de MercadoPago, solas:** cuando el scraper ve una Reserva (por su id), crea su cuenta —«Reserva Guita», «Reserva Especial Master»— con saldo automático y **oculta en Hoy** (el interruptor Widget apagado; se prende desde Cuentas). Arranca con el neto de todos sus movimientos ya guardados y después cada «hacia Reserva» le suma y cada «desde Reserva» le resta. El log del run dice cuándo se crea y cuánto se movió.
