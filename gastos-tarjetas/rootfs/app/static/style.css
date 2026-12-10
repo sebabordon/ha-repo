@@ -409,7 +409,7 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
    celda o al editarla. Con cambios sin guardar (.dirty) el marco queda a la vista. */
 @media (any-hover: hover) {
   #gastos-table tbody tr:not(.fila-nueva) .cat-input:not(:focus):not(.dirty) { border-color: transparent; background-color: transparent; }
-  #gastos-table tbody tr:not(.fila-nueva) td:hover .cat-input:not(:focus):not(.dirty) { border-color: var(--c-border); background-color: var(--c-surface); }
+  #gastos-table tbody tr:not(.fila-nueva) td:hover .cat-input:not(:focus):not(.dirty) { border-color: var(--c-border-strong); background-color: var(--c-surface); }
 }
 
 /* Description inline edit */
@@ -3267,7 +3267,7 @@ button.arbol-plegar[aria-expanded="true"] { transform: rotate(90deg); }
 /* Presupuesto: el monto editable se ve como los fijos; el borde aparece al pasar o enfocar */
 #tab-presupuesto .presup-arbol td input.presup-input { border-color: transparent; background: transparent; text-align: right; }
 #tab-presupuesto .presup-arbol td input.presup-input:focus { border-color: var(--c-border-strong); background: var(--c-surface); }
-@media (any-hover: hover) { #tab-presupuesto .presup-arbol tr:hover td input.presup-input { border-color: var(--c-border-strong); background: var(--c-surface); } }
+@media (any-hover: hover) { #tab-presupuesto .presup-arbol td:hover input.presup-input { border-color: var(--c-border-strong); background: var(--c-surface); } }   /* igual que la categoría en Movimientos: al pasar por la celda */
 
 /* ══ Botones estilo iOS (táctil) ═══════════════════════════════════════════════
    Apple pide 44×44 de ZONA DE TOQUE, no de botón visible. Todos los botones con

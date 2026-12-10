@@ -1,3 +1,7 @@
+## 2.0.28
+
+- **Presupuesto y Movimientos editan igual:** el monto del presupuesto mostraba el marco con el mouse en cualquier parte de la fila; ahora, como la categoría en Movimientos, solo al pasar por la celda del número. Los dos usan el mismo color de marco.
+
 ## 2.0.27
 
 - **La categoría se ve como texto en la tabla de Movimientos (escritorio):** igual que la descripción, ya no lleva marco todo el tiempo; el marco del campo aparece al pasar el mouse por la celda, al editarla o si tiene un cambio sin guardar. La fila de alta y las pantallas táctiles siguen mostrando el campo con marco.
