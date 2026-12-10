@@ -1,3 +1,7 @@
+## 2.0.25
+
+- **Se saca la migración de la 2.0.23:** las «Transferencia: Varios» recientes ya se recategorizaron a mano, así que la migración `historial_transferencias_varios_v1` (que las dejaba sin categoría) se quita sin haber corrido. No toca ningún dato.
+
 ## 2.0.24
 
 - **Hoy muestra la descripción que editaste:** la tarjeta del día (Hoy/Ayer) leía la descripción original del banco aunque la hubieras cambiado en Gastos. Ahora usa la editada, como el resto de la app. Lo mismo en Gráficos → «Top comercios», que además agrupa por la descripción editada.
