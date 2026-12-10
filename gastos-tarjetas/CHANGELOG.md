@@ -1,3 +1,7 @@
+## 2.0.24
+
+- **Hoy muestra la descripción que editaste:** la tarjeta del día (Hoy/Ayer) leía la descripción original del banco aunque la hubieras cambiado en Gastos. Ahora usa la editada, como el resto de la app. Lo mismo en Gráficos → «Top comercios», que además agrupa por la descripción editada.
+
 ## 2.0.23
 
 - **«Transferencia: Varios» recientes, para revisar:** las que el historial había puesto como Magdalena desde el 09/10/2026 (últimos dos meses) vuelven a quedar sin categoría y aparecen en «Para categorizar». Las anteriores quedan como estaban. Solo toca las que seguían con origen «historial»: si alguna ya la cambiaste a mano, no se toca. Corre una sola vez (migración `historial_transferencias_varios_v1`).

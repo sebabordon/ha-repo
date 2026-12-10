@@ -3113,7 +3113,8 @@ def stats_dia(fecha: str, moneda: str = 'ARS', excluir_especiales: bool = True) 
                        ROUND(SUM({_EGRESO_EXPR}),2) AS total, COUNT(DISTINCT id) AS cnt
                 FROM gastos_lineas {where} GROUP BY cat ORDER BY total DESC""", params).fetchall()
         movs = conn.execute(
-            f"""SELECT id, descripcion, COALESCE(NULLIF(categoria,''),'Sin categoría') AS categoria,
+            f"""SELECT id, COALESCE(NULLIF(descripcion_editada,''), descripcion) AS descripcion,
+                       COALESCE(NULLIF(categoria,''),'Sin categoría') AS categoria,
                        fuente, CAST(monto AS REAL) AS monto
                 FROM gastos_lineas {where} ORDER BY monto DESC LIMIT 15""", params).fetchall()
         w2, p2 = _base_where(moneda=moneda, excluir_especiales=excluir_especiales,
@@ -3157,11 +3158,11 @@ def stats_by_usuario(fuente=None, mes=None, meses=6, moneda='ARS', excluir_espec
 
 def stats_top_descriptions(fuente=None, usuario=None, mes=None, meses=6, limit=15, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(fuente, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
-    q = f"""SELECT descripcion,
+    q = f"""SELECT COALESCE(NULLIF(descripcion_editada,''), descripcion) AS descripcion,
               ROUND(SUM({_EGRESO_EXPR}),2) AS total,
               COUNT(DISTINCT id) AS cnt
             FROM gastos_lineas {where}
-            GROUP BY descripcion HAVING total > 0
+            GROUP BY 1 HAVING total > 0
             ORDER BY total DESC LIMIT {int(limit)}"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
