@@ -769,17 +769,6 @@
         se tocan y los siguientes lo heredan hasta que vuelvas a cambiarlo.
         Las barras se vuelven amarillas al 80% y rojas al superar el 100%.
       </p>
-      <div id="presup-tc-row" class="ui-pref-row" style="display:none">
-        <label class="ui-pref-label">TC dólar</label>
-        <div class="ui-pref-control u-flex u-ac u-gap-05 u-fwrap">
-          <span class="u-num u-semibold" id="presup-tc-val"></span>
-          <select id="presup-tc-tipo" onchange="saveTcConfig()">
-            <option value="tarjeta">Tarjeta</option>
-            <option value="oficial">Oficial</option>
-            <option value="blue">Blue</option>
-          </select>
-        </div>
-      </div>
 
       <div class="presup-section-header">
         <h3 class="presup-section-title">Por categoría</h3>
@@ -962,6 +951,11 @@
           </div>
           <p class="cfg-grupo-pie">Las usa Hoy → «Ingresos» para comparar lo gastado contra lo que entró en el período. Incluye sus subcategorías; las categorías especiales nunca cuentan.</p>
           <span class="u-msg-ok" id="ingresos-save-msg"></span>
+          <h3 class="cfg-grupo-tit">Dólar</h3>
+          <div class="cfg-grupo" data-autosave="saveTcConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Dólar para pasar a pesos</span><span class="cfg-fila-desc" id="tc-dolar-hoy"></span></span><span class="cfg-valor"><select id="tc-dolar-tipo"><option value="oficial">Oficial</option><option value="tarjeta">Tarjeta</option><option value="blue">Blue</option></select></span></label>
+          </div>
+          <p class="cfg-grupo-pie">Pasa a pesos los gastos y presupuestos en dólares (Hoy, Presupuesto). Cada gasto usa el dólar de su fecha y se actualiza solo. Los que trajeron su dólar desde el resumen importado lo conservan.</p>
           <h3 class="cfg-grupo-tit">Pago probable de tarjeta</h3>
           <div class="cfg-grupo" data-autosave="saveVencMatchConfig">
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Mostrar pago probable</span><span class="cfg-fila-desc">badge amarillo antes de emparejar</span></span><input type="checkbox" class="switch" role="switch" id="venc-match-activo" onchange="renderVencMatchState()"></label>

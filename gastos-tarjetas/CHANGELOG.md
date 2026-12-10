@@ -1,3 +1,10 @@
+## 2.0.42
+
+- **Gastos en dólares con el dólar de su fecha.** Los que no tenían dólar guardado (296 en tu base, sobre todo de enero a mayo) se pasaban a pesos con el dólar de hoy, lo que inflaba los meses viejos. Ahora la app les guarda el dólar del día de cada gasto, con la serie histórica de argentinadatos.com (fin de semana o feriado: el último día hábil anterior), y lo hace sola cada vez que se abre Hoy o Presupuesto. Si después cambiás el tipo de dólar, esos se recalculan con el tipo nuevo.
+- **Los que trajeron su dólar desde el resumen importado lo conservan:** la app no los toca.
+- **AMEX y BBVA guardan el dólar de la fecha de cada movimiento** en vez del dólar del día en que se importa el resumen.
+- **El tipo de dólar (Oficial / Tarjeta / Blue) pasa a Config → Pagos y período → Dólar**, con el valor de hoy al lado. Antes estaba en Presupuesto y solo aparecía si había algún presupuesto en dólares.
+
 ## 2.0.41
 
 - **Config en escritorio: el título vuelve arriba.** El título grande «Config» no tenía lugar en la grilla de la pantalla (lista de secciones a la izquierda, sección a la derecha) y caía al final, abajo de todo. Ahora ocupa una fila arriba a todo el ancho, como en las otras pantallas.

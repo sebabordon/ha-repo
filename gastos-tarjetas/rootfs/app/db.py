@@ -436,6 +436,10 @@ def init_db():
             conn.execute("ALTER TABLE gastos ADD COLUMN descripcion_editada TEXT")
         if "tc_ars" not in gcols:
             conn.execute("ALTER TABLE gastos ADD COLUMN tc_ars REAL")
+        # tc_tipo: tipo de dólar con que la app completó tc_ars (NULL = vino con el
+        # resumen y prevalece). Ver completar_tc_usd.
+        if "tc_tipo" not in gcols:
+            conn.execute("ALTER TABLE gastos ADD COLUMN tc_tipo TEXT")
 
         # Índices de la tabla `gastos`. Todas las listas/agregados filtran y
         # ordenan por estas columnas (ver list_gastos, monthly_summary, charts);
@@ -4108,6 +4112,39 @@ def save_presupuestos(items: list[dict], mes: str | None = None):
         incoming[cat] = (float(it.get("monto_mensual") or 0), it.get("moneda") or "ARS")
     with _conn() as conn:
         _save_presup_vigencia(conn, "presupuesto_vigencia", "categoria", incoming, mes)
+
+
+def completar_tc_usd(tipo: str | None = None) -> dict:
+    """
+    A los gastos en dólares SIN dólar guardado (`tc_ars`) les guarda el de su
+    fecha, del tipo elegido en Config (o `tipo`), y marca el tipo en `tc_tipo`.
+    Si después cambia el tipo, los que completó la app se recalculan. Los que
+    vinieron con su dólar del resumen (`tc_tipo` NULL) no se tocan: prevalece.
+    La red se consulta fuera del lock de la base.
+    Devuelve {"actualizados", "sin_dato", "tipo"}.
+    """
+    from tc import tc_de_fecha, tipo_configurado
+    tipo = tipo or tipo_configurado()
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, substr(fecha,1,10) AS f FROM gastos "
+            "WHERE moneda='USD' AND fecha IS NOT NULL "
+            "  AND (tc_ars IS NULL OR (tc_tipo IS NOT NULL AND tc_tipo != ?))", (tipo,)
+        ).fetchall()
+    if not rows:
+        return {"actualizados": 0, "sin_dato": 0, "tipo": tipo}
+    por_fecha: dict[str, float | None] = {}
+    upd = []
+    for r in rows:
+        f = r["f"]
+        if f not in por_fecha:
+            por_fecha[f] = tc_de_fecha(f, tipo)
+        if por_fecha[f]:
+            upd.append((por_fecha[f], tipo, r["id"]))
+    if upd:
+        with _conn() as conn:
+            conn.executemany("UPDATE gastos SET tc_ars=?, tc_tipo=? WHERE id=?", upd)
+    return {"actualizados": len(upd), "sin_dato": len(rows) - len(upd), "tipo": tipo}
 
 
 def ingresos_periodo(mes: str, categorias: list[str], tc_actual: float | None = None) -> float:

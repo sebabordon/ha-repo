@@ -79,7 +79,7 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
     from datetime import datetime, timedelta, timezone, date
     import re
     from db import _periodo_de_fecha, stats_presupuesto_vs_actual, _conn
-    from routes.presupuesto import _get_tc_actual
+    from routes.presupuesto import _get_tc_actual, _completar_tc_usd
     hoy = datetime.now(timezone(timedelta(hours=-3))).date()
     actual = _periodo_de_fecha(hoy.isoformat())
     if not periodo or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", periodo) or periodo >= actual:
@@ -106,6 +106,7 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
         row = conn.execute("SELECT MIN(substr(fecha,1,10)) AS f FROM gastos WHERE fecha IS NOT NULL AND fecha != ''").fetchone()
     primera = row["f"] if row and row["f"] else None
     hay_anterior = bool(primera) and _periodo_de_fecha(primera) < periodo
+    _completar_tc_usd()
     tc = _get_tc_actual()
     filas = stats_presupuesto_vs_actual(periodo, tc_actual=tc)
     top = [f for f in filas if not f.get("parent")]
