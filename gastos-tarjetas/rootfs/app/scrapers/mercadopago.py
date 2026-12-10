@@ -154,9 +154,7 @@ class MercadoPagoScraper(BaseScraper):
                 #    si no hay, el release report re-ancla el saldo al valor real.
                 saldos = await self._fetch_balance(client, user_id, _l)
                 if not saldos:
-                    saldos = await self._fetch_release_balance(
-                        client, movimientos, _l, stale_hours=settlement_stale_hours,
-                    )
+                    saldos = await self._fetch_release_balance(client, movimientos, _l)
                 if saldos:
                     # run() propio (sin Selenium) → BaseScraper no persiste solo.
                     # Con saldo absoluto el scheduler no aplica el delta.
@@ -1268,7 +1266,6 @@ class MercadoPagoScraper(BaseScraper):
         client: httpx.AsyncClient,
         new_movs: list,
         log_fn,
-        stale_hours: int = 1,
     ) -> dict:
         """
         Saldo real a partir del release report de MP, que trae BALANCE_AMOUNT
@@ -1278,92 +1275,104 @@ class MercadoPagoScraper(BaseScraper):
         El endpoint /mercadopago_account/balance da 403 para cuentas personales,
         así que este es el único saldo "de verdad" que se puede obtener.
 
-        Igual que el settlement report, el reporte es asincrónico: se usa el CSV
-        más reciente ya generado y, si es viejo, se pide uno nuevo para el próximo
-        run. Como el reporte tiene un corte, el saldo final es:
+        Se ancla SOLO con un reporte cuyo período llegue hasta el cierre de ayer
+        (o más): con un ancla vieja habría que sumar semanas de movimientos, y
+        justo lo que no se importa (rendimientos, Reserva…) es lo que desfasa el
+        saldo. El saldo final es:
 
             saldo = BALANCE_AMOUNT al corte
                     + efecto de los movimientos MP posteriores al corte
                       (los ya guardados en movimientos_raw + los nuevos de este run)
 
-        Así el saldo se re-ancla al valor real en cada reporte y los errores del
-        cálculo por delta no se acumulan. Devuelve {} si no hay reporte usable
-        (el scheduler cae entonces al delta de siempre).
+        Si no hay reporte de ayer, se pide uno con período cerrado (hasta ayer
+        23:59, MP lo genera en minutos) y se devuelve {}: el scheduler aplica el
+        delta de siempre y el próximo run re-ancla. Un pedido por día.
         """
         _URL = f"{_BASE}/v1/account/release_report"
-        result: dict = {}
-        latest_dt = None
+        now_art = datetime.now(_ART)
+        today = now_art.date()
+        yesterday_end = datetime(today.year, today.month, today.day, tzinfo=_ART) - timedelta(seconds=1)
+
+        reports: list = []
         try:
             list_resp = await client.get(f"{_URL}/list")
             if list_resp.status_code != 200:
                 log_fn(f"Release report: lista status {list_resp.status_code}")
                 return {}
-            reports = [
-                r for r in (list_resp.json() or [])
-                if str(r.get("file_name") or "").strip().lower().endswith(".csv")
-                and (r.get("currency_id") or "ARS") == "ARS"
-            ]
-            reports.sort(key=lambda r: r.get("date_created") or "", reverse=True)
-            if reports:
-                latest    = reports[0]
-                file_name = str(latest["file_name"]).strip()
-                latest_dt = _parse_mp_dt(latest.get("date_created"))
-                end_dt    = _parse_mp_dt(latest.get("end_date"))
-                # Corte: lo que pase primero entre el fin del período pedido y el
-                # momento en que MP generó el archivo.
-                cutoff = min(d for d in (latest_dt, end_dt) if d) if (latest_dt or end_dt) else None
-                dl = await client.get(f"{_URL}/{file_name}", timeout=60)
-                if dl.status_code != 200:
-                    log_fn(f"Release report: descarga {file_name} status {dl.status_code}")
-                elif cutoff is None:
-                    log_fn(f"Release report: {file_name} sin fechas — ignorado")
-                else:
-                    parsed = _parse_release_csv(dl.content)
-                    if parsed is None:
-                        log_fn(f"Release report: {file_name} sin BALANCE_AMOUNT — ignorado")
-                    else:
-                        bal, last_row_dt, source_ids = parsed
-                        cutoff_date = cutoff.date()
-                        # Si MP generó el archivo después del fin del período, el
-                        # día de corte está completo en el reporte.
-                        full_day = bool(end_dt and latest_dt and end_dt <= latest_dt)
-                        post = _movs_after_cutoff(cutoff_date, source_ids, new_movs, full_day)
-                        delta = -round(sum(m for _, _, m in post), 2)
-                        saldo = round(bal + delta, 2)
-                        log_fn(
-                            f"Release report: {file_name} (corte {cutoff:%Y-%m-%d %H:%M}, "
-                            f"último mov. {last_row_dt or '?'}) saldo al corte=${bal:,.2f}"
-                        )
-                        for fecha, desc, monto in post:
-                            log_fn(f"  [saldo] posterior al corte {fecha} {desc[:40]:<40} {-monto:>14,.2f}")
-                        log_fn(
-                            f"Saldo real (release report): ${bal:,.2f} "
-                            f"{'+' if delta >= 0 else '-'} ${abs(delta):,.2f} "
-                            f"({len(post)} mov. posteriores) = ${saldo:,.2f}"
-                        )
-                        result = {"mercadopago": {"saldo_ars": saldo}}
-            else:
-                log_fn("Release report: no hay reportes CSV todavía")
+            for r in list_resp.json() or []:
+                fn = str(r.get("file_name") or "").strip()
+                if not fn.lower().endswith(".csv") or (r.get("currency_id") or "ARS") != "ARS":
+                    continue
+                end_dt = _parse_mp_dt(r.get("end_date"))
+                created = _parse_mp_dt(r.get("date_created"))
+                if end_dt and created:
+                    reports.append((end_dt, created, fn))
         except Exception as exc:
-            log_fn(f"Release report: error — {exc}")
+            log_fn(f"Release report: error consultando lista — {exc}")
+            return {}
 
-        # Pedir uno nuevo si el último es viejo (mismo umbral que el settlement).
-        now_art = datetime.now(_ART)
-        if latest_dt is None or (now_art - latest_dt).total_seconds() > stale_hours * 3600:
-            since = (now_art - timedelta(days=3)).astimezone(timezone.utc)
-            until = now_art.astimezone(timezone.utc)
-            try:
-                resp = await client.post(_URL, json={
-                    "begin_date": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "end_date":   until.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                })
-                if resp.status_code in (200, 201, 202):
-                    log_fn("Release report: nuevo solicitado (disponible en próxima ejecución)")
-                else:
-                    log_fn(f"Release report: POST status {resp.status_code}")
-            except Exception as exc:
-                log_fn(f"Release report: error solicitando nuevo — {exc}")
-        return result
+        # El de período más reciente; a igual período, el generado último.
+        reports.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        fresh = [t for t in reports if t[0] >= yesterday_end]
+        if not fresh:
+            viejo = f"el último es hasta {reports[0][0]:%Y-%m-%d}" if reports else "no hay ninguno"
+            log_fn(f"Release report: no hay reporte hasta ayer ({viejo}) — se usa el delta")
+            await self._request_release_report(client, _URL, today, log_fn)
+            return {}
+
+        end_dt, created, file_name = fresh[0]
+        # Corte: lo que pase primero entre el fin del período y la generación.
+        cutoff = min(end_dt, created)
+        # Si MP generó el archivo después del fin del período, el día de corte
+        # está completo en el reporte.
+        full_day = end_dt <= created
+        try:
+            dl = await client.get(f"{_URL}/{file_name}", timeout=60)
+            if dl.status_code != 200:
+                log_fn(f"Release report: descarga {file_name} status {dl.status_code} — se usa el delta")
+                return {}
+            parsed = _parse_release_csv(dl.content)
+        except Exception as exc:
+            log_fn(f"Release report: error descargando {file_name} — {exc}")
+            return {}
+        if parsed is None:
+            log_fn(f"Release report: {file_name} sin BALANCE_AMOUNT — se usa el delta")
+            return {}
+
+        bal, last_row_dt, source_ids = parsed
+        post = _movs_after_cutoff(cutoff.date(), source_ids, new_movs, full_day)
+        delta = -round(sum(m for _, _, m in post), 2)
+        saldo = round(bal + delta, 2)
+        log_fn(
+            f"Release report: {file_name} (corte {cutoff:%Y-%m-%d %H:%M}, "
+            f"último mov. {last_row_dt or '?'}) saldo al corte=${bal:,.2f}"
+        )
+        for fecha, desc, monto in post:
+            log_fn(f"  [saldo] posterior al corte {fecha} {desc[:40]:<40} {-monto:>14,.2f}")
+        log_fn(
+            f"Saldo real (release report): ${bal:,.2f} "
+            f"{'+' if delta >= 0 else '-'} ${abs(delta):,.2f} "
+            f"({len(post)} mov. posteriores) = ${saldo:,.2f}"
+        )
+        return {"mercadopago": {"saldo_ars": saldo}}
+
+    async def _request_release_report(
+        self, client: httpx.AsyncClient, url: str, today: date, log_fn,
+    ) -> None:
+        """Pide un release report de los 3 días cerrados hasta ayer 23:59 (ART)."""
+        begin = datetime(today.year, today.month, today.day, tzinfo=_ART) - timedelta(days=3)
+        end   = datetime(today.year, today.month, today.day, tzinfo=_ART) - timedelta(seconds=1)
+        try:
+            resp = await client.post(url, json={
+                "begin_date": begin.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "end_date":   end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            })
+            if resp.status_code in (200, 201, 202):
+                log_fn(f"Release report: solicitado hasta {end:%Y-%m-%d} (disponible en próxima ejecución)")
+            else:
+                log_fn(f"Release report: POST status {resp.status_code}")
+        except Exception as exc:
+            log_fn(f"Release report: error solicitando — {exc}")
 
     # ── Stubs Selenium (nunca se invocan; BaseScraper los declara) ───────────
 
