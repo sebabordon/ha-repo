@@ -1304,7 +1304,7 @@ class MercadoPagoScraper(BaseScraper):
                 if not fn.lower().endswith(".csv") or (r.get("currency_id") or "ARS") != "ARS":
                     continue
                 end_dt = _parse_mp_dt(r.get("end_date"))
-                created = _parse_mp_dt(r.get("date_created"))
+                created = _parse_mp_dt(r.get("date_created"), wall_utc=True)
                 if end_dt and created:
                     reports.append((end_dt, created, fn))
         except Exception as exc:
@@ -1419,8 +1419,15 @@ def _clean_report_desc(desc: str) -> str:
 
 # ── Helpers DB ────────────────────────────────────────────────────────────────
 
-def _parse_mp_dt(value) -> Optional[datetime]:
-    """ISO de MP (con Z o con offset) → datetime en ART. None si no parsea."""
+def _parse_mp_dt(value, wall_utc: bool = False) -> Optional[datetime]:
+    """
+    ISO de MP (con Z o con offset) → datetime en ART. None si no parsea.
+
+    wall_utc=True: ignora el offset y toma la hora como UTC. El `date_created`
+    de /release_report/list viene en hora UTC pero etiquetado "-04:00" (ej. el
+    archivo `…-manual-2026-12-10-144542.csv`, generado 14:45 ART = 17:45Z, trae
+    date_created "2026-12-10T17:45:42.000-04:00").
+    """
     raw = str(value or "").strip()
     if not raw:
         return None
@@ -1428,7 +1435,7 @@ def _parse_mp_dt(value) -> Optional[datetime]:
         dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except ValueError:
         return None
-    if dt.tzinfo is None:
+    if dt.tzinfo is None or wall_utc:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(_ART)
 

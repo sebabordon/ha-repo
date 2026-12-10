@@ -1,3 +1,7 @@
+## 2.0.36
+
+- **Saldo de MercadoPago: hora de corte del reporte bien leída.** MP manda la hora de generación de los reportes de liberaciones en UTC pero etiquetada como «-04:00», así que el corte quedaba 4 horas más tarde (un reporte de las 14:45 figuraba a las 18:45). Ahora se toma como UTC. Con un reporte generado después de las 20:00, el corte caía en el día siguiente y podían quedar afuera movimientos de esa noche.
+
 ## 2.0.35
 
 - **Saldo de MercadoPago: ya no se ancla a un reporte viejo.** En la 2.0.33, si el reporte de liberaciones del día todavía no estaba, tomaba el último que hubiera (uno de mayo) y le sumaba seis meses de movimientos: el saldo quedó en negativo. Ahora solo se ancla con un reporte que llegue hasta el cierre de ayer; si no hay, se usa el delta de siempre por ese run.
