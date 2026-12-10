@@ -293,11 +293,11 @@ BANKS: dict[str, dict] = {
             },
             {
                 "key":         "settlement_stale_hours",
-                "label":       "Reportes MP — umbral (horas)",
+                "label":       "Settlement report — umbral (horas)",
                 "type":        "text",
                 "required":    False,
                 "placeholder": "1",
-                "hint":        "Solicita un nuevo reporte de liquidaciones y de liberaciones si el último tiene más de N horas (default: 1). A menor valor, menor latencia en transferencias CBU/CVU y saldo real más fresco.",
+                "hint":        "Solicita un nuevo reporte de liquidaciones si el último tiene más de N horas (default: 1). A menor valor, menor latencia en transferencias CBU/CVU.",
             },
             {
                 "key":         "debug_log",

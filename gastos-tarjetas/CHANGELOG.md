@@ -1,5 +1,11 @@
 ## 2.0.34
 
+- **Saldo de MercadoPago: ya no se ancla a un reporte viejo.** En la 2.0.33, si el reporte de liberaciones del día todavía no estaba, tomaba el último que hubiera (uno de mayo) y le sumaba seis meses de movimientos: el saldo quedó en negativo. Ahora solo se ancla con un reporte que llegue hasta el cierre de ayer; si no hay, se usa el delta de siempre por ese run.
+- El reporte se pide con período cerrado (los últimos 3 días hasta ayer 23:59), así MP lo genera en minutos en vez de esperar a que termine el día, y se pide solo cuando falta el de ayer (en vez de cada hora). El umbral «Settlement report — umbral (horas)» vuelve a valer solo para el settlement.
+- El saldo mal calculado se corrige solo: en cuanto esté el reporte de ayer, el siguiente run re-ancla al valor real.
+
+## 2.0.34
+
 - **Cuentas en Hoy: el nombre lleva a sus movimientos.** Tocar el nombre de una cuenta abre Gastos → Movimientos filtrado por esa cuenta; tocar el saldo sigue abriendo la edición del saldo.
 - **El ↺ de actualizar ya no gira como un óvalo:** en escritorio medía 32×20 y al girar se deformaba; ahora es un círculo de 32 px.
 
