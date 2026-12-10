@@ -1,3 +1,7 @@
+## 2.0.32
+
+- **Vuelve la tarjeta principal de Hoy:** en la 2.0.31 desaparecía (junto con la fecha de arriba). La variable del mes elegido se declaraba más abajo en el archivo de lo que se usaba al arrancar, y la carga fallaba en silencio. Se declara arriba, junto a la del día.
+
 ## 2.0.31
 
 - **Hoy: meses anteriores con ← →:** la tarjeta principal tiene flechas, al lado del selector «Presupuesto | Ingresos», para ver los períodos anteriores (respetan el ciclo de cobro). Un mes cerrado no muestra la marca de «hoy» ni el «por día», sino el resultado: «Te sobró en noviembre» / «Te pasaste en noviembre» con el chip «Cerrado», o «En noviembre ahorraste» con «Ahorraste N%». La → se apaga en el mes actual y la ← cuando no hay movimientos más viejos. Los meses de otro año muestran el año.
