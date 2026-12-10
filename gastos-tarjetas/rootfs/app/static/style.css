@@ -3597,3 +3597,7 @@ button.cfg-fila-ir::after { content: "›"; margin-left: auto; color: var(--text
    dentro del panel no se pasa a la página al llegar al borde. */
 html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
 .modal-overlay, .modal-backdrop, .modal-box, .gp-body, .hoja, .hoja-lista, .ctx-menu { overscroll-behavior: contain; }
+
+/* Hoy: selector Presupuesto | Ingresos arriba de la tarjeta principal */
+.hoy-card .hoy-base { margin: 0 0 var(--gap-ctl); align-self: flex-start; }
+@media (max-width: 640px) { .hoy-card .hoy-base { align-self: stretch; } }

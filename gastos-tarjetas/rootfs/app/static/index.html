@@ -956,6 +956,12 @@
           </div>
           <p class="cfg-grupo-pie">Gráficos y presupuesto agrupan por período de cobro en vez de por mes; las listas siguen mostrando la fecha real. En una excepción va el mes en que cobraste: si cobraste el 26-nov y querés que cuente para diciembre, <code>2025-11 = 5</code>.</p>
           <span class="u-msg-ok" id="periodo-save-msg"></span>
+          <h3 class="cfg-grupo-tit">Ingresos</h3>
+          <div class="cfg-grupo" data-autosave="saveIngresosConfig">
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Categorías que cuentan como ingreso</span></span><textarea id="ingresos-categorias" data-chips data-chips-list="cat-datalist" placeholder="Sueldo" aria-label="Categorías que cuentan como ingreso" hidden></textarea></div>
+          </div>
+          <p class="cfg-grupo-pie">Las usa Hoy → «Ingresos» para comparar lo gastado contra lo que entró en el período. Incluye sus subcategorías; las categorías especiales nunca cuentan.</p>
+          <span class="u-msg-ok" id="ingresos-save-msg"></span>
           <h3 class="cfg-grupo-tit">Pago probable de tarjeta</h3>
           <div class="cfg-grupo" data-autosave="saveVencMatchConfig">
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Mostrar pago probable</span><span class="cfg-fila-desc">badge amarillo antes de emparejar</span></span><input type="checkbox" class="switch" role="switch" id="venc-match-activo" onchange="renderVencMatchState()"></label>

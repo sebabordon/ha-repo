@@ -231,6 +231,26 @@ def put_periodo_config(body: dict, request: Request):
     return {"ok": True}
 
 
+@router.get("/config/ingresos")
+def get_ingresos_config(request: Request):
+    require_auth(request)
+    from user_config import config_default
+    cfg = read_user_config()
+    return {"hoy_ingresos_categorias": list(cfg.get("hoy_ingresos_categorias")
+                                            or config_default("hoy_ingresos_categorias"))}
+
+
+@router.put("/config/ingresos")
+def put_ingresos_config(body: dict, request: Request):
+    require_auth(request)
+    from user_config import config_default
+    cfg = read_user_config()
+    cats = [str(c).strip() for c in (body.get("hoy_ingresos_categorias") or []) if str(c).strip()]
+    cfg["hoy_ingresos_categorias"] = cats or list(config_default("hoy_ingresos_categorias"))
+    write_user_config(cfg)
+    return {"ok": True}
+
+
 @router.get("/config/venc-match")
 def get_venc_match_config(request: Request):
     require_auth(request)

@@ -54,6 +54,8 @@ _DEFAULT_CONFIG: dict = {
     # pago a veces queda categorizado como transferencia en vez de Pago de
     # Tarjeta; agregá esas categorías acá desde la UI si querés que cuenten.
     "venc_pago_match_categorias": ["Pago de Tarjeta"],
+    # Hoy → «Ingresos»: categorías que cuentan como ingreso (con sus subcategorías, sin especiales)
+    "hoy_ingresos_categorias": ["Ingresos"],
     # Aviso push de vencimientos de tarjeta (feature b1). Opt-in: apagado hasta
     # que el usuario lo prenda. `dias_antes` son los umbrales de antelación (manda
     # un push cuando faltan exactamente N días para un vencimiento IMPAGO); `hora`
