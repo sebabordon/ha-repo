@@ -1,3 +1,9 @@
+## 2.0.37
+
+- **Movimientos de Reserva de MercadoPago con la dirección correcta.** El scraper guardaba casi todos los movimientos entre la cuenta y las Reservas como «Transferencia hacia Reserva» (egreso), aunque fueran retiros de la Reserva: MP los devuelve igual en las dos búsquedas. Ahora la dirección sale de los datos del pago (`amounts`: la Reserva de origen o de destino), y la descripción lleva el nombre de la Reserva: «Transferencia desde Reserva Guita», «Transferencia hacia Reserva Especial Master».
+- **Corrección de los movimientos viejos:** en el próximo run, el scraper consulta cada movimiento de Reserva ya guardado y, si estaba al revés, le invierte el signo en Movimientos y en el gasto vinculado, y le pone la descripción nueva (salvo que la hayas editado a mano). Son 12 de 25 con el signo invertido (11 retiros que figuraban como depósitos y uno al revés). Cada movimiento se revisa una sola vez; el log del run muestra cada corrección.
+- Se guarda en cada movimiento de Reserva su dirección, el id y el nombre de la Reserva, para poder llevar el saldo de cada una.
+
 ## 2.0.36
 
 - **Saldo de MercadoPago: hora de corte del reporte bien leída.** MP manda la hora de generación de los reportes de liberaciones en UTC pero etiquetada como «-04:00», así que el corte quedaba 4 horas más tarde (un reporte de las 14:45 figuraba a las 18:45). Ahora se toma como UTC. Con un reporte generado después de las 20:00, el corte caía en el día siguiente y podían quedar afuera movimientos de esa noche.

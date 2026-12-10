@@ -270,6 +270,51 @@ def update_transfer_description(raw_id: int, gasto_id: Optional[int], new_desc: 
             )
 
 
+def get_unverified_reserva_raws(fuente: str) -> list:
+    """Movimientos de Reserva (partition_transfer) sin dirección verificada."""
+    with _conn() as conn:
+        return conn.execute(
+            """SELECT id, gasto_id, fecha, descripcion, monto, raw_data
+                 FROM movimientos_raw
+                WHERE fuente=?
+                  AND raw_data LIKE '%"partition_transfer"%'
+                  AND raw_data NOT LIKE '%"reserva_dir"%'""",
+            (fuente,),
+        ).fetchall()
+
+
+def fix_reserva_movimiento(raw_id: int, gasto_id: Optional[int], monto: float,
+                           desc: str, raw_data_json: str,
+                           update_amount: bool = True) -> None:
+    """
+    Corrige signo y descripción de un movimiento de Reserva en movimientos_raw y
+    en su gasto (solo si el gasto es de la misma fuente; la descripción, solo si
+    el usuario no la editó). Siempre guarda raw_data (marca de verificado).
+    gasto_partes no cambia: sus montos no tienen signo, heredan el del gasto.
+    """
+    with _conn() as conn:
+        if update_amount:
+            conn.execute(
+                "UPDATE movimientos_raw SET monto=?, descripcion=?, raw_data=? WHERE id=?",
+                (str(monto), desc, raw_data_json, raw_id),
+            )
+            if gasto_id:
+                conn.execute(
+                    """UPDATE gastos SET monto=?
+                        WHERE id=? AND fuente=(SELECT fuente FROM movimientos_raw WHERE id=?)""",
+                    (str(monto), gasto_id, raw_id),
+                )
+                conn.execute(
+                    """UPDATE gastos SET descripcion=?
+                        WHERE id=? AND fuente=(SELECT fuente FROM movimientos_raw WHERE id=?)
+                          AND (descripcion_editada IS NULL OR descripcion_editada='')""",
+                    (desc, gasto_id, raw_id),
+                )
+        else:
+            conn.execute("UPDATE movimientos_raw SET raw_data=? WHERE id=?",
+                         (raw_data_json, raw_id))
+
+
 def insert_movimiento_raw_single(m: dict) -> int:
     """
     Inserta un único movimiento y devuelve su ID.

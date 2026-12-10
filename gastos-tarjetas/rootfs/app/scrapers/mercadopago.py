@@ -142,6 +142,10 @@ class MercadoPagoScraper(BaseScraper):
                 # 3b2. Enriquecer retroactivamente transferencias ya en DB sin nombre.
                 await self._retroactive_enrich_transfers(client, _l)
 
+                # 3b3. Reservas ya guardadas sin dirección verificada: hasta 2.0.36
+                #      todo partition_transfer se guardaba como "hacia Reserva".
+                await self._retroactive_fix_reservas(client, _l)
+
                 # 3c. Settlement report: captura transferencias a CBU externo que
                 #     no aparecen en /v1/payments/search (ej. retiros a banco).
                 rpt_movs = await self._fetch_settlement_report(
@@ -424,6 +428,13 @@ class MercadoPagoScraper(BaseScraper):
             if monto <= 0:
                 return None, f"monto={monto}"
 
+            # Reserva: el signo sale de la dirección real (origen/destino), no de
+            # la query — partition_transfer aparece igual en las dos.
+            if p.get("operation_type") == "partition_transfer":
+                rdir, _, _ = _reserva_info(p)
+                if rdir:
+                    sign = -1 if rdir == "desde" else +1
+
             moneda      = "USD" if p.get("currency_id") == "USD" else "ARS"
             monto_final = round(monto * sign, 2)
 
@@ -456,6 +467,13 @@ class MercadoPagoScraper(BaseScraper):
             "status_detail":   p.get("status_detail"),
             "collector_id":    p.get("collector_id"),
         }
+
+        if p.get("operation_type") == "partition_transfer":
+            rdir, rid, rname = _reserva_info(p)
+            if rdir:
+                raw_data["reserva_dir"]    = rdir
+                raw_data["reserva_id"]     = rid
+                raw_data["reserva_nombre"] = rname
 
         # Para ingresos (sign=-1): guardar datos del pagador
         if sign == -1:
@@ -610,6 +628,59 @@ class MercadoPagoScraper(BaseScraper):
         if updated:
             log_fn(f"  → {updated} transferencia(s) existente(s) actualizadas con nombre del receptor")
 
+    async def _retroactive_fix_reservas(self, client: httpx.AsyncClient, log_fn) -> None:
+        """
+        Corrige los movimientos de Reserva guardados antes de leer la dirección
+        real: consulta cada pago y, si el signo o la descripción no coinciden,
+        los arregla en movimientos_raw y en el gasto vinculado. Guarda
+        reserva_dir/id/nombre en raw_data, así cada movimiento se revisa una vez.
+        """
+        from scrapers_db import get_unverified_reserva_raws, fix_reserva_movimiento
+
+        rows = get_unverified_reserva_raws("mercadopago")
+        if not rows:
+            return
+        fixed = verified = 0
+        for row in rows:
+            try:
+                raw = json.loads(row["raw_data"] or "{}")
+            except Exception:
+                continue
+            pid = raw.get("payment_id")
+            if not pid:
+                continue
+            try:
+                resp = await client.get(f"{_BASE}/v1/payments/{pid}")
+            except Exception as exc:
+                log_fn(f"  Reserva: error consultando pago {pid} — {exc}")
+                continue
+            if resp.status_code != 200:
+                log_fn(f"  Reserva: pago {pid} status {resp.status_code}")
+                continue
+            p = resp.json()
+            rdir, rid, rname = _reserva_info(p)
+            if not rdir:
+                log_fn(f"  Reserva: pago {pid} sin origen/destino claro — sin cambios")
+                continue
+            sign      = -1 if rdir == "desde" else +1
+            monto_old = float(row["monto"])
+            monto_new = round(abs(monto_old) * sign, 2)
+            desc_new  = _reserva_desc(p, sign)
+            raw.update({"reserva_dir": rdir, "reserva_id": rid, "reserva_nombre": rname})
+            changed = monto_new != monto_old or desc_new != row["descripcion"]
+            fix_reserva_movimiento(
+                row["id"], row["gasto_id"], monto_new, desc_new, json.dumps(raw),
+                update_amount=changed,
+            )
+            verified += 1
+            if changed:
+                fixed += 1
+                log_fn(
+                    f"  Reserva corregida {row['fecha']}: «{row['descripcion']}» {monto_old:,.2f} "
+                    f"→ «{desc_new}» {monto_new:,.2f}"
+                )
+        log_fn(f"Reservas: {verified} movimiento(s) verificados, {fixed} actualizados")
+
     def _build_description_base(self, p: dict, sign: int = +1) -> str:
         """
         Construye la descripción base sin sufijo de cuotas.
@@ -638,7 +709,7 @@ class MercadoPagoScraper(BaseScraper):
 
         # ── Regla 1: partition_transfer ────────────────────────────────────────
         if op_type == "partition_transfer":
-            return "Transferencia desde Reserva" if sign == -1 else "Transferencia hacia Reserva"
+            return _reserva_desc(p, sign)
 
         # ── Regla 2: depósito bancario o retiro a CBU (account_fund) ─────────────
         if op_type == "account_fund":
@@ -1418,6 +1489,33 @@ def _clean_report_desc(desc: str) -> str:
 
 
 # ── Helpers DB ────────────────────────────────────────────────────────────────
+
+def _reserva_info(p: dict) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """
+    Dirección real de un partition_transfer (cuenta ↔ Reserva), según las
+    subparticiones de `amounts`:
+      · origen  (payer.transaction_source.partitions[0].subpartition)  → "desde"
+      · destino (collector.transaction_destination.subpartition)       → "hacia"
+    Devuelve (dir, id_reserva, nombre_reserva) o (None, None, None) si MP no
+    trae una sola de las dos.
+    """
+    a = p.get("amounts") or {}
+    parts = (((a.get("payer") or {}).get("transaction_source") or {}).get("partitions") or [{}])
+    src = (parts[0] if parts else {}).get("subpartition") or {}
+    dst = ((a.get("collector") or {}).get("transaction_destination") or {}).get("subpartition") or {}
+    if src.get("id") and not dst.get("id"):
+        return "desde", src.get("id"), src.get("name")
+    if dst.get("id") and not src.get("id"):
+        return "hacia", dst.get("id"), dst.get("name")
+    return None, None, None
+
+
+def _reserva_desc(p: dict, sign: int) -> str:
+    """'Transferencia hacia Reserva Guita' / 'Transferencia desde Reserva Guita'."""
+    _, _, name = _reserva_info(p)
+    base = "Transferencia desde Reserva" if sign == -1 else "Transferencia hacia Reserva"
+    return f"{base} {name}" if name else base
+
 
 def _parse_mp_dt(value, wall_utc: bool = False) -> Optional[datetime]:
     """
