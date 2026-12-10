@@ -1396,20 +1396,6 @@ def _run_migrations(conn, deferred_logs: list | None = None):
             deferred_logs.append(f"[dedup_pdf_vs_scraper_v1] eliminados {_n} gastos de scraper duplicados del PDF")
         conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_pdf_vs_scraper_v1')")
 
-    if "historial_transferencias_varios_v1" not in done:
-        # 2.0.23: el historial (antes de exigir mayoría) puso Magdalena a todas las
-        # «Transferencia: Varios» nuevas. Por pedido del usuario, solo las de los
-        # últimos dos meses (desde el 09/10/2026) vuelven a quedar sin categoría para
-        # revisarlas; las anteriores quedan como están. Solo toca las que siguen con
-        # origen «historial» (si después las cambió a mano, ya dicen «manual»).
-        _cur = conn.execute(
-            """UPDATE gastos SET categoria=NULL, categoria_fuente=NULL
-               WHERE descripcion='Transferencia: Varios' AND categoria='Magdalena'
-                 AND categoria_fuente='historial' AND fecha >= '2026-10-09'""")
-        if deferred_logs is not None:
-            deferred_logs.append(f"[historial_transferencias_varios_v1] {_cur.rowcount} «Transferencia: Varios» quedan sin categoría para revisar")
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('historial_transferencias_varios_v1')")
-
     # app_log table — creada directamente con el conn existente para evitar
     # el conflicto de lock que ocurriría si abriéramos una segunda conexión
     # mientras _run_migrations ya tiene una transacción activa.
