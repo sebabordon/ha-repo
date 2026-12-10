@@ -1,3 +1,9 @@
+## 2.0.33
+
+- **Saldo de MercadoPago real, sin tocarlo a mano:** la API de saldo de MP (`/mercadopago_account/balance`) da 403 en cuentas personales, así que el saldo se venía calculando sumando y restando movimientos, y se desfasaba (sobre todo por los rendimientos diarios, que no llegan por ninguna otra API). Ahora el scraper lee el **Reporte de Liberaciones** de MP, que trae el saldo después de cada operación (`BALANCE_AMOUNT`): toma el saldo al corte del último reporte y le suma los movimientos posteriores (los ya importados y los nuevos del run). Así el saldo vuelve al valor real con cada reporte y el error no se acumula. Si no hay reporte, sigue el cálculo por delta de antes.
+- El reporte se pide como el de liquidaciones: se usa el último ya generado y se solicita uno nuevo cuando pasa el umbral, que ahora se llama «Reportes MP — umbral (horas)» y vale para los dos. El log del run muestra el saldo al corte, cada movimiento posterior y el saldo final.
+- El `run()` propio de MercadoPago no guardaba los saldos que devolvía (solo lo hacía el flujo con Selenium); ahora los persiste.
+
 ## 2.0.32
 
 - **Vuelve la tarjeta principal de Hoy:** en la 2.0.31 desaparecía (junto con la fecha de arriba). La variable del mes elegido se declaraba más abajo en el archivo de lo que se usaba al arrancar, y la carga fallaba en silencio. Se declara arriba, junto a la del día.

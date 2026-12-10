@@ -17,7 +17,8 @@ Endpoints usados:
   GET  /v1/users/{collector_id}            → nombre del receptor de transferencias salientes (best-effort)
   GET  /v1/payments/search?payer.id=…      → pagos realizados (egresos)
   GET  /v1/payments/search?collector.id=…  → cobros recibidos (ingresos)
-  GET  /users/{user_id}/mercadopago_account/balance → saldo disponible
+  GET  /users/{user_id}/mercadopago_account/balance → saldo disponible (403 en cuentas personales)
+  GET/POST /v1/account/release_report[/list|/{f}] → saldo real (BALANCE_AMOUNT) al corte del reporte
   POST /v1/account/settlement_report        → solicitar reporte de movimientos
   GET  /v1/account/settlement_report/list  → lista reportes listos
   GET  /v1/account/settlement_report/{f}   → descargar CSV del reporte
@@ -149,8 +150,17 @@ class MercadoPagoScraper(BaseScraper):
                 )
                 movimientos.extend(rpt_movs)
 
-                # 4. Saldo
+                # 4. Saldo: primero la API directa (da 403 en cuentas personales);
+                #    si no hay, el release report re-ancla el saldo al valor real.
                 saldos = await self._fetch_balance(client, user_id, _l)
+                if not saldos:
+                    saldos = await self._fetch_release_balance(
+                        client, movimientos, _l, stale_hours=settlement_stale_hours,
+                    )
+                if saldos:
+                    # run() propio (sin Selenium) → BaseScraper no persiste solo.
+                    # Con saldo absoluto el scheduler no aplica el delta.
+                    self._persist_saldos(saldos)
 
             result = ScraperResult(
                 fuente      = self.fuente,
@@ -1251,6 +1261,110 @@ class MercadoPagoScraper(BaseScraper):
             log_fn(f"Saldo no disponible: {exc}")
         return {}
 
+    # ── Saldo vía release report ("Dinero disponible") ────────────────────────
+
+    async def _fetch_release_balance(
+        self,
+        client: httpx.AsyncClient,
+        new_movs: list,
+        log_fn,
+        stale_hours: int = 1,
+    ) -> dict:
+        """
+        Saldo real a partir del release report de MP, que trae BALANCE_AMOUNT
+        (saldo después de cada operación, incluidos los rendimientos diarios
+        `asset_management` que el resto de las APIs no exponen).
+
+        El endpoint /mercadopago_account/balance da 403 para cuentas personales,
+        así que este es el único saldo "de verdad" que se puede obtener.
+
+        Igual que el settlement report, el reporte es asincrónico: se usa el CSV
+        más reciente ya generado y, si es viejo, se pide uno nuevo para el próximo
+        run. Como el reporte tiene un corte, el saldo final es:
+
+            saldo = BALANCE_AMOUNT al corte
+                    + efecto de los movimientos MP posteriores al corte
+                      (los ya guardados en movimientos_raw + los nuevos de este run)
+
+        Así el saldo se re-ancla al valor real en cada reporte y los errores del
+        cálculo por delta no se acumulan. Devuelve {} si no hay reporte usable
+        (el scheduler cae entonces al delta de siempre).
+        """
+        _URL = f"{_BASE}/v1/account/release_report"
+        result: dict = {}
+        latest_dt = None
+        try:
+            list_resp = await client.get(f"{_URL}/list")
+            if list_resp.status_code != 200:
+                log_fn(f"Release report: lista status {list_resp.status_code}")
+                return {}
+            reports = [
+                r for r in (list_resp.json() or [])
+                if str(r.get("file_name") or "").strip().lower().endswith(".csv")
+                and (r.get("currency_id") or "ARS") == "ARS"
+            ]
+            reports.sort(key=lambda r: r.get("date_created") or "", reverse=True)
+            if reports:
+                latest    = reports[0]
+                file_name = str(latest["file_name"]).strip()
+                latest_dt = _parse_mp_dt(latest.get("date_created"))
+                end_dt    = _parse_mp_dt(latest.get("end_date"))
+                # Corte: lo que pase primero entre el fin del período pedido y el
+                # momento en que MP generó el archivo.
+                cutoff = min(d for d in (latest_dt, end_dt) if d) if (latest_dt or end_dt) else None
+                dl = await client.get(f"{_URL}/{file_name}", timeout=60)
+                if dl.status_code != 200:
+                    log_fn(f"Release report: descarga {file_name} status {dl.status_code}")
+                elif cutoff is None:
+                    log_fn(f"Release report: {file_name} sin fechas — ignorado")
+                else:
+                    parsed = _parse_release_csv(dl.content)
+                    if parsed is None:
+                        log_fn(f"Release report: {file_name} sin BALANCE_AMOUNT — ignorado")
+                    else:
+                        bal, last_row_dt, source_ids = parsed
+                        cutoff_date = cutoff.date()
+                        # Si MP generó el archivo después del fin del período, el
+                        # día de corte está completo en el reporte.
+                        full_day = bool(end_dt and latest_dt and end_dt <= latest_dt)
+                        post = _movs_after_cutoff(cutoff_date, source_ids, new_movs, full_day)
+                        delta = -round(sum(m for _, _, m in post), 2)
+                        saldo = round(bal + delta, 2)
+                        log_fn(
+                            f"Release report: {file_name} (corte {cutoff:%Y-%m-%d %H:%M}, "
+                            f"último mov. {last_row_dt or '?'}) saldo al corte=${bal:,.2f}"
+                        )
+                        for fecha, desc, monto in post:
+                            log_fn(f"  [saldo] posterior al corte {fecha} {desc[:40]:<40} {-monto:>14,.2f}")
+                        log_fn(
+                            f"Saldo real (release report): ${bal:,.2f} "
+                            f"{'+' if delta >= 0 else '-'} ${abs(delta):,.2f} "
+                            f"({len(post)} mov. posteriores) = ${saldo:,.2f}"
+                        )
+                        result = {"mercadopago": {"saldo_ars": saldo}}
+            else:
+                log_fn("Release report: no hay reportes CSV todavía")
+        except Exception as exc:
+            log_fn(f"Release report: error — {exc}")
+
+        # Pedir uno nuevo si el último es viejo (mismo umbral que el settlement).
+        now_art = datetime.now(_ART)
+        if latest_dt is None or (now_art - latest_dt).total_seconds() > stale_hours * 3600:
+            since = (now_art - timedelta(days=3)).astimezone(timezone.utc)
+            until = now_art.astimezone(timezone.utc)
+            try:
+                resp = await client.post(_URL, json={
+                    "begin_date": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "end_date":   until.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                })
+                if resp.status_code in (200, 201, 202):
+                    log_fn("Release report: nuevo solicitado (disponible en próxima ejecución)")
+                else:
+                    log_fn(f"Release report: POST status {resp.status_code}")
+            except Exception as exc:
+                log_fn(f"Release report: error solicitando nuevo — {exc}")
+        return result
+
     # ── Stubs Selenium (nunca se invocan; BaseScraper los declara) ───────────
 
     def check_session(self, driver) -> bool:
@@ -1295,6 +1409,114 @@ def _clean_report_desc(desc: str) -> str:
 
 
 # ── Helpers DB ────────────────────────────────────────────────────────────────
+
+def _parse_mp_dt(value) -> Optional[datetime]:
+    """ISO de MP (con Z o con offset) → datetime en ART. None si no parsea."""
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(_ART)
+
+
+def _parse_release_csv(data: bytes):
+    """
+    Lee el CSV del release report. Devuelve (saldo_final, fecha_último_mov,
+    set de SOURCE_ID) o None si no tiene BALANCE_AMOUNT.
+
+    El saldo final es el BALANCE_AMOUNT de la última fila con DATE (la fila de
+    totales del final viene sin fecha y con BALANCE_AMOUNT en 0).
+    """
+    text = data.decode("utf-8-sig", "replace")
+    sep = ";" if text.count(";") > text.count(",") else ","
+    rows = list(csv_mod.DictReader(io.StringIO(text, newline=""), delimiter=sep))
+    if not rows or "BALANCE_AMOUNT" not in rows[0]:
+        return None
+    bal = None
+    last_dt = None
+    source_ids: set = set()
+    for r in rows:
+        sid = (r.get("SOURCE_ID") or "").strip()
+        if sid:
+            source_ids.add(sid)
+        fecha = (r.get("DATE") or "").strip()
+        val = (r.get("BALANCE_AMOUNT") or "").strip()
+        if not fecha or not val:
+            continue
+        try:
+            bal = float(val)
+            last_dt = fecha[:16].replace("T", " ")
+        except ValueError:
+            continue
+    if bal is None:
+        return None
+    return bal, last_dt, source_ids
+
+
+def _movs_after_cutoff(cutoff_date: date, source_ids: set, new_movs: list,
+                       full_day: bool = False) -> list:
+    """
+    Movimientos MP (fecha, descripción, monto) que el release report todavía no
+    refleja: los de fecha posterior al día de corte y, si el corte es a mitad del
+    día (full_day=False), los de ese mismo día cuyo payment_id no figura en el
+    reporte. Incluye los ya guardados en
+    movimientos_raw y los nuevos de este run (aún no insertados).
+    monto sigue la convención de gastos: positivo = egreso.
+    """
+    from scrapers_db import _conn
+
+    seen: set = set()
+    out: list = []
+
+    def _consider(pid, fecha: str, desc: str, monto: float) -> None:
+        key = str(pid) if pid is not None else f"{fecha}|{desc}|{monto}"
+        if key in seen:
+            return
+        try:
+            f = date.fromisoformat(fecha[:10])
+        except ValueError:
+            return
+        if f < cutoff_date or (full_day and f == cutoff_date):
+            return
+        if f == cutoff_date and pid is not None and str(pid).split("_c")[0] in source_ids:
+            return
+        seen.add(key)
+        out.append((fecha[:10], desc or "", float(monto)))
+
+    since = cutoff_date.isoformat()
+    try:
+        with _conn() as conn:
+            rows = conn.execute(
+                "SELECT fecha, descripcion, monto, raw_data FROM movimientos_raw "
+                "WHERE fuente='mercadopago' AND moneda='ARS' AND fecha >= ? "
+                "AND estado IN ('new','imported','matched','ignored')",
+                (since,),
+            ).fetchall()
+        for row in rows:
+            pid = None
+            if row["raw_data"]:
+                try:
+                    pid = json.loads(row["raw_data"]).get("payment_id")
+                except Exception:
+                    pass
+            _consider(pid, row["fecha"], row["descripcion"], float(row["monto"]))
+    except Exception as exc:
+        logger.warning("[mp] No se pudieron leer movimientos posteriores al corte: %s", exc)
+
+    for m in new_movs:
+        if (m.moneda or "ARS") != "ARS":
+            continue
+        pid = (m.raw_data or {}).get("payment_id")
+        _consider(pid, m.fecha, m.descripcion, float(m.monto))
+
+    out.sort(key=lambda t: t[0])
+    return out
+
 
 def _get_existing_payment_ids(dias: int) -> set:
     """
