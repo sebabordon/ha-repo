@@ -3102,9 +3102,11 @@ input.switch:checked::after { transform: translateX(20px); }
    Se guarda al cambiar (data-autosave). Ver DESIGN.md → Configuración. */
 #tab-config.active {
   display: grid; grid-template-columns: 14rem minmax(0, 1fr);
-  grid-template-areas: "buscar seccion" "nav seccion"; grid-template-rows: auto 1fr;
+  grid-template-areas: "titulo titulo" "buscar seccion" "nav seccion"; grid-template-rows: auto auto 1fr;
   align-items: start;
 }
+/* El título grande va arriba a todo el ancho (sin área caía en una fila nueva al final) */
+#tab-config > .pantalla-cab { grid-area: titulo; margin: 0; padding: 1rem 1.25rem .25rem; }
 #tab-config > .cfg-search { grid-area: buscar; background: none; padding: .9rem .75rem .5rem; }
 #tab-config > .cfg-tabs {
   grid-area: nav; display: flex; flex-direction: column; gap: 1px; overflow: visible;

@@ -1,3 +1,7 @@
+## 2.0.41
+
+- **Config en escritorio: el título vuelve arriba.** El título grande «Config» no tenía lugar en la grilla de la pantalla (lista de secciones a la izquierda, sección a la derecha) y caía al final, abajo de todo. Ahora ocupa una fila arriba a todo el ancho, como en las otras pantallas.
+
 ## 2.0.40
 
 - **El ↺ de actualizar gira sobre su centro:** era el caracter ↺, cuyo dibujo no queda centrado en la línea; ahora es un ícono SVG centrado en el círculo.
