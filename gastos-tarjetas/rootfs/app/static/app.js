@@ -256,7 +256,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
   });
 });
 
@@ -6148,15 +6148,12 @@ async function loadPresupuesto() {
   _renderPresupTcRow();
 }
 
+// Fila «Dólar para pasar a pesos» de Config → Pagos y período.
 function _renderPresupTcRow() {
-  const hasUsd = _presupItems.some(it => (it.moneda || "ARS") === "USD");
-  const row = document.getElementById("presup-tc-row");
-  if (!row) return;
-  row.style.display = hasUsd ? "" : "none";
-  const valEl = document.getElementById("presup-tc-val");
-  if (valEl) valEl.textContent = _presupTcActual ? `$ ${_fmtNum2(_presupTcActual)}` : "—";
-  const tipoEl = document.getElementById("presup-tc-tipo");
+  const tipoEl = document.getElementById("tc-dolar-tipo");
   if (tipoEl && _presupTcTipo) tipoEl.value = _presupTcTipo;
+  const hoyEl = document.getElementById("tc-dolar-hoy");
+  if (hoyEl) hoyEl.textContent = _presupTcActual ? `hoy $ ${_fmtNum2(_presupTcActual)}` : "";
 }
 
 async function loadTcConfig() {
@@ -6170,8 +6167,8 @@ async function loadTcConfig() {
 }
 
 async function saveTcConfig() {
-  const tipoEl = document.getElementById("presup-tc-tipo");
-  const tipo = tipoEl?.value || "tarjeta";
+  const tipoEl = document.getElementById("tc-dolar-tipo");
+  const tipo = tipoEl?.value || "oficial";
   const res = await api(`/api/config/tc-dolar`, {
     method: "PUT",
     json: {tipo},
@@ -6179,10 +6176,11 @@ async function saveTcConfig() {
   if (res.ok) {
     _presupTcTipo = tipo;
     _presupTcActual = null; // force refetch
-    await loadPresupuesto();
-    showToast("✓ Tipo de cambio guardado", "ok");
+    await loadTcConfig();    // muestra el dólar de hoy del tipo nuevo
+    loadHoy();               // Hoy y Presupuesto se recalculan con el tipo nuevo
+    loadPresupuesto();
   } else {
-    showToast("Error al guardar TC", "err");
+    throw new Error("No se pudo guardar el tipo de dólar");
   }
 }
 

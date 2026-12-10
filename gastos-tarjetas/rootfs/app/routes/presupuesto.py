@@ -21,12 +21,23 @@ def _get_tc_actual() -> Optional[float]:
         return None
 
 
+def _completar_tc_usd() -> None:
+    """Los gastos en dólares sin dólar guardado toman el de su fecha. Nunca lanza."""
+    try:
+        from db import completar_tc_usd
+        completar_tc_usd()
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("[tc] completar_tc_usd: %s", exc)
+
+
 @router.get("/presupuesto")
 def get_presupuesto(
     request: Request,
     mes: Optional[str] = Query(None),
 ):
     require_auth(request)
+    _completar_tc_usd()
     items     = get_presupuestos(mes)
     tc_actual = _get_tc_actual()
     if mes:

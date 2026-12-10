@@ -1687,15 +1687,16 @@ class AmexScraper(BaseScraper):
         _tc = None
         if any(r.get("moneda") == "USD" for r in records):
             from user_config import read_user_config, config_default
-            from tc import fetch_tc_dolar
+            from tc import fetch_tc_dolar, tc_de_fecha
             _uc   = read_user_config()
             _tipo = _uc.get("tc_dolar_tipo") or config_default("tc_dolar_tipo") or "tarjeta"
             _tc   = fetch_tc_dolar(_tipo)
+            # Cada gasto lleva el dólar de SU fecha (el de hoy si no hay serie)
+            for r in records:
+                if r.get("moneda") == "USD":
+                    r["tc_ars"] = tc_de_fecha(r.get("fecha"), _tipo) or _tc
             if _tc:
-                for r in records:
-                    if r.get("moneda") == "USD":
-                        r["tc_ars"] = _tc
-                log_fn(f"  [amex-pdf] TC USD ({_tipo}): ${_tc:.2f}")
+                log_fn(f"  [amex-pdf] TC USD ({_tipo}): dólar de la fecha de cada gasto; hoy ${_tc:.2f}")
 
         parser      = PARSERS["amex"]
 
