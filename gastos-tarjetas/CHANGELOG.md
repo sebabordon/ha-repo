@@ -1,3 +1,7 @@
+## 2.0.43
+
+- **Hoy muestra cuánto del gasto fue en dólares.** El número grande y la barra siguen usando el total (pesos más dólares pasados a pesos con el dólar de su fecha). Si en el período hubo gastos en dólares, debajo de la barra aparece «De eso, U$S X en dólares (≈ $ Y)», tanto contra el presupuesto como contra los ingresos. `/api/hoy` devuelve `gastado_usd` y `gastado_usd_ars`.
+
 ## 2.0.42
 
 - **Gastos en dólares con el dólar de su fecha.** Los que no tenían dólar guardado (296 en tu base, sobre todo de enero a mayo) se pasaban a pesos con el dólar de hoy, lo que inflaba los meses viejos. Ahora la app les guarda el dólar del día de cada gasto, con la serie histórica de argentinadatos.com (fin de semana o feriado: el último día hábil anterior), y lo hace sola cada vez que se abre Hoy o Presupuesto. Si después cambiás el tipo de dólar, esos se recalculan con el tipo nuevo.

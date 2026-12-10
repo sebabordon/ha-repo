@@ -110,7 +110,8 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
     tc = _get_tc_actual()
     filas = stats_presupuesto_vs_actual(periodo, tc_actual=tc)
     top = [f for f in filas if not f.get("parent")]
-    from db import ingresos_periodo
+    from db import ingresos_periodo, gastado_usd_periodo
+    usd, usd_ars = gastado_usd_periodo(periodo, tc_actual=tc)
     from user_config import read_user_config, config_default
     cats_ing = read_user_config().get("hoy_ingresos_categorias") or config_default("hoy_ingresos_categorias")
     return {
@@ -126,6 +127,8 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
         "presupuesto": round(sum(float(f.get("presupuesto") or 0) for f in top), 2),
         "gastado": round(sum(float(f.get("gastado") or 0) for f in top), 2),
         "ingresos": ingresos_periodo(periodo, list(cats_ing), tc_actual=tc),
+        "gastado_usd": usd,
+        "gastado_usd_ars": usd_ars,
         "ingresos_categorias": list(cats_ing),
     }
 

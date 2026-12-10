@@ -2548,6 +2548,9 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hoy-barra-gasto.danger { background: var(--c-danger); }
 .hoy-barra-hoy { position: absolute; top: 0; bottom: -4px; left: var(--pos); transform: translateX(-50%); font-size: var(--fs-xs); font-weight: 700; color: var(--c-text); }
 .hoy-barra-hoy::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px; background: var(--c-text); }
+/* Desglose en dólares bajo la barra («De eso, U$S … en dólares (≈ $ …)») */
+.hoy-desg { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.hoy-desg b { color: var(--c-text); font-weight: 600; }
 .hoy-pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--gap-ctl); font-size: var(--fs-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .hoy-pagar-cuando { font-size: var(--fs-sm); font-weight: 600; color: var(--text-muted); }
 .hoy-pagar-cuando.urgente { color: var(--c-danger-text); }

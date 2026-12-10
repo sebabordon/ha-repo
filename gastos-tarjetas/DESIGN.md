@@ -451,6 +451,10 @@ para esto, aunque el motor no esté todavía:
   (Para pagar, Cuentas, Tarjetas, vencimientos).
 - La cifra grande responde una sola pregunta: cuánto se puede gastar en lo que queda del
   período (`/api/hoy`, respeta el ciclo de cobro). Debajo, por día y la barra de ritmo.
+- Los dólares van **dentro** del total (pasados a pesos con el dólar de su fecha, ver
+  Config → Pagos y período → Dólar). Si en el período hubo gastos en dólares, debajo de la
+  barra va un renglón gris `.hoy-desg`: «De eso, **U$S X** en dólares (≈ $ Y).» No hay
+  barra partida ni control extra.
 - Ritmo: `estado-ok` "Vas bien", `estado-warn` "Vas rápido" (el % gastado supera al % del
   período en más del margen de Config → Interfaz → Solapa Hoy), `estado-vencido` "Te pasaste".
 - Rojo solo para alertas (vence en ≤ "días urgente", te pasaste); ámbar para "pronto".
