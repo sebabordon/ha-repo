@@ -1,3 +1,7 @@
+## 2.0.40
+
+- **El ↺ de actualizar gira sobre su centro:** era el caracter ↺, cuyo dibujo no queda centrado en la línea; ahora es un ícono SVG centrado en el círculo.
+
 ## 2.0.39
 
 - **La cuenta de una Reserva de MercadoPago se inactiva sola cuando la Reserva desaparece.** MP no tiene una API que liste las Reservas, pero al borrar una devuelve toda la plata con un «desde Reserva». Si un retiro deja el saldo de la cuenta en 0 o menos (puede quedar negativo porque los rendimientos no se ven), el saldo pasa a 0 y se apaga el interruptor Widget, así sale de Hoy. El log del run lo avisa.

@@ -5612,7 +5612,7 @@ function renderSaldos(cuentas) {
     const canForceRun = (c.tipo || "auto") !== "manual" && !!c.scraper_instance_id;
     const refreshBtn = canForceRun
       ? `<button class="saldo-chip-refresh" title="Forzar actualización ahora"
-           onclick="event.stopPropagation();runCuentaFromChip('${c.fuente}',${c.scraper_instance_id},this)">↺</button>`
+           onclick="event.stopPropagation();runCuentaFromChip('${c.fuente}',${c.scraper_instance_id},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
       : "";
 
     return `
@@ -5641,6 +5641,10 @@ function renderSaldos(cuentas) {
     widget.querySelector(".hs-zero").hidden = !_hsShowZero;
   };
 }
+
+// Ícono ↺ del botón de actualizar: SVG centrado en su caja, para que al girar
+// (.running) rote sobre su centro (el caracter ↺ no queda centrado en la línea).
+const _REFRESH_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4v4.5h4.5"/></svg>`;
 
 // Fuerza el scraper de una cuenta desde el chip de saldos (sin pasar por
 // Config → Cuentas). Comparte el fetch+toast con runCuentaInstance.
@@ -6025,7 +6029,7 @@ function renderVencimientos(items) {
     const canForceRun = cuenta && (cuenta.tipo || "auto") !== "manual" && !!cuenta.scraper_instance_id;
     const refreshBtn = canForceRun
       ? `<button class="saldo-chip-refresh" title="Forzar actualización ahora"
-           onclick="event.stopPropagation();runCuentaFromChip('${fuente}',${cuenta.scraper_instance_id},this)">↺</button>`
+           onclick="event.stopPropagation();runCuentaFromChip('${fuente}',${cuenta.scraper_instance_id},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
       : "";
 
     return `
