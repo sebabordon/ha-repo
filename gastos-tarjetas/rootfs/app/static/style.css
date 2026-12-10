@@ -411,6 +411,20 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
   #gastos-table tbody tr:not(.fila-nueva) .cat-input:not(:focus):not(.dirty) { border-color: transparent; background-color: transparent; }
   #gastos-table tbody tr:not(.fila-nueva) td:hover .cat-input:not(:focus):not(.dirty) { border-color: var(--c-border-strong); background-color: var(--c-surface); }
 }
+/* Persona (Movimientos) y Moneda (Presupuesto): mismo criterio, como texto hasta pasar
+   el mouse por la celda. La flecha del menú también aparece recién ahí; el lugar para
+   la flecha queda reservado siempre, así nada se mueve. */
+@media (any-hover: hover) {
+  :is(#gastos-table tbody tr:not(.fila-nueva) .usuario-select, #tab-presupuesto .presup-arbol .presup-moneda-sel) {
+    -webkit-appearance: none; appearance: none; padding-right: 1.3rem;
+    background: transparent no-repeat right .35rem center / 10px 10px; border-color: transparent;
+  }
+  :is(#gastos-table tbody tr:not(.fila-nueva) td:hover .usuario-select, #tab-presupuesto .presup-arbol td:hover .presup-moneda-sel),
+  :is(#gastos-table tbody tr:not(.fila-nueva) .usuario-select, #tab-presupuesto .presup-arbol .presup-moneda-sel):focus {
+    border-color: var(--c-border-strong); background-color: var(--c-surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
 
 /* Description inline edit */
 .desc-cell { cursor: pointer; max-width: 280px; }
