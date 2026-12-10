@@ -389,6 +389,10 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
   vertical-align: middle;
 }
 @media (any-hover: hover) { .origen-icon:hover { opacity: 1; } }
+/* Origen dentro de la etiqueta de la cuenta (lista de Movimientos en escritorio) */
+.badge.badge-con-origen { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.badge-origen { display: inline-flex; margin-left: -2px; cursor: help; }
+.badge-origen svg { width: 13px; height: 13px; flex: none; }
 
 .monto { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .monto.egreso  { color: var(--color-monto-egreso, var(--c-text)); }   /* dinero que sale  */

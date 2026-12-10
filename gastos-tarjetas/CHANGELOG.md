@@ -1,3 +1,7 @@
+## 2.0.26
+
+- **Origen del movimiento dentro de la etiqueta de la cuenta (escritorio):** en Movimientos, el 🤖/📄/🖊 caía debajo de la etiqueta de la cuenta porque la columna es angosta, y era chico. Ahora va adentro de la misma etiqueta, a la izquierda del nombre, un poco más grande y del color del texto: una nube con flecha para lo bajado del banco (antes el robot), una hoja para el resumen y un lápiz para lo cargado a mano. Pasando el mouse sigue diciendo de dónde vino. En el celular no cambia.
+
 ## 2.0.25
 
 - **Se saca la migración de la 2.0.23:** las «Transferencia: Varios» recientes ya se recategorizaron a mano, así que la migración `historial_transferencias_varios_v1` (que las dejaba sin categoría) se quita sin haber corrido. No toca ningún dato.

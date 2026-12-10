@@ -3497,7 +3497,7 @@ function _gastoRow(g) {
       <td class="desc-cell col-title" data-id="${g.id}" data-original="${escHtml(g.descripcion)}" data-edited="${escHtml(g.descripcion_editada||"")}">
         <span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):"Click para editar descripción"}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${g.descripcion_editada?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':''}${_splitResumen(g)}
       </td>
-      <td class="col-fuente">${_fuenteBadge(g.fuente)}${_origenBadge(g.archivo_origen)}</td>
+      <td class="col-fuente">${_fuenteBadge(g.fuente, g.archivo_origen)}</td>
       <td class="col-persona">
         <select class="usuario-select" onchange="saveUsuario(${g.id},this)">
           <option value="" ${!u?"selected":""}>—</option>
@@ -5715,11 +5715,31 @@ function _cuentaColor(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
   return (c && c.color) || null;
 }
-function _fuenteBadge(fuente) {
+// Con `archivoOrigen`, el origen va como ícono dentro de la misma etiqueta, a la
+// izquierda del nombre (lista de Movimientos en escritorio; ver DESIGN.md).
+function _fuenteBadge(fuente, archivoOrigen) {
   const color = _cuentaColor(fuente);
   const label = _cuentaShortName(fuente);
   const style = color ? ` style="background:${escHtml(color)};color:#fff"` : "";
-  return `<span class="badge badge-${escHtml(fuente)}"${style}>${escHtml(label)}</span>`;
+  const ico = archivoOrigen ? _origenIcono(archivoOrigen) : "";
+  return `<span class="badge badge-${escHtml(fuente)}${ico ? " badge-con-origen" : ""}"${style}>${ico}${escHtml(label)}</span>`;
+}
+
+const _ORIGEN_SVG = {
+  // nube con flecha: bajado del banco por el scraper
+  scraper: '<path d="M4.5 12A3 3 0 0 1 4 6.1a4 4 0 0 1 7.7-.9A3 3 0 0 1 12 12"/><path d="M8 7.5v6M6 11.5l2 2 2-2"/>',
+  // hoja: resumen de cuenta (PDF)
+  resumen: '<path d="M4 1.5h5.5L12.5 4.5v10h-8.5z"/><path d="M6 8h5M6 11h5"/>',
+  // lápiz: cargado a mano
+  manual: '<path d="M10.5 2.5l3 3-8 8H2.5v-3z"/>',
+};
+function _origenIcono(archivoOrigen) {
+  const tipo = archivoOrigen === "scraper" ? "scraper" : archivoOrigen === "manual" ? "manual" : "resumen";
+  const txt = tipo === "scraper" ? "Bajado del banco (día a día, período abierto)"
+            : tipo === "manual" ? "Cargado a mano"
+            : `Resumen de cuenta: ${archivoOrigen}`;
+  return `<span class="badge-origen" role="img" aria-label="${escHtml(txt)}" title="${escHtml(txt)}">` +
+    `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_ORIGEN_SVG[tipo]}</svg></span>`;
 }
 
 // Origen del gasto: 'scraper' (día a día, período abierto), 'manual' (carga a
