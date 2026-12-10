@@ -1,3 +1,8 @@
+## 2.0.38
+
+- **Cuentas de las Reservas de MercadoPago, solas:** cuando el scraper ve una Reserva (por su id), crea su cuenta —«Reserva Guita», «Reserva Especial Master»— con saldo automático y **oculta en Hoy** (el interruptor Widget apagado; se prende desde Cuentas). Arranca con el neto de todos sus movimientos ya guardados y después cada «hacia Reserva» le suma y cada «desde Reserva» le resta. El log del run dice cuándo se crea y cuánto se movió.
+- El saldo inicial no puede saber lo que había antes del primer movimiento importado, y MP no informa los rendimientos de las Reservas: se ajusta una vez con ✎ Editar saldo en la cuenta, y de ahí en más sigue los movimientos.
+
 ## 2.0.37
 
 - **Movimientos de Reserva de MercadoPago con la dirección correcta.** El scraper guardaba casi todos los movimientos entre la cuenta y las Reservas como «Transferencia hacia Reserva» (egreso), aunque fueran retiros de la Reserva: MP los devuelve igual en las dos búsquedas. Ahora la dirección sale de los datos del pago (`amounts`: la Reserva de origen o de destino), y la descripción lleva el nombre de la Reserva: «Transferencia desde Reserva Guita», «Transferencia hacia Reserva Especial Master».
