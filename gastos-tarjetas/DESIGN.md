@@ -204,6 +204,11 @@ se anida un `<button>` dentro de otro botón. En vez de eso:
   cambiar texto — no hay espacio para texto en un icono-solo de 20px.
 Aplica a cuentas AUTO con `scraper_instance_id` asignado (`saldo-chip` en el
 widget de saldos); manual no aplica, su saldo sale de movimientos, no de scraper.
+En la tarjeta Cuentas de Hoy el ↺ es un círculo de 32px (ancho = alto, para que
+al girar no se vea un óvalo) y la fila tiene dos botones sin caja dentro de
+`.saldo-chip-btn` (que ahí es un `div`): el **nombre** lleva a Movimientos
+filtrado por esa cuenta (`_verCuenta`) y el **saldo** abre su edición
+(`toggleSaldoEdit`).
 
 ## Colores
 Variables CSS en `:root` (configurables en Config → UI): `--color-ars`,

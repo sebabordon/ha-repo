@@ -1,3 +1,8 @@
+## 2.0.34
+
+- **Cuentas en Hoy: el nombre lleva a sus movimientos.** Tocar el nombre de una cuenta abre Gastos → Movimientos filtrado por esa cuenta; tocar el saldo sigue abriendo la edición del saldo.
+- **El ↺ de actualizar ya no gira como un óvalo:** en escritorio medía 32×20 y al girar se deformaba; ahora es un círculo de 32 px.
+
 ## 2.0.33
 
 - **Saldo de MercadoPago real, sin tocarlo a mano:** la API de saldo de MP (`/mercadopago_account/balance`) da 403 en cuentas personales, así que el saldo se venía calculando sumando y restando movimientos, y se desfasaba (sobre todo por los rendimientos diarios, que no llegan por ninguna otra API). Ahora el scraper lee el **Reporte de Liberaciones** de MP, que trae el saldo después de cada operación (`BALANCE_AMOUNT`): toma el saldo al corte del último reporte y le suma los movimientos posteriores (los ya importados y los nuevos del run). Así el saldo vuelve al valor real con cada reporte y el error no se acumula. Si no hay reporte, sigue el cálculo por delta de antes.
