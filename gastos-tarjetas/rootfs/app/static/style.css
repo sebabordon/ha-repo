@@ -3599,5 +3599,8 @@ html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
 .modal-overlay, .modal-backdrop, .modal-box, .gp-body, .hoja, .hoja-lista, .ctx-menu { overscroll-behavior: contain; }
 
 /* Hoy: selector Presupuesto | Ingresos arriba de la tarjeta principal */
-.hoy-card .hoy-base { margin: 0 0 var(--gap-ctl); align-self: flex-start; }
-@media (max-width: 640px) { .hoy-card .hoy-base { align-self: stretch; } }
+/* Selector y ← → en la misma fila; en celular el selector ocupa lo que queda */
+.hoy-hero-ctrl { display: flex; align-items: center; gap: var(--gap-ctl); margin: 0 0 var(--gap-ctl); }
+.hoy-hero-ctrl .hoy-base { margin: 0; }
+@media (max-width: 640px) { .hoy-hero-ctrl .hoy-base { flex: 1; width: auto; } }
+.hoy-barra.sin-hoy { padding-top: 0; }

@@ -1,3 +1,7 @@
+## 2.0.31
+
+- **Hoy: meses anteriores con ← →:** la tarjeta principal tiene flechas, al lado del selector «Presupuesto | Ingresos», para ver los períodos anteriores (respetan el ciclo de cobro). Un mes cerrado no muestra la marca de «hoy» ni el «por día», sino el resultado: «Te sobró en noviembre» / «Te pasaste en noviembre» con el chip «Cerrado», o «En noviembre ahorraste» con «Ahorraste N%». La → se apaga en el mes actual y la ← cuando no hay movimientos más viejos. Los meses de otro año muestran el año.
+
 ## 2.0.30
 
 - **Hoy contra ingresos:** la tarjeta principal de Hoy tiene arriba un selector «Presupuesto | Ingresos». Con Ingresos compara lo gastado en el período contra lo que entró: cuánto te queda, el porcentaje que ahorrás («Ahorrás 45%») o, si gastaste de más, «Gastás más de lo que entra». Usa el mismo período que el resto de Hoy (respeta el ciclo de cobro) y pasa los dólares a pesos. Si todavía no entró nada, lo dice en vez de mostrar una barra. La app recuerda qué base elegiste.

@@ -70,23 +70,42 @@ def get_hoy_sin_categoria(request: Request):
 
 
 @router.get("/hoy")
-def get_hoy(request: Request):
+def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
     """Datos de la solapa Hoy: el período en curso (con el ciclo de cobro, si
     está activo), cuántos días van y los totales del presupuesto del período,
-    sumados igual que la tabla de Presupuesto (solo categorías de primer nivel)."""
+    sumados igual que la tabla de Presupuesto (solo categorías de primer nivel).
+    Con `periodo` (YYYY-MM, anterior al actual) da los de ese período, cerrado."""
     require_auth(request)
     from datetime import datetime, timedelta, timezone, date
-    from db import _periodo_de_fecha, stats_presupuesto_vs_actual
+    import re
+    from db import _periodo_de_fecha, stats_presupuesto_vs_actual, _conn
     from routes.presupuesto import _get_tc_actual
     hoy = datetime.now(timezone(timedelta(hours=-3))).date()
-    periodo = _periodo_de_fecha(hoy.isoformat())
-    # Bordes del período: los días alrededor de hoy que caen en el mismo período.
-    desde = hoy
-    while _periodo_de_fecha((desde - timedelta(days=1)).isoformat()) == periodo:
-        desde -= timedelta(days=1)
-    hasta = hoy
-    while _periodo_de_fecha((hasta + timedelta(days=1)).isoformat()) == periodo:
-        hasta += timedelta(days=1)
+    actual = _periodo_de_fecha(hoy.isoformat())
+    if not periodo or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", periodo) or periodo >= actual:
+        periodo = actual
+    if periodo == actual:
+        # Bordes del período: los días alrededor de hoy que caen en el mismo período.
+        desde = hoy
+        while _periodo_de_fecha((desde - timedelta(days=1)).isoformat()) == periodo:
+            desde -= timedelta(days=1)
+        hasta = hoy
+        while _periodo_de_fecha((hasta + timedelta(days=1)).isoformat()) == periodo:
+            hasta += timedelta(days=1)
+    else:
+        # Período cerrado: los días que caen en él, buscando alrededor de su mes
+        # (el ciclo de cobro corre el inicio hasta 28 días antes).
+        y, m = int(periodo[:4]), int(periodo[5:])
+        primero = date(y, m, 1)
+        dias = [primero + timedelta(days=k) for k in range(-35, 35)]
+        dentro = [d for d in dias if _periodo_de_fecha(d.isoformat()) == periodo]
+        if not dentro:
+            dentro = [primero]
+        desde, hasta = min(dentro), max(dentro)
+    with _conn() as conn:
+        row = conn.execute("SELECT MIN(substr(fecha,1,10)) AS f FROM gastos WHERE fecha IS NOT NULL AND fecha != ''").fetchone()
+    primera = row["f"] if row and row["f"] else None
+    hay_anterior = bool(primera) and _periodo_de_fecha(primera) < periodo
     tc = _get_tc_actual()
     filas = stats_presupuesto_vs_actual(periodo, tc_actual=tc)
     top = [f for f in filas if not f.get("parent")]
@@ -99,7 +118,10 @@ def get_hoy(request: Request):
         "desde": desde.isoformat(),
         "hasta": hasta.isoformat(),
         "dias_total": (hasta - desde).days + 1,
-        "dias_transcurridos": (hoy - desde).days + 1,
+        "dias_transcurridos": (hoy - desde).days + 1 if periodo == actual else (hasta - desde).days + 1,
+        "cerrado": periodo != actual,
+        "periodo_actual": actual,
+        "hay_anterior": hay_anterior,
         "presupuesto": round(sum(float(f.get("presupuesto") or 0) for f in top), 2),
         "gastado": round(sum(float(f.get("gastado") or 0) for f in top), 2),
         "ingresos": ingresos_periodo(periodo, list(cats_ing), tc_actual=tc),

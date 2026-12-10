@@ -9384,10 +9384,24 @@ function _saveBudPrefs(patch) {
 // ── Solapa Hoy: presupuesto del período y a qué ritmo ─────────────────────────
 // /api/hoy da el período en curso (respeta el ciclo de cobro) y los totales del
 // presupuesto sumados igual que la tabla de Presupuesto.
+let _hoyPeriodo = null;   // período que muestra la tarjeta principal; null = el actual
 async function loadHoy() {
   if (!document.getElementById("hoy-hero")) return;
-  try { await _apiConCache(`/api/hoy`, _renderHoy); }
-  catch (e) { console.warn("loadHoy:", e); }
+  try {
+    // Solo el período actual se guarda para la primera carga.
+    if (_hoyPeriodo) {
+      const r = await api(`/api/hoy?periodo=${encodeURIComponent(_hoyPeriodo)}`);
+      if (r.ok) _renderHoy(await r.json());
+    } else await _apiConCache(`/api/hoy`, _renderHoy);
+  } catch (e) { console.warn("loadHoy:", e); }
+}
+// Mes anterior / siguiente (YYYY-MM). Volver al actual deja _hoyPeriodo en null.
+function hoyPeriodoShift(d, actual, delta) {
+  const [y, m] = d.split("-").map(Number);
+  const f = new Date(y, m - 1 + delta, 1);
+  const ym = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`;
+  _hoyPeriodo = ym >= actual ? null : ym;
+  loadHoy();
 }
 function _renderHoy(d) {
   const box = document.getElementById("hoy-hero");
@@ -9395,7 +9409,11 @@ function _renderHoy(d) {
   document.getElementById("hoy-fecha").textContent =
     hoy.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   const hasta = new Date(d.hasta + "T12:00:00");
-  const mes = new Date(d.periodo + "-15T12:00:00").toLocaleDateString("es-AR", { month: "long" });
+  const fPer = new Date(d.periodo + "-15T12:00:00");
+  // El año solo cuando no es el del período actual ("noviembre de 2025").
+  const mes = fPer.toLocaleDateString("es-AR", d.periodo.slice(0, 4) === (d.periodo_actual || d.periodo).slice(0, 4)
+    ? { month: "long" } : { month: "long", year: "numeric" });
+  const cerrado = !!d.cerrado;
   box.replaceChildren();
   box.hidden = false;
   const el = (tag, cls, text) => {
@@ -9425,7 +9443,21 @@ function _renderHoy(d) {
     };
     seg.appendChild(b);
   });
-  box.appendChild(seg);
+  // ← → para ver períodos anteriores (mismo control que la tarjeta del día).
+  const flechas = el("div", "u-ctrl-group");
+  const flecha = (txt, lbl, delta, off) => {
+    const b = el("button", "chart-ctrl-btn", txt);
+    b.type = "button";
+    b.setAttribute("aria-label", lbl); b.title = lbl;
+    b.disabled = off;
+    b.onclick = () => hoyPeriodoShift(d.periodo, d.periodo_actual || d.periodo, delta);
+    return b;
+  };
+  flechas.append(flecha("←", "Mes anterior", -1, d.hay_anterior === false),
+                 flecha("→", "Mes siguiente", 1, !cerrado));
+  const ctrl = el("div", "hoy-hero-ctrl");
+  ctrl.append(seg, flechas);
+  box.appendChild(ctrl);
 
   const head = el("div", "hoy-card-head");
   const titulo = el("h2", "hoy-card-title");
@@ -9436,6 +9468,10 @@ function _renderHoy(d) {
 
   if (!(d.presupuesto > 0)) {
     titulo.textContent = `Presupuesto de ${mes}`;
+    if (cerrado) {
+      box.appendChild(el("p", "hoy-frase", `Gastaste ${_fmtMoney(d.gastado, "ARS")} y ese mes no tenía presupuesto cargado.`));
+      return;
+    }
     box.appendChild(el("p", "hoy-frase", `Gastaste ${_fmtMoney(d.gastado, "ARS")} y todavía no hay presupuesto cargado para comparar.`));
     const b = el("button", "btn btn-sm", "➕ Cargar presupuesto");
     b.type = "button";
@@ -9449,13 +9485,17 @@ function _renderHoy(d) {
   const pctMes = d.dias_transcurridos / d.dias_total * 100;
   const diasQuedan = d.dias_total - d.dias_transcurridos + 1;   // con hoy
   const margen = getUiPref("hoy_margen_ritmo");
-  const estado = restante < 0 ? "danger" : pctGasto > pctMes + margen ? "warn" : "ok";
-  const chip = el("span", "estado-chip " + { ok: "estado-ok", warn: "estado-warn", danger: "estado-vencido" }[estado],
-                  { ok: "Vas bien", warn: "Vas rápido", danger: "Te pasaste" }[estado]);
+  const estado = restante < 0 ? "danger" : cerrado ? "ok" : pctGasto > pctMes + margen ? "warn" : "ok";
+  const chip = cerrado
+    ? el("span", "estado-chip estado-tipo", "Cerrado")
+    : el("span", "estado-chip " + { ok: "estado-ok", warn: "estado-warn", danger: "estado-vencido" }[estado],
+         { ok: "Vas bien", warn: "Vas rápido", danger: "Te pasaste" }[estado]);
   head.appendChild(chip);
-  titulo.textContent = restante < 0 ? `Te pasaste en ${mes}` : `Te quedan en ${mes}`;
+  titulo.textContent = restante < 0 ? `Te pasaste en ${mes}` : cerrado ? `Te sobró en ${mes}` : `Te quedan en ${mes}`;
   box.appendChild(el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS")));
-  if (restante >= 0) {
+  if (cerrado) {
+    box.appendChild(el("p", "hoy-frase", `Gastaste ${_fmtMoney(d.gastado, "ARS")}, el ${Math.round(pctGasto)}% del presupuesto.`));
+  } else if (restante >= 0) {
     const porDia = restante / diasQuedan;
     const redondeo = porDia >= 10000 ? Math.round(porDia / 1000) * 1000 : Math.round(porDia);
     const fin = hasta.toLocaleDateString("es-AR", { day: "numeric", month: "short" });
@@ -9466,7 +9506,8 @@ function _renderHoy(d) {
   }
   const barra = el("div", "hoy-barra");
   barra.setAttribute("role", "img");
-  barra.setAttribute("aria-label", `Gastado ${Math.round(pctGasto)}% del presupuesto con ${Math.round(pctMes)}% del período transcurrido`);
+  barra.setAttribute("aria-label", cerrado ? `Gastado ${Math.round(pctGasto)}% del presupuesto`
+    : `Gastado ${Math.round(pctGasto)}% del presupuesto con ${Math.round(pctMes)}% del período transcurrido`);
   const marca = el("span", "hoy-barra-hoy", "hoy");
   marca.setAttribute("aria-hidden", "true");
   marca.style.setProperty("--pos", `${Math.min(pctMes, 100)}%`);
@@ -9474,7 +9515,8 @@ function _renderHoy(d) {
   const gasto = el("div", "hoy-barra-gasto" + (estado === "ok" ? "" : " " + estado));
   gasto.style.setProperty("--pct", `${Math.min(pctGasto, 100)}%`);
   pista.appendChild(gasto);
-  barra.append(marca, pista);
+  // En un período cerrado no hay "hoy": solo la barra.
+  if (cerrado) { barra.classList.add("sin-hoy"); barra.append(pista); } else barra.append(marca, pista);
   box.appendChild(barra);
   const pie = el("div", "hoy-pie");
   pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")} · ${Math.round(pctGasto)}%`),
@@ -9486,19 +9528,23 @@ function _renderHoy(d) {
 // Config → Pagos y período → Ingresos, con subcategorías y sin especiales).
 function _renderHoyIngresos(d, box, head, titulo, mes, el) {
   const ing = Number(d.ingresos) || 0;
+  const cerrado = !!d.cerrado;
   if (!(ing > 0)) {
     titulo.textContent = `Ingresos de ${mes}`;
-    box.appendChild(el("p", "hoy-frase",
-      `Todavía no entraron ingresos en ${mes}. Gastaste ${_fmtMoney(d.gastado, "ARS")}.`));
+    box.appendChild(el("p", "hoy-frase", cerrado
+      ? `No entraron ingresos en ${mes}. Gastaste ${_fmtMoney(d.gastado, "ARS")}.`
+      : `Todavía no entraron ingresos en ${mes}. Gastaste ${_fmtMoney(d.gastado, "ARS")}.`));
     return;
   }
   const restante = ing - d.gastado;
   const pctGasto = d.gastado / ing * 100;
   const pctMes = d.dias_transcurridos / d.dias_total * 100;
   const ok = restante >= 0;
+  const pctAhorro = Math.round(restante / ing * 100);
   head.appendChild(el("span", "estado-chip " + (ok ? "estado-ok" : "estado-vencido"),
-    ok ? `Ahorrás ${Math.round(restante / ing * 100)}%` : "Gastás más de lo que entra"));
-  titulo.textContent = ok ? `Te queda de lo que entró en ${mes}` : `Gastaste de más en ${mes}`;
+    cerrado ? (ok ? `Ahorraste ${pctAhorro}%` : "Gastaste más de lo que entró")
+            : (ok ? `Ahorrás ${pctAhorro}%` : "Gastás más de lo que entra")));
+  titulo.textContent = ok ? (cerrado ? `En ${mes} ahorraste` : `Te queda de lo que entró en ${mes}`) : `Gastaste de más en ${mes}`;
   box.appendChild(el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS")));
   // Si se gastó más de lo que entró, un porcentaje (p. ej. 1900%) no dice nada: montos.
   box.appendChild(el("p", "hoy-frase", ok
@@ -9506,7 +9552,8 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
     : `Entraron ${_fmtMoney(ing, "ARS")} y gastaste ${_fmtMoney(d.gastado, "ARS")}.`));
   const barra = el("div", "hoy-barra");
   barra.setAttribute("role", "img");
-  barra.setAttribute("aria-label", `Gastado ${Math.round(pctGasto)}% de los ingresos con ${Math.round(pctMes)}% del período transcurrido`);
+  barra.setAttribute("aria-label", cerrado ? `Gastado ${Math.round(pctGasto)}% de los ingresos`
+    : `Gastado ${Math.round(pctGasto)}% de los ingresos con ${Math.round(pctMes)}% del período transcurrido`);
   const marca = el("span", "hoy-barra-hoy", "hoy");
   marca.setAttribute("aria-hidden", "true");
   marca.style.setProperty("--pos", `${Math.min(pctMes, 100)}%`);
@@ -9514,7 +9561,8 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
   const gasto = el("div", "hoy-barra-gasto" + (ok ? "" : " danger"));
   gasto.style.setProperty("--pct", `${Math.min(pctGasto, 100)}%`);
   pista.appendChild(gasto);
-  barra.append(marca, pista);
+  // En un período cerrado no hay "hoy": solo la barra.
+  if (cerrado) { barra.classList.add("sin-hoy"); barra.append(pista); } else barra.append(marca, pista);
   box.appendChild(barra);
   const pie = el("div", "hoy-pie");
   pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")}` + (ok ? ` · ${Math.round(pctGasto)}%` : "")),
