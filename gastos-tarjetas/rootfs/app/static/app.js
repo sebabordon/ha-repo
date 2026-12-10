@@ -5618,10 +5618,10 @@ function renderSaldos(cuentas) {
     return `
       <div class="saldo-chip" id="saldo-card-${c.fuente}">
         ${refreshBtn}
-        <button class="saldo-chip-btn${scrapeCls}" onclick="toggleSaldoEdit('${c.fuente}')" title="${escHtml(fechaTitle)} — tap para editar${escHtml(scrapeTtl)}">
-          <span class="saldo-chip-name">${escHtml(c.nombre)}</span>
-          <span class="saldo-chip-monto">${montoHtml}</span>
-        </button>
+        <div class="saldo-chip-btn${scrapeCls}">
+          <button type="button" class="saldo-chip-name" onclick="_verCuenta('${c.fuente}')" title="Ver los movimientos de ${escHtml(c.nombre)}">${escHtml(c.nombre)}</button>
+          <button type="button" class="saldo-chip-monto" onclick="toggleSaldoEdit('${c.fuente}')" title="${escHtml(fechaTitle)} — tocá para editar el saldo${escHtml(scrapeTtl)}">${montoHtml}</button>
+        </div>
         <div class="saldo-edit-row" id="saldo-edit-${c.fuente}" style="display:none">
           <span class="saldo-edit-info${scrape === "err" || scrape === "warn" ? " mal" : ""}">${escHtml(fechaTitle)}${escHtml(scrapeTtl)}</span>
           ${editInputs}
@@ -9734,6 +9734,26 @@ function _verMovimientos(ids, etiqueta) {
   _selectedCats.clear();
   _sinCat = false;
   _gastosIdsFiltro = { ids: new Set(ids), etiqueta };
+  _limpiarListaGastos();
+  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  document.querySelector('.gtab[data-gtab="movimientos"]')?.click();
+  renderCatChips(_catList);
+  _renderSubChips();
+  _syncChipsRapidos();
+  loadGastos();
+}
+
+// Movimientos de una cuenta (y ningún otro filtro), desde la tarjeta Cuentas de Hoy.
+function _verCuenta(fuente) {
+  ["filter-fuente", "filter-usuario", "filter-mes", "filter-moneda", "filter-import",
+   "filter-desc", "filter-tipo", "gm-q"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = "";
+  });
+  const sel = document.getElementById("filter-fuente");
+  if (sel) sel.value = fuente;
+  _selectedCats.clear();
+  _sinCat = false;
+  _gastosIdsFiltro = null;
   _limpiarListaGastos();
   document.querySelector('.tab[data-tab="gastos"]')?.click();
   document.querySelector('.gtab[data-gtab="movimientos"]')?.click();

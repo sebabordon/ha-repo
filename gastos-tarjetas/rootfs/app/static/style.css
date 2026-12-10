@@ -2493,7 +2493,14 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hs-card .saldo-chip-name { text-transform: none; text-align: left; font-size: var(--fs-sm); color: var(--c-text); }
 .hs-card .saldo-chip-monto { font-size: var(--fs-md); white-space: nowrap; margin-left: auto; }
 .hs-card .saldo-chip-refresh { order: 2; position: static; flex: 0 0 32px; }
-.hs-card .saldo-chip > .saldo-chip-btn:only-of-type:first-child { margin-right: calc(32px + .25rem); }
+.hs-card .saldo-chip:not(:has(> .saldo-chip-refresh)) > .saldo-chip-btn { margin-right: calc(32px + .25rem); }
+/* Fila de una cuenta: el nombre lleva a sus movimientos y el saldo abre la edición.
+   Los dos son botones sin caja (se ven como hoy); :where() para no pisar sus estilos. */
+:where(.saldo-chip-btn) > :where(button) { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.hs-card .saldo-chip-btn > .saldo-chip-name { flex: 1; min-width: 0; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-card .saldo-chip-btn > .saldo-chip-monto { align-self: stretch; padding-left: .5rem; }
+/* Actualizar: círculo de 32px (antes 32×20, y al girar se veía un óvalo) */
+.hs-card .saldo-chip-refresh { width: 32px; height: 32px; }
 .hs-card .saldo-edit-row { order: 3; flex-basis: 100%; padding-bottom: .4rem; }
 .hs-zero-toggle { width: 100%; background: none; border: 0; border-top: 1px solid var(--c-border); padding: .5rem 0 0; text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--text-muted); cursor: pointer; min-height: var(--tap); }
 
