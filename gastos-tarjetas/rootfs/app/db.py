@@ -59,6 +59,22 @@ _NETO_EXPR = ("CASE WHEN CAST(monto AS REAL) > 0 OR NULLIF(TRIM(categoria),'') I
               "THEN CAST(monto AS REAL) ELSE 0 END")
 
 
+def _ingreso_por(dim_sql: str, where: str) -> str:
+    """
+    SELECT de (dim, total): ingresos por `dim`, sin las devoluciones que ya
+    restaron de lo gastado. Por categoría: lo que queda en negativo después de
+    netear (sueldo, o una devolución que superó lo gastado en el período), más los
+    créditos sin categoría. Complementa a _neto_por: ingresos − gastado no cambia.
+    """
+    return f"""SELECT dim, ROUND(SUM(MAX(-t, 0) + u), 2) AS total FROM (
+                 SELECT {dim_sql} AS dim, COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat_n,
+                        SUM({_NETO_EXPR}) AS t,
+                        SUM(CASE WHEN NULLIF(TRIM(categoria),'') IS NULL AND CAST(monto AS REAL) < 0
+                                 THEN -CAST(monto AS REAL) ELSE 0 END) AS u
+                   FROM gastos_lineas {where} GROUP BY dim, cat_n)
+               GROUP BY dim"""
+
+
 def _neto_por(dim_sql: str, where: str) -> str:
     """
     SELECT de (dim, total): gastado neto por `dim`, neteando devoluciones dentro
@@ -4205,7 +4221,31 @@ def ingresos_periodo(mes: str, categorias: list[str], tc_actual: float | None = 
                 f"SELECT COALESCE(SUM(-CAST(monto AS REAL) * {factor}), 0) AS t FROM gastos_lineas {where}",
                 pre + params + sorted(cats)).fetchone()
             total += float(row["t"] or 0)
+        total += _sobrante_devoluciones(conn, mes, cats, tc_actual)
     return round(total, 2)
+
+
+def _sobrante_devoluciones(conn, mes: str, excluir: set, tc_actual: float | None) -> float:
+    """
+    Devoluciones que superan lo gastado en su categoría en el período `mes` (p. ej.
+    la compra fue el mes anterior): ese sobrante cuenta como ingreso del período.
+    Mismo neto por categoría que stats_presupuesto_vs_actual (pesos + dólares
+    pasados a pesos), sin especiales ni las categorías de `excluir` (las de ingresos).
+    """
+    neto: dict[str, float] = {}
+    for moneda in ("ARS", "USD"):
+        if moneda == "USD" and not tc_actual:
+            continue
+        where, params = _base_where(mes=mes, moneda=moneda,
+                                    extra="NULLIF(TRIM(categoria),'') IS NOT NULL")
+        factor = "1" if moneda == "ARS" else "COALESCE(tc_ars, ?)"
+        pre = [] if moneda == "ARS" else [tc_actual]
+        for r in conn.execute(
+                f"SELECT TRIM(categoria) AS cat, SUM(CAST(monto AS REAL) * {factor}) AS t "
+                f"FROM gastos_lineas {where} GROUP BY 1", pre + params).fetchall():
+            if r["cat"] not in excluir:
+                neto[r["cat"]] = neto.get(r["cat"], 0) + float(r["t"] or 0)
+    return sum(-v for v in neto.values() if v < 0)
 
 
 def gastado_usd_periodo(mes: str, tc_actual: float | None = None) -> tuple[float, float]:
@@ -4464,7 +4504,7 @@ def stats_pivot(dimension="categoria", metrica="egresos", fuente=None, usuario=N
     }
     MET_MAP = {
         "egresos":  None,   # neto por categoría dentro de cada valor de la dimensión (_neto_por)
-        "ingresos": f"ROUND(SUM({_INGRESO_EXPR}),2)",
+        "ingresos": "INGRESO_NETO",   # _ingreso_por: créditos sin lo que netearon devoluciones
         "cantidad": "COUNT(DISTINCT id)",
     }
     dim_expr = DIM_MAP.get(dimension, DIM_MAP["categoria"])
@@ -4476,6 +4516,9 @@ def stats_pivot(dimension="categoria", metrica="egresos", fuente=None, usuario=N
     )
     if met_expr is None:
         q = f"""SELECT dim, total AS valor FROM ({_neto_por(dim_expr, where)})
+                WHERE valor > 0 ORDER BY {order_by}"""
+    elif met_expr == "INGRESO_NETO":
+        q = f"""SELECT dim, total AS valor FROM ({_ingreso_por(dim_expr, where)})
                 WHERE valor > 0 ORDER BY {order_by}"""
     else:
         q = f"""SELECT {dim_expr} AS dim, {met_expr} AS valor
