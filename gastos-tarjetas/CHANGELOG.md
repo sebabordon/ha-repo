@@ -1,3 +1,7 @@
+## 2.0.47
+
+- **Hoy: el ↺ queda a la misma distancia de la barra en Cuentas y en Tarjetas.** En Cuentas iba pegado a la barra y en Tarjetas a unos 4 px; ahora en las dos hay .5rem. Además, las filas sin scraper reservan el lugar de la barra, así el ↺ cae en la misma columna en todas las filas (escritorio y celular).
+
 ## 2.0.46
 
 - **Hoy: la barra de estado del scraper es igual en Cuentas y en Tarjetas.** En Cuentas iba pegada al botón de la cuenta, a la izquierda del ↺; en Tarjetas iba a la derecha del ↺, con esquinas redondeadas y más corta que la fila. Ahora en las dos va recta, en el borde derecho de la fila entera, con el ↺ a su izquierda.

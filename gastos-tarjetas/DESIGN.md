@@ -192,7 +192,8 @@ En los chips de saldo/vencimiento (`_scraperStatusColor` en `app.js`):
 
 En las tarjetas Cuentas y Tarjetas de Hoy la barra es la misma en las dos: 4px en el
 borde derecho de la **fila entera** (`.saldo-chip` / `.venc-chipwrap`, vía `:has(> .scrape-…)`),
-recta y de alto completo, con el ↺ a su izquierda. La clase `scrape-…` sigue en el botón
+recta y de alto completo, con el ↺ a su izquierda y a .5rem de ella. Las filas sin
+scraper reservan ese lugar (borde transparente), así el ↺ cae en la misma columna en todas. La clase `scrape-…` sigue en el botón
 o el chip; dentro de `.hs-card` ese elemento no lleva borde.
 
 ## Refresh manual sobre un chip (icono-solo, esquina superior)
