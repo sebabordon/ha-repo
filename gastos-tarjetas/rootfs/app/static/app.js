@@ -759,7 +759,7 @@ async function runAiCategorize() {
       if (msg) { _msgTipo(msg, "ok");
         msg.textContent = `${d.categorizados || 0} categorizados · ${d.sin_resolver || 0} sin resolver` +
           (d.reglas_aprendidas ? ` · ${d.reglas_aprendidas} reglas nuevas` : ""); }
-      if ((d.categorizados || 0) > 0) { try { await loadGastos(); } catch (_) {} }
+      if ((d.categorizados || 0) > 0) { try { await loadGastos(); } catch (_) {} _refrescarTrasCategorizar(); }
     } else if (msg) { _msgTipo(msg, "err"); msg.textContent = d.detail || "Error"; }
   } catch (e) {
     if (msg) { _msgTipo(msg, "err"); msg.textContent = "Error de red"; }
@@ -3172,7 +3172,7 @@ async function saveSplit(quitar = false) {
     }
     tr.replaceWith(_gastoRow(g));
   }
-  loadMonthlyChart(); loadCharts(); loadBudgetChart(); loadHoy(); loadAyer(); loadHoyCategorizar();
+  _refrescarTrasCategorizar();
   loadHierarchy().then(loadCategorias);
 }
 
@@ -3757,6 +3757,14 @@ async function saveCategoria(id, btn) {
   setTimeout(() => btn.textContent = "✓", 1500);
 }
 
+// Después de categorizar (uno o varios movimientos): lo que depende de la categoría
+// fuera de la tabla. Hoy incluido: el presupuesto, el día y «Para categorizar».
+// No recarga la tabla (quien llama decide; ver refreshAfterDataChange).
+function _refrescarTrasCategorizar() {
+  loadMonthlyChart(); loadCharts(); loadBudgetChart();
+  loadHoy(); loadAyer(); loadHoyCategorizar();
+}
+
 // Guarda la categoría, refresca gráficos y ofrece aprender la regla.
 // opts.recordar: true = aprender la regla sin preguntar; false = no proponerla;
 // sin indicar = preguntar (aviso con el keyword editable).
@@ -3766,8 +3774,8 @@ async function guardarCategoria(id, categoria, opts = {}) {
     json: {categoria},
   });
   if (res.ok) {
-    // Solo gráficos: NO loadGastos (perdería ediciones en curso de otras filas).
-    loadMonthlyChart(); loadCharts(); loadBudgetChart();
+    // Gráficos y Hoy: NO loadGastos (perdería ediciones en curso de otras filas).
+    _refrescarTrasCategorizar();
     const data = await res.json();
     if (data.sugerencia_keyword && data.categoria && opts.recordar !== false) {
       const kw      = data.sugerencia_keyword.split(/\s+/).slice(0, 3).join(" ").toLowerCase();
@@ -3804,7 +3812,7 @@ async function guardarCategoria(id, categoria, opts = {}) {
           showToast(`✓ "${kw2}" agregado a ${data.categoria}` +
                     (n ? ` · ${n} gastos sin categoría actualizados` : ""), "ok", 3000);
           _fetchRules();
-          if (n) { try { loadGastos(); } catch (_) {} }
+          if (n) { try { loadGastos(); } catch (_) {} _refrescarTrasCategorizar(); }
         };
         if (opts.recordar === true) await aprender(kw);
         else showLearnPrompt(kw, data.categoria, aprender);
@@ -5302,7 +5310,7 @@ async function applySelectedPreview() {
   showToast(`✓ ${n} movimientos ${isCat ? "categorizados" : "asignados"}`, "ok", 2500);
   closeRulePreview();
   loadGastos();
-  if (isCat) loadCategorias();
+  if (isCat) { loadCategorias(); _refrescarTrasCategorizar(); }
 }
 
 // ── Match rules ───────────────────────────────────────────────────────────────
