@@ -1,3 +1,10 @@
+## 2.0.44
+
+- **Las devoluciones restan de lo gastado, en toda la app.** Hasta ahora Hoy, Presupuesto y Gráficos sumaban solo los cargos y los créditos se ignoraban, así que una devolución (por ejemplo, el iPhone devuelto en septiembre: U$S −1.189,67 en Tecnología) no descontaba nada. Ahora cada categoría se calcula neta (cargos menos devoluciones) y nunca baja de cero, de modo que las categorías de ingresos (Sueldo, Ingresos) no restan nada de lo gastado. Los créditos sin categoría no restan, porque suelen ser ingresos sin clasificar.
+- Donde se agrupa por otra cosa (cuenta, persona, mes, gráficos a medida), primero se netea por categoría dentro de cada grupo. En el gráfico mensual de ingresos contra egresos, lo que la devolución resta de egresos también sale de ingresos, así la diferencia entre los dos no cambia.
+- Sin cambios: la tarjeta del día de Hoy (muestra lo que compraste ese día) y la conciliación de pagos, resúmenes y transferencias.
+- Una devolución que cae en un período distinto del de la compra todavía no resta en ninguno de los dos.
+
 ## 2.0.43
 
 - **Hoy muestra cuánto del gasto fue en dólares.** El número grande y la barra siguen usando el total (pesos más dólares pasados a pesos con el dólar de su fecha). Si en el período hubo gastos en dólares, debajo de la barra aparece «De eso, U$S X en dólares (≈ $ Y)», tanto contra el presupuesto como contra los ingresos. `/api/hoy` devuelve `gastado_usd` y `gastado_usd_ars`.

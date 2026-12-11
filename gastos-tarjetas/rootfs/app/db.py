@@ -50,6 +50,28 @@ def _get_db_lock(path: str) -> threading.RLock:
 # This expression returns the absolute egreso amount for a row, or 0 for income.
 _EGRESO_EXPR = "CASE WHEN CAST(monto AS REAL) > 0 THEN CAST(monto AS REAL) ELSE 0 END"
 
+# Gastado NETO: los cargos suman y las devoluciones (créditos con categoría) restan
+# dentro de su categoría. Los créditos sin categoría no restan (suelen ser ingresos
+# sin clasificar). Se usa agrupando por categoría y con piso en cero por categoría
+# (HAVING total > 0, MAX(t, 0) o _neto_por): así las categorías de ingresos, que
+# son casi todo créditos, no descuentan nada de lo gastado.
+_NETO_EXPR = ("CASE WHEN CAST(monto AS REAL) > 0 OR NULLIF(TRIM(categoria),'') IS NOT NULL "
+              "THEN CAST(monto AS REAL) ELSE 0 END")
+
+
+def _neto_por(dim_sql: str, where: str) -> str:
+    """
+    SELECT de (dim, total): gastado neto por `dim`, neteando devoluciones dentro
+    de cada categoría y con piso en cero por categoría. Para agrupar por algo que
+    no es la categoría (cuenta, persona, mes) sin que una devolución de una
+    categoría descuente gastos de otra.
+    """
+    return f"""SELECT dim, ROUND(SUM(MAX(t, 0)), 2) AS total FROM (
+                 SELECT {dim_sql} AS dim, COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat_n,
+                        SUM({_NETO_EXPR}) AS t
+                   FROM gastos_lineas {where} GROUP BY dim, cat_n)
+               GROUP BY dim"""
+
 # Credit-card sources — only used during import to know which sources do NOT
 # need their sign flipped (CC parsers already return positive = expense).
 _CC_FUENTES = frozenset(("amex", "bbva_mc", "bbva_visa", "galicia_mc"))
@@ -2705,7 +2727,17 @@ def monthly_summary(excluir_especiales: bool = True) -> list[dict]:
     """
     with _conn() as conn:
         rows = conn.execute(query, params).fetchall()
-    return [{"mes": r["mes"], "ingresos": float(r["ingresos"]), "egresos": float(r["egresos"])} for r in rows]
+        neto = {r["dim"]: float(r["total"] or 0)
+                for r in conn.execute(_neto_por(_mes_sql(), base), params).fetchall()}
+    # Egresos netos de devoluciones (por categoría). Lo que la devolución restó de
+    # egresos sale también de ingresos, así ingresos − egresos no cambia.
+    out = []
+    for r in rows:
+        eg_bruto = float(r["egresos"] or 0)
+        eg = neto.get(r["mes"], eg_bruto)
+        out.append({"mes": r["mes"], "ingresos": round(float(r["ingresos"] or 0) - (eg_bruto - eg), 2),
+                    "egresos": round(eg, 2)})
+    return out
 
 
 def _detect_transfer_pairs(
@@ -3081,7 +3113,7 @@ def _base_where(fuente=None, usuario=None, mes=None, meses=None, extra="", moned
 def stats_by_category(fuente=None, usuario=None, mes=None, meses=6, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(fuente, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
-              ROUND(SUM({_EGRESO_EXPR}),2) AS total,
+              ROUND(SUM({_NETO_EXPR}),2) AS total,
               COUNT(DISTINCT id) AS cnt
             FROM gastos_lineas {where}
             GROUP BY cat HAVING total > 0 ORDER BY total DESC"""
@@ -3126,10 +3158,8 @@ def stats_dia(fecha: str, moneda: str = 'ARS', excluir_especiales: bool = True) 
 
 def stats_by_fuente(usuario=None, mes=None, meses=6, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(None, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
-    q = f"""SELECT fuente,
-              ROUND(SUM({_EGRESO_EXPR}),2) AS egreso
-            FROM gastos_lineas {where}
-            GROUP BY fuente HAVING egreso > 0 ORDER BY egreso DESC"""
+    q = f"""SELECT dim AS fuente, total AS egreso FROM ({_neto_por("fuente", where)})
+            WHERE egreso > 0 ORDER BY egreso DESC"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
     return [{"fuente": r["fuente"], "total": float(r["egreso"])} for r in rows]
@@ -3137,10 +3167,8 @@ def stats_by_fuente(usuario=None, mes=None, meses=6, moneda='ARS', excluir_espec
 
 def stats_by_usuario(fuente=None, mes=None, meses=6, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(fuente, None, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
-    q = f"""SELECT COALESCE(usuario,'Sin asignar') AS usr,
-              ROUND(SUM({_EGRESO_EXPR}),2) AS egreso
-            FROM gastos_lineas {where}
-            GROUP BY usr HAVING egreso > 0 ORDER BY egreso DESC"""
+    q = f"""SELECT dim AS usr, total AS egreso FROM ({_neto_por("COALESCE(usuario,'Sin asignar')", where)})
+            WHERE egreso > 0 ORDER BY egreso DESC"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
     return [{"usuario": r["usr"], "total": float(r["egreso"])} for r in rows]
@@ -3149,7 +3177,7 @@ def stats_by_usuario(fuente=None, mes=None, meses=6, moneda='ARS', excluir_espec
 def stats_top_descriptions(fuente=None, usuario=None, mes=None, meses=6, limit=15, moneda='ARS', excluir_especiales=True, categoria=None):
     where, params = _base_where(fuente, usuario, mes, meses if not mes else None, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT COALESCE(NULLIF(descripcion_editada,''), descripcion) AS descripcion,
-              ROUND(SUM({_EGRESO_EXPR}),2) AS total,
+              ROUND(SUM({_NETO_EXPR}),2) AS total,
               COUNT(DISTINCT id) AS cnt
             FROM gastos_lineas {where}
             GROUP BY 1 HAVING total > 0
@@ -3163,7 +3191,7 @@ def stats_monthly_by_category(fuente=None, usuario=None, meses=6, moneda='ARS', 
     where, params = _base_where(fuente, usuario, meses=meses, moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria)
     q = f"""SELECT {_mes_sql()} AS mes,
               COALESCE(categoria,'Sin categoría') AS cat,
-              ROUND(SUM({_EGRESO_EXPR}),2) AS total
+              ROUND(SUM({_NETO_EXPR}),2) AS total
             FROM gastos_lineas {where}
             GROUP BY mes, cat HAVING total > 0
             ORDER BY mes, total DESC"""
@@ -4182,20 +4210,24 @@ def ingresos_periodo(mes: str, categorias: list[str], tc_actual: float | None = 
 
 def gastado_usd_periodo(mes: str, tc_actual: float | None = None) -> tuple[float, float]:
     """
-    Lo gastado en dólares en el período `mes`, con el mismo filtro que
-    stats_presupuesto_vs_actual (sin especiales): (dólares, equivalente en pesos
+    Lo gastado en dólares en el período `mes`, neto de devoluciones, con el mismo
+    filtro que stats_presupuesto_vs_actual (sin especiales): (dólares, equivalente en pesos
     con el dólar de cada gasto o `tc_actual`). Lo usa Hoy para el desglose.
     """
     if not tc_actual:
         return (0.0, 0.0)
+    # Neto por categoría (las devoluciones restan) y piso en cero por categoría.
     where, params = _base_where(mes=mes, moneda="USD")
     with _conn() as conn:
-        r = conn.execute(
-            f"""SELECT COALESCE(SUM(CASE WHEN CAST(monto AS REAL) > 0 THEN CAST(monto AS REAL) END), 0) AS usd,
-                       COALESCE(SUM(CASE WHEN CAST(monto AS REAL) > 0
-                                         THEN CAST(monto AS REAL) * COALESCE(tc_ars, ?) END), 0) AS ars
-                  FROM gastos_lineas {where}""", [tc_actual] + params).fetchone()
-    return (round(float(r["usd"] or 0), 2), round(float(r["ars"] or 0), 2))
+        rows = conn.execute(
+            f"""SELECT SUM({_NETO_EXPR}) AS usd,
+                       SUM(({_NETO_EXPR}) * COALESCE(tc_ars, ?)) AS ars
+                  FROM gastos_lineas {where}
+                 GROUP BY COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría')""",
+            [tc_actual] + params).fetchall()
+    pos = [r for r in rows if float(r["usd"] or 0) > 0]
+    return (round(sum(float(r["usd"]) for r in pos), 2),
+            round(sum(float(r["ars"] or 0) for r in pos), 2))
 
 
 def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> list[dict]:
@@ -4212,7 +4244,7 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
     where_ars, params_ars = _base_where(mes=mes, moneda='ARS')
     q_actual = f"""
         SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
-               ROUND(SUM({_EGRESO_EXPR}), 2) AS gastado
+               ROUND(SUM({_NETO_EXPR}), 2) AS gastado
         FROM gastos_lineas {where_ars}
         GROUP BY cat
     """
@@ -4229,7 +4261,9 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
         for cat, monto_usd in budget_usd.items():
             budget[cat] = round(monto_usd * tc_actual, 2)
 
-    actual = {r["cat"]: float(r["gastado"]) for r in actual_rows if float(r["gastado"]) > 0}
+    # Neto por categoría (devoluciones restan); el piso en cero va después de sumar
+    # los dólares de la misma categoría.
+    actual = {r["cat"]: float(r["gastado"] or 0) for r in actual_rows}
 
     # Fetch ALL USD spending, convert to ARS, and add to gastado of every category.
     # tc_actual is required for conversion; without it USD gastos are excluded.
@@ -4240,11 +4274,8 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
         # Use the stored tc_ars on each transaction (set at import time); fall back to tc_actual.
         q_usd = f"""
             SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
-                   ROUND(SUM(CASE WHEN CAST(monto AS REAL) > 0
-                                  THEN CAST(monto AS REAL) * COALESCE(tc_ars, ?)
-                                  ELSE 0 END), 2) AS gastado_ars,
-                   ROUND(SUM(CASE WHEN CAST(monto AS REAL) > 0
-                                  THEN CAST(monto AS REAL) ELSE 0 END), 2) AS gastado_usd
+                   ROUND(SUM(({_NETO_EXPR}) * COALESCE(tc_ars, ?)), 2) AS gastado_ars,
+                   ROUND(SUM({_NETO_EXPR}), 2) AS gastado_usd
             FROM gastos_lineas {where_usd}
             GROUP BY cat
         """
@@ -4256,8 +4287,12 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
             if g_usd > 0:
                 actual_usd_raw[r["cat"]] = g_usd
                 actual_usd_ars[r["cat"]] = g_ars
-                # Add ARS-equivalent to every category's gastado (not just USD-budget ones)
+            # Add ARS-equivalent to every category's gastado (not just USD-budget ones);
+            # neto: una devolución en dólares descuenta de la misma categoría.
+            if g_usd:
                 actual[r["cat"]] = actual.get(r["cat"], 0) + g_ars
+    # Piso en cero por categoría (las de ingresos quedan en 0, no restan)
+    actual = {c: round(v, 2) for c, v in actual.items() if v > 0}
 
     children_map = _get_categorias_children_map()
     parent_of: dict[str, str] = {}
@@ -4428,20 +4463,24 @@ def stats_pivot(dimension="categoria", metrica="egresos", fuente=None, usuario=N
         "mes":       _mes_sql(),
     }
     MET_MAP = {
-        "egresos":  f"ROUND(SUM({_EGRESO_EXPR}),2)",
+        "egresos":  None,   # neto por categoría dentro de cada valor de la dimensión (_neto_por)
         "ingresos": f"ROUND(SUM({_INGRESO_EXPR}),2)",
         "cantidad": "COUNT(DISTINCT id)",
     }
     dim_expr = DIM_MAP.get(dimension, DIM_MAP["categoria"])
-    met_expr = MET_MAP.get(metrica,   MET_MAP["egresos"])
+    met_expr = MET_MAP.get(metrica, MET_MAP["egresos"])
     order_by = "dim ASC" if dimension == "mes" else "valor DESC"
     where, params = _base_where(
         fuente, usuario, mes, meses if not mes else None,
         moneda=moneda, excluir_especiales=excluir_especiales, categoria=categoria,
     )
-    q = f"""SELECT {dim_expr} AS dim, {met_expr} AS valor
-            FROM gastos_lineas {where}
-            GROUP BY dim HAVING valor > 0 ORDER BY {order_by}"""
+    if met_expr is None:
+        q = f"""SELECT dim, total AS valor FROM ({_neto_por(dim_expr, where)})
+                WHERE valor > 0 ORDER BY {order_by}"""
+    else:
+        q = f"""SELECT {dim_expr} AS dim, {met_expr} AS valor
+                FROM gastos_lineas {where}
+                GROUP BY dim HAVING valor > 0 ORDER BY {order_by}"""
     with _conn() as conn:
         rows = conn.execute(q, params).fetchall()
     return [{"label": r["dim"], "valor": float(r["valor"])} for r in rows]
@@ -4451,10 +4490,7 @@ def stats_presupuesto_usuario_vs_actual(mes: str) -> list[dict]:
     """Presupuesto por persona vs gasto real del mes."""
     where, params = _base_where(mes=mes)
     q_actual = f"""
-        SELECT COALESCE(usuario, 'Sin asignar') AS usr,
-               ROUND(SUM({_EGRESO_EXPR}), 2) AS gastado
-        FROM gastos_lineas {where}
-        GROUP BY usr
+        SELECT dim AS usr, total AS gastado FROM ({_neto_por("COALESCE(usuario, 'Sin asignar')", where)})
     """
     with _conn() as conn:
         actual_rows = conn.execute(q_actual, params).fetchall()
@@ -4655,7 +4691,7 @@ def stats_forecast_v2(
     cat_q = f"""
         SELECT {_mes_sql()} AS mes,
                COALESCE(categoria, 'Sin categoría') AS cat,
-               ROUND(SUM({_EGRESO_EXPR}), 2) AS total
+               ROUND(SUM({_NETO_EXPR}), 2) AS total
         FROM gastos_lineas
         WHERE moneda = 'ARS'
           AND fecha >= date('now', '-{months_needed} months')
