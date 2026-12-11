@@ -2526,7 +2526,11 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-warn) { border-right: 4px solid var(--c-warn); }
 .hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-err)  { border-right: 4px solid var(--c-danger); }
 .hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-run)  { border-right: 4px solid var(--c-info); animation: scrape-pulse 1.2s ease-in-out infinite; }
-.hs-card .venc-chipwrap:has(> [class*="scrape-"]) { padding-right: .25rem; }
+/* Misma separación ↺–barra en las dos (.5rem) y el lugar de la barra reservado en
+   las filas sin scraper, para que el ↺ caiga en la misma columna en todas. */
+.hs-card :is(.saldo-chip, .venc-chipwrap) { border-right: 4px solid transparent; }
+.hs-card .saldo-chip { padding-right: .5rem; }
+.hs-card .venc-chipwrap .saldo-chip-refresh { right: .5rem; }
 .hs-card .saldos-widget { align-items: stretch; }
 .hs-zero { display: flex; flex-direction: column; }
 .hs-zero[hidden] { display: none; }
