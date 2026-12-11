@@ -190,6 +190,11 @@ En los chips de saldo/vencimiento (`_scraperStatusColor` en `app.js`):
 - 🔴 rojo (`scrape-err`) — último scrape falló / sesión expirada.
 - 🔵 azul pulsante (`scrape-run`) — corriendo ahora (auto-refresh hasta terminar).
 
+En las tarjetas Cuentas y Tarjetas de Hoy la barra es la misma en las dos: 4px en el
+borde derecho de la **fila entera** (`.saldo-chip` / `.venc-chipwrap`, vía `:has(> .scrape-…)`),
+recta y de alto completo, con el ↺ a su izquierda. La clase `scrape-…` sigue en el botón
+o el chip; dentro de `.hs-card` ese elemento no lleva borde.
+
 ## Refresh manual sobre un chip (icono-solo, esquina superior)
 Cuando una acción puntual (forzar un scraper) necesita vivir sobre un chip que
 ya es clickeable para otra cosa (ej. `saldo-chip-btn` abre edición de saldo), no

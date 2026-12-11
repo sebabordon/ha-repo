@@ -1,3 +1,7 @@
+## 2.0.46
+
+- **Hoy: la barra de estado del scraper es igual en Cuentas y en Tarjetas.** En Cuentas iba pegada al botón de la cuenta, a la izquierda del ↺; en Tarjetas iba a la derecha del ↺, con esquinas redondeadas y más corta que la fila. Ahora en las dos va recta, en el borde derecho de la fila entera, con el ↺ a su izquierda.
+
 ## 2.0.45
 
 - **Una devolución que supera lo gastado en su categoría cuenta como ingreso** del período en que entra (por ejemplo, si la compra fue el mes anterior). Antes ese sobrante se perdía: no restaba de lo gastado (la categoría no baja de cero) ni sumaba en ningún lado. Ahora suma en Hoy → «Ingresos» y en los gráficos de ingresos.
