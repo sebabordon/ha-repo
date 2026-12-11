@@ -2519,10 +2519,14 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hs-card-sub .ars-val, .hs-card-sub .usd-val { font-weight: 600; }
 .hs-card .venc-chipwrap .saldo-chip-refresh { position: absolute; top: .55rem; right: .25rem; }
 /* Estado del scraper: barra a la derecha de cada fila (verde/amarillo/rojo/azul) */
-.hs-card .saldo-chip-btn.scrape-ok, .hs-card .venc-chip.scrape-ok { border-right: 4px solid var(--c-ok); }
-.hs-card .saldo-chip-btn.scrape-warn, .hs-card .venc-chip.scrape-warn { border-right: 4px solid var(--c-warn); }
-.hs-card .saldo-chip-btn.scrape-err, .hs-card .venc-chip.scrape-err { border-right: 4px solid var(--c-danger); }
-.hs-card .saldo-chip-btn.scrape-run, .hs-card .venc-chip.scrape-run { border-right: 4px solid var(--c-info); }
+/* Estado del scraper en Cuentas y Tarjetas de Hoy: la misma barra en las dos, en el
+   borde derecho de la FILA entera (recta, de alto completo), con el ↺ a su izquierda. */
+.hs-card :is(.saldo-chip-btn, .venc-chip)[class*="scrape-"] { border-right: 0; animation: none; }
+.hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-ok)   { border-right: 4px solid var(--c-ok); }
+.hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-warn) { border-right: 4px solid var(--c-warn); }
+.hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-err)  { border-right: 4px solid var(--c-danger); }
+.hs-card :is(.saldo-chip, .venc-chipwrap):has(> .scrape-run)  { border-right: 4px solid var(--c-info); animation: scrape-pulse 1.2s ease-in-out infinite; }
+.hs-card .venc-chipwrap:has(> [class*="scrape-"]) { padding-right: .25rem; }
 .hs-card .saldos-widget { align-items: stretch; }
 .hs-zero { display: flex; flex-direction: column; }
 .hs-zero[hidden] { display: none; }
