@@ -1,3 +1,8 @@
+## 2.0.45
+
+- **Una devolución que supera lo gastado en su categoría cuenta como ingreso** del período en que entra (por ejemplo, si la compra fue el mes anterior). Antes ese sobrante se perdía: no restaba de lo gastado (la categoría no baja de cero) ni sumaba en ningún lado. Ahora suma en Hoy → «Ingresos» y en los gráficos de ingresos.
+- En los gráficos a medida, «Ingresos» ya no cuenta las devoluciones que restaron de lo gastado (antes se contaban de los dos lados). Ingresos menos gastado da lo mismo que en el gráfico mensual.
+
 ## 2.0.44
 
 - **Las devoluciones restan de lo gastado, en toda la app.** Hasta ahora Hoy, Presupuesto y Gráficos sumaban solo los cargos y los créditos se ignoraban, así que una devolución (por ejemplo, el iPhone devuelto en septiembre: U$S −1.189,67 en Tecnología) no descontaba nada. Ahora cada categoría se calcula neta (cargos menos devoluciones) y nunca baja de cero, de modo que las categorías de ingresos (Sueldo, Ingresos) no restan nada de lo gastado. Los créditos sin categoría no restan, porque suelen ser ingresos sin clasificar.
