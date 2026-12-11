@@ -1,3 +1,7 @@
+## 2.0.48
+
+- **Hoy se actualiza al categorizar.** Categorizar un movimiento desde la tabla o el panel de edición refrescaba solo los gráficos, así que «Para categorizar» seguía mostrando el movimiento (y el presupuesto y el día de Hoy quedaban viejos) hasta recargar. Ahora se refrescan también al categorizar con IA, al aplicar una regla a los seleccionados y cuando aprender una regla categoriza gastos sin categoría.
+
 ## 2.0.47
 
 - **Hoy: el ↺ queda a la misma distancia de la barra en Cuentas y en Tarjetas.** En Cuentas iba pegado a la barra y en Tarjetas a unos 4 px; ahora en las dos hay .5rem. Además, las filas sin scraper reservan el lugar de la barra, así el ↺ cae en la misma columna en todas las filas (escritorio y celular).
