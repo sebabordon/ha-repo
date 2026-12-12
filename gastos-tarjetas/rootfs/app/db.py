@@ -1511,6 +1511,20 @@ def _run_migrations(conn, deferred_logs: list | None = None):
         except sqlite3.OperationalError as _e:
             deferred_logs.append(f"[tipo_movimiento_v1] pendiente: {_e}")
 
+    if "saldos_manuales_v1" not in done:
+        # Borrar un movimiento desde Movimientos no recalculaba el saldo de las cuentas
+        # manuales, ni soltaba su vínculo de transferencia: se saneó acá una vez.
+        try:
+            conn.execute("DELETE FROM transfer_pairs WHERE id_out NOT IN (SELECT id FROM gastos) "
+                         "OR id_in NOT IN (SELECT id FROM gastos)")
+            for _c in conn.execute("SELECT fuente, moneda FROM cuentas WHERE tipo='manual'").fetchall():
+                _t = conn.execute("SELECT ROUND(SUM(CAST(monto AS REAL)),2) FROM gastos WHERE fuente=?", (_c[0],)).fetchone()[0]
+                conn.execute(f"UPDATE cuentas SET {'saldo_usd' if (_c[1] or 'ARS') == 'USD' else 'saldo'}=? WHERE fuente=?",
+                             (-float(_t or 0), _c[0]))
+            conn.execute("INSERT INTO db_migrations (name) VALUES ('saldos_manuales_v1')")
+        except sqlite3.OperationalError as _e:
+            deferred_logs.append(f"[saldos_manuales_v1] pendiente: {_e}")
+
     # app_log table — creada directamente con el conn existente para evitar
     # el conflicto de lock que ocurriría si abriéramos una segunda conexión
     # mientras _run_migrations ya tiene una transacción activa.
@@ -2636,14 +2650,18 @@ def delete_gasto_any(gasto_id: int) -> bool:
     Devuelve True si borró el gasto, False si no existía.
     """
     with _conn() as conn:
-        row = conn.execute("SELECT id FROM gastos WHERE id=?", (gasto_id,)).fetchone()
+        row = conn.execute("SELECT id, fuente FROM gastos WHERE id=?", (gasto_id,)).fetchone()
         if not row:
             return False
         try:
             conn.execute("DELETE FROM movimientos_raw WHERE gasto_id=?", (gasto_id,))
         except sqlite3.OperationalError:
             pass  # tabla movimientos_raw inexistente (sin scrapers) — nada que borrar
+        # Un vínculo de transferencia no puede quedar apuntando a un movimiento borrado
+        # (la otra punta se vería como ya emparejada).
+        conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (gasto_id, gasto_id))
         conn.execute("DELETE FROM gastos WHERE id=?", (gasto_id,))
+    recalc_cuenta_saldo(row["fuente"])   # cuentas manuales: el saldo sale de sus movimientos
     return True
 
 
