@@ -843,6 +843,38 @@ async function twConvertirExtracciones() {
 }
 document.getElementById("btn-tw-ext-conv")?.addEventListener("click", twConvertirExtracciones);
 
+// Transferencias con cuentas que no traen depósitos/retiros (IOL): se crea la otra punta.
+async function loadTwPuntas() {
+  const sec = document.getElementById("tw-pun-section");
+  if (!sec) return;
+  const r = await api(`/api/gastos/puntas`);
+  const lista = r.ok ? await r.json() : [];
+  document.getElementById("tw-pun-count").textContent = lista.length ? `(${lista.length})` : "";
+  sec.style.display = lista.length ? "" : "none";
+  document.getElementById("tw-pun-list").replaceChildren(...lista.map(e => {
+    const row = document.createElement("label");
+    row.className = "tw-pair-row tw-sug-row";
+    const chk = document.createElement("input"); chk.type = "checkbox"; chk.dataset.id = e.id;
+    const txt = document.createElement("span"); txt.className = "tw-item-desc";
+    txt.textContent = `${_fmtDMY(e.fecha)} · ${e.cuenta} · ${(e.descripcion || "").slice(0, 34)}`;
+    const egreso = parseFloat(e.monto) > 0;
+    const mon = document.createElement("span"); mon.className = "tw-item-amount " + (egreso ? "tw-amt-egreso" : "tw-amt-ingreso");
+    mon.textContent = (egreso ? "−" : "+") + _fmtMoney(Math.abs(parseFloat(e.monto)), e.moneda);
+    const dst = document.createElement("span"); dst.className = "tw-pair-arrow";
+    dst.textContent = egreso ? `→ ${e.destino_nombre}` : `← ${e.destino_nombre}`;
+    row.append(chk, txt, mon, dst);
+    return row;
+  }));
+}
+document.getElementById("btn-tw-pun-conv")?.addEventListener("click", async () => {
+  const ids = [...document.querySelectorAll("#tw-pun-list input:checked")].map(c => parseInt(c.dataset.id));
+  if (!ids.length) { showToast("Elegí al menos una transferencia.", "warn", 2500); return; }
+  const r = await api(`/api/gastos/puntas/convertir`, { method: "POST", json: { ids } });
+  if (!r.ok) { showToast("No se pudo crear.", "err"); return; }
+  showToast(`✓ ${(await r.json()).creadas} transferencia(s) vinculadas`, "ok", 3000);
+  await loadSaldos(); await loadTransferWorkspace(); loadGastos(); refreshAfterDataChange();
+});
+
 // ── Íconos PWA por fuente ────────────────────────────────────────────────────
 let _iconStyles = {};
 let _iconStylesCargados = false;
@@ -4219,6 +4251,7 @@ async function loadTransferWorkspace() {
   _twCardQueuedIds = new Set();
   document.getElementById("tw-selection-bar").style.display = "none";
   loadTwExtracciones();
+  loadTwPuntas();
   renderTwCardSuggestions();
   renderTwSuggestions();
   renderTwCandidates();
@@ -7317,6 +7350,9 @@ function _renderCuentaCard(c, idx = 0) {
       <label>Nombre <input type="text" id="cd-nom-${f}" value="${escHtml(c.nombre || "")}"></label>
       <label>Nombre corto <input type="text" id="cd-sn-${f}" class="sn-input" maxlength="12"
              value="${escHtml(c.short_name || "")}" placeholder="${escHtml(c.nombre || f)}"></label>
+      <label class="cd-ancho">Transferencias que se emparejan solas
+        <input type="text" id="cd-pun-${f}" value="${escHtml(c.punta_palabras || "")}" placeholder="invertironline, iol" autocomplete="off"
+               title="Palabras del concepto del banco. Para cuentas que no informan sus depósitos y retiros: al confirmar se crea la otra punta."></label>
       <label>Moneda ${monedaSel}</label>
       <label>Tipo ${tipoSel}</label>
       <label class="cd-color">Color
@@ -8149,6 +8185,8 @@ async function saveCuentaDatos(fuente) {
     color: hexEl.value.trim() ? colorEl.value : null,   // texto vacío = sin color propio
     short_name: (snEl?.value.trim()) || null,
   };
+  const punEl = document.getElementById(`cd-pun-${fuente}`);
+  if (punEl) body.punta_palabras = punEl.value.trim();
   if (nombre) body.nombre = nombre;
   const res = await api(`/api/cuentas/${fuente}`, { method: "PUT", json: body });
   if (!res.ok) { showToast("No se pudo guardar la cuenta", "err"); return; }

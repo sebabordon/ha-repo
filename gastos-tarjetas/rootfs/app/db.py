@@ -558,6 +558,12 @@ def init_db():
         ccols = {r[1] for r in conn.execute("PRAGMA table_info(cuentas)").fetchall()}
         # Ícono de la cuenta: emoji y/o imagen (archivo en iconos/ del usuario); icono_v
         # cambia con cada edición para que el navegador no use una imagen vieja.
+        # Palabras del banco que identifican transferencias hacia/desde una cuenta que no
+        # trae sus propios depósitos y retiros (IOL): la otra punta se crea al confirmar.
+        if "punta_palabras" not in ccols:
+            conn.execute("ALTER TABLE cuentas ADD COLUMN punta_palabras TEXT")
+            conn.execute("UPDATE cuentas SET punta_palabras = 'invertironline, iol' "
+                         "WHERE fuente IN ('invertironline','manual_iol_usd')")
         for _c in ("icono_emoji TEXT", "icono_img TEXT", "icono_v INTEGER"):
             if _c.split()[0] not in ccols:
                 conn.execute(f"ALTER TABLE cuentas ADD COLUMN {_c}")
@@ -2453,6 +2459,62 @@ def _crear_punta_destino(gasto: dict, destino: str) -> int:
                                      -abs(float(gasto["monto"])), gasto["moneda"], None, gasto.get("usuario"))
     mark_transfers([(int(gasto["id"]), nuevo)])
     return nuevo
+
+
+def buscar_puntas(desde: Optional[str] = None) -> list[dict]:
+    """Movimientos de banco que son transferencias hacia/desde una cuenta sin depósitos
+    ni retiros propios (cuentas con «palabras» en Config → Cuentas, p. ej. IOL) y no tienen
+    la otra punta. Solo propone."""
+    with _conn() as conn:
+        ctas = [dict(r) for r in conn.execute(
+            "SELECT fuente, nombre, moneda, punta_palabras FROM cuentas "
+            "WHERE TRIM(COALESCE(punta_palabras, '')) != ''")]
+        if not ctas:
+            return []
+        nombres = {r["fuente"]: r["nombre"] for r in conn.execute("SELECT fuente, nombre FROM cuentas")}
+        rows = conn.execute(
+            """SELECT g.* FROM gastos g JOIN cuentas c ON c.fuente = g.fuente
+                WHERE c.cuenta_tipo = 'bank' AND COALESCE(g.no_cuenta, 0) = 0
+                  AND COALESCE(g.tipo_mov, '') != 'pago_tarjeta'
+                  AND g.id NOT IN (SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs)
+                  AND (? IS NULL OR g.fecha >= ?)
+                ORDER BY g.fecha DESC""", (desde, desde)).fetchall()
+    for c in ctas:
+        c["pal"] = [_sin_acentos(p).strip() for p in c["punta_palabras"].replace("\n", ",").split(",") if p.strip()]
+    propias = {c["fuente"] for c in ctas}
+    out = []
+    for r in rows:
+        if r["fuente"] in propias:
+            continue
+        txt = _sin_acentos(r["descripcion_editada"] or r["descripcion"])
+        for c in ctas:
+            if (c["moneda"] or "ARS") not in (r["moneda"], "MULTI") or not any(p in txt for p in c["pal"]):
+                continue
+            out.append({"id": r["id"], "fecha": r["fecha"], "descripcion": r["descripcion_editada"] or r["descripcion"],
+                        "monto": r["monto"], "moneda": r["moneda"], "fuente": r["fuente"],
+                        "cuenta": nombres.get(r["fuente"]) or r["fuente"], "categoria": r["categoria"],
+                        "destino": c["fuente"], "destino_nombre": c["nombre"] or c["fuente"],
+                        "sentido": "hacia" if float(r["monto"]) > 0 else "desde"})
+            break
+    return out
+
+
+def convertir_puntas(ids: list) -> int:
+    """Crea la otra punta (en la cuenta sin movimientos propios) y vincula el par."""
+    validas = {e["id"]: e for e in buscar_puntas()}
+    n = 0
+    for i in ids:
+        e = validas.get(int(i))
+        g = get_gasto(int(i)) if e else None
+        if not g:
+            continue
+        monto = float(g["monto"])
+        etiqueta = (f"Transferencia desde {e['cuenta']}" if monto > 0 else f"Transferencia hacia {e['cuenta']}")
+        nuevo = insert_movimiento_manual(e["destino"], str(g["fecha"])[:10], etiqueta,
+                                         -abs(monto) if monto > 0 else abs(monto), g["moneda"], None, g.get("usuario"))
+        mark_transfers([(int(g["id"]), nuevo)] if monto > 0 else [(nuevo, int(g["id"]))])
+        n += 1
+    return n
 
 
 def convertir_extracciones(ids: list) -> int:
