@@ -906,6 +906,31 @@ async function loadTwPuntas() {
     return row;
   }));
 }
+// Historial: transferencias cuya otra punta creó la app (para revisarlas o deshacerlas).
+async function loadTwHechas() {
+  const sec = document.getElementById("tw-hechas-section");
+  if (!sec) return;
+  const r = await api(`/api/gastos/puntas-creadas`);
+  const lista = r.ok ? await r.json() : [];
+  document.getElementById("tw-hechas-count").textContent = lista.length ? `(${lista.length})` : "";
+  sec.style.display = lista.length ? "" : "none";
+  document.getElementById("tw-hechas-list").replaceChildren(...lista.map(e => {
+    const row = document.createElement("div");
+    row.className = "tw-pair-row";
+    const txt = document.createElement("span"); txt.className = "tw-item-desc";
+    txt.textContent = `${_fmtDMY(e.fecha)} · ${e.origen} → ${e.destino} · ${(e.descripcion || "").slice(0, 30)}`;
+    const mon = document.createElement("span"); mon.className = "tw-item-amount"; mon.textContent = _fmtMoney(e.monto, e.moneda);
+    const und = document.createElement("button"); und.type = "button"; und.className = "btn btn-sm"; und.textContent = "Deshacer";
+    und.onclick = async () => {
+      const x = await api(`/api/gastos/puntas-creadas/deshacer`, { method: "POST", json: { id: e.id } });
+      if (!x.ok) { showToast("No se pudo deshacer.", "err"); return; }
+      showToast("Punta borrada: la transferencia quedó sin emparejar", "ok", 3000);
+      await loadSaldos(); await loadTransferWorkspace(); loadGastos(); refreshAfterDataChange();
+    };
+    row.append(txt, mon, und);
+    return row;
+  }));
+}
 document.getElementById("btn-tw-pun-conv")?.addEventListener("click", async () => {
   const ids = [...document.querySelectorAll("#tw-pun-list input:checked")].map(c => parseInt(c.dataset.id));
   if (!ids.length) { showToast("Elegí al menos una transferencia.", "warn", 2500); return; }
@@ -3560,11 +3585,14 @@ function openGastoPanel(g, tr) {
   el("gp-recordar").checked = true;
   el("gp-nocuenta").checked = !!g.no_cuenta;
   const dstRow = el("gp-destino-row"), dst = el("gp-destino");
-  const esSalida = g.tipo_mov === "transferencia" && _isEgreso(g.monto);
-  dstRow.hidden = !esSalida;
-  if (esSalida) {
-    const ops = (_widgetCuentas || []).filter(c => c.tipo === "manual" && (c.moneda || "ARS") === g.moneda);
-    dst.replaceChildren(new Option("Sin destino", ""), ...ops.map(c => new Option(c.nombre || c.fuente, c.fuente)));
+  const esTransf = g.tipo_mov === "transferencia";
+  const esSalida = _isEgreso(g.monto);
+  dstRow.hidden = !esTransf;
+  if (esTransf) {
+    el("gp-destino-lbl").textContent = esSalida ? "Destino de la transferencia" : "Origen de la transferencia";
+    const acepta = c => c.fuente !== g.fuente && (c.moneda === g.moneda || c.moneda === "MULTI") && (c.tipo === "manual" || (c.punta_palabras || "").trim());
+    const ops = (_widgetCuentas || []).filter(acepta);
+    dst.replaceChildren(new Option("Sin vincular", ""), ...ops.map(c => new Option(c.nombre || c.fuente, c.fuente)));
     const actual = g.par?.fuente || "";
     if (actual && !ops.some(c => c.fuente === actual)) dst.append(new Option(_cuentaNombre(actual) + " (resumen)", actual));
     dst.value = actual;
@@ -4292,6 +4320,7 @@ async function loadTransferWorkspace() {
   document.getElementById("tw-selection-bar").style.display = "none";
   loadTwExtracciones();
   loadTwPuntas();
+  loadTwHechas();
   renderTwCardSuggestions();
   renderTwSuggestions();
   renderTwCandidates();

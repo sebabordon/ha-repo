@@ -1,3 +1,9 @@
+## 2.0.67
+
+- **Transferencias con punta creada** (Movimientos → Transferencias): nueva sección con todas las transferencias cuya otra punta creó la app (extracciones a efectivo, IOL…), con origen → destino, monto y **«Deshacer»** (borra esa punta y la transferencia vuelve a quedar sin emparejar).
+- **Entradas también:** en el panel de una transferencia, el selector ahora sirve para las dos direcciones: «Destino» si salió plata de la cuenta, «Origen» si entró (por ejemplo, un depósito en BBVA USD que vino de IOL USD). Acepta cuentas manuales y cuentas sin movimientos propios (con palabras en Config → Cuentas, como IOL), de la misma moneda.
+- Motivo: esa transferencia de IOL USD → BBVA USD no tiene «IOL» en el concepto del banco («TRANSF CREDITO»), así que la detección por palabras no la encontraba; ahora se vincula a mano desde el panel.
+
 ## 2.0.66
 
 Fix: los gráficos no cargaban en iOS.
