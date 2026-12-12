@@ -3624,3 +3624,29 @@ html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
 .hoy-hero-ctrl .hoy-base { margin: 0; }
 @media (max-width: 640px) { .hoy-hero-ctrl .hoy-base { flex: 1; width: auto; } }
 .hoy-barra.sin-hoy { padding-top: 0; }
+
+/* ── Preferencias de accesibilidad del sistema ───────────────────────────────
+   Contraste alto (iOS: Ajustes → Accesibilidad → Pantalla → Aumentar contraste):
+   solo se refuerzan tokens ya existentes —bordes, texto apagado, rellenos y foco—,
+   no se agrega ningún control ni variante. */
+@media (prefers-contrast: more) {
+  :root {
+    --text-muted: #3f4752;
+    --c-border: #94a3b8;  --c-border-strong: #64748b;  --c-border-soft: #94a3b8;
+    --c-fill: rgba(120,120,128,.28);  --c-fill-hover: rgba(120,120,128,.4);
+    --c-text-3: #1f2937;
+  }
+  html[data-theme-resolved="dark"] {
+    --text-muted: #cbd5e1;
+    --c-border: #64748b;  --c-border-strong: #94a3b8;  --c-border-soft: #64748b;
+    --c-fill: rgba(120,120,128,.4);  --c-fill-hover: rgba(120,120,128,.52);
+    --c-text-3: #e2e8f0;
+  }
+  :focus-visible { outline-width: 3px !important; }
+}
+/* Reducir transparencia: los materiales translúcidos pasan a fondo sólido. */
+@media (prefers-reduced-transparency: reduce) {
+  .modal-backdrop.ctx-fondo { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0,0,0,.4); }
+  .ctx-menu { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-surface); }
+  .confirm-box { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-surface); }
+}

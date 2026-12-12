@@ -89,6 +89,29 @@
       }
       return;
     }
+    // Controles sueltos sin <label>: nombre fijo por id/clase (VoiceOver los
+    // leía como "campo de texto" a secas).
+    if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby") && !el.closest("label")) {
+      const NOMBRES = {
+        "bud-mes": "Mes", "cf-mes": "Mes", "cf-meses": "Cantidad de meses", "cf-moneda": "Moneda",
+        "presup-mes": "Mes", "filter-import": "Filtrar por importación", "gastos-sort-sel": "Ordenar por",
+      };
+      let n = NOMBRES[el.id];
+      if (!n && el.id.startsWith("saldo-input-")) {
+        // Nombre de la cuenta: el botón .saldo-chip-name de la misma tarjeta.
+        const cta = el.closest(".saldo-chip")?.querySelector(".saldo-chip-name")?.textContent.trim();
+        n = cta ? `Saldo de ${cta}` : "Saldo";
+        if (el.id.startsWith("saldo-input-usd-")) n += " en dólares";
+        else if (el.id.startsWith("saldo-input-ars-")) n += " en pesos";
+      }
+      if (!n && el.classList.contains("usuario-select")) {
+        const d = el.closest("tr, .gm-fila, li")?.querySelector(".desc-display")?.textContent.trim();
+        n = d ? `Persona de «${d.slice(0, 40)}»` : "Persona";
+      }
+      if (!n && el.id === "cardholder-usuario-sel") n = "Persona de esta tarjeta";
+      if (!n && el.classList.contains("cardholder-usuario-sel")) n = "Persona de esta tarjeta";
+      if (n) { el.setAttribute("aria-label", n); return; }
+    }
     // Control sin nombre: tomarlo de la fila de preferencias de Interfaz.
     // (sin usar el.labels: recorre el documento y es caro en tablas grandes)
     if (el.getAttribute("aria-labelledby") || el.title || el.placeholder || el.closest("label")) return;
