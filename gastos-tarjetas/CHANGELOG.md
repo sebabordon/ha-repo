@@ -1,3 +1,8 @@
+## 2.0.63
+
+- **«+ Movimiento» en Hoy también en el celular:** estaba oculto por debajo de 641 px (iOS). Ahora aparece a la derecha del título en todos los tamaños.
+- **Presupuesto → categoría → «Ver gastos» salía vacío** si antes habías dejado una búsqueda, cuenta, persona o moneda en Movimientos, o la solapa en Transferencias/Duplicados. Ahora deja solo la categoría y el mes del presupuesto y vuelve a la lista de Movimientos.
+
 ## 2.0.62
 
 - Hoy → Tarjetas: con el card colapsado el encabezado muestra el total gastado con tarjeta (como Cuentas), en lugar de «N por pagar» / «Al día». Lo por pagar sigue visible en cada tarjeta al expandir.
