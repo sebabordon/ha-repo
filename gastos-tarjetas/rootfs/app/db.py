@@ -565,6 +565,9 @@ def init_db():
             conn.execute("ALTER TABLE cuentas ADD COLUMN punta_palabras TEXT")
             conn.execute("UPDATE cuentas SET punta_palabras = 'invertironline, iol' "
                          "WHERE fuente IN ('invertironline','manual_iol_usd')")
+        # Reservas de Mercado Pago: «Transferencia hacia Reserva X» se empareja por el nombre.
+        conn.execute("UPDATE cuentas SET punta_palabras = nombre "
+                     "WHERE fuente LIKE 'mp_reserva_%' AND punta_palabras IS NULL")
         for _c in ("icono_emoji TEXT", "icono_img TEXT", "icono_v INTEGER"):
             if _c.split()[0] not in ccols:
                 conn.execute(f"ALTER TABLE cuentas ADD COLUMN {_c}")
@@ -2574,7 +2577,10 @@ def aplicar_extracciones_auto() -> int:
         n = convertir_extracciones([e["id"] for e in buscar_extracciones(cfg["extraccion_auto_desde"])])
         if n:
             logger.info("[extracciones] %d extracción(es) convertida(s) en transferencia a efectivo", n)
-        return n
+        m = convertir_puntas([e["id"] for e in buscar_puntas(cfg["extraccion_auto_desde"])])
+        if m:
+            logger.info("[extracciones] %d transferencia(s) con reservas/IOL vinculada(s)", m)
+        return n + m
     except Exception as e:  # nunca debe romper una importación
         logger.warning("[extracciones] auto: %s", e)
         return 0
@@ -4207,9 +4213,9 @@ def sync_reservas_mp(inserted: list, log_fn=None) -> None:
                 inicial = max(round(neto, 2), 0.0)
                 conn.execute(
                     "INSERT INTO cuentas (fuente,nombre,saldo,saldo_usd,moneda,"
-                    " fecha_actualizacion,activa,auto_saldo,tipo,cuenta_tipo,orden) "
-                    "VALUES (?,?,?,0,'ARS',date('now'),0,1,'auto','bank',?)",
-                    (fuente, nombre, inicial, _next_orden(conn)),
+                    " fecha_actualizacion,activa,auto_saldo,tipo,cuenta_tipo,orden,punta_palabras) "
+                    "VALUES (?,?,?,0,'ARS',date('now'),0,1,'auto','bank',?,?)",
+                    (fuente, nombre, inicial, _next_orden(conn), nombre),   # sus transferencias se emparejan por el nombre
                 )
                 _log(f"Reserva: cuenta «{nombre}» creada (oculta en Hoy) con saldo "
                      f"inicial ${inicial:,.2f} (neto de sus movimientos; ajustalo con ✎ si hace falta)")

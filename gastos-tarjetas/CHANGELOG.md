@@ -1,3 +1,8 @@
+## 2.0.68
+
+- **Reservas de Mercado Pago:** las transferencias automáticas «Transferencia hacia Reserva X» (por ejemplo $2.000 por compra) ahora se emparejan: cada cuenta `Reserva …` queda con su nombre como palabra de emparejado y aparecen en Movimientos → Transferencias → «Transferencias con cuentas sin depósitos propios» (hacia y desde la reserva). Al confirmar se crea la otra punta en la reserva y, si activás «Convertir solas las nuevas», se vinculan solas las que lleguen desde ese día. El saldo de la reserva sigue viniendo del release report; no se toca.
+- Las reservas que se creen de ahora en más nacen con esa palabra; las existentes se completan al actualizar.
+
 ## 2.0.67
 
 - **Transferencias con punta creada** (Movimientos → Transferencias): nueva sección con todas las transferencias cuya otra punta creó la app (extracciones a efectivo, IOL…), con origen → destino, monto y **«Deshacer»** (borra esa punta y la transferencia vuelve a quedar sin emparejar).
