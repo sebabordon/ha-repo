@@ -2467,14 +2467,24 @@ def buscar_extracciones(desde: Optional[str] = None) -> list[dict]:
 
 
 def _crear_punta_destino(gasto: dict, destino: str) -> int:
-    """Crea la entrada manual en `destino` y la vincula con la salida `gasto`."""
+    """Crea la entrada manual en `destino` y la vincula con `gasto` (salida o entrada)."""
     with _conn() as conn:
         c = conn.execute("SELECT nombre FROM cuentas WHERE fuente = ?", (gasto["fuente"],)).fetchone()
     origen = (c["nombre"] if c else None) or gasto["fuente"]
-    nuevo = insert_movimiento_manual(destino, str(gasto["fecha"])[:10], f"Extracción {origen}",
-                                     -abs(float(gasto["monto"])), gasto["moneda"], None, gasto.get("usuario"))
-    mark_transfers([(int(gasto["id"]), nuevo)])
+    monto = float(gasto["monto"])
+    if monto > 0:   # salió de `gasto` → entra en destino
+        nuevo = insert_movimiento_manual(destino, str(gasto["fecha"])[:10], f"Extracción {origen}" if _es_efectivo(destino) else f"Transferencia desde {origen}",
+                                         -abs(monto), gasto["moneda"], None, gasto.get("usuario"))
+        mark_transfers([(int(gasto["id"]), nuevo)])
+    else:           # entró en `gasto` → salió de destino
+        nuevo = insert_movimiento_manual(destino, str(gasto["fecha"])[:10], f"Transferencia hacia {origen}",
+                                         abs(monto), gasto["moneda"], None, gasto.get("usuario"))
+        mark_transfers([(nuevo, int(gasto["id"]))])
     return nuevo
+
+
+def _es_efectivo(fuente: str) -> bool:
+    return "efectivo" in _sin_acentos(fuente)
 
 
 def ignorar_extracciones(ids: list) -> int:
@@ -2570,21 +2580,34 @@ def aplicar_extracciones_auto() -> int:
         return 0
 
 
+def _cuenta_acepta_punta(conn, fuente: str, moneda: str):
+    """Cuenta donde se puede crear la otra punta de una transferencia: manual, o con
+    «palabras» en Config → Cuentas (no informa sus depósitos y retiros, como IOL)."""
+    cta = conn.execute("SELECT fuente, tipo, moneda, punta_palabras FROM cuentas WHERE fuente = ?", (fuente,)).fetchone()
+    if not cta or (cta["moneda"] or "ARS") not in (moneda, "MULTI"):
+        return None
+    if cta["tipo"] != "manual" and not (cta["punta_palabras"] or "").strip():
+        return None
+    return cta
+
+
 def set_destino_transferencia(gasto_id: int, destino: str) -> None:
-    """Cambia a qué cuenta fue una transferencia (la salida `gasto_id`). Solo cuentas
-    manuales de la misma moneda, porque la otra punta se crea a mano: en una cuenta con
-    resumen o scraper se duplicaría al importar. `destino` vacío = quitar el destino."""
+    """Cambia la contraparte de una transferencia: a qué cuenta fue (si `gasto_id` es la
+    salida) o de cuál vino (si es la entrada). Solo cuentas manuales o sin movimientos
+    propios (IOL), de la misma moneda: la otra punta se crea a mano y en una cuenta con
+    resumen o scraper se duplicaría al importar. `destino` vacío = quitar el vínculo."""
     g = get_gasto(gasto_id)
-    if not g or g.get("tipo_mov") != "transferencia" or float(g["monto"]) <= 0:
-        raise ValueError("Solo se cambia el destino de la salida de una transferencia.")
+    if not g or g.get("tipo_mov") != "transferencia":
+        raise ValueError("Solo se cambia la contraparte de una transferencia.")
+    es_salida = float(g["monto"]) > 0
     with _conn() as conn:
-        par = conn.execute("SELECT id_in FROM transfer_pairs WHERE id_out = ?", (gasto_id,)).fetchone()
-        otra = conn.execute("SELECT * FROM gastos WHERE id = ?", (par["id_in"],)).fetchone() if par else None
-        cta = None
-        if destino:
-            cta = conn.execute("SELECT fuente, tipo, moneda FROM cuentas WHERE fuente = ?", (destino,)).fetchone()
-            if not cta or cta["tipo"] != "manual" or (cta["moneda"] or "ARS") != g["moneda"]:
-                raise ValueError("El destino tiene que ser una cuenta manual de la misma moneda.")
+        if es_salida:
+            par = conn.execute("SELECT id_in AS otra FROM transfer_pairs WHERE id_out = ?", (gasto_id,)).fetchone()
+        else:
+            par = conn.execute("SELECT id_out AS otra FROM transfer_pairs WHERE id_in = ?", (gasto_id,)).fetchone()
+        otra = conn.execute("SELECT * FROM gastos WHERE id = ?", (par["otra"],)).fetchone() if par else None
+        if destino and (destino == g["fuente"] or not _cuenta_acepta_punta(conn, destino, g["moneda"])):
+            raise ValueError("La cuenta tiene que ser manual (o sin movimientos propios, como IOL), de la misma moneda.")
     if otra is not None and otra["archivo_origen"] != "manual":
         raise ValueError("La otra punta viene de un resumen o scraper: no se puede mover.")
     if otra is not None and destino:
@@ -2593,11 +2616,40 @@ def set_destino_transferencia(gasto_id: int, destino: str) -> None:
                 conn.execute("UPDATE gastos SET fuente = ? WHERE id = ?", (destino, otra["id"]))
             recalc_cuenta_saldo(otra["fuente"]); recalc_cuenta_saldo(destino)
     elif otra is not None:
-        with _conn() as conn:
-            conn.execute("DELETE FROM transfer_pairs WHERE id_out = ?", (gasto_id,))
-        delete_movimiento_manual(otra["id"], otra["fuente"])
+        delete_gasto_any(otra["id"])   # suelta el vínculo y recalcula el saldo
     elif destino:
         _crear_punta_destino(g, destino)
+
+
+def listar_puntas_creadas() -> list[dict]:
+    """Transferencias cuya otra punta se creó a mano (extracciones a efectivo, IOL, etc.)."""
+    with _conn() as conn:
+        nombres = {r["fuente"]: r["nombre"] for r in conn.execute("SELECT fuente, nombre FROM cuentas")}
+        rows = conn.execute(
+            """SELECT tp.id_out, tp.id_in, o.fuente fo, o.fecha, o.monto mo, o.moneda, o.archivo_origen ao,
+                      o.descripcion dro, i.fuente fi, i.archivo_origen ai, i.descripcion dri
+                 FROM transfer_pairs tp JOIN gastos o ON o.id = tp.id_out JOIN gastos i ON i.id = tp.id_in
+                WHERE o.archivo_origen = 'manual' OR i.archivo_origen = 'manual'
+                ORDER BY o.fecha DESC, tp.rowid DESC""").fetchall()
+    out = []
+    for r in rows:
+        manual_sale = r["ao"] == "manual"        # la punta creada es la salida
+        out.append({"id": r["id_out"] if manual_sale else r["id_in"],          # la punta creada (la que se deshace)
+                    "real": r["id_in"] if manual_sale else r["id_out"],
+                    "fecha": r["fecha"], "monto": abs(float(r["mo"])), "moneda": r["moneda"],
+                    "origen": nombres.get(r["fo"]) or r["fo"], "destino": nombres.get(r["fi"]) or r["fi"],
+                    "descripcion": r["dri"] if manual_sale else r["dro"]})
+    return out
+
+
+def deshacer_punta(gasto_id: int) -> bool:
+    """Borra una punta creada a mano; la otra vuelve a quedar sin emparejar."""
+    with _conn() as conn:
+        g = conn.execute("SELECT archivo_origen FROM gastos WHERE id = ?", (gasto_id,)).fetchone()
+        par = conn.execute("SELECT 1 FROM transfer_pairs WHERE id_out = ? OR id_in = ?", (gasto_id, gasto_id)).fetchone()
+    if not g or g["archivo_origen"] != "manual" or not par:
+        return False
+    return delete_gasto_any(gasto_id)
 
 
 def set_no_cuenta(ids: list, valor: bool) -> int:

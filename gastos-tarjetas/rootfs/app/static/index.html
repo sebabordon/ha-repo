@@ -476,6 +476,15 @@
           </label>
         </div>
 
+        <!-- Transferencias cuya otra punta se creó a mano (efectivo, IOL…) -->
+        <div id="tw-hechas-section" class="tw-zone" style="display:none">
+          <div class="tw-zone-title">
+            Transferencias con punta creada <span class="tw-col-count" id="tw-hechas-count"></span>
+          </div>
+          <p class="m">El movimiento del otro lado lo creó la app al confirmar. «Deshacer» lo borra y la transferencia vuelve a quedar sin emparejar.</p>
+          <div id="tw-hechas-list"></div>
+        </div>
+
         <!-- Transferencias con cuentas sin movimientos propios (IOL) -->
         <div id="tw-pun-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
@@ -1347,7 +1356,7 @@
         </label>
         <label>Persona <select id="gp-persona"></select></label>
         <label>Fecha <input type="date" id="gp-fecha"></label>
-        <label class="gp-solo-editar" id="gp-destino-row" hidden>Destino de la transferencia <select id="gp-destino"></select></label>
+        <label class="gp-solo-editar" id="gp-destino-row" hidden><span id="gp-destino-lbl">Destino de la transferencia</span> <select id="gp-destino"></select></label>
         <label class="gp-recordar gp-solo-editar" id="gp-nocuenta-row">
           <span>No cuenta en mi flujo<br><small class="gp-original">Para plata que entra y sale por otra vía (te la devuelven, pagaste por otro).</small></span>
           <input type="checkbox" role="switch" class="switch" id="gp-nocuenta">

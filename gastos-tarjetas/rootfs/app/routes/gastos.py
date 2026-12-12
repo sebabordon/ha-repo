@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from fastapi.responses import StreamingResponse
 
 from auth import require_auth
-from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas, ignorar_extracciones,
+from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas, listar_puntas_creadas, deshacer_punta, ignorar_extracciones,
                 set_destino_transferencia, list_categorias, monthly_summary, periodo_actual,
                 detect_transfers, detect_card_payments, mark_transfers,
                 get_transfer_candidates, get_existing_transfer_pairs, unmark_transfers,
@@ -475,3 +475,18 @@ def post_convertir_puntas(body: dict, request: Request):
 def post_ignorar_extracciones(body: dict, request: Request):
     require_auth(request)
     return {"ok": True, "ignoradas": ignorar_extracciones([int(i) for i in (body.get("ids") or [])])}
+
+
+@router.get("/gastos/puntas-creadas")
+def get_puntas_creadas(request: Request):
+    """Transferencias cuya otra punta se creó a mano (para revisarlas o deshacerlas)."""
+    require_auth(request)
+    return listar_puntas_creadas()
+
+
+@router.post("/gastos/puntas-creadas/deshacer")
+def post_deshacer_punta(body: dict, request: Request):
+    require_auth(request)
+    if not deshacer_punta(int(body.get("id") or 0)):
+        raise HTTPException(404, "Esa punta no existe o no se creó a mano.")
+    return {"ok": True}
