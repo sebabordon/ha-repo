@@ -652,3 +652,11 @@ atenuado (`.row-paid`), nunca `opacity`.
   el panel (monto mensual y moneda; 🗑 Quitar aparte, 🔍 Ver gastos, 💾 Guardar). En
   una categoría padre el panel solo explica que su presupuesto es la suma de las hijas.
 - En escritorio (≥1100px) siguen las tablas con edición en línea.
+
+
+## Volver (`.volver`)
+
+Botón de texto estilo iOS: chevron `‹` + nombre de la pantalla de origen, en el color de acento, arriba a la
+izquierda del título grande (apilado, no al costado). Solo aparece cuando se llegó a una pantalla desde otra
+(hoy: Movimientos desde Hoy, cuentas, «Sin categoría» o Presupuesto) y devuelve a esa pantalla en la misma
+posición de scroll. Se oculta al cambiar de solapa manualmente. Objetivo táctil de 44 px.

@@ -238,11 +238,38 @@ let _gastosIdsFiltro = null;   // {ids:Set, etiqueta}: Movimientos abierto desde
 const _hoyListo = Promise.allSettled([loadHoy(), loadAyer()]);
 _hoyListo.then(() => loadHoyCategorizar());
 
+// «‹ Hoy» / «‹ Presupuesto»…: al llegar a Movimientos desde otra pantalla (una fila de Hoy, una
+// cuenta, una categoría del presupuesto) la barra ofrece volver ahí, a la misma posición.
+let _volverA = null;
+const _ETIQ_TAB = { resumen: "Hoy", graficos: "Gráficos", gastos: "Movimientos", cuotas: "Pagos", presupuesto: "Presupuesto", config: "Config" };
+function _origenActual() {
+  const t = document.querySelector(".tab.active")?.dataset.tab;
+  return t && t !== "gastos" ? { tab: t, y: window.scrollY } : null;
+}
+function _ponerVolver(o) {
+  _volverA = o || null;
+  const b = document.getElementById("gastos-volver"); if (!b) return;
+  b.hidden = !_volverA;
+  if (_volverA) document.getElementById("gastos-volver-txt").textContent = _ETIQ_TAB[_volverA.tab] || "Atrás";
+}
+function _abrirMovimientosDesde() {
+  const o = _origenActual();
+  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  if (o) _ponerVolver(o);
+}
+document.getElementById("gastos-volver")?.addEventListener("click", () => {
+  const o = _volverA; if (!o) return;
+  _ponerVolver(null);
+  document.querySelector(`.tab[data-tab="${o.tab}"]`)?.click();
+  [0, 250, 700].forEach(ms => setTimeout(() => window.scrollTo(0, o.y), ms));   // las tarjetas se recargan y cambian de alto
+});
+
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     // Como en iOS: volver a tocar la solapa activa con la página bajada la sube
     // hasta arriba (sin recargar). Ya arriba, la toca como siempre (recarga).
     if (tab.classList.contains("active") && window.scrollY > 0) { _subirArriba(); return; }
+    if (tab.dataset.tab !== "gastos") _ponerVolver(null);   // salió de Movimientos por su cuenta
     // Si se cambia de pestaña con la página bajada, la nueva arranca desde arriba.
     if (window.scrollY > 0) window.scrollTo(0, 0);
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
@@ -6761,7 +6788,7 @@ function jumpToGastosFromPresup(categoria) {
   _selectedCats.add(categoria);
 
   _limpiarListaGastos();
-  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  _abrirMovimientosDesde();
   document.querySelector('.gtab[data-gtab="movimientos"]')?.click();   // si había quedado en Transferencias/Duplicados
   renderCatChips(_catList);
   _syncChipUI();
@@ -10021,7 +10048,7 @@ function _verSinCategoria() {
   _sinCat = true;
   _gastosIdsFiltro = null;
   _limpiarListaGastos();
-  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  _abrirMovimientosDesde();
   renderCatChips(_catList);   // marca "Sin categoría" según _sinCat
   _renderSubChips();
   _syncChipsRapidos();
@@ -10039,7 +10066,7 @@ function _verMovimientos(ids, etiqueta) {
   _sinCat = false;
   _gastosIdsFiltro = { ids: new Set(ids), etiqueta };
   _limpiarListaGastos();
-  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  _abrirMovimientosDesde();
   document.querySelector('.gtab[data-gtab="movimientos"]')?.click();
   renderCatChips(_catList);
   _renderSubChips();
@@ -10059,7 +10086,7 @@ function _verCuenta(fuente) {
   _sinCat = false;
   _gastosIdsFiltro = null;
   _limpiarListaGastos();
-  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  _abrirMovimientosDesde();
   document.querySelector('.gtab[data-gtab="movimientos"]')?.click();
   renderCatChips(_catList);
   _renderSubChips();
