@@ -1,3 +1,13 @@
+## 2.0.55
+
+Efectivo y extracciones. Una extracción de cajero deja de ser un gasto y pasa a ser una transferencia del banco a tu cuenta de efectivo.
+
+- **Cuenta de efectivo predeterminada por moneda** (Config → Importación → Efectivo y extracciones). Si no elegís, se usa la única cuenta manual con «efectivo» en el nombre de esa moneda.
+- **Palabras que marcan una extracción** (editables): por defecto «operacion en efectivo», «banelco», «extraccion de efectivo», «cajero», «atm». No incluye «retiro», porque «Retiro a CVU/CBU» de Mercado Pago es una transferencia a un banco, no efectivo.
+- **Movimientos → Transferencias → Extracciones de efectivo detectadas:** lista las salidas de banco que parecen extracciones y no tienen la otra punta; elegís cuáles y «Convertir en transferencia a efectivo» crea la entrada manual en Efectivo (con su saldo) y las vincula. Avisa cuánto dejan de contar como gasto. Nada se convierte solo con el historial.
+- **«Convertir solas las nuevas»:** si lo activás, las extracciones que lleguen por PDF o scraper desde ese día se convierten solas (`aplicar_extracciones_auto`).
+- **Destino de una transferencia** editable en el panel del movimiento (cuentas manuales de la misma moneda; «Sin destino» deshace el vínculo y borra la entrada manual). Si la otra punta viene de un resumen o scraper, no se mueve.
+
 ## 2.0.54
 
 Las transferencias entre cuentas ya no se esconden con un interruptor: son un tipo de movimiento. Los totales no cambian (verificado con tu backup: mismas sumas por mes y moneda antes y después).

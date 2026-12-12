@@ -256,7 +256,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadIconosConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); loadIconosConfig(); }
   });
 });
 
@@ -765,6 +765,83 @@ async function runAiCategorize() {
     if (msg) { _msgTipo(msg, "err"); msg.textContent = "Error de red"; }
   } finally { if (btn) btn.disabled = false; }
 }
+
+// ── Efectivo y extracciones (Config → Importación) ────────────────────────────
+async function loadEfectivoConfig() {
+  try {
+    const r = await api(`/api/config/efectivo`);
+    if (!r.ok) return;
+    const d = await r.json();
+    const llenar = (id, moneda, elegida, efectiva) => {
+      const sel = document.getElementById(id); if (!sel) return;
+      const ops = (d.cuentas || []).filter(c => c.tipo === "manual" && c.moneda === moneda);
+      sel.replaceChildren(new Option(efectiva ? "Automática" : "Ninguna", ""),
+                          ...ops.map(c => new Option(c.nombre, c.fuente)));
+      sel.value = elegida || "";
+    };
+    llenar("efectivo-ars", "ARS", d.efectivo_default_ars, d.efectivo_efectivo_ars);
+    llenar("efectivo-usd", "USD", d.efectivo_default_usd, d.efectivo_efectivo_usd);
+    const pal = document.getElementById("extraccion-palabras");
+    if (pal) { pal.value = (d.extraccion_palabras || []).join("\n"); }
+    const auto = document.getElementById("extraccion-auto"); if (auto) auto.checked = !!d.extraccion_auto;
+    const desde = document.getElementById("extraccion-auto-desde");
+    if (desde) desde.textContent = d.extraccion_auto && d.extraccion_auto_desde ? `desde el ${_fmtDMY(d.extraccion_auto_desde)}` : "solo las que lleguen desde que lo activás";
+  } catch (e) { console.warn("loadEfectivoConfig:", e); }
+}
+async function saveEfectivoConfig() {
+  const msgEl = document.getElementById("efectivo-save-msg");
+  const palabras = (document.getElementById("extraccion-palabras")?.value || "").split("\n").map(s => s.trim()).filter(Boolean);
+  try {
+    const r = await api(`/api/config/efectivo`, { method: "PUT", json: {
+      efectivo_default_ars: document.getElementById("efectivo-ars")?.value || "",
+      efectivo_default_usd: document.getElementById("efectivo-usd")?.value || "",
+      extraccion_palabras: palabras,
+      extraccion_auto: !!document.getElementById("extraccion-auto")?.checked,
+    } });
+    if (r.ok) {
+      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
+      loadEfectivoConfig();
+    }
+  } catch (e) { console.warn("saveEfectivoConfig:", e); }
+}
+
+// Extracciones de efectivo detectadas (Movimientos → Transferencias): se eligen y se convierten.
+let _twExt = [];
+async function loadTwExtracciones() {
+  const sec = document.getElementById("tw-ext-section");
+  if (!sec) return;
+  const r = await api(`/api/gastos/extracciones`);
+  _twExt = r.ok ? await r.json() : [];
+  document.getElementById("tw-ext-count").textContent = _twExt.length ? `(${_twExt.length})` : "";
+  if (!_twExt.length) { sec.style.display = "none"; return; }
+  sec.style.display = "";
+  const tot = {};
+  _twExt.forEach(e => { tot[e.moneda] = (tot[e.moneda] || 0) + Math.abs(parseFloat(e.monto)); });
+  document.getElementById("tw-ext-aviso").textContent =
+    `Al convertirlas dejan de contar como gasto (hoy suman ${Object.entries(tot).map(([m, v]) => _fmtMoney(v, m)).join(" y ")}) y la plata pasa a tu cuenta de efectivo.`;
+  const list = document.getElementById("tw-ext-list");
+  list.replaceChildren(..._twExt.map(e => {
+    const row = document.createElement("label");
+    row.className = "tw-pair-row tw-sug-row";
+    const chk = document.createElement("input"); chk.type = "checkbox"; chk.dataset.id = e.id;
+    const txt = document.createElement("span"); txt.className = "tw-item-desc";
+    txt.textContent = `${_fmtDMY(e.fecha)} · ${e.cuenta} · ${(e.descripcion || "").slice(0, 34)}${e.categoria ? " · hoy: " + e.categoria : ""}`;
+    const mon = document.createElement("span"); mon.className = "tw-item-amount tw-amt-egreso"; mon.textContent = "−" + _fmtMoney(Math.abs(parseFloat(e.monto)), e.moneda);
+    const dst = document.createElement("span"); dst.className = "tw-pair-arrow"; dst.textContent = `→ ${e.destino_nombre}`;
+    row.append(chk, txt, mon, dst);
+    return row;
+  }));
+}
+async function twConvertirExtracciones() {
+  const ids = [...document.querySelectorAll("#tw-ext-list input:checked")].map(c => parseInt(c.dataset.id));
+  if (!ids.length) { showToast("Elegí al menos una extracción.", "warn", 2500); return; }
+  const r = await api(`/api/gastos/extracciones/convertir`, { method: "POST", json: { ids } });
+  if (!r.ok) { showToast("No se pudo convertir.", "err"); return; }
+  const d = await r.json();
+  showToast(`✓ ${d.convertidas} extracción(es) pasaron a efectivo`, "ok", 3000);
+  await loadSaldos(); await loadTransferWorkspace(); loadGastos(); refreshAfterDataChange();
+}
+document.getElementById("btn-tw-ext-conv")?.addEventListener("click", twConvertirExtracciones);
 
 // ── Íconos PWA por fuente ────────────────────────────────────────────────────
 let _iconStyles = {};
@@ -3410,6 +3487,17 @@ function openGastoPanel(g, tr) {
   _gpCatsFrecuentes(g.categoria);
   el("gp-recordar").checked = true;
   el("gp-nocuenta").checked = !!g.no_cuenta;
+  const dstRow = el("gp-destino-row"), dst = el("gp-destino");
+  const esSalida = g.tipo_mov === "transferencia" && _isEgreso(g.monto);
+  dstRow.hidden = !esSalida;
+  if (esSalida) {
+    const ops = (_widgetCuentas || []).filter(c => c.tipo === "manual" && (c.moneda || "ARS") === g.moneda);
+    dst.replaceChildren(new Option("Sin destino", ""), ...ops.map(c => new Option(c.nombre || c.fuente, c.fuente)));
+    const actual = g.par?.fuente || "";
+    if (actual && !ops.some(c => c.fuente === actual)) dst.append(new Option(_cuentaNombre(actual) + " (resumen)", actual));
+    dst.value = actual;
+    dst.disabled = !!actual && !ops.some(c => c.fuente === actual);   // la otra punta viene de un resumen: no se mueve
+  }
   _gpCatCambio();
   _showDialog("gasto-panel", closeGastoPanel);
 }
@@ -3499,8 +3587,15 @@ async function saveGastoPanel() {
     if (r.ok) g.no_cuenta = noCuenta ? 1 : 0;
     oks.push(r.ok);
   }
+  const dstSel = document.getElementById("gp-destino");
+  const cambioDst = !document.getElementById("gp-destino-row").hidden && !dstSel.disabled && dstSel.value !== (g.par?.fuente || "");
+  if (cambioDst) {
+    const r = await api(`/api/gastos/${g.id}/destino`, { method: "POST", json: { destino: dstSel.value } });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); showToast(e.detail || "No se pudo cambiar el destino.", "err"); return; }
+  }
   if (oks.includes(false)) { showToast("No se pudo guardar todo.", "err"); return; }
   closeGastoPanel();
+  if (cambioDst) { await loadSaldos(); await loadGastos(); refreshAfterDataChange(); return; }
   if (cambioNC) { await loadGastos(); refreshAfterDataChange(); return; }   // los totales cambian
   if (!tr) { refreshAfterDataChange(); return; }   // abierto desde Hoy, sin fila de tabla
   if (cambioFecha) { await loadGastos(); loadMonthlyChart(); loadCharts(); loadBudgetChart(); }
@@ -4118,6 +4213,7 @@ async function loadTransferWorkspace() {
   _twCardQueue = [];
   _twCardQueuedIds = new Set();
   document.getElementById("tw-selection-bar").style.display = "none";
+  loadTwExtracciones();
   renderTwCardSuggestions();
   renderTwSuggestions();
   renderTwCandidates();

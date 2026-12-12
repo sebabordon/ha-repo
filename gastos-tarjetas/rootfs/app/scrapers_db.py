@@ -1046,6 +1046,12 @@ def auto_import_unmatched(fuente: str) -> int:
         if gasto_id:
             imported += 1
 
+    if imported:
+        try:   # extracciones nuevas → transferencia a efectivo (si está activado en Config)
+            from db import aplicar_extracciones_auto
+            aplicar_extracciones_auto()
+        except Exception:
+            pass
     return imported
 
 

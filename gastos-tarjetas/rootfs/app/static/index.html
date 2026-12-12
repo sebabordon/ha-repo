@@ -471,6 +471,16 @@
           </label>
         </div>
 
+        <!-- Extracciones de efectivo detectadas -->
+        <div id="tw-ext-section" class="tw-zone" style="display:none">
+          <div class="tw-zone-title">
+            Extracciones de efectivo detectadas <span class="tw-col-count" id="tw-ext-count"></span>
+            <button id="btn-tw-ext-conv" class="btn btn-sm btn-primary u-ml-auto">Convertir en transferencia a efectivo</button>
+          </div>
+          <p class="m" id="tw-ext-aviso"></p>
+          <div id="tw-ext-list"></div>
+        </div>
+
         <!-- Card payment suggestions -->
         <div id="tw-card-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
@@ -894,6 +904,15 @@
             <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Contienen</span></span><textarea id="tarjeta-consumo-patrones" data-chips placeholder="PAGO" aria-label="Contienen" hidden></textarea></div>
           </div>
           <p class="cfg-grupo-pie">Un crédito que contiene alguno de estos textos es un pago, acreditación o ajuste y no resta del consumo del período; si no, cuenta como reintegro.</p>
+          <h3 class="cfg-grupo-tit">Efectivo y extracciones</h3>
+          <div class="cfg-grupo" data-autosave="saveEfectivoConfig">
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Efectivo en pesos</span><span class="cfg-fila-desc">cuenta predeterminada</span></span><select id="efectivo-ars"></select></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Efectivo en dólares</span><span class="cfg-fila-desc">cuenta predeterminada</span></span><select id="efectivo-usd"></select></label>
+            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Marcan una extracción</span><span class="cfg-fila-desc">el concepto del banco contiene</span></span><textarea id="extraccion-palabras" data-chips placeholder="banelco" aria-label="Palabras que marcan una extracción" hidden></textarea></div>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Convertir solas las nuevas</span><span class="cfg-fila-desc" id="extraccion-auto-desde"></span></span><input type="checkbox" class="switch" role="switch" id="extraccion-auto"></label>
+          </div>
+          <p class="cfg-grupo-pie">Una extracción es una transferencia del banco a tu cuenta de efectivo: deja de contar como gasto y la plata pasa a Efectivo. Si hay una sola cuenta de efectivo por moneda, se usa sola. Las que ya están cargadas se convierten a mano desde Movimientos → Transferencias; «solas» vale solo para las que lleguen desde que lo activás.</p>
+          <span class="u-msg-ok" id="efectivo-save-msg"></span>
           <span class="u-msg-ok" id="dedup-save-msg"></span>
       </div>
 
@@ -1311,6 +1330,7 @@
         </label>
         <label>Persona <select id="gp-persona"></select></label>
         <label>Fecha <input type="date" id="gp-fecha"></label>
+        <label class="gp-solo-editar" id="gp-destino-row" hidden>Destino de la transferencia <select id="gp-destino"></select></label>
         <label class="gp-recordar gp-solo-editar" id="gp-nocuenta-row">
           <span>No cuenta en mi flujo<br><small class="gp-original">Para plata que entra y sale por otra vía (te la devuelven, pagaste por otro).</small></span>
           <input type="checkbox" role="switch" class="switch" id="gp-nocuenta">

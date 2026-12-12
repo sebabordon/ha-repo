@@ -153,6 +153,11 @@ async def upload_file(
         "proximo_venc":    str(proximo_venc)      if proximo_venc    else None,
     }
     count = insert_gastos(records, import_info=import_info)
+    try:   # extracciones nuevas → transferencia a efectivo (si está activado en Config)
+        from db import aplicar_extracciones_auto
+        aplicar_extracciones_auto()
+    except Exception:
+        pass
 
     # ── Deduplicar contra gastos ya importados por el scraper ─────────────────
     # Si el scraper ya auto-importó transacciones del período que acaba de cerrarse,

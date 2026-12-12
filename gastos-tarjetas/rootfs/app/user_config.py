@@ -104,6 +104,16 @@ _DEFAULT_CONFIG: dict = {
     "categorias_especiales_builtin": [
         "Transferencia", "Transferencia Intercuentas", "Pago de Tarjeta",
     ],
+    # ── Efectivo y extracciones (Config → Importación) ───────────────────────
+    # Cuenta de efectivo predeterminada por moneda ("" = la única cuenta manual
+    # con «efectivo» en el nombre, si hay una sola) y palabras que marcan una
+    # extracción en el concepto del banco. `extraccion_auto`: las extracciones nuevas
+    # (desde `extraccion_auto_desde`) se convierten solas en transferencia a efectivo.
+    "efectivo_default_ars": "",
+    "efectivo_default_usd": "",
+    "extraccion_palabras": ["operacion en efectivo", "banelco", "extraccion de efectivo", "cajero", "atm"],
+    "extraccion_auto": False,
+    "extraccion_auto_desde": "",
     # ── Tipo de cambio USD para presupuesto ──────────────────────────────────
     # Tipo de cotización a usar al convertir presupuestos/gastos en USD a ARS.
     # Valores: "tarjeta" (oficial + impuestos, default), "oficial", "blue".

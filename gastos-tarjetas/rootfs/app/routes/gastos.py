@@ -5,11 +5,12 @@ from typing import Optional
 
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
-from fastapi import APIRouter, Request, Query
+from fastapi import APIRouter, HTTPException, Request, Query
 from fastapi.responses import StreamingResponse
 
 from auth import require_auth
-from db import (list_gastos, set_no_cuenta, list_categorias, monthly_summary, periodo_actual,
+from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones,
+                set_destino_transferencia, list_categorias, monthly_summary, periodo_actual,
                 detect_transfers, detect_card_payments, mark_transfers,
                 get_transfer_candidates, get_existing_transfer_pairs, unmark_transfers,
                 ignore_transfer_pair, unignore_transfer_pair, get_ignored_transfer_pairs,
@@ -296,6 +297,31 @@ def post_no_cuenta(body: dict, request: Request):
     ids = [int(i) for i in body.get("ids", []) if str(i).lstrip("-").isdigit()]
     n = set_no_cuenta(ids, bool(body.get("valor", True)))
     return {"ok": True, "actualizados": n}
+
+
+@router.get("/gastos/extracciones")
+def get_extracciones(request: Request):
+    """Salidas de banco que parecen extracciones de efectivo y no tienen la otra punta."""
+    require_auth(request)
+    return buscar_extracciones()
+
+
+@router.post("/gastos/extracciones/convertir")
+def post_convertir_extracciones(body: dict, request: Request):
+    require_auth(request)
+    ids = [int(i) for i in body.get("ids", []) if str(i).lstrip("-").isdigit()]
+    return {"ok": True, "convertidas": convertir_extracciones(ids)}
+
+
+@router.post("/gastos/{gasto_id}/destino")
+def post_destino_transferencia(gasto_id: int, body: dict, request: Request):
+    """Cambia la cuenta de destino de una transferencia ('' = quitarla)."""
+    require_auth(request)
+    try:
+        set_destino_transferencia(gasto_id, str(body.get("destino") or "").strip())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
 
 
 @router.post("/gastos/unmark-transfers")
