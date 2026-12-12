@@ -1,3 +1,7 @@
+## 2.0.73
+
+- Movimientos en celular, iPad y escritorio ahora cuentan lo mismo: la cuenta va como ícono (→ ícono de destino en transferencias) y la descripción conserva el texto del banco. En celular el ícono va al principio del segundo renglón, delante de la categoría, así que nunca se corta; antes las transferencias se cortaban («MercadoPago → BBV…»). En iPad la columna Fuente (ahora angosta) deja de esconderse. Los íconos tienen etiqueta para VoiceOver con el nombre de la cuenta.
+
 ## 2.0.72
 
 - Movimientos en escritorio: la columna Fuente muestra solo el ícono de la cuenta (el propio, o un cuadrito de su color con la inicial); el nombre queda en el tooltip. En transferencias y pagos de tarjeta, ícono de origen → ícono de destino, y la descripción vuelve a mostrar el texto real del banco en lugar de «origen → destino». El celular no cambia.

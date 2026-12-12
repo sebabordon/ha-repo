@@ -2904,18 +2904,16 @@ input.switch:checked::after { transform: translateX(20px); }
 #gastos-table td.desc-cell { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* iPad y ventanas angostas: para que la tabla entre sin desplazarse de costado se
-   esconden columnas, de la menos a la más necesaria: Fuente (<1250px), Persona
+   esconden columnas, de la menos a la más necesaria: Persona
    (<1100px); por debajo de 900px el campo de categoría y las celdas se angostan. */
-@media (min-width: 641px) and (max-width: 1249px) {
-  #gastos-table .col-fuente { display: none; }
-}
 @media (min-width: 641px) and (max-width: 1099px) {
   #gastos-table .col-persona { display: none; }
+  #gastos-table .col-cat-wrap .cat-txt { max-width: 11rem; }
   /* ✂ y ✕ están en el panel que abre la fila: en la fila queda solo ✎ */
   #gastos-table tbody tr:not(.fila-nueva) :is(.btn-split, .btn-quitar) { display: none; }
 }
 @media (min-width: 641px) and (max-width: 899px) {
-  #gastos-table .col-cat-wrap .cat-input { width: 6rem; }
+  #gastos-table .col-cat-wrap :is(.cat-input, .cat-txt) { width: 6rem; max-width: 6rem; }
   #gastos-table :is(th, td) { padding-left: .35rem; padding-right: .35rem; }
 }
 .col-cat-wrap { display: flex; align-items: center; gap: .5rem; }
@@ -2999,6 +2997,9 @@ input.switch:checked::after { transform: translateX(20px); }
 .fte-ico img { width: 100%; height: 100%; object-fit: contain; }
 .fte-ico.em { font-size: 14px; }
 .fte-ico.ini { color: #fff; font-weight: 700; background: var(--c-text-2); }
+.gm-sub .fte-fila { gap: 3px; margin-right: .35rem; }
+.gm-sub .fte-ico { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
+.gm-sub .fte-ico.em { font-size: 12px; }
 .fte-flecha { color: var(--text-muted); font-size: var(--fs-sm); }
 .col-fuente .badge-origen { margin-left: 2px; color: var(--text-muted); }
 .cat-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

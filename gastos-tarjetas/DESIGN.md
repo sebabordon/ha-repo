@@ -21,7 +21,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Botón chico | `.btn.btn-sm` (y todo `.btn` en barras y encabezados) | barras, filas | 44 | sm |
 | Principal / destructivo / pagado | `.btn-primary` / `.btn-danger` / `.btn-pagado` | color de un botón | como su base | |
 | Botón de archivo | `label.btn` + `input[type=file]` oculto | Importar | 44 | como su base |
-| Fuente en la grilla | `_fuenteCelda(g)` → `.fte-fila` > `.fte-ico` (22, radio 6: ícono propio, emoji o inicial sobre el color de la cuenta; nombre en `title`) | columna Fuente de Movimientos (escritorio); transferencias/pagos de tarjeta: `.fte-ico` → `.fte-flecha` → `.fte-ico`; la descripción conserva el texto del banco | 22 | sm |
+| Fuente en la grilla | `_fuenteCelda(g)` → `.fte-fila` > `.fte-ico` (22, radio 6: ícono propio, emoji o inicial sobre el color de la cuenta; nombre en `title`) | columna Fuente de Movimientos (escritorio e iPad) y, en celular, al principio del segundo renglón de la fila (18 px); transferencias/pagos de tarjeta: `.fte-ico` → `.fte-flecha` → `.fte-ico`; la descripción conserva el texto del banco | 22 | sm |
 | Icono en fila | `.btn.btn-action` | ✓ ✕ en tablas; en la grilla de Movimientos (escritorio, solo lectura) ✎ ✂ ✕ como `svg` del set propio (`_GLIFO_EDITAR/_DIV/_BORRAR`), sin caja, todos iguales, ✕ rojo solo al apuntar; un clic en la fila abre el panel (<1100px queda solo ✎) | 32 (toque 44) | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
