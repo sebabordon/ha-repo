@@ -3701,3 +3701,13 @@ html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
    ui-rounded existe en Safari/iOS; en otros navegadores cae a la letra del sistema. */
 .hoy-monto, .saldo-chip-monto, .hs-totals { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; }
 .hoy-monto .sim, .saldo-chip-monto .sim, .hs-totals .sim { font-size: .55em; font-weight: 600; color: var(--text-muted); margin-right: .05em; vertical-align: .45em; letter-spacing: 0; }
+
+/* ── Transferencias, pagos de tarjeta y «no cuenta» en Movimientos ───────────────
+   Una fila «origen → destino», en gris y sin signo; lo «no cuenta» apagado y con su
+   etiqueta. Ninguno suma ni resta (ver DESIGN.md → Movimientos). */
+tr.mov-neutro .gm-desc, tr.mov-neutro .desc-display, tr.mov-neutro .gm-monto, tr.mov-neutro .col-amount { color: var(--text-muted); font-weight: 500; }
+tr.mov-sinpar .gm-desc, tr.mov-sinpar .desc-display { color: var(--c-warn-text, #b45309); }
+tr.mov-nocuenta { opacity: .6; }
+tr.mov-nocuenta .gm-monto, tr.mov-nocuenta .col-amount { text-decoration: line-through; }
+.mov-tag { display: inline-block; margin-left: .35rem; padding: .05rem .45rem; border-radius: var(--r-pill); background: var(--c-surface-3); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; vertical-align: 1px; white-space: nowrap; }
+.gs-neutros { margin-top: .35rem; font-size: var(--fs-xs); color: var(--text-muted); }

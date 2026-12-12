@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request, Query
 from fastapi.responses import StreamingResponse
 
 from auth import require_auth
-from db import (list_gastos, list_categorias, monthly_summary, periodo_actual,
+from db import (list_gastos, set_no_cuenta, list_categorias, monthly_summary, periodo_actual,
                 detect_transfers, detect_card_payments, mark_transfers,
                 get_transfer_candidates, get_existing_transfer_pairs, unmark_transfers,
                 ignore_transfer_pair, unignore_transfer_pair, get_ignored_transfer_pairs,
@@ -287,6 +287,15 @@ def post_mark_card_payments(body: dict, request: Request):
     id_pairs = [(p[0], p[1]) for p in pairs if len(p) == 2]
     mark_transfers(id_pairs, categoria="Pago de Tarjeta")
     return {"ok": True, "marcados": len(id_pairs) * 2}
+
+
+@router.post("/gastos/no-cuenta")
+def post_no_cuenta(body: dict, request: Request):
+    """Marca/desmarca «No cuenta en mi flujo»: el movimiento no suma ni resta en totales."""
+    require_auth(request)
+    ids = [int(i) for i in body.get("ids", []) if str(i).lstrip("-").isdigit()]
+    n = set_no_cuenta(ids, bool(body.get("valor", True)))
+    return {"ok": True, "actualizados": n}
 
 
 @router.post("/gastos/unmark-transfers")

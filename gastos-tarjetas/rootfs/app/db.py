@@ -197,8 +197,17 @@ def reconcile_scraper_vs_pdf(conn, fuentes=_PDF_SCRAPER_FUENTES, log=None) -> in
     return removed
 
 
-# Categories that are always considered "special" regardless of user rules.
-_BUILTIN_SPECIALS = frozenset({"Transferencia", "Transferencia Intercuentas", "Pago de Tarjeta"})
+# Categorías que, por nombre, son de un tipo de movimiento (sembradas por la
+# migración tipo_movimiento_v1 en la tabla categoria_tipo).
+_CATEGORIA_TIPO_INICIAL = {
+    "Transferencia": "transferencia",
+    "Transferencia Intercuentas": "transferencia",
+    "Pago de Tarjeta": "pago_tarjeta",
+    "Créditos tarjeta": "pago_tarjeta",
+}
+# Lo que SÍ suma o resta en totales y gráficos: ni transferencias ni pagos de
+# tarjeta ni lo marcado «No cuenta en mi flujo». Sirve sobre `gastos` y `gastos_lineas`.
+_CUENTA_SQL = "(tipo_mov IS NULL AND COALESCE(no_cuenta, 0) = 0)"
 
 
 # ── Período / Ciclo de cobro ─────────────────────────────────────────────────
@@ -298,71 +307,15 @@ def _mtime(path: str) -> float:
 
 
 def get_special_categorias() -> set[str]:
-    """
-    Return the set of category names to exclude from totals and charts.
-    Merges built-in specials, categorias table, and rules.yaml (legacy).
-    Cacheado por (mtime DB, mtime rules.yaml) para no recomputar en cada llamada
-    dentro de un mismo request (se invoca varias veces por request).
-    """
-    import os as _os
-    db_path    = get_db_path()
-    rules_path = get_rules_file()
-    cfg_path   = _os.path.join(_os.path.dirname(db_path), "user_config.json")
-    # Con WAL las escrituras van al -wal antes del checkpoint, así que el mtime
-    # del .db solo no alcanza para detectar cambios recientes en `categorias`.
-    key        = (_mtime(db_path), _mtime(db_path + "-wal"),
-                  _mtime(rules_path), _mtime(cfg_path))
-    cached = _specials_cache.get(db_path)
-    if cached is not None and cached[0] == key:
-        return cached[1]
-
-    db_specials: set[str] = set()
+    """Nombres de categorías que son de un tipo de movimiento (transferencia, pago
+    de tarjeta). Ya no excluyen por sí mismas de los totales (eso lo hace
+    `_CUENTA_SQL` sobre el movimiento); se usan para no volver a proponer como
+    candidatos lo que ya está marcado."""
     try:
         with _conn() as conn:
-            rows = conn.execute("SELECT nombre FROM categorias WHERE especial = 1").fetchall()
-        db_specials = {r["nombre"] for r in rows}
+            return {r[0] for r in conn.execute("SELECT nombre FROM categoria_tipo").fetchall()}
     except Exception:
-        pass
-
-    yaml_specials: set[str] = set()
-    try:
-        with open(rules_path) as f:
-            data = yaml.safe_load(f) or {}
-        yaml_specials = {
-            r["categoria"] for r in data.get("reglas", [])
-            if r.get("especial") and r.get("categoria")
-        }
-    except Exception:
-        pass
-
-    # Especiales builtin: ahora configurables desde la UI (antes hardcodeadas).
-    builtin: set[str] = set(_BUILTIN_SPECIALS)
-    try:
-        from user_config import read_user_config, config_default
-        cfg = read_user_config()
-        names = cfg.get("categorias_especiales_builtin")
-        if names is None:
-            names = config_default("categorias_especiales_builtin")
-        builtin = {str(n).strip() for n in (names or []) if str(n).strip()}
-    except Exception:
-        pass
-
-    result = builtin | db_specials | yaml_specials
-
-    # Expand to include all descendants of special categories so that children
-    # of a special parent are also excluded from stats even if not individually
-    # marked especial=1.
-    try:
-        cm = _get_categorias_children_map()
-        extra: set[str] = set()
-        for cat in list(result):
-            extra.update(_get_all_descendants(cat, cm))
-        result = result | extra
-    except Exception:
-        pass
-
-    _specials_cache[db_path] = (key, result)
-    return result
+        return set(_CATEGORIA_TIPO_INICIAL)
 
 
 def init_db():
@@ -478,6 +431,35 @@ def init_db():
         # resumen y prevalece). Ver completar_tc_usd.
         if "tc_tipo" not in gcols:
             conn.execute("ALTER TABLE gastos ADD COLUMN tc_tipo TEXT")
+        # Tipo de movimiento: NULL = gasto/ingreso común; 'transferencia' (entre cuentas
+        # propias) y 'pago_tarjeta' no suman ni restan. `no_cuenta` = marca manual «No
+        # cuenta en mi flujo». Ver _CUENTA_SQL y la tabla categoria_tipo.
+        if "tipo_mov" not in gcols:
+            conn.execute("ALTER TABLE gastos ADD COLUMN tipo_mov TEXT")
+        if "no_cuenta" not in gcols:
+            conn.execute("ALTER TABLE gastos ADD COLUMN no_cuenta INTEGER DEFAULT 0")
+        # Qué categorías son (por nombre) de cada tipo; el tipo del movimiento se
+        # deriva solo al categorizarlo (triggers). Editable en el futuro desde la UI.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS categoria_tipo (
+                nombre TEXT PRIMARY KEY,
+                tipo   TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_gastos_tipo_ins AFTER INSERT ON gastos
+            BEGIN
+                UPDATE gastos SET tipo_mov = (SELECT tipo FROM categoria_tipo WHERE nombre = NEW.categoria)
+                 WHERE id = NEW.id;
+            END
+        """)
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_gastos_tipo_upd AFTER UPDATE OF categoria ON gastos
+            BEGIN
+                UPDATE gastos SET tipo_mov = (SELECT tipo FROM categoria_tipo WHERE nombre = NEW.categoria)
+                 WHERE id = NEW.id;
+            END
+        """)
 
         # Índices de la tabla `gastos`. Todas las listas/agregados filtran y
         # ordenan por estas columnas (ver list_gastos, monthly_summary, charts);
@@ -1458,6 +1440,66 @@ def _run_migrations(conn, deferred_logs: list | None = None):
         except sqlite3.OperationalError:
             pass  # tabla scraper_instances aún no existe: corre en la próxima
 
+    if "tipo_movimiento_v1" not in done:
+        # «Especial» deja de ser una propiedad de la categoría: ahora el movimiento tiene
+        # un tipo (transferencia / pago de tarjeta) o la marca «No cuenta en mi flujo».
+        # Regla de oro: los totales no cambian. Se calcula lo que excluía el esquema viejo,
+        # se traduce y se verifica que la suma por mes y moneda coincida.
+        try:
+            for _n, _t in _CATEGORIA_TIPO_INICIAL.items():
+                conn.execute("INSERT OR IGNORE INTO categoria_tipo (nombre, tipo) VALUES (?,?)", (_n, _t))
+            # 1) qué excluía el esquema viejo (marca en la categoría + sus descendientes,
+            #    builtin configurable y reglas con `especial`)
+            _viejos = {r[0] for r in conn.execute("SELECT nombre FROM categorias WHERE especial = 1").fetchall()}
+            _viejos |= {"Transferencia", "Transferencia Intercuentas", "Pago de Tarjeta"}
+            try:
+                from user_config import read_user_config, config_default
+                _cfgn = read_user_config().get("categorias_especiales_builtin")
+                if _cfgn is None:
+                    _cfgn = config_default("categorias_especiales_builtin")
+                _viejos |= {str(n).strip() for n in (_cfgn or []) if str(n).strip()}
+            except Exception:
+                pass
+            try:
+                with open(get_rules_file()) as _f:
+                    _viejos |= {r["categoria"] for r in (yaml.safe_load(_f) or {}).get("reglas", [])
+                                if r.get("especial") and r.get("categoria")}
+            except Exception:
+                pass
+            _hijos: dict = {}
+            for _r in conn.execute("SELECT c.nombre, p.nombre FROM categorias c JOIN categorias p ON p.id = c.parent").fetchall():
+                _hijos.setdefault(_r[1], []).append(_r[0])
+            _pila = list(_viejos)
+            while _pila:
+                for _h in _hijos.get(_pila.pop(), []):
+                    if _h not in _viejos:
+                        _viejos.add(_h); _pila.append(_h)
+            _ph = ",".join("?" * len(_viejos))
+            _excl_viejo = f"(categoria IS NULL OR categoria NOT IN ({_ph}))"
+            _antes = {(r[0], r[1]): round(float(r[2] or 0), 2) for r in conn.execute(
+                f"SELECT {_mes_sql()}, moneda, SUM(CAST(monto AS REAL)) FROM gastos_lineas "
+                f"WHERE {_excl_viejo} GROUP BY 1, 2", list(_viejos)).fetchall()}
+            # 2) traducir
+            conn.execute("UPDATE gastos SET tipo_mov = (SELECT tipo FROM categoria_tipo WHERE nombre = gastos.categoria)")
+            _sin_tipo = [n for n in _viejos if n not in _CATEGORIA_TIPO_INICIAL]
+            if _sin_tipo:
+                conn.execute(
+                    f"UPDATE gastos SET no_cuenta = 1 WHERE tipo_mov IS NULL AND categoria IN ({','.join('?' * len(_sin_tipo))})",
+                    _sin_tipo)
+            # 3) verificar
+            _despues = {(r[0], r[1]): round(float(r[2] or 0), 2) for r in conn.execute(
+                f"SELECT {_mes_sql()}, moneda, SUM(CAST(monto AS REAL)) FROM gastos_lineas "
+                f"WHERE {_CUENTA_SQL} GROUP BY 1, 2").fetchall()}
+            _dif = [(k, _antes.get(k, 0), _despues.get(k, 0)) for k in set(_antes) | set(_despues)
+                    if abs(_antes.get(k, 0) - _despues.get(k, 0)) > 0.05]
+            if _dif:
+                deferred_logs.append(f"[tipo_movimiento_v1] ATENCIÓN: {len(_dif)} meses cambian de total: {sorted(_dif)[:5]}")
+            else:
+                deferred_logs.append(f"[tipo_movimiento_v1] migrado sin cambios en los totales ({len(_antes)} meses/monedas)")
+            conn.execute("INSERT INTO db_migrations (name) VALUES ('tipo_movimiento_v1')")
+        except sqlite3.OperationalError as _e:
+            deferred_logs.append(f"[tipo_movimiento_v1] pendiente: {_e}")
+
     # app_log table — creada directamente con el conn existente para evitar
     # el conflicto de lock que ocurriría si abriéramos una segunda conexión
     # mientras _run_migrations ya tiene una transacción activa.
@@ -2183,7 +2225,8 @@ def _init_partes(conn) -> None:
         BEGIN DELETE FROM gasto_partes WHERE gasto_id = OLD.id; END
     """)
     cols = ("g.id, g.fecha, g.descripcion, {monto} AS monto, g.moneda, g.fuente, {cat} AS categoria, "
-            "g.categoria_fuente, g.archivo_origen, g.usuario, g.import_id, g.descripcion_editada, g.tc_ars")
+            "g.categoria_fuente, g.archivo_origen, g.usuario, g.import_id, g.descripcion_editada, g.tc_ars, "
+            "g.tipo_mov, g.no_cuenta")
     total = "(SELECT SUM(t.monto) FROM gasto_partes t WHERE t.gasto_id = g.id)"
     signo = "(CASE WHEN CAST(g.monto AS REAL) < 0 THEN -1 ELSE 1 END)"
     # Si las partes superaran el monto, se ignoran antes que inventar un remanente negativo.
@@ -2281,11 +2324,7 @@ def list_gastos(
     conds_cat: list[str] = []
     params_cat: list = []
     if excluir_especiales:
-        specials = get_special_categorias()
-        if specials:
-            ph = ",".join("?" * len(specials))
-            conds_cat.append(f"(categoria IS NULL OR categoria NOT IN ({ph}))")
-            params_cat.extend(specials)
+        conds_cat.append(_CUENTA_SQL)
     if sin_categoria:
         conds_cat.append("(categoria IS NULL OR categoria = '')")
     elif categorias:
@@ -2306,6 +2345,7 @@ def list_gastos(
         rows = conn.execute(query, params).fetchall()
         gastos = [dict(r) for r in rows]
         _agregar_partes(conn, gastos)
+        _agregar_par_transferencia(conn, gastos)
         divididos = [g for g in gastos if g.get("partes")]
         if filtro_cat and divididos:
             # Para los totales: cuánto del movimiento entra en el filtro.
@@ -2316,6 +2356,39 @@ def list_gastos(
             for g in divididos:
                 g["monto_filtrado"] = sumas.get(g["id"], 0)
     return gastos
+
+
+def _agregar_par_transferencia(conn, gastos: list[dict]) -> None:
+    """A cada movimiento de tipo transferencia/pago de tarjeta que tiene su otra punta
+    vinculada (tabla transfer_pairs) le agrega `par` = {id, fuente, monto, moneda, fecha},
+    para mostrar la transferencia en una sola fila «origen → destino»."""
+    ids = [int(g["id"]) for g in gastos if g.get("tipo_mov")]
+    if not ids:
+        return
+    ph = ",".join(str(i) for i in ids)
+    rows = conn.execute(
+        f"""SELECT t.id_out AS me, g.id, g.fuente, g.monto, g.moneda, g.fecha
+              FROM transfer_pairs t JOIN gastos g ON g.id = t.id_in WHERE t.id_out IN ({ph})
+            UNION ALL
+            SELECT t.id_in AS me, g.id, g.fuente, g.monto, g.moneda, g.fecha
+              FROM transfer_pairs t JOIN gastos g ON g.id = t.id_out WHERE t.id_in IN ({ph})""").fetchall()
+    par = {r["me"]: {"id": r["id"], "fuente": r["fuente"], "monto": r["monto"],
+                     "moneda": r["moneda"], "fecha": r["fecha"]} for r in rows}
+    for g in gastos:
+        if g["id"] in par:
+            g["par"] = par[g["id"]]
+
+
+def set_no_cuenta(ids: list, valor: bool) -> int:
+    """Marca o desmarca «No cuenta en mi flujo» en los movimientos dados."""
+    ids = [int(i) for i in ids]
+    if not ids:
+        return 0
+    with _conn() as conn:
+        cur = conn.execute(
+            f"UPDATE gastos SET no_cuenta = ? WHERE id IN ({','.join('?' * len(ids))})",
+            [1 if valor else 0, *ids])
+        return cur.rowcount
 
 
 def delete_gasto_manual(gasto_id: int) -> bool:
@@ -2748,11 +2821,7 @@ def monthly_summary(excluir_especiales: bool = True) -> list[dict]:
     base = "WHERE moneda = 'ARS'"
     params: list = []
     if excluir_especiales:
-        specials = get_special_categorias()
-        if specials:
-            ph = ",".join("?" * len(specials))
-            base += f" AND (categoria IS NULL OR categoria NOT IN ({ph}))"
-            params.extend(specials)
+        base += f" AND {_CUENTA_SQL}"
     query = f"""
         SELECT {_mes_sql()} AS mes,
           ROUND(SUM(CASE WHEN CAST(monto AS REAL) > 0 THEN  CAST(monto AS REAL) ELSE 0 END), 2) AS egresos,
@@ -2784,13 +2853,12 @@ def _detect_transfer_pairs(
     cuenta_tipo values.  type_a must be egreso side (monto > 0),
     type_b must be ingreso side (monto < 0).
     """
+    # Se proponen las puntas que todavía no tienen pareja (aunque ya estén tipadas como
+    # transferencia): quedan afuera las ya vinculadas y las marcadas «no cuenta».
     excl_params: list = []
-    excl_a = excl_b = ""
-    if specials:
-        sph = ",".join("?" * len(specials))
-        excl_a = f"AND (a.categoria IS NULL OR a.categoria NOT IN ({sph}))"
-        excl_b = f"AND (b.categoria IS NULL OR b.categoria NOT IN ({sph}))"
-        excl_params = list(specials) + list(specials)
+    _vinc = "SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs"
+    excl_a = f"AND a.id NOT IN ({_vinc}) AND COALESCE(a.no_cuenta, 0) = 0"
+    excl_b = f"AND b.id NOT IN ({_vinc}) AND COALESCE(b.no_cuenta, 0) = 0"
     query = f"""
         SELECT
             a.id          AS id_out,
@@ -2919,13 +2987,9 @@ def get_transfer_candidates() -> dict:
     - egresos / ingresos: bank accounts (monto > 0 / < 0)
     - cc_ingresos: credit card accounts, monto < 0 (payment credits)
     """
-    specials = get_special_categorias()
-    excl = ""
     spec_params: list = []
-    if specials:
-        sph = ",".join("?" * len(specials))
-        excl = f"AND (g.categoria IS NULL OR g.categoria NOT IN ({sph}))"
-        spec_params = list(specials)
+    excl = ("AND g.id NOT IN (SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs) "
+            "AND COALESCE(g.no_cuenta, 0) = 0")
     query = (
         f"SELECT g.id, g.fecha, g.descripcion, g.monto, g.fuente, g.moneda, "
         f"       g.categoria, c.cuenta_tipo "
@@ -3124,11 +3188,7 @@ def _base_where(fuente=None, usuario=None, mes=None, meses=None, extra="", moned
     conds = []
     params = []
     if excluir_especiales and not categoria:  # skip special-exclusion when drilling into a specific cat
-        specials = get_special_categorias()
-        if specials:
-            ph = ",".join("?" * len(specials))
-            conds.append(f"(categoria IS NULL OR categoria NOT IN ({ph}))")
-            params.extend(specials)
+        conds.append(_CUENTA_SQL)
     if moneda:
         conds.insert(0, "moneda = ?"); params.insert(0, moneda)
     if fuente:
@@ -4747,10 +4807,8 @@ def stats_forecast_v2(
         return False
 
     # ── Per-category historical avg (recent closed months only) ───────────────
-    specials = get_special_categorias()
     months_needed = max(meses_historico + 2, 6)
-    ph_sp = ",".join("?" * len(specials)) if specials else None
-    sp_clause = f"AND (categoria IS NULL OR categoria NOT IN ({ph_sp}))" if ph_sp else ""
+    sp_clause = f"AND {_CUENTA_SQL}"
     cat_q = f"""
         SELECT {_mes_sql()} AS mes,
                COALESCE(categoria, 'Sin categoría') AS cat,
@@ -4763,7 +4821,7 @@ def stats_forecast_v2(
         HAVING total > 0
     """
     with _conn() as conn:
-        cat_rows = conn.execute(cat_q, list(specials) if specials else []).fetchall()
+        cat_rows = conn.execute(cat_q).fetchall()
 
     cat_totals: dict[str, float] = {}
     for r in cat_rows:

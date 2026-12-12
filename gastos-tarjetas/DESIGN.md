@@ -44,7 +44,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Acciones al deslizar | `.gm-acciones` (`.gm-acc-cat`, `.gm-acc-div`) detrás de `.gm-frente` | deslizar una fila a la izquierda: Categoría / Dividir | 44 | xs |
 | Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
 | Emoji de categoría | `.cat-emoji-inp` dentro de `.cat-emoji-cell` (con cuadrito de muestra) | columna Ícono de Config → Categorías; guarda un solo carácter (`_primerGrafema`); el gris es la sugerencia (`_sugerirEmoji`) | 44 | lg |
-| Interruptor | `input[type=checkbox].switch[role=switch]`, **texto a la izquierda y el interruptor a la derecha** | todo sí/no: filas de Config, "Sin especiales", "Mostrar todos", "Monto = último pagado", "Activa" de scrapers y cuentas, "Especial"/"Solo egresos" de reglas, "Auto (30s)" del log. Las casillas quedan solo para elegir varios de una lista o filas de una tabla | 30 (fila 44) | sm |
+| Interruptor | `input[type=checkbox].switch[role=switch]`, **texto a la izquierda y el interruptor a la derecha** | todo sí/no: filas de Config, "Mostrar todos", "Monto = último pagado", "Activa" de scrapers y cuentas, "Solo egresos" de reglas, "No cuenta en mi flujo" del panel de un movimiento, "Auto (30s)" del log. Las casillas quedan solo para elegir varios de una lista o filas de una tabla | 30 (fila 44) | sm |
 | Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords; y las listas de Config: `textarea[data-chips]` oculto se dibuja como `.chips-editor` (Enter agrega, × quita) | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | `.badge` (`_fuenteBadge(fuente, archivoOrigen)`) | cuenta de un movimiento; en la tabla de Movimientos (escritorio) lleva adentro, a la izquierda del nombre, el ícono de origen `.badge-origen` (SVG 13px, color del texto): nube con flecha = bajado del banco (scraper), hoja = resumen, lápiz = a mano; la explicación va en `title`/`aria-label`. En la lista del celular el origen sigue como `.origen-icon` | no se toca | xs |
@@ -469,6 +469,21 @@ Solo `transform` y `opacity` (nada que toque el layout). Curva `--e-ios` (`cubic
 - La salida de un diálogo es un «fantasma» (`_fantasma` en `core.js`). `prefers-reduced-motion` anula todo.
 - No se promete vibración (iOS PWA no la tiene).
 
+## Movimientos: transferencias, pagos de tarjeta y «No cuenta»
+
+«Especial» ya no es propiedad de la categoría. Cada movimiento tiene un **tipo**:
+común (gasto/ingreso), `transferencia` o `pago_tarjeta` (columna `tipo_mov`, derivada de la
+categoría por la tabla `categoria_tipo`), y una marca manual **«No cuenta en mi flujo»**
+(`no_cuenta`, interruptor en el panel del movimiento). Nada de eso suma ni resta en totales,
+gráficos, Hoy ni presupuesto (`_CUENTA_SQL` en `db.py`). La lista Movimientos **no oculta**
+esas filas: las muestra en gris y sin signo, y el resumen dice qué dejó afuera
+(«N transferencias o pagos de tarjeta por $X no suman ni restan · M marcados «no cuenta»»).
+- **Una transferencia = una fila** «Origen → Destino» (dos movimientos guardados, uno por cuenta,
+  unidos por `transfer_pairs`). Sin pareja: «Origen → ¿?» en ámbar. Se vinculan desde la sub-solapa
+  Transferencias (sugerencias por monto y fecha, con cola de confirmación).
+- «No cuenta»: fila apagada, monto tachado y etiqueta.
+- No existe el interruptor «Sin especiales» ni «Especial» en categorías o reglas.
+
 ## Hoy (solapa de inicio, antes "Resumen")
 - Celular y tablet, una columna (`.hs-stack`, máx. 760px): fecha → **cuánto queda** del
   presupuesto del período (`#hoy-hero`) → avisos de pagos manuales vencidos (`#hs-alerts`)
@@ -624,7 +639,7 @@ atenuado (`.row-paid`), nunca `opacity`.
 ## Categorías y Presupuesto en celular e iPad <1100px (fila de lectura + panel)
 - **Categorías:** lista `.cat-lista` de filas `_listRow` con `.cat-tile`; las
   subcategorías van sangradas debajo de su padre. Tocar abre `_panelCategoria`
-  (nombre, ícono, padre, especial, palabras clave, solo egresos); pie con 🗑 Borrar
+  (nombre, ícono, padre, palabras clave, solo egresos); pie con 🗑 Borrar
   aparte, ▶ Probar y 💾 Guardar. "+ Categoría" abre el mismo panel vacío. Las acciones
   secundarias de la barra van en "⋯ Más".
 - **Presupuesto:** lista `.presup-lista`: "gastado de presupuesto · %" abajo del nombre,
