@@ -3730,7 +3730,9 @@ function _decorarMov(tr, g) {
     const eg = _isEgreso(g.monto);
     const sale = eg ? g.fuente : g.par?.fuente, entra = eg ? g.par?.fuente : g.fuente;
     const nom = f => f ? _cuentaNombre(f) : "¿?";
-    if (desc) {
+    // Escritorio: el origen → destino vive en la columna Fuente y la descripción queda
+    // con el texto real del banco. Celular: «origen → destino» en la descripción.
+    if (desc && tr.classList.contains("gm-row")) {
       desc.replaceChildren();
       const lado = f => { const i = _cuentaIcono(_cuentaData(f)); if (i) desc.append(i); desc.append(nom(f)); };
       lado(sale); desc.append(" → "); lado(entra);
@@ -3758,7 +3760,7 @@ function _gastoRowBase(g) {
     tr.innerHTML = `
       <td class="col-fecha col-date">${fd}/${fm}/${fy}</td>
       <td class="desc-cell col-title"><span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):""}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${_splitResumen(g)}</td>
-      <td class="col-fuente">${_fuenteBadge(g.fuente, g.archivo_origen)}</td>
+      <td class="col-fuente">${_fuenteCelda(g, g.archivo_origen ? _origenIcono(g.archivo_origen) : "")}</td>
       <td class="col-persona">${escHtml(u || "—")}</td>
       <td class="col-cat">
         <span class="col-cat-wrap"><span class="gm-tile-slot"></span><span class="cat-txt${g.categoria?"":" vacia"}" title="${g.partes?"Categoría del resto":g.categoria_fuente?"Fuente: "+escHtml(g.categoria_fuente):""}">${escHtml(g.categoria||"Sin categoría")}</span></span>
@@ -5973,6 +5975,26 @@ function _cuentaNombre(fuente) {
 function _cuentaColor(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
   return (c && c.color) || null;
+}
+// Columna Fuente de la grilla (escritorio): solo el ícono de la cuenta (el suyo si lo
+// tiene, si no un cuadrito de su color con la inicial); el nombre va en el tooltip.
+// Transferencias y pagos de tarjeta: ícono de origen → ícono de destino.
+function _fuenteIco(fuente) {
+  const c = _cuentaData(fuente), nom = escHtml(_cuentaNombre(fuente));
+  if (c && c.icono_img) return `<span class="fte-ico" title="${nom}"><img alt="" loading="lazy" src="${BASE}/api/cuentas/${encodeURIComponent(fuente)}/icono?v=${c.icono_v || 0}"></span>`;
+  if (c && c.icono_emoji) return `<span class="fte-ico em" title="${nom}">${escHtml(c.icono_emoji)}</span>`;
+  const col = _cuentaColor(fuente), ini = escHtml((_cuentaShortName(fuente) || "?").trim().charAt(0).toUpperCase());
+  return `<span class="fte-ico ini" title="${nom}"${col ? ` style="background:${escHtml(col)}"` : ""}>${ini}</span>`;
+}
+function _fuenteCelda(g, ico = "") {
+  const origen = ico || "";
+  if (g.tipo_mov) {
+    const eg = _isEgreso(g.monto);
+    const sale = eg ? g.fuente : g.par?.fuente, entra = eg ? g.par?.fuente : g.fuente;
+    const lado = f => f ? _fuenteIco(f) : '<span class="fte-ico ini" title="Sin vincular">?</span>';
+    return `<span class="fte-fila">${lado(sale)}<span class="fte-flecha" aria-hidden="true">→</span>${lado(entra)}</span>`;
+  }
+  return `<span class="fte-fila">${_fuenteIco(g.fuente)}${origen}</span>`;
 }
 // Con `archivoOrigen`, el origen va como ícono dentro de la misma etiqueta, a la
 // izquierda del nombre (lista de Movimientos en escritorio; ver DESIGN.md).
