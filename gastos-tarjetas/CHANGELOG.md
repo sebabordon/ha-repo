@@ -1,3 +1,7 @@
+## 2.0.65
+
+- Hoy → Tarjetas: **puntito de estado** al lado del título, como en Cuentas. **Rojo** si el sync de alguna tarjeta falló o está atrasado, **amarillo** si hay pagos pendientes, **verde** si está todo al día (el rojo manda sobre el amarillo). El detalle está en el tooltip y en el texto accesible.
+
 ## 2.0.64
 
 - **Volver al estilo iOS:** al llegar a Movimientos desde otra pantalla (una fila o una cuenta de Hoy, «Sin categoría», o «Ver gastos» de una categoría del Presupuesto) aparece arriba, sobre el título, «‹ Hoy» / «‹ Presupuesto»… Al tocarlo vuelve a esa pantalla en la misma posición de scroll. Desaparece al ir a otra solapa por tu cuenta.
