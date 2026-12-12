@@ -1,3 +1,9 @@
+## 2.0.71
+
+- Movimientos en escritorio: la grilla pasa a ser de solo lectura, como en iOS. Un clic en la fila (o el ✎) abre el panel de edición, el mismo del celular y el iPad; se acabó editar descripción, persona y categoría con tres mecanismos distintos y el ✓ de guardar.
+- Acciones de fila: ✎ ✂ ✕ son tres íconos iguales (mismo tamaño, trazo y sin caja, con el set propio); antes el ✓ tenía fondo, el ✂ borde y el ✕ nada, y se veían desalineados. El ✕ se pone rojo solo al apuntarlo.
+- Fix: al abrir el menú contextual o un panel en escritorio con la página desplazada, la barra superior se iba con el contenido (el body quedaba como contenedor de scroll propio al trabar el fondo). Ahora queda fija.
+
 ## 2.0.69
 
 - Reservas de Mercado Pago: el emparejado ahora usa el **identificador de la reserva** que trae cada movimiento (reserva_id) y solo cae al nombre del concepto si no lo tiene. Una misma reserva que Mercado Pago llamó de dos maneras («Especial Master» y «Gastos con Tarjetas» tienen el mismo identificador) queda en una sola cuenta.

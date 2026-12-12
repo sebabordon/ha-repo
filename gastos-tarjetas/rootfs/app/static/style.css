@@ -2911,8 +2911,7 @@ input.switch:checked::after { transform: translateX(20px); }
 }
 @media (min-width: 641px) and (max-width: 1099px) {
   #gastos-table .col-persona { display: none; }
-  #gastos-table tbody tr:not(.gm-dia):not(.fila-nueva) { cursor: pointer; }   /* abre el panel */
-  /* ✂ y ✕ están en el panel que abre la fila: en la fila queda solo ✓ */
+  /* ✂ y ✕ están en el panel que abre la fila: en la fila queda solo ✎ */
   #gastos-table tbody tr:not(.fila-nueva) :is(.btn-split, .btn-quitar) { display: none; }
 }
 @media (min-width: 641px) and (max-width: 899px) {
@@ -2983,6 +2982,19 @@ input.switch:checked::after { transform: translateX(20px); }
 .btn-action.btn-quitar { color: var(--text-muted); border-color: transparent; background: none; }
 .btn-action.btn-quitar:focus-visible { color: var(--c-danger-text); background: var(--c-danger-bg); }
 @media (any-hover: hover) { .btn-action.btn-quitar:hover { color: var(--c-danger-text); background: var(--c-danger-bg); } }
+
+/* Movimientos (escritorio): grilla de solo lectura; un clic en la fila abre el panel.
+   ✎ ✂ ✕ son tres íconos iguales, sin caja, del mismo tamaño y trazo. */
+@media (min-width: 641px) { #gastos-table tbody tr:not(.gm-dia):not(.fila-nueva) { cursor: pointer; } }
+#gastos-table tr:not(.fila-nueva) .fila-acc { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; vertical-align: middle; }
+#gastos-table tr:not(.fila-nueva) .col-act .btn-action { background: none; border-color: transparent; color: var(--text-muted); }
+#gastos-table tr:not(.fila-nueva) .col-act .btn-action svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#gastos-table tr:not(.fila-nueva) .col-act .btn-action:focus-visible { color: var(--c-text); background: var(--c-fill); }
+@media (any-hover: hover) { #gastos-table tr:not(.fila-nueva) .col-act .btn-action:hover { color: var(--c-text); background: var(--c-fill); } }
+#gastos-table tr:not(.fila-nueva) .col-act .btn-quitar:focus-visible { color: var(--c-danger-text); background: var(--c-danger-bg); }
+@media (any-hover: hover) { #gastos-table tr:not(.fila-nueva) .col-act .btn-quitar:hover { color: var(--c-danger-text); background: var(--c-danger-bg); } }
+.cat-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-txt.vacia { color: var(--text-muted); }
 
 /* Visible solo en celular (≤640px) / oculto en celular */
 .solo-celular { display: none; }
@@ -3617,7 +3629,10 @@ button.cfg-fila-ir::after { content: "›"; margin-left: auto; color: var(--text
 /* Con un panel, hoja, menú o confirmación abiertos, el fondo no se desplaza
    (core.js → _syncFondo; en táctil además fija el body) y el desplazamiento
    dentro del panel no se pasa a la página al llegar al borde. */
-html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
+html.fondo-trabado { overflow: hidden; }
+/* El body no puede quedar también en hidden: sería un contenedor de scroll propio y la
+   barra de arriba (sticky) se iría con la página al abrir un menú o un panel. */
+html.fondo-trabado body { overflow: visible; }
 .modal-overlay, .modal-backdrop, .modal-box, .gp-body, .hoja, .hoja-lista, .ctx-menu { overscroll-behavior: contain; }
 
 /* Hoy: selector Presupuesto | Ingresos arriba de la tarjeta principal */

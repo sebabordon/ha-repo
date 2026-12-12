@@ -21,7 +21,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Botón chico | `.btn.btn-sm` (y todo `.btn` en barras y encabezados) | barras, filas | 44 | sm |
 | Principal / destructivo / pagado | `.btn-primary` / `.btn-danger` / `.btn-pagado` | color de un botón | como su base | |
 | Botón de archivo | `label.btn` + `input[type=file]` oculto | Importar | 44 | como su base |
-| Icono en fila | `.btn.btn-action` | ✓ ✂ ✕ en tablas (en Movimientos <1100px queda solo ✓: ✂ y ✕ están en el panel que abre la fila) | 32 (toque 44) | sm |
+| Icono en fila | `.btn.btn-action` | ✓ ✕ en tablas; en la grilla de Movimientos (escritorio, solo lectura) ✎ ✂ ✕ como `svg` del set propio (`_GLIFO_EDITAR/_DIV/_BORRAR`), sin caja, todos iguales, ✕ rojo solo al apuntar; un clic en la fila abre el panel (<1100px queda solo ✎) | 32 (toque 44) | sm |
 | Acción aparte | `.btn-aparte` | borrar/deshacer en pie de panel | 44 | sm |
 | Acción de Pagos | `.btn.pago-action` | tabla de Pagos | 44 | sm |
 | Menú de fila ⋯ | `.btn.pago-action.pago-more` (`.pa-icon` "⋯", sin texto) | al lado de la acción primaria de la fila; mismo alto que ella (26 escritorio, cuadrado de 44 en táctil) | 44 | sm |
