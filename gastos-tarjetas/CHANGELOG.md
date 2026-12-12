@@ -1,3 +1,10 @@
+## 2.0.66
+
+Fix: los gráficos no cargaban en iOS.
+
+- Chart.js se bajaba del CDN de jsDelivr en cada carga: si el CDN no responde (bloqueador de contenido, DNS filtrante, red lenta o sin conexión en la PWA), `Chart` queda sin definir y ningún gráfico se dibuja. Ahora Chart.js 4.4.3 viaja con la app (`static/vendor/`), se precachea en el service worker y funciona sin internet.
+- Se quitó `cdn.jsdelivr.net` de la política de seguridad (CSP): la app ya no ejecuta scripts de terceros.
+
 ## 2.0.65
 
 - Hoy → Tarjetas: **puntito de estado** al lado del título, como en Cuentas. **Rojo** si el sync de alguna tarjeta falló o está atrasado, **amarillo** si hay pagos pendientes, **verde** si está todo al día (el rojo manda sobre el amarillo). El detalle está en el tooltip y en el texto accesible.
