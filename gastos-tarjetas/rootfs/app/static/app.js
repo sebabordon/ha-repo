@@ -256,7 +256,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEspecialesConfig(); loadIconosConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadIconosConfig(); }
   });
 });
 
@@ -764,33 +764,6 @@ async function runAiCategorize() {
   } catch (e) {
     if (msg) { _msgTipo(msg, "err"); msg.textContent = "Error de red"; }
   } finally { if (btn) btn.disabled = false; }
-}
-
-// ── Categorías especiales fijas ──────────────────────────────────────────────
-async function loadEspecialesConfig() {
-  try {
-    const r = await api(`/api/config/especiales`);
-    if (!r.ok) return;
-    const d = await r.json();
-    const el = document.getElementById("especiales-builtin");
-    if (el) el.value = (d.categorias_especiales_builtin || []).join("\n");
-  } catch (e) { console.warn("loadEspecialesConfig:", e); }
-}
-
-async function saveEspecialesConfig() {
-  const msgEl = document.getElementById("especiales-save-msg");
-  const names = (document.getElementById("especiales-builtin")?.value || "")
-                  .split("\n").map(s => s.trim()).filter(Boolean);
-  try {
-    const r = await api(`/api/config/especiales`, {
-      method: "PUT",
-      json: { categorias_especiales_builtin: names },
-    });
-    if (r.ok) {
-      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
-      refreshAfterDataChange();   // los totales/gráficos cambian al excluir distinto
-    }
-  } catch (e) { console.warn("saveEspecialesConfig:", e); }
 }
 
 // ── Íconos PWA por fuente ────────────────────────────────────────────────────
@@ -1929,7 +1902,7 @@ function _chartParams() {
   const mes        = document.getElementById("cf-mes").value;
   const meses      = document.getElementById("cf-meses").value;
   const moneda     = document.getElementById("cf-moneda").value;
-  const excluirEsp = document.getElementById("chk-excluir-especiales-graf")?.checked ?? true;
+  const excluirEsp = true;   // las transferencias, pagos de tarjeta y lo «no cuenta» nunca entran en gráficos
   if (fuente)          p.set("fuente",    fuente);
   if (usuario)         p.set("usuario",   usuario);
   if (mes)             p.set("mes",       mes);
@@ -2126,7 +2099,7 @@ async function _drawCustomChart(cid) {
   const fuente = filtros.fuente  || document.getElementById("cf-fuente").value;
   const usr    = filtros.usuario || document.getElementById("cf-usuario").value;
   const moneda = filtros.moneda  || document.getElementById("cf-moneda").value;
-  const excl   = document.getElementById("chk-excluir-especiales-graf")?.checked ?? true;
+  const excl   = true;
 
   if (mes)            p.set("mes",     mes);
   else                p.set("meses",   meses);
@@ -2815,13 +2788,11 @@ function _gastosParams() {
   const mes       = document.getElementById("filter-mes").value;
   const moneda    = document.getElementById("filter-moneda").value;
   const importId  = document.getElementById("filter-import")?.value;
-  const excluirEsp = document.getElementById("chk-excluir-especiales")?.checked;
   if (fuente)    p.set("fuente",    fuente);
   if (usuario)   p.set("usuario",   usuario);
   if (mes)       p.set("mes",       mes);
   if (moneda)    p.set("moneda",    moneda);
   if (importId)  p.set("import_id", importId);
-  if (excluirEsp) p.set("excluir_especiales", "true");
   if (_sinCat) {
     p.set("sin_categoria", "true");
   } else if (_selectedCats.size > 0) {
@@ -2902,6 +2873,11 @@ function _renderGastos() {
   if (q) gastos = gastos.filter(g => [g.descripcion_editada, g.descripcion, g.categoria]
                                      .some(t => (t || "").toLowerCase().includes(q)));
 
+  // Una transferencia son dos movimientos (uno por cuenta): se muestra una sola fila.
+  // Se conserva el egreso; el ingreso se oculta si su pareja está en la lista.
+  const _enLista = new Set(gastos.map(g => g.id));
+  gastos = gastos.filter(g => !(g.tipo_mov && g.par && !_isEgreso(g.monto) && _enLista.has(g.par.id)));
+
   // Sort client-side
   if (_gastosSort.col) {
     const col = _gastosSort.col;
@@ -2938,13 +2914,19 @@ function _renderGastos() {
 
   // Normalized summary: always show egresos/ingresos as positive amounts
   let egARS = 0, inARS = 0, egUSD = 0, inUSD = 0;
+  const _neutros = { n: 0, ARS: 0, USD: 0, noCuenta: 0 };
   gastos.forEach(g => {
+    if (!_cuentaEnFlujo(g)) {
+      if (g.tipo_mov) { _neutros.n++; _neutros[g.moneda === "USD" ? "USD" : "ARS"] += Math.abs(parseFloat(g.monto)) || 0; }
+      else _neutros.noCuenta++;
+      return;
+    }
     const abs = Math.abs(parseFloat(g.monto_filtrado ?? g.monto));   // dividido + filtro de categoría
     const eg  = _isEgreso(g.monto);
     if (g.moneda === "ARS") { if (eg) egARS += abs; else inARS += abs; }
     else if (g.moneda === "USD") { if (eg) egUSD += abs; else inUSD += abs; }
   });
-  _renderResumenGastos(gastos.length, egARS, inARS, egUSD, inUSD);
+  _renderResumenGastos(gastos.length, egARS, inARS, egUSD, inUSD, _neutros);
 
   // Render por tandas: con miles de movimientos, dibujar todas las filas de una
   // vez bloqueaba la página ~1 s (y el DOM crecía a decenas de miles de nodos).
@@ -2958,7 +2940,7 @@ function _renderGastos() {
 }
 
 // Totales de la lista filtrada. En celular van en dos columnas; en escritorio, en una línea.
-function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
+function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD, neutros) {
   const el = document.getElementById("gastos-summary");
   const monedas = [["ARS", egARS, inARS], ["USD", egUSD, inUSD]].filter(([, eg, ing]) => eg || ing);
   const nTxt = `${n} movimiento${n === 1 ? "" : "s"}${_gastosIdsFiltro ? " " + _gastosIdsFiltro.etiqueta : ""}`;
@@ -2967,7 +2949,8 @@ function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
       <span class="gs-lbl">Egresos</span><span class="gs-lbl">Ingresos</span>` +
       monedas.map(([mon, eg, ing]) =>
         `<span class="monto egreso">${eg ? _fmtMoney(eg, mon) : "—"}</span>
-         <span class="monto ingreso">${ing ? "+" + _fmtMoney(ing, mon) : "—"}</span>`).join("") + "</div>";
+         <span class="monto ingreso">${ing ? "+" + _fmtMoney(ing, mon) : "—"}</span>`).join("") + "</div>" +
+      (_textoNeutros(neutros) ? `<div class="gs-neutros">${escHtml(_textoNeutros(neutros))}</div>` : "");
     return;
   }
   let texto = nTxt;
@@ -2975,7 +2958,19 @@ function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD) {
     if (eg)  texto += ` — Egresos ${_fmtMoney(eg, mon)}`;
     if (ing) texto += ` · Ingresos +${_fmtMoney(ing, mon)}`;
   });
-  el.textContent = texto;
+  const extra = _textoNeutros(neutros);
+  el.textContent = extra ? `${texto} — ${extra}` : texto;
+}
+// «4 transferencias por $ 1.630.000 no suman ni restan · 1 marcado «no cuenta»»
+function _textoNeutros(n) {
+  if (!n || (!n.n && !n.noCuenta)) return "";
+  const partes = [];
+  if (n.n) {
+    const montos = ["ARS", "USD"].filter(m => n[m]).map(m => _fmtMoney(n[m], m)).join(" y ");
+    partes.push(`${n.n} transferencia${n.n === 1 ? "" : "s"} o pago${n.n === 1 ? "" : "s"} de tarjeta por ${montos} no suman ni restan`);
+  }
+  if (n.noCuenta) partes.push(`${n.noCuenta} marcado${n.noCuenta === 1 ? "" : "s"} «no cuenta»`);
+  return partes.join(" · ");
 }
 
 const GASTOS_PAGE = 100;
@@ -2988,6 +2983,7 @@ function _subtotalesPorDia(gastos) {
   gastos.forEach(g => {
     const dia = String(g.fecha).slice(0, 10);
     const t = m.get(dia) || { ARS: 0, USD: 0, ingresos: 0 };
+    if (!_cuentaEnFlujo(g)) { m.set(dia, t); return; }
     const abs = Math.abs(parseFloat(g.monto_filtrado ?? g.monto)) || 0;
     if (_isEgreso(g.monto)) t[g.moneda === "USD" ? "USD" : "ARS"] += abs; else t.ingresos++;
     m.set(dia, t);
@@ -3161,7 +3157,7 @@ async function saveSplit(quitar = false) {
   }
   closeSplit();
   showToast(quitar ? "División quitada" : "✓ Movimiento dividido", "ok", 2500);
-  const filtraCat = _sinCat || _selectedCats.size || document.getElementById("chk-excluir-especiales")?.checked;
+  const filtraCat = _sinCat || _selectedCats.size;
   if (filtraCat || !tr) await loadGastos();
   else {
     // Sin filtro de categoría los totales no cambian: se redibuja solo la fila.
@@ -3413,6 +3409,7 @@ function openGastoPanel(g, tr) {
   origen.hidden = !origen.textContent;
   _gpCatsFrecuentes(g.categoria);
   el("gp-recordar").checked = true;
+  el("gp-nocuenta").checked = !!g.no_cuenta;
   _gpCatCambio();
   _showDialog("gasto-panel", closeGastoPanel);
 }
@@ -3495,8 +3492,16 @@ async function saveGastoPanel() {
     if (ok) g.categoria = cat;
     oks.push(ok);
   }
+  const noCuenta = document.getElementById("gp-nocuenta").checked;
+  const cambioNC = noCuenta !== !!g.no_cuenta;
+  if (cambioNC) {
+    const r = await api(`/api/gastos/no-cuenta`, { method: "POST", json: { ids: [g.id], valor: noCuenta } });
+    if (r.ok) g.no_cuenta = noCuenta ? 1 : 0;
+    oks.push(r.ok);
+  }
   if (oks.includes(false)) { showToast("No se pudo guardar todo.", "err"); return; }
   closeGastoPanel();
+  if (cambioNC) { await loadGastos(); refreshAfterDataChange(); return; }   // los totales cambian
   if (!tr) { refreshAfterDataChange(); return; }   // abierto desde Hoy, sin fila de tabla
   if (cambioFecha) { await loadGastos(); loadMonthlyChart(); loadCharts(); loadBudgetChart(); }
   else tr.replaceWith(_gastoRow(g));
@@ -3514,7 +3519,33 @@ function deleteDesdePanel() {
   deleteGasto(g.id);
 }
 
-function _gastoRow(g) {
+// ¿Suma o resta en totales? No: transferencias, pagos de tarjeta ni lo marcado «No cuenta».
+function _cuentaEnFlujo(g) { return !g.tipo_mov && !g.no_cuenta; }
+const _TIPO_MOV_TXT = { transferencia: "transferencia", pago_tarjeta: "pago de tarjeta" };
+// Transferencias y pagos de tarjeta: una sola fila «origen → destino», en gris y sin signo.
+// «No cuenta»: fila apagada con su etiqueta.
+function _decorarMov(tr, g) {
+  const desc = tr.querySelector(".gm-desc, .desc-display");
+  if (g.no_cuenta) {
+    tr.classList.add("mov-nocuenta");
+    if (desc) desc.insertAdjacentHTML("afterend", '<span class="mov-tag">no cuenta</span>');
+  }
+  if (g.tipo_mov) {
+    tr.classList.add("mov-neutro");
+    const eg = _isEgreso(g.monto);
+    const sale = eg ? g.fuente : g.par?.fuente, entra = eg ? g.par?.fuente : g.fuente;
+    const nom = f => f ? _cuentaNombre(f) : "¿?";
+    if (desc) { desc.textContent = `${nom(sale)} → ${nom(entra)}`; desc.title = g.descripcion || ""; }
+    tr.querySelectorAll(".gm-monto, .col-amount").forEach(m => {
+      m.classList.remove("egreso", "ingreso");
+      m.textContent = _fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda);
+    });
+    if (!g.par) tr.classList.add("mov-sinpar");
+  }
+  return tr;
+}
+function _gastoRow(g) { return _decorarMov(_gastoRowBase(g), g); }
+function _gastoRowBase(g) {
     if (_mqCelular.matches) return _gastoRowCelular(g);
     const tr = document.createElement("tr");
     const u = g.usuario || "";
@@ -3911,8 +3942,6 @@ async function _saveDescripcion(cell, gastoId, newValue, original) {
   document.getElementById(id).addEventListener("change", function() { this.blur(); loadGastos(); }));
 document.getElementById("filter-tipo").addEventListener("change", function() { this.blur(); _renderGastos(); });
 document.getElementById("filter-desc").addEventListener("input", () => _renderGastos());
-document.getElementById("chk-excluir-especiales").addEventListener("change", loadGastos);
-document.getElementById("chk-excluir-especiales-graf").addEventListener("change", loadCharts);
 document.getElementById("btn-load").addEventListener("click", loadGastos);
 // Export vive en Config → Datos: baja SIEMPRE todos los gastos (sin filtros).
 document.getElementById("btn-export").addEventListener("click", () =>
@@ -5077,9 +5106,6 @@ function renderRules() {
         <span class="drag-handle" title="Arrastrar para reordenar">⠿</span>
         <span class="rule-num">#${i + 1}</span>
         <input class="rule-cat" data-i="${i}" value="${escHtml(rule.categoria)}" placeholder="Nombre de categoría" list="cat-datalist" autocomplete="off">
-        <label class="rule-especial-label" title="Categoría especial: se excluye de totales y gráficos">
-          Especial <input type="checkbox" class="switch rule-especial-chk" role="switch" data-i="${i}" ${rule.especial ? "checked" : ""}>
-        </label>
         <label class="rule-especial-label" title="Solo aplica a egresos (monto positivo)">
           Solo egresos <input type="checkbox" class="switch rule-solo-egresos-chk" role="switch" data-i="${i}" ${rule.solo_egresos ? "checked" : ""}>
         </label>
@@ -5117,12 +5143,6 @@ function renderRules() {
 
     // Checkboxes — save immediately (no debounce) so refreshing right after
     // clicking doesn't lose the change.
-    card.querySelector(".rule-especial-chk").addEventListener("change", function() {
-      _syncRules();
-      _rules[parseInt(this.dataset.i)].especial = this.checked;
-      this.closest(".rule-card").classList.toggle("rule-especial", this.checked);
-      clearTimeout(_saveRulesTimer); _doSaveRules();
-    });
     card.querySelector(".rule-solo-egresos-chk").addEventListener("change", function() {
       _syncRules();
       clearTimeout(_saveRulesTimer); _doSaveRules();
@@ -5143,7 +5163,6 @@ function renderRules() {
 
 function _syncRules() {
   document.querySelectorAll(".rule-cat").forEach((inp, i) => { if (_rules[i]) _rules[i].categoria = inp.value; });
-  document.querySelectorAll(".rule-especial-chk").forEach((chk, i) => { if (_rules[i]) _rules[i].especial = chk.checked; });
   document.querySelectorAll(".rule-solo-egresos-chk").forEach((chk, i) => { if (_rules[i]) _rules[i].solo_egresos = chk.checked; });
   document.querySelectorAll(".fuentes-picker").forEach((picker, i) => {
     if (!_rules[i]) return;
@@ -9776,7 +9795,6 @@ function _verSinCategoria() {
    "filter-desc", "filter-tipo", "gm-q"].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = "";
   });
-  const esp = document.getElementById("chk-excluir-especiales"); if (esp) esp.checked = false;
   _selectedCats.clear();
   _sinCat = true;
   _gastosIdsFiltro = null;
@@ -10122,7 +10140,6 @@ function _renderCategoriasLista(wrap, ordered) {
     const detalle = [
       document.createTextNode([
         n ? `${n} palabra${n === 1 ? "" : "s"} clave` : "Sin palabras clave",
-        c.especial ? "especial" : "",
       ].filter(Boolean).join(" · ")),
     ];
     const t = _catTileEditado(c.nombre, c.emoji);
@@ -10166,9 +10183,8 @@ function _panelCategoria(idx, origen) {
     .forEach(n => padre.append(new Option(n, n, false, n === c.parent_nombre)));
   padre.value = c.parent_nombre || "";
 
-  const esp = _switchPanel("Especial: no cuenta en gráficos ni totales", c.especial);
   const cuerpo = [_campoPanel("Nombre", nombre), _campoPanel("Ícono (un emoji; vacío = inicial)", muestra),
-                  _campoPanel("Categoría padre", padre), esp.fila];
+                  _campoPanel("Categoría padre", padre)];
 
   let rule = null, solo = null;
   if (!nueva) {
@@ -10216,7 +10232,7 @@ function _panelCategoria(idx, origen) {
       if (!res.ok) { showToast("Error al renombrar", "err", 0); return; }
       _categoriasManaged.forEach(x => { if (x.parent_nombre === viejo) x.parent_nombre = nom; });
     }
-    const datos = { nombre: nom, parent_nombre: padre.value || null, especial: esp.input.checked ? 1 : 0,
+    const datos = { nombre: nom, parent_nombre: padre.value || null, especial: c.especial ? 1 : 0,
                     emoji: _primerGrafema(emoji.value) || null };
     if (nueva) _categoriasManaged.push(datos); else Object.assign(c, datos);
     cerrar();
@@ -10300,7 +10316,6 @@ function renderCategoriasManaged() {
     const tdK = document.createElement("td"); tdK.className = "cat-arbol-num u-muted";
     tdK.textContent = kws.length ? String(kws.length) : "—";
     const tdE = document.createElement("td"); tdE.className = "cat-arbol-num";
-    if (c.especial) { const ch = document.createElement("span"); ch.className = "estado-chip"; ch.textContent = "Especial"; tdE.append(ch); }
     const tdV = document.createElement("td"); tdV.className = "cat-arbol-ir"; tdV.setAttribute("aria-hidden", "true"); tdV.textContent = "›";
     tr.append(tdN, tdK, tdE, tdV);
     const abrir = () => _panelCategoria(c._i, tr);
@@ -10396,11 +10411,10 @@ function _cuotasParams() {
   const fuente  = document.getElementById("cq-filter-fuente").value;
   const usuario = document.getElementById("cq-filter-usuario").value;
   const moneda  = document.getElementById("cq-filter-moneda").value;
-  const excluir = document.getElementById("cq-chk-excluir-especiales")?.checked;
   if (fuente)  p.set("fuente",  fuente);
   if (usuario) p.set("usuario", usuario);
   if (moneda)  p.set("moneda",  moneda);
-  if (excluir) p.set("excluir_especiales", "true");
+  p.set("excluir_especiales", "true");
   return p;
 }
 
@@ -10594,7 +10608,6 @@ function _renderCuotasDetalle() {
 
 ["cq-filter-fuente","cq-filter-usuario","cq-filter-moneda"].forEach(id =>
   document.getElementById(id).addEventListener("change", function() { this.blur(); loadCuotas(); }));
-document.getElementById("cq-chk-excluir-especiales").addEventListener("change", loadCuotas);
 document.getElementById("btn-cq-load").addEventListener("click", loadCuotas);
 
 // ── Log unificado ────────────────────────────────────────────────────────────
@@ -10802,7 +10815,7 @@ document.addEventListener("click", e => {
 // Letras y números solos solo cuando no se está escribiendo en un campo; ⌘ siempre.
 // La lista se ve con «?» o desde Config → Apariencia (el iPad no muestra los atajos de una web).
 const _ATAJOS_SOLAPAS = ["resumen", "gastos", "cuotas", "presupuesto", "graficos", "config"];
-const _ATAJOS_NOMBRES = ["Hoy", "Gastos", "Pagos", "Presupuesto", "Gráficos", "Config"];
+const _ATAJOS_NOMBRES = ["Hoy", "Movimientos", "Pagos", "Presupuesto", "Gráficos", "Config"];
 function _irASolapa(id) { document.querySelector(`.tab[data-tab="${id}"]`)?.click(); }
 function _enfocarBuscador() {
   if (document.querySelector('.tab[data-tab="config"]')?.classList.contains("active")) {

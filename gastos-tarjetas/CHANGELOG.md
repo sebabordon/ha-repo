@@ -1,3 +1,14 @@
+## 2.0.54
+
+Las transferencias entre cuentas ya no se esconden con un interruptor: son un tipo de movimiento. Los totales no cambian (verificado con tu backup: mismas sumas por mes y moneda antes y después).
+
+- **Tipo de movimiento y «No cuenta en mi flujo».** Nuevas columnas `gastos.tipo_mov` (`transferencia` / `pago_tarjeta`) y `gastos.no_cuenta`; el tipo se deriva solo de la categoría (tabla `categoria_tipo`, triggers) y la vista `gastos_lineas` las incluye. Totales, gráficos, Hoy y presupuesto filtran por `_CUENTA_SQL` en vez de por nombre de categoría.
+- **Migración `tipo_movimiento_v1`.** Transferencia Intercuentas, Transferencia, Pago de Tarjeta y Créditos tarjeta pasan a ser tipos; lo que estaba en cualquier otra categoría especial (incluidos sus descendientes, la lista fija de Config y las reglas con «especial») queda con la marca «no cuenta». Calcula antes y después las sumas por mes y moneda y deja en el log si algo no coincide.
+- **Movimientos (antes Gastos).** La solapa pasa a llamarse Movimientos. Muestra todo: las transferencias en **una sola fila** «Origen → Destino» (gris, sin signo; «¿?» si falta la otra punta), lo «no cuenta» apagado con su etiqueta, y el resumen aclara cuántas transferencias o pagos de tarjeta y cuántos «no cuenta» no suman ni restan.
+- **Panel del movimiento:** interruptor «No cuenta en mi flujo» (`POST /api/gastos/no-cuenta`).
+- **Sacado de la UI:** el interruptor «Sin especiales» (Movimientos, Gráficos, Pagos), «Especial» en categorías y reglas y la lista «Siempre especiales» de Config.
+- **Transferencias → Sugerencias:** ahora proponen también las puntas ya tipadas como transferencia que no tienen pareja (antes quedaban afuera por su categoría), excluyendo las vinculadas y las «no cuenta».
+
 ## 2.0.53
 
 - **Tipografía de cifras (opción B aprobada en la maqueta).** La cifra principal de Hoy y las cifras grandes de saldos y totales usan la redondeada de Apple (`ui-rounded`; en navegadores que no la tienen cae a la letra del sistema), peso 700, y el símbolo de moneda («$», «U$S») baja a .55× y se atenúa. Tablas y listas quedan como estaban. Solo estilo: `.sim` en `_saldoChipMonto` y `_setCifra` (Hoy, también durante el conteo), reglas al final de `style.css`.
