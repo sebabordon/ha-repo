@@ -1,3 +1,7 @@
+## 2.0.62
+
+- Hoy → Tarjetas: con el card colapsado el encabezado muestra el total gastado con tarjeta (como Cuentas), en lugar de «N por pagar» / «Al día». Lo por pagar sigue visible en cada tarjeta al expandir.
+
 ## 2.0.61
 
 - Hoy → Tarjetas: arriba del card, el **total gastado con tarjeta al momento** (consumo en vivo de todas las tarjetas, en pesos y en dólares), con el mismo estilo que el total del card Cuentas.
