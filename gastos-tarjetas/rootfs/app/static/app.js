@@ -9415,6 +9415,35 @@ function hoyPeriodoShift(d, actual, delta) {
   _hoyPeriodo = ym >= actual ? null : ym;
   loadHoy();
 }
+// ── Movimiento de Hoy: la cifra cuenta hasta su valor y la barra se llena ────
+// Una sola vez por (período, base): al cargar y al cambiar de mes o de base. Si
+// la tarjeta se vuelve a dibujar mientras corre (caché → datos frescos) sigue
+// desde donde iba, y después no se repite. Con «Reducir movimiento» no se anima.
+let _hoyAnim = { key: null, t0: 0 };
+const _HOY_ANIM_MS = 900;
+function _hoyAnimacion(key) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const ahora = performance.now();
+  if (_hoyAnim.key !== key) _hoyAnim = { key, t0: ahora };
+  const pasado = ahora - _hoyAnim.t0;
+  return pasado < _HOY_ANIM_MS ? pasado : null;
+}
+function _hoyContar(nodo, valor, pasado) {
+  const t0 = performance.now() - pasado;
+  (function paso(t) {
+    const p = Math.min(1, (t - t0) / _HOY_ANIM_MS);
+    nodo.textContent = _fmtMoney(Math.round(valor * (1 - Math.pow(1 - p, 3))), "ARS");
+    if (p < 1 && nodo.isConnected) requestAnimationFrame(paso);
+  })(performance.now());
+}
+// Cifra grande + barra: devuelve la cifra; `gasto` es el relleno de la barra.
+function _hoyAnimar(key, monto, valor, gasto) {
+  const pasado = _hoyAnimacion(key);
+  if (pasado == null) return;
+  _hoyContar(monto, valor, pasado);
+  gasto.classList.add("anima");
+  gasto.style.animationDelay = `-${Math.round(pasado)}ms`;
+}
 function _renderHoy(d) {
   const box = document.getElementById("hoy-hero");
   const hoy = new Date(d.hoy + "T12:00:00");
@@ -9451,6 +9480,7 @@ function _renderHoy(d) {
       stored.hoy_base = k;
       localStorage.setItem("ui_prefs", JSON.stringify(stored));
       _renderHoy(d);
+      box.querySelectorAll(".hoy-card-head, .hoy-monto, .hoy-frase, .hoy-barra, .hoy-pie").forEach(n => n.classList.add("entra"));
       box.querySelector(`.hoy-base [aria-selected="true"]`)?.focus();
     };
     seg.appendChild(b);
@@ -9504,7 +9534,8 @@ function _renderHoy(d) {
          { ok: "Vas bien", warn: "Vas rápido", danger: "Te pasaste" }[estado]);
   head.appendChild(chip);
   titulo.textContent = restante < 0 ? `Te pasaste en ${mes}` : cerrado ? `Te sobró en ${mes}` : `Te quedan en ${mes}`;
-  box.appendChild(el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS")));
+  const montoEl = el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS"));
+  box.appendChild(montoEl);
   if (cerrado) {
     box.appendChild(el("p", "hoy-frase", `Gastaste ${_fmtMoney(d.gastado, "ARS")}, el ${Math.round(pctGasto)}% del presupuesto.`));
   } else if (restante >= 0) {
@@ -9526,6 +9557,7 @@ function _renderHoy(d) {
   const pista = el("div", "hoy-barra-pista");
   const gasto = el("div", "hoy-barra-gasto" + (estado === "ok" ? "" : " " + estado));
   gasto.style.setProperty("--pct", `${Math.min(pctGasto, 100)}%`);
+  _hoyAnimar(`${d.periodo}|presupuesto`, montoEl, Math.abs(restante), gasto);
   pista.appendChild(gasto);
   // En un período cerrado no hay "hoy": solo la barra.
   if (cerrado) { barra.classList.add("sin-hoy"); barra.append(pista); } else barra.append(marca, pista);
@@ -9569,7 +9601,8 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
     cerrado ? (ok ? `Ahorraste ${pctAhorro}%` : "Gastaste más de lo que entró")
             : (ok ? `Ahorrás ${pctAhorro}%` : "Gastás más de lo que entra")));
   titulo.textContent = ok ? (cerrado ? `En ${mes} ahorraste` : `Te queda de lo que entró en ${mes}`) : `Gastaste de más en ${mes}`;
-  box.appendChild(el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS")));
+  const montoEl = el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS"));
+  box.appendChild(montoEl);
   // Si se gastó más de lo que entró, un porcentaje (p. ej. 1900%) no dice nada: montos.
   box.appendChild(el("p", "hoy-frase", ok
     ? `Entraron ${_fmtMoney(ing, "ARS")} y gastaste el ${Math.round(pctGasto)}%.`
@@ -9584,6 +9617,7 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
   const pista = el("div", "hoy-barra-pista");
   const gasto = el("div", "hoy-barra-gasto" + (ok ? "" : " danger"));
   gasto.style.setProperty("--pct", `${Math.min(pctGasto, 100)}%`);
+  _hoyAnimar(`${d.periodo}|ingresos`, montoEl, Math.abs(restante), gasto);
   pista.appendChild(gasto);
   // En un período cerrado no hay "hoy": solo la barra.
   if (cerrado) { barra.classList.add("sin-hoy"); barra.append(pista); } else barra.append(marca, pista);

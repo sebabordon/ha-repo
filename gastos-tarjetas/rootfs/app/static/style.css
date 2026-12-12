@@ -3651,3 +3651,47 @@ html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
   .ctx-menu { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-surface); }
   .confirm-box { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-surface); }
 }
+
+/* ── Movimiento (DESIGN.md → «Movimiento») ───────────────────────────────────
+   Solo transform y opacity. Las entradas son CSS puro: se disparan solas cuando el
+   diálogo pasa de display:none a visible. La salida la hace un «fantasma» (core.js →
+   _fantasma). Con «Reducir movimiento» la regla global de arriba las deja instantáneas. */
+:root { --e-ios: cubic-bezier(.32,.72,0,1); --e-out: cubic-bezier(.22,1,.36,1); }
+@keyframes mov-fondo-in  { from { opacity: 0; } }
+@keyframes mov-fondo-out { to   { opacity: 0; } }
+@keyframes mov-hoja-in   { from { transform: translateY(100%); } }
+@keyframes mov-hoja-out  { to   { transform: translateY(100%); } }
+@keyframes mov-caja-in   { from { opacity: 0; transform: scale(.92); } }
+@keyframes mov-caja-out  { to   { opacity: 0; transform: scale(.96); } }
+@keyframes mov-aviso-in  { from { opacity: 0; transform: translateY(-100%); } }
+@keyframes mov-aviso-out { to   { opacity: 0; transform: translateY(-100%); } }
+@keyframes mov-sube      { from { opacity: 0; transform: translateY(8px); } }
+@keyframes mov-barra     { from { width: 0; } }
+
+.modal-overlay, .modal-backdrop:not(.ctx-fondo) { animation: mov-fondo-in .3s ease; }
+.modal-box, .confirm-box { animation: mov-caja-in .3s var(--e-ios); }
+.hoja { animation: mov-hoja-in .42s var(--e-ios); }
+.toast.show { animation: mov-aviso-in .45s var(--e-ios); }
+.toast.show.saliendo { animation: mov-aviso-out .24s ease-in forwards; }
+.gtab-content.active, .hoy-hero .entra { animation: mov-sube .28s var(--e-out); }
+.hoy-barra-gasto.anima { animation: mov-barra .9s var(--e-out) both; }
+.gtab { transition: background-color .25s, box-shadow .25s, color .25s; }
+
+/* Salida: copia sin ids ni clics que se borra sola */
+.fantasma { pointer-events: none; animation: mov-fondo-out .26s ease forwards; }
+.fantasma .modal-box, .fantasma .confirm-box { animation: mov-caja-out .22s ease forwards; }
+.fantasma .hoja { animation: mov-hoja-out .3s var(--e-ios) forwards; }
+@media (max-width: 640px) {
+  :is(#gasto-panel, .panel-hoja) .gp-box { animation: mov-hoja-in .42s var(--e-ios); }
+  .fantasma :is(#gasto-panel, .panel-hoja) .gp-box, .fantasma.panel-hoja .gp-box, .fantasma#gasto-panel .gp-box { animation: mov-hoja-out .3s var(--e-ios) forwards; }
+}
+/* Mientras se arrastra, sin transiciones ni animaciones de entrada */
+.arrastrando, .arrastrando * { transition: none !important; animation: none !important; }
+
+/* Tirar para actualizar (Hoy, celular) */
+#tab-resumen { transition: transform .35s var(--e-ios); }
+#tab-resumen.arrastrando { transition: none; }
+.ptr { position: fixed; top: calc(46px + env(safe-area-inset-top)); left: 0; right: 0; height: 56px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; pointer-events: none; opacity: 0; color: var(--text-muted); font-size: var(--fs-sm); }
+.ptr-rueda { width: 20px; height: 20px; border: 2.5px solid var(--c-border-strong); border-top-color: var(--c-info); border-radius: 50%; }
+.ptr.girando .ptr-rueda { animation: saldo-chip-refresh-spin .8s linear infinite; }
+@media (min-width: 641px) { .ptr { display: none; } }
