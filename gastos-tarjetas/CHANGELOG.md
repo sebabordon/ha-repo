@@ -1,3 +1,11 @@
+## 2.0.56
+
+Ícono por cuenta.
+
+- **Emoji o imagen** para cada cuenta (Config → Cuentas → detalle): escribís un emoji, subís una imagen (PNG, JPG, WebP, GIF o ICO, hasta 500 KB) o usás «Traer del sitio» con el dominio del banco (apple-touch-icon, ícono declarado o favicon). Se guarda en la carpeta de datos del usuario (`iconos/`), no en el repositorio, y se sirve con sesión.
+- Se ve en la lista de cuentas, en los saldos y en las filas de transferencia (`Galicia → 💵 Efectivo ARS`).
+- Seguridad de «Traer del sitio»: solo https al puerto 443, el host tiene que resolver a direcciones públicas (nada de localhost ni red interna, también en cada redirección), máximo 3 redirecciones, 6 s de espera, tope de tamaño y se valida que sea una imagen real. Se rechaza SVG.
+
 ## 2.0.55
 
 Efectivo y extracciones. Una extracción de cajero deja de ser un gasto y pasa a ser una transferencia del banco a tu cuenta de efectivo.

@@ -3711,3 +3711,13 @@ tr.mov-nocuenta { opacity: .6; }
 tr.mov-nocuenta .gm-monto, tr.mov-nocuenta .col-amount { text-decoration: line-through; }
 .mov-tag { display: inline-block; margin-left: .35rem; padding: .05rem .45rem; border-radius: var(--r-pill); background: var(--c-surface-3); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; vertical-align: 1px; white-space: nowrap; }
 .gs-neutros { margin-top: .35rem; font-size: var(--fs-xs); color: var(--text-muted); }
+
+/* ── Ícono de cuenta (imagen o emoji): saldos, filas de transferencia, Config → Cuentas ── */
+.cta-ico { display: inline-grid; place-items: center; flex: none; width: 1.15em; height: 1.15em; margin-right: .3em; border-radius: 5px; overflow: hidden; vertical-align: -.2em; line-height: 1; }
+.cta-ico img { width: 100%; height: 100%; object-fit: contain; }
+.cta-ico.em { font-size: .95em; background: var(--c-surface-3); }
+.cta-ico.grande { width: 34px; height: 34px; margin: 0; border-radius: 9px; font-size: 1.1rem; }
+.cd-icono { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0 .75rem; }
+.cd-icono .cd-emo { width: 5.5rem; }
+.cd-icono .cd-dom { width: 11rem; }
+.cd-icono-prev { display: inline-flex; }

@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from routes import upload, gastos, rules, stats, auth, cuentas, presupuesto, admin, config_route, charts, cuotas
+from routes import upload, gastos, rules, stats, auth, cuentas, cuenta_iconos, presupuesto, admin, config_route, charts, cuotas
 from routes import scrapers as scrapers_routes
 from routes import scraper_instances_routes
 from routes import categorias_route
@@ -250,6 +250,7 @@ app.include_router(gastos.router,     prefix="/api",  tags=["gastos"])
 app.include_router(rules.router,      prefix="/api",  tags=["rules"])
 app.include_router(stats.router,      prefix="/api",  tags=["stats"])
 app.include_router(cuentas.router,    prefix="/api",  tags=["cuentas"])
+app.include_router(cuenta_iconos.router, prefix="/api", tags=["cuentas"])
 app.include_router(presupuesto.router,  prefix="/api",   tags=["presupuesto"])
 app.include_router(config_route.router, prefix="/api",   tags=["config"])
 app.include_router(charts.router,          prefix="/api",   tags=["charts"])

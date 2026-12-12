@@ -556,6 +556,11 @@ def init_db():
         )
 
         ccols = {r[1] for r in conn.execute("PRAGMA table_info(cuentas)").fetchall()}
+        # Ícono de la cuenta: emoji y/o imagen (archivo en iconos/ del usuario); icono_v
+        # cambia con cada edición para que el navegador no use una imagen vieja.
+        for _c in ("icono_emoji TEXT", "icono_img TEXT", "icono_v INTEGER"):
+            if _c.split()[0] not in ccols:
+                conn.execute(f"ALTER TABLE cuentas ADD COLUMN {_c}")
         if "tipo" not in ccols:
             conn.execute("ALTER TABLE cuentas ADD COLUMN tipo TEXT DEFAULT 'auto'")
         if "cuenta_tipo" not in ccols:
