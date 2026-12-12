@@ -481,6 +481,9 @@ esas filas: las muestra en gris y sin signo, y el resumen dice qué dejó afuera
 - **Una transferencia = una fila** «Origen → Destino» (dos movimientos guardados, uno por cuenta,
   unidos por `transfer_pairs`). Sin pareja: «Origen → ¿?» en ámbar. Se vinculan desde la sub-solapa
   Transferencias (sugerencias por monto y fecha, con cola de confirmación).
+- **Extracciones de efectivo:** una extracción es una transferencia del banco a la cuenta de efectivo
+  (predeterminada por moneda, Config → Importación). Se detectan por palabras del concepto y se
+  convierten con confirmación (o solas, solo las nuevas). El destino se cambia en el panel del movimiento.
 - «No cuenta»: fila apagada, monto tachado y etiqueta.
 - No existe el interruptor «Sin especiales» ni «Especial» en categorías o reglas.
 

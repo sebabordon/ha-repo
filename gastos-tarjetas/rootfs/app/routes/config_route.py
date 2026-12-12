@@ -406,28 +406,45 @@ def put_categorizacion_config(body: dict, request: Request):
     return {"ok": True}
 
 
-# ── Categorías especiales fijas (excluidas de totales/gráficos) ──────────────
+# ── Efectivo y extracciones ──────────────────────────────────────────────────
 
-@router.get("/config/especiales")
-def get_especiales_config(request: Request):
+@router.get("/config/efectivo")
+def get_efectivo_config(request: Request):
     require_auth(request)
     from user_config import config_default
+    from db import get_cuentas, efectivo_default
     cfg = read_user_config()
     return {
-        "categorias_especiales_builtin": list(
-            cfg.get("categorias_especiales_builtin")
-            or config_default("categorias_especiales_builtin")),
+        "efectivo_default_ars": cfg.get("efectivo_default_ars") or "",
+        "efectivo_default_usd": cfg.get("efectivo_default_usd") or "",
+        "efectivo_efectivo_ars": efectivo_default("ARS") or "",   # la que se usa de verdad
+        "efectivo_efectivo_usd": efectivo_default("USD") or "",
+        "extraccion_palabras": list(cfg.get("extraccion_palabras") or config_default("extraccion_palabras")),
+        "extraccion_auto": bool(cfg.get("extraccion_auto")),
+        "extraccion_auto_desde": cfg.get("extraccion_auto_desde") or "",
+        "cuentas": [{"fuente": c["fuente"], "nombre": c.get("nombre") or c["fuente"],
+                     "moneda": c.get("moneda") or "ARS", "tipo": c.get("tipo") or "auto"}
+                    for c in get_cuentas()],
     }
 
 
-@router.put("/config/especiales")
-def put_especiales_config(body: dict, request: Request):
+@router.put("/config/efectivo")
+def put_efectivo_config(body: dict, request: Request):
     require_auth(request)
+    from datetime import date
     from user_config import config_default
     cfg = read_user_config()
-    if "categorias_especiales_builtin" in body:
-        names = [str(c).strip() for c in (body["categorias_especiales_builtin"] or []) if str(c).strip()]
-        cfg["categorias_especiales_builtin"] = names or config_default("categorias_especiales_builtin")
+    for k in ("efectivo_default_ars", "efectivo_default_usd"):
+        if k in body:
+            cfg[k] = str(body[k] or "").strip()
+    if "extraccion_palabras" in body:
+        pal = [str(p).strip() for p in (body["extraccion_palabras"] or []) if str(p).strip()]
+        cfg["extraccion_palabras"] = pal or config_default("extraccion_palabras")
+    if "extraccion_auto" in body:
+        nuevo = bool(body["extraccion_auto"])
+        if nuevo and not cfg.get("extraccion_auto"):
+            cfg["extraccion_auto_desde"] = date.today().isoformat()   # nunca retroactivo
+        cfg["extraccion_auto"] = nuevo
     write_user_config(cfg)
     return {"ok": True}
 
