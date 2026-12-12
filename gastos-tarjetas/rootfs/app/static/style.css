@@ -2547,7 +2547,7 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hoy-vacio { margin: 0; padding: var(--gap-block) 0; text-align: center; color: var(--text-muted); }
 .hoy-vacio[hidden] { display: none; }
 .hoy-hero { display: flex; flex-direction: column; gap: var(--gap-ctl); }
-.hoy-monto { font-size: 2.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.hoy-monto { font-size: 2.5rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .hoy-frase { margin: 0; color: var(--c-text-2); }
 .hoy-barra { position: relative; padding-top: 1.4rem; }
 .hoy-barra-pista { height: 10px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
@@ -3695,3 +3695,9 @@ html.fondo-trabado, html.fondo-trabado body { overflow: hidden; }
 .ptr-rueda { width: 20px; height: 20px; border: 2.5px solid var(--c-border-strong); border-top-color: var(--c-info); border-radius: 50%; }
 .ptr.girando .ptr-rueda { animation: saldo-chip-refresh-spin .8s linear infinite; }
 @media (min-width: 641px) { .ptr { display: none; } }
+
+/* ── Cifras grandes (DESIGN.md → Tipografía): redondeada de Apple y símbolo chico ──
+   Solo la cifra de Hoy y las de saldos/totales; tablas y listas quedan como estaban.
+   ui-rounded existe en Safari/iOS; en otros navegadores cae a la letra del sistema. */
+.hoy-monto, .saldo-chip-monto, .hs-totals { font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; }
+.hoy-monto .sim, .saldo-chip-monto .sim, .hs-totals .sim { font-size: .55em; font-weight: 600; color: var(--text-muted); margin-right: .05em; vertical-align: .45em; letter-spacing: 0; }

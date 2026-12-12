@@ -1,3 +1,7 @@
+## 2.0.53
+
+- **Tipografía de cifras (opción B aprobada en la maqueta).** La cifra principal de Hoy y las cifras grandes de saldos y totales usan la redondeada de Apple (`ui-rounded`; en navegadores que no la tienen cae a la letra del sistema), peso 700, y el símbolo de moneda («$», «U$S») baja a .55× y se atenúa. Tablas y listas quedan como estaban. Solo estilo: `.sim` en `_saldoChipMonto` y `_setCifra` (Hoy, también durante el conteo), reglas al final de `style.css`.
+
 ## 2.0.52
 
 Movimiento y gestos (maqueta aprobada). Solo `transform` y `opacity`; con «Reducir movimiento» del sistema no hay desplazamientos, escalas ni cuentas.

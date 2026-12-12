@@ -304,6 +304,9 @@ táctiles `--fs-md` nunca baja de 16px para que iOS no haga zoom en los campos.
 **Una sola familia:** la del `body`; botones y campos la heredan (monoespaciada
 solo para códigos y logs). Los gráficos usan la misma familia en `--fs-xs`.
 **Páginas aparte** (ingreso, administración, carga rápida) cargan `static/base.css`, igual que la app: ahí viven el reset, los tokens, la letra y el tema oscuro. Nunca se redefinen en cada página.
+**Cifras grandes** (cifra de Hoy, saldos y totales): redondeada del sistema
+(`ui-rounded`) y símbolo de moneda en `<span class="sim">` (.55×, atenuado). Las
+cifras de tablas y listas no lo llevan.
 Excepciones: el campo del monto de la carga rápida y sus iconos grandes, y la
 cifra principal de Hoy (`.hoy-monto`, 2.5rem): una sola por pantalla.
 
