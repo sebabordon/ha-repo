@@ -1,3 +1,12 @@
+## 2.0.50
+
+Accesibilidad (VoiceOver, contraste alto, transparencia reducida). No cambia el aspecto de ningún control.
+
+- **Los avisos se anuncian.** El toast ahora es una región `status` (los errores, `alert`): VoiceOver lee «Guardado» o el error sin que haya que buscarlo en pantalla. `index.html`, `core.js`.
+- **Campos sin nombre.** VoiceOver leía 117 campos como «campo de texto» a secas: los saldos de Hoy, el selector de persona de cada movimiento, los de mes, moneda, ordenar e importación. Ahora cada uno tiene su nombre («Saldo de MercadoPago», «Persona de “Super Tour”», «Mes»…). `a11y.js`.
+- **Contraste alto.** Con «Aumentar contraste» de iOS (`prefers-contrast: more`) se refuerzan bordes, texto apagado, rellenos y el anillo de foco, en claro y oscuro. `style.css`.
+- **Transparencia reducida.** Con `prefers-reduced-transparency` los fondos translúcidos (menú contextual, alertas de confirmación) pasan a sólidos. `style.css`.
+
 ## 2.0.49
 
 Endurecimiento de seguridad (auditoría externa).

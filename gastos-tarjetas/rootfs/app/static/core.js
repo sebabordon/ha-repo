@@ -98,6 +98,9 @@ function showToast(msg, type = "ok", duration = 3500) {
   el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
     <button class="toast-close" onclick="this.closest('.toast').classList.remove('show')">✕</button>`;
   el.className = `toast toast-${type} show`;
+  // VoiceOver: los errores interrumpen (alert); el resto espera su turno (status).
+  el.setAttribute("role", type === "err" ? "alert" : "status");
+  el.setAttribute("aria-live", type === "err" ? "assertive" : "polite");
   clearTimeout(el._t);
   if (duration > 0) el._t = setTimeout(() => el.classList.remove("show"), duration);
 }
