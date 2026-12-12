@@ -6160,6 +6160,11 @@ function renderVencimientos(items) {
   widget.closest(".hs-card").style.display = order.length ? "" : "none";
   if (!order.length) { widget.style.display = "none"; return; }
   widget.style.display = "";
+  // Total gastado con tarjeta al momento (consumo en vivo de cada tarjeta), igual que el total de Cuentas.
+  let totTcArs = 0, totTcUsd = 0;
+  order.forEach(f => { const c = _cuentaByFuente(f); if (c) { totTcArs += Math.max(0, c.saldo || 0); totTcUsd += Math.max(0, c.saldo_usd || 0); } });
+  document.getElementById("hs-totals-tarjetas").innerHTML = `<div>${_saldoChipMonto(totTcArs, "ARS")}</div>`
+    + (totTcUsd ? `<div>${_saldoChipMonto(totTcUsd, "USD")}</div>` : "");
   const impagas = order.filter(f => vencByFuente[f] && !vencByFuente[f].pagada).length;
   document.getElementById("hs-info-tarjetas").textContent =
     impagas ? `${impagas} por pagar` : "Al día";
