@@ -1,3 +1,7 @@
+## 2.0.69
+
+- Reservas de Mercado Pago: el emparejado ahora usa el **identificador de la reserva** que trae cada movimiento (reserva_id) y solo cae al nombre del concepto si no lo tiene. Una misma reserva que Mercado Pago llamó de dos maneras («Especial Master» y «Gastos con Tarjetas» tienen el mismo identificador) queda en una sola cuenta.
+
 ## 2.0.68
 
 - **Reservas de Mercado Pago:** las transferencias automáticas «Transferencia hacia Reserva X» (por ejemplo $2.000 por compra) ahora se emparejan: cada cuenta `Reserva …` queda con su nombre como palabra de emparejado y aparecen en Movimientos → Transferencias → «Transferencias con cuentas sin depósitos propios» (hacia y desde la reserva). Al confirmar se crea la otra punta en la reserva y, si activás «Convertir solas las nuevas», se vinculan solas las que lleguen desde ese día. El saldo de la reserva sigue viniendo del release report; no se toca.
