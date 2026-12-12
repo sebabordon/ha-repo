@@ -6166,8 +6166,10 @@ function renderVencimientos(items) {
   document.getElementById("hs-totals-tarjetas").innerHTML = `<div>${_saldoChipMonto(totTcArs, "ARS")}</div>`
     + (totTcUsd ? `<div>${_saldoChipMonto(totTcUsd, "USD")}</div>` : "");
   const impagas = order.filter(f => vencByFuente[f] && !vencByFuente[f].pagada).length;
-  document.getElementById("hs-info-tarjetas").textContent =
-    impagas ? `${impagas} por pagar` : "Al día";
+  // Colapsado, el encabezado muestra el total (igual que Cuentas); lo por pagar se ve en cada tarjeta.
+  document.getElementById("hs-info-tarjetas").innerHTML =
+    _saldoChipMonto(totTcArs, "ARS") + (totTcUsd ? ` · ${_saldoChipMonto(totTcUsd, "USD")}` : "");
+  document.getElementById("hs-info-tarjetas").title = impagas ? `${impagas} por pagar` : "Al día";
   // Primero las impagas (por urgencia), después las pagadas / sin resumen
   const _rank = f => { const x = vencByFuente[f]; return !x || x.pagada ? 9 : ({ vencido: 0, urgente: 1, pronto: 2, ok: 3 })[x.cls]; };
   order.sort((a, b) => _rank(a) - _rank(b));
