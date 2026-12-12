@@ -2519,13 +2519,31 @@ def buscar_puntas(desde: Optional[str] = None) -> list[dict]:
     for c in ctas:
         c["pal"] = [_sin_acentos(p).strip() for p in c["punta_palabras"].replace("\n", ",").split(",") if p.strip()]
     propias = {c["fuente"] for c in ctas}
+    # Las reservas de Mercado Pago traen su identificador en el movimiento original: es más
+    # fiable que el nombre del concepto (una misma reserva puede haberse llamado distinto).
+    por_reserva: dict = {}
+    try:
+        import json as _json
+        with _conn() as conn:
+            for rr in conn.execute("SELECT gasto_id, raw_data FROM movimientos_raw "
+                                   "WHERE gasto_id IS NOT NULL AND raw_data LIKE '%\"reserva_id\"%'"):
+                try:
+                    rid = (_json.loads(rr["raw_data"]) or {}).get("reserva_id")
+                except Exception:
+                    rid = None
+                if rid:
+                    por_reserva[rr["gasto_id"]] = "mp_reserva_" + str(rid).replace("-", "")[:8]
+    except sqlite3.OperationalError:
+        pass   # sin tabla movimientos_raw (sin scrapers)
+    por_fuente = {c["fuente"]: c for c in ctas}
     out = []
     for r in rows:
         if r["fuente"] in propias:
             continue
         txt = _sin_acentos(r["descripcion_editada"] or r["descripcion"])
-        for c in ctas:
-            if (c["moneda"] or "ARS") not in (r["moneda"], "MULTI") or not any(p in txt for p in c["pal"]):
+        exacta = por_fuente.get(por_reserva.get(r["id"], ""))
+        for c in ([exacta] if exacta else ctas):
+            if (c["moneda"] or "ARS") not in (r["moneda"], "MULTI") or (not exacta and not any(p in txt for p in c["pal"])):
                 continue
             out.append({"id": r["id"], "fecha": r["fecha"], "descripcion": r["descripcion_editada"] or r["descripcion"],
                         "monto": r["monto"], "moneda": r["moneda"], "fuente": r["fuente"],
