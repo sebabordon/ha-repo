@@ -1,3 +1,13 @@
+## 2.0.49
+
+Endurecimiento de seguridad (auditoría externa).
+
+- **Push: el endpoint de la suscripción se valida (SSRF).** Antes el servidor le hacía POST a cualquier URL que mandara el cliente (red local, Supervisor). Ahora solo se aceptan `https` de los servicios push de los navegadores (FCM, Apple, Mozilla, Windows); las suscripciones ya guardadas con otro host no se usan. `routes/push.py`.
+- **Las credenciales de scrapers siempre se cifran.** Sin `scraper_encryption_key` quedaban en texto plano en SQLite. Ahora se autogenera `/data/scraper_key` (0600) y se usa si no hay clave en el add-on; se descifra con ambas, así que poner la clave después no pierde nada. Una migración (`encrypt_scraper_configs_v1`) cifra las filas que estaban en plano. El backup completo del admin ya NO incluye `scraper_key`: al restaurar en otra instalación hay que volver a cargar las credenciales de los scrapers. `scraper_crypto.py`, `db.py`, `routes/admin.py`.
+- **Dos emails ya no pueden compartir carpeta de datos.** `juan+x@…` y `juan_x@…` caían en la misma carpeta (y la misma base). `/data/userdirs.json` registra el dueño de cada carpeta (el primero se la queda, las actuales no cambian) y el otro recibe una con sufijo de hash. El registro además exige un email simple (letras, números, `. _ -`). `userctx.py`, `auth.py`.
+- **Límite de intentos de login por IP real y por cuenta.** Detrás de Nginx Proxy Manager todos compartían una sola IP: diez fallos de cualquiera bloqueaban el login de todos. Si el pedido llega desde una IP privada (el proxy) se usa `X-Real-IP` (o la última entrada de `X-Forwarded-For`); quien llega directo no puede falsificarla. Además, 15 fallos sobre un mismo email lo bloquean 15 min. `verify_password` tarda lo mismo exista o no el usuario, y `/auth/logout` ignora pedidos que vienen de otro sitio. `routes/auth.py`, `auth.py`.
+- **Chequeo de origen (CSRF / websocket) y cabeceras de seguridad.** Todo POST/PUT/PATCH/DELETE y el websocket del visor deben venir del mismo origen (SameSite=Lax no cubre a otros servicios del mismo dominio). Se agregan CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y HSTS (en HTTPS). Detrás de HA ingress no se chequea el origen ni se limita el iframe. `main.py`.
+
 ## 2.0.48
 
 - **Hoy se actualiza al categorizar.** Categorizar un movimiento desde la tabla o el panel de edición refrescaba solo los gráficos, así que «Para categorizar» seguía mostrando el movimiento (y el presupuesto y el día de Hoy quedaban viejos) hasta recargar. Ahora se refrescan también al categorizar con IA, al aplicar una regla a los seleccionados y cuando aprender una regla categoriza gastos sin categoría.
