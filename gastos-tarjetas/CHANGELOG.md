@@ -1,3 +1,7 @@
+## 2.0.61
+
+- Hoy → Tarjetas: arriba del card, el **total gastado con tarjeta al momento** (consumo en vivo de todas las tarjetas, en pesos y en dólares), con el mismo estilo que el total del card Cuentas.
+
 ## 2.0.60
 
 Fix: al cambiar la fecha de un movimiento la lista no se actualizaba (la fila seguía en el grupo del día anterior, y Hoy, gráficos y saldos quedaban con la fecha vieja). Ahora, tanto desde la fila como desde el panel, se refresca todo.
