@@ -1,3 +1,7 @@
+## 2.0.60
+
+Fix: al cambiar la fecha de un movimiento la lista no se actualizaba (la fila seguía en el grupo del día anterior, y Hoy, gráficos y saldos quedaban con la fecha vieja). Ahora, tanto desde la fila como desde el panel, se refresca todo.
+
 ## 2.0.59
 
 - Extracciones detectadas: **«Ignorar las elegidas»** las saca de la lista y siguen siendo gastos como hasta ahora (no se convierten ni pierden su categoría). **«Elegir todas»** marca o desmarca la lista. Pensado para convertir solo lo reciente e ignorar el historial viejo; las ignoradas tampoco las toma «Convertir solas las nuevas».

@@ -3643,7 +3643,7 @@ async function saveGastoPanel() {
   if (cambioDst) { await loadSaldos(); await loadGastos(); refreshAfterDataChange(); return; }
   if (cambioNC) { await loadGastos(); refreshAfterDataChange(); return; }   // los totales cambian
   if (!tr) { refreshAfterDataChange(); return; }   // abierto desde Hoy, sin fila de tabla
-  if (cambioFecha) { await loadGastos(); loadMonthlyChart(); loadCharts(); loadBudgetChart(); }
+  if (cambioFecha) { refreshAfterDataChange(); return; }   // Hoy, gráficos y saldos también dependen de la fecha
   else tr.replaceWith(_gastoRow(g));
 }
 
@@ -4006,7 +4006,7 @@ async function saveFecha(id, input) {
   if (res.ok) {
     input.classList.remove("dirty");
     showToast("Fecha actualizada.", "ok", 1500);
-    loadMonthlyChart();
+    refreshAfterDataChange();   // la fila cambia de día/grupo, y Hoy, gráficos y saldos dependen de la fecha
   } else {
     showToast("Error al guardar fecha.", "err");
   }
