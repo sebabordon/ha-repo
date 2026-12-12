@@ -481,6 +481,8 @@ esas filas: las muestra en gris y sin signo, y el resumen dice qué dejó afuera
 - **Una transferencia = una fila** «Origen → Destino» (dos movimientos guardados, uno por cuenta,
   unidos por `transfer_pairs`). Sin pareja: «Origen → ¿?» en ámbar. Se vinculan desde la sub-solapa
   Transferencias (sugerencias por monto y fecha, con cola de confirmación).
+- **Ícono de cuenta:** imagen → emoji → ícono genérico; chip de 1,15 em (`.cta-ico`) antes del nombre en
+  saldos y filas de transferencia, 34 px en la lista de Config. Se edita en el detalle de la cuenta.
 - **Extracciones de efectivo:** una extracción es una transferencia del banco a la cuenta de efectivo
   (predeterminada por moneda, Config → Importación). Se detectan por palabras del concepto y se
   convierten con confirmación (o solas, solo las nuevas). El destino se cambia en el panel del movimiento.

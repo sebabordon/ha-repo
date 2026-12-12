@@ -3630,7 +3630,12 @@ function _decorarMov(tr, g) {
     const eg = _isEgreso(g.monto);
     const sale = eg ? g.fuente : g.par?.fuente, entra = eg ? g.par?.fuente : g.fuente;
     const nom = f => f ? _cuentaNombre(f) : "¿?";
-    if (desc) { desc.textContent = `${nom(sale)} → ${nom(entra)}`; desc.title = g.descripcion || ""; }
+    if (desc) {
+      desc.replaceChildren();
+      const lado = f => { const i = _cuentaIcono(_cuentaData(f)); if (i) desc.append(i); desc.append(nom(f)); };
+      lado(sale); desc.append(" → "); lado(entra);
+      desc.title = g.descripcion || "";
+    }
     tr.querySelectorAll(".gm-monto, .col-amount").forEach(m => {
       m.classList.remove("egreso", "ingreso");
       m.textContent = _fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda);
@@ -5742,7 +5747,7 @@ function renderSaldos(cuentas) {
       <div class="saldo-chip" id="saldo-card-${c.fuente}">
         ${refreshBtn}
         <div class="saldo-chip-btn${scrapeCls}">
-          <button type="button" class="saldo-chip-name" onclick="_verCuenta('${c.fuente}')" title="Ver los movimientos de ${escHtml(c.nombre)}">${escHtml(c.nombre)}</button>
+          <button type="button" class="saldo-chip-name" onclick="_verCuenta('${c.fuente}')" title="Ver los movimientos de ${escHtml(c.nombre)}">${_cuentaIcono(c)?.outerHTML || ""}${escHtml(c.nombre)}</button>
           <button type="button" class="saldo-chip-monto" onclick="toggleSaldoEdit('${c.fuente}')" title="${escHtml(fechaTitle)} — tocá para editar el saldo${escHtml(scrapeTtl)}">${montoHtml}</button>
         </div>
         <div class="saldo-edit-row" id="saldo-edit-${c.fuente}" style="display:none">
@@ -5860,6 +5865,24 @@ function _cuentaNombre(fuente) {
 function _cuentaShortName(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
   return (c && (c.short_name || c.nombre)) || _FUENTE_LABELS[fuente] || fuente.replace(/_/g, " ");
+}
+// ── Ícono de cuenta: imagen → emoji → nada (el llamador pone su ícono genérico) ──
+function _cuentaData(fuente) {
+  return (_widgetCuentas || []).find(x => x.fuente === fuente) || (_cuentasData || []).find(x => x.fuente === fuente) || null;
+}
+// Devuelve un <span class="cta-ico"> con la imagen o el emoji de la cuenta, o null si no tiene.
+function _cuentaIcono(c, extra = "") {
+  if (!c || (!c.icono_img && !c.icono_emoji)) return null;
+  const s = document.createElement("span");
+  s.className = "cta-ico" + (extra ? " " + extra : "");
+  if (c.icono_img) {
+    const im = document.createElement("img");
+    im.alt = ""; im.loading = "lazy";
+    im.src = `${BASE}/api/cuentas/${encodeURIComponent(c.fuente)}/icono?v=${c.icono_v || 0}`;
+    s.appendChild(im);
+  } else { s.classList.add("em"); s.textContent = c.icono_emoji; }
+  s.setAttribute("aria-hidden", "true");
+  return s;
 }
 // Nombre completo de la cuenta, para líneas de texto y listas (el corto queda para chips angostos).
 function _cuentaNombre(fuente) {
@@ -7101,12 +7124,46 @@ function renderCuentas() {
     <div class="cuentas-detalle">${sel ? _renderCuentaCard(sel, idxSel)
       : `<p class="hint cd-vacio">Elegí una cuenta para ver y cambiar su configuración.</p>`}</div>`;
   if (sel?.tipo === "manual") loadMovimientos(sel.fuente);
+  if (sel) _cuentaIconoWire(sel);
   const bo = document.getElementById("btn-ordenar-cuentas");
   if (bo) bo.textContent = _cuentasOrdenando ? "✓ Listo" : "↕ Ordenar";
 }
 
 let _cuentaSel = sessionStorage.getItem("cuenta-sel") || null;   // fuente abierta en el detalle
 let _cuentasOrdenando = false;
+
+// Ícono de la cuenta abierta en el detalle: emoji, imagen subida o traída del sitio.
+async function _cuentaIconoWire(c) {
+  const box = document.querySelector(`.cd-icono[data-fuente="${c.fuente}"]`);
+  if (!box) return;
+  const prev = box.querySelector(".cd-icono-prev");
+  prev.replaceChildren(_cuentaIcono(c, "grande") || _catTile(c.nombre));
+  const base = `/api/cuentas/${encodeURIComponent(c.fuente)}/icono`;
+  const refrescar = async msg => { await loadCuentas(); await loadSaldos(); if (msg) showToast(msg, "ok", 2000); if (_gastosData?.length) _renderGastos(); };
+  const falla = async (r, txt) => { const e = await r.json().catch(() => ({})); showToast(e.detail || txt, "err", 4000); };
+  box.querySelector('[data-act="emoji"]').onclick = async () => {
+    const r = await api(base, { method: "PUT", json: { emoji: box.querySelector(".cd-emo").value.trim() } });
+    r.ok ? refrescar("✓ Ícono guardado") : falla(r, "No se pudo guardar.");
+  };
+  box.querySelector('input[type="file"]').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const fd = new FormData(); fd.append("file", f);
+    const r = await api(base + "-imagen", { method: "POST", body: fd });
+    r.ok ? refrescar("✓ Imagen guardada") : falla(r, "No se pudo subir la imagen.");
+  };
+  box.querySelector('[data-act="sitio"]').onclick = async ev => {
+    const dom = box.querySelector(".cd-dom").value.trim();
+    if (!dom) { showToast("Escribí el sitio del banco, por ejemplo galicia.com.ar.", "warn", 3000); return; }
+    ev.currentTarget.disabled = true;
+    const r = await api(`/api/cuentas/${encodeURIComponent(c.fuente)}/icono-sitio`, { method: "POST", json: { dominio: dom } });
+    ev.currentTarget.disabled = false;
+    r.ok ? refrescar("✓ Ícono traído del sitio") : falla(r, "No se pudo traer el ícono.");
+  };
+  box.querySelector('[data-act="quitar"]')?.addEventListener("click", async () => {
+    const r = await api(base, { method: "DELETE" });
+    r.ok ? refrescar("Ícono quitado") : falla(r, "No se pudo quitar.");
+  });
+}
 
 function _cuentaAbrir(fuente) {
   _cuentaSel = fuente || null;
@@ -7141,7 +7198,7 @@ function _renderCuentaFila(c, idx) {
     <div class="cuenta-fila${activa ? " active" : ""}">
       <button type="button" class="cf-abrir" onclick="_cuentaAbrir('${f}')"${activa ? ' aria-current="true"' : ""}
               ${_cuentasOrdenando ? 'tabindex="-1"' : ""}>
-        ${_catTile(c.nombre).outerHTML}
+        ${(_cuentaIcono(c, "grande") || _catTile(c.nombre)).outerHTML}
         <span class="li-main"><span class="li-title">${escHtml(c.nombre)}</span><span class="li-sub">${escHtml(partes.join(" · "))}</span></span>
         <span class="cf-saldo">${saldo}</span>
       </button>
@@ -7269,6 +7326,15 @@ function _renderCuentaCard(c, idx = 0) {
                  value="${c.color || ""}" placeholder="#64748b" autocomplete="off" spellcheck="false">
         </span>
       </label>
+    </div>
+    <div class="cd-icono" data-fuente="${f}">
+      <span class="cd-icono-prev"></span>
+      <input type="text" class="cd-emo" maxlength="8" placeholder="Emoji" aria-label="Emoji de la cuenta" value="${escHtml(c.icono_emoji || "")}" autocomplete="off">
+      <button type="button" class="btn btn-sm" data-act="emoji">Guardar emoji</button>
+      <label class="btn btn-sm cd-subir">Subir imagen<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" hidden></label>
+      <input type="text" class="cd-dom" placeholder="galicia.com.ar" aria-label="Sitio del banco" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn btn-sm" data-act="sitio">Traer del sitio</button>
+      ${c.icono_img || c.icono_emoji ? '<button type="button" class="btn btn-sm" data-act="quitar">Quitar ícono</button>' : ""}
     </div>
     <label class="ui-check-row cd-check">
       Mostrar en Hoy
