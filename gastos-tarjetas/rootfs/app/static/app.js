@@ -3751,54 +3751,33 @@ function _gastoRowBase(g) {
     const u = g.usuario || "";
     const egreso = _isEgreso(g.monto);
     const displayMonto = Math.abs(parseFloat(g.monto));
-        tr.innerHTML = `
-      <td class="col-fecha col-date"><input class="fecha-input" aria-label="Fecha" data-id="${g.id}" type="date" value="${g.fecha}"></td>
-      <td class="desc-cell col-title" data-id="${g.id}" data-original="${escHtml(g.descripcion)}" data-edited="${escHtml(g.descripcion_editada||"")}">
-        <span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):"Click para editar descripción"}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${g.descripcion_editada?'<span class="desc-edit-mark" title="Descripción editada — click para modificar">✏</span>':''}${_splitResumen(g)}
-      </td>
+    // Escritorio: la grilla se lee, no se edita en el lugar (como en iOS). Un clic en
+    // la fila o el ✎ abren el panel de edición; ✂ divide y ✕ borra.
+    const [fy, fm, fd] = String(g.fecha).split("-");
+    tr.dataset.id = g.id;
+    tr.innerHTML = `
+      <td class="col-fecha col-date">${fd}/${fm}/${fy}</td>
+      <td class="desc-cell col-title"><span class="desc-display${g.descripcion_editada?" desc-overridden":""}" title="${g.descripcion_editada?"Original: "+escHtml(g.descripcion):""}">${escHtml(g.descripcion_editada||g.descripcion)}</span>${_splitResumen(g)}</td>
       <td class="col-fuente">${_fuenteBadge(g.fuente, g.archivo_origen)}</td>
-      <td class="col-persona">
-        <select class="usuario-select" onchange="saveUsuario(${g.id},this)">
-          <option value="" ${!u?"selected":""}>—</option>
-          ${_userOptsHtml(u)}
-        </select>
-      </td>
+      <td class="col-persona">${escHtml(u || "—")}</td>
       <td class="col-cat">
-        <span class="col-cat-wrap"><span class="gm-tile-slot"></span><input class="cat-input" data-id="${g.id}" value="${escHtml(g.categoria||"")}"
-          title="${g.partes?"Categoría del resto":g.categoria_fuente?"Fuente: "+g.categoria_fuente:""}"
-          placeholder="Categoría"
-          autocomplete="off" spellcheck="false" /></span>
+        <span class="col-cat-wrap"><span class="gm-tile-slot"></span><span class="cat-txt${g.categoria?"":" vacia"}" title="${g.partes?"Categoría del resto":g.categoria_fuente?"Fuente: "+escHtml(g.categoria_fuente):""}">${escHtml(g.categoria||"Sin categoría")}</span></span>
       </td>
       <td class="monto col-amount ${egreso?"egreso":"ingreso"}">${egreso?"":"+"}${_fmtMoney(displayMonto, g.moneda)}</td>
-      <td class="col-act u-nowrap">
-        <button class="btn btn-sm btn-action" onclick="saveCategoria(${g.id},this)">✓</button>
-        <button class="btn btn-sm btn-action btn-split" title="Dividir en partes" aria-label="Dividir en partes">✂</button>
-        <button class="btn btn-sm btn-action btn-quitar" title="Eliminar este gasto" aria-label="Eliminar este gasto" onclick="deleteGasto(${g.id})">✕</button>
-      </td>`;
+      <td class="col-act u-nowrap"><span class="fila-acc">
+        <button type="button" class="btn btn-sm btn-action btn-editar" title="Editar" aria-label="Editar">${_GLIFO_EDITAR}</button>
+        <button type="button" class="btn btn-sm btn-action btn-split" title="Dividir en partes" aria-label="Dividir en partes">${_GLIFO_DIV}</button>
+        <button type="button" class="btn btn-sm btn-action btn-quitar" title="Eliminar este gasto" aria-label="Eliminar este gasto">${_GLIFO_BORRAR}</button>
+      </span></td>`;
 
-    const catInput   = tr.querySelector(".cat-input");
     tr.querySelector(".gm-tile-slot").replaceWith(_catTile(g.categoria));
-    const saveBtn    = tr.querySelector("td:last-child .btn");
-    const fechaInput = tr.querySelector(".fecha-input");
-    const origCat    = catInput.value;
-    const origFecha  = fechaInput.value;
-
-    _setupCatAC(catInput, origCat, saveBtn, g.id);
-
-    fechaInput.addEventListener("change", () => {
-      if (fechaInput.value !== origFecha) saveFecha(g.id, fechaInput);
-    });
-
-    const descCell = tr.querySelector(".desc-cell");
-    descCell.onclick = () => { if (!_mqSinPersona.matches) _editDescripcion(descCell, g.id); };
-    // Sin la columna Persona (iPad, <1100px) tocar la fila abre el panel de edición del
-    // celular (descripción, fecha, persona, categoría); los campos de la fila siguen
-    // funcionando en el lugar.
     tr.addEventListener("click", e => {
-      if (!_mqSinPersona.matches || e.target.closest("input, select, button, a, .split-resumen")) return;
+      if (e.target.closest("button, a, .split-resumen")) return;
       openGastoPanel(g, tr);
     });
+    tr.querySelector(".btn-editar").onclick = () => openGastoPanel(g, tr);
     tr.querySelector(".btn-split").onclick = () => openSplit(g, tr);
+    tr.querySelector(".btn-quitar").onclick = () => deleteGasto(g.id);
     const resumen = tr.querySelector(".split-resumen");
     if (resumen) resumen.onclick = e => { e.stopPropagation(); openSplit(g, tr); };
     _conMenuGasto(tr, g, () => tr);
