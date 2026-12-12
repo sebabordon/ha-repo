@@ -145,6 +145,98 @@ app.add_middleware(_CookieSegura)
 # Comprime JS, CSS y JSON (el Resumen baja más de 1 MB sin esto). Nivel 5: casi
 # el mismo tamaño que el 9 por defecto, con bastante menos CPU en el servidor.
 app.add_middleware(GZipMiddleware, compresslevel=5)
+# ── Origen de los pedidos + cabeceras de seguridad ───────────────────────────
+# SameSite=Lax NO protege contra otro servicio del mismo dominio registrable
+# (varios servicios cuelgan del mismo dominio y la cookie viaja entre ellos).
+# Por eso todo pedido que cambia estado (POST/PUT/PATCH/DELETE) y todo websocket
+# debe venir del mismo origen que la app. Detrás de HA ingress (X-Ingress-Path)
+# el origen es el de HA y la auth la hace HA: no se chequea.
+_METODOS_SEGUROS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _hosts_de(headers: dict) -> set[str]:
+    hosts = set()
+    for k in (b"host", b"x-forwarded-host"):
+        v = headers.get(k, b"").decode("latin-1").split(",")[0].strip().lower()
+        if v:
+            hosts.add(v)
+    return hosts
+
+
+def _origen_valido(headers: dict, es_cambio: bool) -> bool:
+    if b"x-ingress-path" in headers:
+        return True
+    origin = headers.get(b"origin", b"").decode("latin-1").strip().lower()
+    fetch_site = headers.get(b"sec-fetch-site", b"").decode("latin-1").strip().lower()
+    if origin:
+        from urllib.parse import urlsplit
+        netloc = urlsplit(origin).netloc
+        return bool(netloc) and netloc in _hosts_de(headers)
+    # Sin Origin (clientes que no son navegador): solo se rechaza si el
+    # navegador declara que el pedido viene de otro sitio.
+    return fetch_site not in ("cross-site", "same-site")
+
+
+class _Seguridad:
+    """Chequeo de origen (CSRF / CSWSH) y cabeceras de seguridad en cada respuesta."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "websocket":
+            headers = dict(scope.get("headers") or [])
+            if not _origen_valido(headers, True):
+                await send({"type": "websocket.close", "code": 1008})
+                return
+            return await self.app(scope, receive, send)
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        headers = dict(scope.get("headers") or [])
+        if scope["method"] not in _METODOS_SEGUROS and not _origen_valido(headers, True):
+            resp = JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+            return await resp(scope, receive, send)
+
+        host = headers.get(b"host", b"").decode("latin-1").strip().lower()
+        en_ingress = b"x-ingress-path" in headers
+        https = scope.get("scheme") == "https" or \
+            headers.get(b"x-forwarded-proto", b"").split(b",")[0].strip().lower() == b"https"
+        # connect-src acotado al propio host (fetch y websocket del visor).
+        ws = f" ws://{host} wss://{host}" if host and "\"" not in host and ";" not in host else ""
+        csp = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; font-src 'self' data:; "
+            f"connect-src 'self'{ws}; "
+            "worker-src 'self'; manifest-src 'self'; frame-src 'self'; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'"
+        )
+        extra = [
+            (b"x-content-type-options", b"nosniff"),
+            (b"referrer-policy", b"same-origin"),
+            (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=()"),
+            (b"content-security-policy",
+             (csp + ("" if en_ingress else "; frame-ancestors 'self'")).encode()),
+        ]
+        if not en_ingress:
+            extra.append((b"x-frame-options", b"SAMEORIGIN"))
+        if https:
+            extra.append((b"strict-transport-security", b"max-age=31536000"))
+
+        async def send_con_cabeceras(msg):
+            if msg["type"] == "http.response.start":
+                presentes = {k.lower() for k, _ in msg.get("headers", [])}
+                msg["headers"] = list(msg.get("headers", [])) + [
+                    (k, v) for k, v in extra if k not in presentes
+                ]
+            await send(msg)
+        await self.app(scope, receive, send_con_cabeceras)
+
+
+# Lo más externo: ve todos los pedidos y respuestas (incluidos errores y estáticos).
+app.add_middleware(_Seguridad)
 # Nota: NO se habilita CORS. La app es una PWA same-origin (ingress / puerto
 # propio); no hay consumidor cross-origin legítimo. Un `allow_origins=["*"]` con
 # `allow_credentials=True` permitiría a cualquier sitio web hacer requests con la

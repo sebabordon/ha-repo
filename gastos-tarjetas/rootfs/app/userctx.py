@@ -19,9 +19,12 @@ legacy a un usuario puntual, copiala manualmente a su dir antes de su 1er login:
     cp /data/gastos.db /data/{sanitized_email}/gastos.db
 """
 
+import hashlib
+import json
 import os
 import re
 import shutil
+import threading
 from contextvars import ContextVar
 
 # ── Base paths (fall back to env vars, mirroring config.py) ──────────────────
@@ -37,6 +40,53 @@ _user_data_dir: ContextVar[str | None] = ContextVar("user_data_dir", default=Non
 def _sanitize(email: str) -> str:
     """Convert an e-mail address to a safe directory name."""
     return re.sub(r"[^a-zA-Z0-9._-]", "_", email.lower())
+
+
+# ── Carpeta por usuario sin colisiones ────────────────────────────────────────
+# _sanitize no es inyectiva ("a+b@x" y "a_b@x" dan lo mismo): sin más, dos
+# emails distintos compartirían carpeta y base de datos. /data/userdirs.json
+# registra qué email es dueño de cada carpeta; el primero que la usa se la
+# queda (así las carpetas de hoy no cambian) y cualquier otro email que dé el
+# mismo nombre recibe una carpeta con un sufijo del hash de su email.
+_MAP_FILE = os.path.join(_DATA_DIR, "userdirs.json")
+_map_lock = threading.Lock()
+_dir_cache: dict[str, str] = {}
+
+
+def _dir_name_for(email: str) -> str:
+    email = email.lower()
+    hit = _dir_cache.get(email)
+    if hit:
+        return hit
+    base = _sanitize(email)
+    with _map_lock:
+        try:
+            with open(_MAP_FILE) as f:
+                owners = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            owners = {}
+        owner = owners.get(base)
+        if owner is None:
+            owners[base] = email
+            _guardar_mapa(owners)
+            name = base
+        elif owner == email:
+            name = base
+        else:
+            name = f"{base}-{hashlib.sha256(email.encode()).hexdigest()[:10]}"
+        _dir_cache[email] = name
+    return name
+
+
+def _guardar_mapa(owners: dict) -> None:
+    try:
+        os.makedirs(_DATA_DIR, exist_ok=True)
+        tmp = _MAP_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(owners, f, indent=2)
+        os.replace(tmp, _MAP_FILE)
+    except OSError:
+        pass
 
 
 # ── Public getters ────────────────────────────────────────────────────────────
@@ -71,7 +121,7 @@ def set_user_context(email: str):
 
     Returns a ContextVar token — call reset_user_context(token) when done.
     """
-    user_dir = os.path.join(_DATA_DIR, _sanitize(email))
+    user_dir = os.path.join(_DATA_DIR, _dir_name_for(email))
     os.makedirs(user_dir, exist_ok=True)
 
     # Set context BEFORE init_db() (que lo llama el middleware después) vea el path.

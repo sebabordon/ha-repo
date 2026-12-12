@@ -82,6 +82,32 @@ def get_vapid() -> dict:
 
 # ── Suscripciones (tabla per-usuario) ─────────────────────────────────────────
 
+# Servicios push reales de los navegadores. El endpoint de una suscripción lo
+# manda el cliente y el servidor le hace un POST: sin validarlo, cualquier
+# usuario lo apuntaría a una URL interna (SSRF a la red local o al Supervisor).
+_PUSH_HOST_SUFFIXES = (
+    ".googleapis.com",           # FCM (Chrome, Edge, Android)
+    ".push.apple.com",          # Safari / iOS PWA
+    ".push.services.mozilla.com",  # Firefox
+    ".notify.windows.com",      # Edge / Windows (WNS)
+)
+
+
+def endpoint_permitido(endpoint) -> bool:
+    """True si *endpoint* es una URL https de un servicio push conocido."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(str(endpoint))
+        host = (u.hostname or "").lower()
+        if u.scheme != "https" or not host or u.username or u.password:
+            return False
+        if u.port not in (None, 443):
+            return False
+    except ValueError:
+        return False
+    return any(host.endswith(suf) for suf in _PUSH_HOST_SUFFIXES)
+
+
 def _save_subscription(sub: dict, ua: str = "") -> None:
     from db import _conn
     endpoint = sub.get("endpoint")
@@ -90,6 +116,8 @@ def _save_subscription(sub: dict, ua: str = "") -> None:
     auth   = keys.get("auth")
     if not (endpoint and p256dh and auth):
         raise ValueError("subscription incompleta")
+    if not endpoint_permitido(endpoint):
+        raise ValueError("endpoint no permitido")
     with _conn() as conn:
         conn.execute(
             "INSERT INTO push_subscriptions (endpoint, p256dh, auth, ua) "
@@ -107,10 +135,12 @@ def list_subscriptions() -> list[dict]:
         rows = conn.execute(
             "SELECT endpoint, p256dh, auth FROM push_subscriptions"
         ).fetchall()
+    # Defensa en profundidad: suscripciones guardadas antes de validar el
+    # endpoint no se usan (nunca se hace POST a un host no permitido).
     return [
         {"endpoint": r["endpoint"],
          "keys": {"p256dh": r["p256dh"], "auth": r["auth"]}}
-        for r in rows
+        for r in rows if endpoint_permitido(r["endpoint"])
     ]
 
 

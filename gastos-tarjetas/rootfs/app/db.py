@@ -1438,6 +1438,26 @@ def _run_migrations(conn, deferred_logs: list | None = None):
             deferred_logs.append(f"[dedup_pdf_vs_scraper_v1] eliminados {_n} gastos de scraper duplicados del PDF")
         conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_pdf_vs_scraper_v1')")
 
+    if "encrypt_scraper_configs_v1" not in done:
+        # Las instancias creadas sin scraper_encryption_key quedaron con las
+        # credenciales en texto plano en la DB. Ahora siempre hay clave
+        # (autogenerada si hace falta): se cifran las filas que faltan.
+        try:
+            from scraper_crypto import encrypt_str as _enc
+            for _r in conn.execute(
+                "SELECT id, config FROM scraper_instances "
+                "WHERE COALESCE(config_encrypted,0)=0 AND config IS NOT NULL AND config != ''"
+            ).fetchall():
+                _data, _ok = _enc(_r[1])
+                if _ok:
+                    conn.execute(
+                        "UPDATE scraper_instances SET config=?, config_encrypted=1 WHERE id=?",
+                        (_data, _r[0]),
+                    )
+            conn.execute("INSERT INTO db_migrations (name) VALUES ('encrypt_scraper_configs_v1')")
+        except sqlite3.OperationalError:
+            pass  # tabla scraper_instances aún no existe: corre en la próxima
+
     # app_log table — creada directamente con el conn existente para evitar
     # el conflicto de lock que ocurriría si abriéramos una segunda conexión
     # mientras _run_migrations ya tiene una transacción activa.

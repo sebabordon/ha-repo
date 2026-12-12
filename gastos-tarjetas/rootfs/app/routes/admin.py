@@ -121,6 +121,8 @@ def _build_full_backup_zip(data_dir: str) -> str:
             for fn in files:
                 if fn.endswith(_BACKUP_SKIP_SUFFIXES) or fn.startswith(_BACKUP_SKIP_PREFIXES):
                     continue
+                if root == data_dir and fn == "scraper_key":
+                    continue  # la clave de cifrado nunca viaja en el backup
                 full = os.path.join(root, fn)
                 rel = os.path.relpath(full, data_dir)
                 if fn.endswith(".db"):
@@ -143,8 +145,10 @@ def _build_full_backup_zip(data_dir: str) -> str:
             "type":        "full-admin",
             "contents":    "/data completo: users.json, settings, todas las DB de "
                            "usuario (con credenciales de scrapers cifradas), reglas y sesiones",
-            "nota":        "Las credenciales de scrapers solo se descifran si la opción "
-                           "scraper_encryption_key del add-on sigue siendo la misma.",
+            "nota":        "Las credenciales de scrapers solo se descifran con la misma "
+                           "clave: scraper_encryption_key del add-on, o el archivo "
+                           "/data/scraper_key (que NO va en este backup). Si se restaura "
+                           "en otra instalación, hay que volver a cargar las credenciales.",
         }, ensure_ascii=False, indent=2))
     return tmp_zip
 

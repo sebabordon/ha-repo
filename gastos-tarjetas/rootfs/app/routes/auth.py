@@ -17,36 +17,56 @@ _SSO_ERRORS = {
     "sso_domain": "Tu cuenta no está autorizada para esta app.",
 }
 
-# ── Rate limiting (in-memory, por IP) ─────────────────────────────────────────
+# ── Rate limiting (in-memory, por IP real y por cuenta) ───────────────────────
 _login_failures: dict[str, list[float]] = defaultdict(list)
-_MAX_FAILURES  = 10
+_MAX_FAILURES  = 10   # por IP
+_MAX_FAILURES_CUENTA = 15   # por email, venga de la IP que venga
 _WINDOW_SECS   = 900  # 15 minutos
+
+
+def _es_proxy_confiable(host: str) -> bool:
+    """True si el peer TCP es una IP privada/loopback (el proxy de la LAN o HA)."""
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
 def _client_ip(request: Request) -> str:
     """IP usada como bucket del rate limiter.
 
-    Usa SIEMPRE el peer TCP real (`request.client.host`), no los headers
-    `X-Forwarded-For` / `X-Real-IP`: esos los controla el cliente y, en el
-    acceso directo al puerto 8000 (sin la auth de HA), un atacante los cambiaría
-    en cada intento para evadir el límite de fuerza bruta. El peer TCP no se
-    puede falsificar.
-
-    Trade-off: por ingress todos los logins comparten la IP del proxy de HA y
-    por ende un mismo bucket. Es aceptable porque ese camino ya exige estar
-    autenticado en Home Assistant; el vector real es el acceso directo.
+    Por defecto, el peer TCP (no se puede falsificar). Pero detrás de un reverse
+    proxy (Nginx Proxy Manager) el peer es SIEMPRE el proxy: todos compartirían
+    bucket y diez fallos de cualquiera bloquearían el login de todos. Por eso,
+    SOLO si el peer es una IP privada/loopback (un proxy nuestro, no un cliente
+    que llegó directo al puerto) se usa la IP que ese proxy reporta:
+    `X-Real-IP` (que el proxy pisa con la IP real) o, si no, la ÚLTIMA entrada de
+    `X-Forwarded-For` (la que agregó el proxy; las anteriores las pone el cliente).
+    Quien llega directo desde una IP pública no puede falsificarla.
     """
-    return request.client.host if request.client else "unknown"
+    peer = request.client.host if request.client else "unknown"
+    if not _es_proxy_confiable(peer):
+        return peer
+    real = (request.headers.get("x-real-ip") or "").strip()
+    if not real:
+        xff = request.headers.get("x-forwarded-for") or ""
+        real = xff.split(",")[-1].strip() if xff else ""
+    return real or peer
 
 
-def _is_rate_limited(ip: str) -> bool:
+def _is_rate_limited(key: str, limit: int = _MAX_FAILURES) -> bool:
     now = time.monotonic()
-    _login_failures[ip] = [t for t in _login_failures[ip] if now - t < _WINDOW_SECS]
-    return len(_login_failures[ip]) >= _MAX_FAILURES
+    _login_failures[key] = [t for t in _login_failures[key] if now - t < _WINDOW_SECS]
+    if not _login_failures[key]:
+        _login_failures.pop(key, None)
+        return False
+    return len(_login_failures[key]) >= limit
 
 
-def _record_failure(ip: str) -> None:
-    _login_failures[ip].append(time.monotonic())
+def _record_failure(key: str) -> None:
+    _login_failures[key].append(time.monotonic())
 
 router = APIRouter()
 
@@ -159,18 +179,21 @@ async def login_post(
     if LOCAL_LOGIN_DISABLED:
         return _redirect(request, "/auth/login")
     ip = _client_ip(request)
-    if _is_rate_limited(ip):
+    email = email.lower()
+    k_ip, k_cta = f"ip:{ip}", f"cta:{email}"
+    if _is_rate_limited(k_ip) or _is_rate_limited(k_cta, _MAX_FAILURES_CUENTA):
         return _render(_LOGIN_HTML, "Demasiados intentos fallidos. Intentá de nuevo en 15 minutos.",
                        ingress_prefix=prefix)
-    email = email.lower()
     is_admin = verify_admin(email, password)
     if is_admin or verify_password(email, password):
         request.session["user"] = {
             "email": email, "is_admin": is_admin,
             "stoken": issue_session_token(email),
         }
+        _login_failures.pop(k_cta, None)
         return _redirect(request, "/", status_code=303)
-    _record_failure(ip)
+    _record_failure(k_ip)
+    _record_failure(k_cta)
     return _render(_LOGIN_HTML, "Email o contraseña incorrectos.", ingress_prefix=prefix)
 
 
@@ -212,6 +235,9 @@ async def register_post(
 
 @router.get("/logout")
 async def logout(request: Request):
+    # Un sitio ajeno no puede cerrar la sesión con un <img src=".../logout">.
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        return _redirect(request, "/")
     # Revocar el token de ESTA sesión server-side: aunque el navegador no borre
     # la cookie (iOS PWA standalone, cookie duplicada por path del proxy, etc.),
     # la cookie vieja deja de autenticar en el próximo request.

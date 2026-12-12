@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 from fastapi import HTTPException, Request
 
@@ -169,6 +170,9 @@ def verify_password(email: str, password: str) -> bool:
     users = _load_users()
     entry = users.get(email)
     if not entry:
+        # Hacer el mismo trabajo que con un usuario real: así el tiempo de
+        # respuesta no delata qué emails existen.
+        _hash(password, "0" * 32)
         return False
     # compare_digest: comparación de tiempo constante para no filtrar info del
     # hash vía timing (igual que verify_admin).
@@ -182,10 +186,17 @@ def verify_admin(email: str, password: str) -> bool:
     return email.lower() == ADMIN_EMAIL and hmac.compare_digest(password, ADMIN_PASSWORD)
 
 
+# Formato de email aceptado al registrarse: sin "+", espacios ni caracteres que
+# el sistema de carpetas por usuario no distingue.
+_EMAIL_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}@[a-z0-9.-]{1,190}$")
+
+
 def create_user(email: str, password: str) -> tuple[bool, str]:
     """Returns (ok, error_msg)."""
     if not get_registration_enabled():
         return False, "El registro de nuevos usuarios está deshabilitado."
+    if not _EMAIL_RE.match(email.lower()):
+        return False, "Email inválido (usá solo letras, números, punto, guion y guion bajo)."
     if not email.lower().endswith(f"@{ALLOWED_DOMAIN}"):
         return False, f"Solo se permiten emails @{ALLOWED_DOMAIN}"
     if email.lower() == ADMIN_EMAIL:
