@@ -128,7 +128,17 @@ Todo botón de acción lleva **emoji + texto**, en ese orden: `💾 Guardar`.
 («💾 Guardar») y `_simbolizar` (core.js) cambia el emoji del principio de cada botón
 por un símbolo de línea (`svg.simbolo`, tabla `_SIMBOLOS`) del color del texto. Un emoji
 nuevo del vocabulario necesita su símbolo en `_SIMBOLOS`; si no, se ve a color.
-Los glifos de texto (✓ ✕ ✎ ↺ ⇄ ←) quedan como están.
+
+**Desde 2.0.51 (set de íconos propios, maqueta `mockups/iconos-propios.html`):** el
+trazo de cada símbolo es el del set aprobado (constantes `ICONO_*` de core.js) y la
+sustitución alcanza también a:
+- los **botones de solo ícono** (✕ ✂ ✎ ↺ ⇄ ↗…): el símbolo va solo (`.simbolo-solo`) y el
+  botón conserva su `aria-label`/`title` o recibe uno por defecto (`_NOMBRE_ICONO`);
+- el **resto del texto** (avisos, ayudas, títulos, enlaces como «⚙ Admin»), con la pasada
+  `_simbolizarTextos`, que solo toca el vocabulario de acciones (`_ICONOS_TEXTO`).
+  Los emojis de categoría y el contenido del usuario no se tocan (`.cat-tile`,
+  `.cat-emoji-inp`, `[data-sin-simbolo]`).
+Los glifos de texto ✓ ✗ → ← ▾ ▸ quedan como están.
 
 ## Toggles de display (icono / texto / ambos)
 Patrón: el label se parte en dos `<span>` con clases propias, y una clase en

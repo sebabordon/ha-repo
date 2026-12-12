@@ -3141,6 +3141,7 @@ input.switch:checked::after { transform: translateX(20px); }
 /* Símbolo de línea al principio de un botón (core.js → _simbolizar): toma el color del texto */
 .simbolo { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .35em; flex: none;
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.simbolo.simbolo-solo { margin-right: 0; }   /* botón o texto que es solo el ícono */
 .cfg-tab .tab-text { line-height: 1.2; }
 .cfg-nav-sep { height: .6rem; }
 

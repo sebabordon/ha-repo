@@ -1,3 +1,7 @@
+## 2.0.51
+
+- **Íconos propios en toda la app.** El set aprobado en la maqueta (22 íconos de línea: guardar, borrar, exportar, importar, actualizar, buscar, categorizar, probar, dividir, avisos, IA, editar…) reemplaza a los trazos anteriores. Además la sustitución ya no se limita al principio de un botón con texto: ahora también cambia los botones de solo ícono (✕ ✂ ✎ ↺ ⇄ ↗) y los emojis de acción dentro de avisos, ayudas, títulos y enlaces («⚙ Admin», «⚠ 3 pagos vencidos…»). Un botón que queda solo con el ícono conserva su `aria-label`/`title` o recibe uno por defecto, así VoiceOver no pierde el nombre. Los emojis de categoría y el contenido del usuario no se tocan. `core.js`, `style.css`, `DESIGN.md`.
+
 ## 2.0.50
 
 Accesibilidad (VoiceOver, contraste alto, transparencia reducida). No cambia el aspecto de ningún control.

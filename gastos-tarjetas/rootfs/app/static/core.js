@@ -806,30 +806,53 @@ function _selectComoHoja(sel, { titulo, glyph } = {}) {
 // Los botones se siguen escribiendo con el vocabulario de emojis («💾 Guardar»);
 // acá el emoji del principio se cambia por un símbolo de línea del color del texto.
 // Un MutationObserver lo reaplica cuando el JS reescribe el texto de un botón.
+// Trazos del set de íconos propios (aprobado en mockups/iconos-propios.html).
+const ICONO_save = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/>';
+const ICONO_add = '<path d="M12 5v14M5 12h14"/>';
+const ICONO_cancel = '<path d="M6 6l12 12M18 6L6 18"/>';
+const ICONO_trash = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/>';
+const ICONO_download = '<path d="M12 4v11M8 11l4 4 4-4M5 19h14"/>';
+const ICONO_upload = '<path d="M12 15V4M8 8l4-4 4 4M5 19h14"/>';
+const ICONO_reload = '<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5"/>';
+const ICONO_reapply = '<path d="M4 12a8 8 0 0113.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 01-13.7 5.7L4 16M4 20v-4h4"/>';
+const ICONO_reset = '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/>';
+const ICONO_search = '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>';
+const ICONO_tag = '<path d="M3 3h8l10 10-8 8L3 11V3z"/><path d="M7.5 7.5h.01"/>';
+const ICONO_play = '<path d="M7 4.5l12 7.5-12 7.5v-15z"/>';
+const ICONO_key = '<circle cx="7.5" cy="16.5" r="4"/><path d="M10.4 13.6L20 4M16.5 7.5l3 3M13.5 10.5l2 2"/>';
+const ICONO_transfer = '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>';
+const ICONO_split = '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.2 8.8L20 17M8.2 15.2L20 7"/>';
+const ICONO_warn = '<path d="M12 3.5l10 17.5H2L12 3.5z"/><path d="M12 10v4.5M12 17.5h.01"/>';
+const ICONO_sliders = '<path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6"/>';
+const ICONO_bell = '<path d="M6 16v-5a6 6 0 1112 0v5l2 2H4l2-2zM10 21h4"/>';
+const ICONO_bellOff = '<path d="M8.2 5.9A6 6 0 0118 11v5l2 2M6 11v5l-2 2h11M10 21h4M4 4l16 16"/>';
+const ICONO_sparkle = '<path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/>';
+const ICONO_edit = '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3"/>';
+const ICONO_open = '<path d="M8 16L18 6M10 6h8v8"/>';
 const _SIMBOLOS = {
-  "💾": '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
-  "🗑": '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
-  "🔄": '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
-  "♻": '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
-  "❌": '<path d="M6 6l12 12M18 6L6 18"/>',
-  "➕": '<path d="M12 5v14M5 12h14"/>',
-  "🔍": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>',
-  "🔑": '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
-  "🏷": '<path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+  "💾": ICONO_save,
+  "🗑": ICONO_trash,
+  "🔄": ICONO_reapply,
+  "♻": ICONO_reapply,
+  "❌": ICONO_cancel,
+  "➕": ICONO_add,
+  "🔍": ICONO_search,
+  "🔑": ICONO_key,
+  "🏷": ICONO_tag,
   "⚡": '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  "🤖": '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
-  "🔔": '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-  "🔕": '<path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H8"/><path d="M10 20.5a2 2 0 0 0 4 0M4 4l16 16"/>',
+  "🤖": ICONO_sparkle,
+  "🔔": ICONO_bell,
+  "🔕": ICONO_bellOff,
   "🧹": '<path d="M14 4l-4 8M6 12h8l2 8H4z"/><path d="M8 16v4M12 16v4"/>',
-  "▶": '<path d="M8 5v14l11-7z"/>',
-  "✂": '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 18M8 15.5L20 6"/>',
-  "↩": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
-  "⬇": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-  "⬆": '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+  "▶": ICONO_play,
+  "✂": ICONO_split,
+  "↩": ICONO_reset,
+  "⬇": ICONO_download,
+  "⬆": ICONO_upload,
   "↕": '<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>',
-  "⚠": '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
-  "✏": '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
-  "🖊": '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  "⚠": ICONO_warn,
+  "✏": ICONO_edit,
+  "🖊": ICONO_edit,
   "📄": '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
   "📋": '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 3h6v4H9zM9 12h6M9 16h6"/>',
   "📦": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
@@ -839,24 +862,80 @@ const _SIMBOLOS = {
   "👁": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   "🚫": '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   "⛔": '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/>',
-  "⚙": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  "⚙": ICONO_sliders,
   "📅": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   "💳": '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  "✕": ICONO_cancel,
+  "↺": ICONO_reload,
+  "⇄": ICONO_transfer,
+  "✎": ICONO_edit,
+  "↗": ICONO_open,
 };
 function _svgSimbolo(paths, cls = "simbolo") {
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 }
 const _RE_SIMBOLO = new RegExp("^\\s*(" + Object.keys(_SIMBOLOS).join("|") + ")\\uFE0F?\\s*", "u");
+// Nombre accesible de un botón de solo ícono: sin emoji ya no hay texto que leer.
+const _NOMBRE_ICONO = {
+  "✕": "Cerrar", "❌": "Cancelar", "↺": "Actualizar", "✎": "Editar", "✏": "Editar", "🖊": "Editar",
+  "✂": "Dividir", "⇄": "Transferencia", "🗑": "Borrar", "➕": "Agregar", "🔍": "Buscar",
+  "↗": "Abrir", "⬇": "Descargar", "⬆": "Subir", "🔄": "Actualizar", "↩": "Restablecer",
+};
 function _simbolizarBoton(b) {
   const t = b.firstChild;
   if (!t || t.nodeType !== 3) return;
   const m = t.textContent.match(_RE_SIMBOLO);
   if (!m) return;
-  // Sin texto después (botón de solo ícono): se deja el emoji, que ya tiene su aria-label.
   const resto = t.textContent.slice(m[0].length);
-  if (!resto.trim() && !t.nextSibling) return;
+  if (!resto.trim() && !t.nextSibling) {
+    // Botón de solo ícono: el símbolo va solo (sin margen) y el botón conserva
+    // —o recibe— su nombre accesible.
+    if (!b.getAttribute("aria-label")) {
+      const n = b.getAttribute("title") || _NOMBRE_ICONO[m[1]];
+      if (n) b.setAttribute("aria-label", n);
+    }
+    t.textContent = "";
+    b.insertAdjacentHTML("afterbegin", _svgSimbolo(_SIMBOLOS[m[1]], "simbolo simbolo-solo"));
+    return;
+  }
   t.textContent = resto;
   b.insertAdjacentHTML("afterbegin", _svgSimbolo(_SIMBOLOS[m[1]]));
+}
+// Emojis de acción que aparecen en cualquier texto (avisos, ayudas, títulos, enlaces),
+// no solo al principio de un botón. Solo el vocabulario de acciones: los emojis de
+// categoría y el resto del contenido del usuario no se tocan.
+const _ICONOS_TEXTO = ["💾","➕","❌","✕","🗑","⬇","⬆","↺","🔄","↩","🔍","🏷","▶","🔑","⇄","✂","⚠","⚙","🔔","🔕","🤖","✎","✏","🖊","↗"];
+const _RE_ICONO_TXT = new RegExp("(" + _ICONOS_TEXTO.join("|") + ")\\uFE0F?(\\s*)", "gu");
+const _RE_ICONO_TXT_1 = new RegExp(_ICONOS_TEXTO.join("|"), "u");
+const _NO_ICONO = "svg, script, style, textarea, option, title, .cat-tile, .cat-tile-emoji, .cat-emoji-cell, .cat-emoji-inp, [data-sin-simbolo]";
+function _simbolizarTextos(root) {
+  const nodos = [];
+  if (root.nodeType === 3) nodos.push(root);
+  else if (root.nodeType === 1) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) nodos.push(w.currentNode);
+  }
+  for (const t of nodos) {
+    const par = t.parentElement;
+    if (!par || !t.data || !_RE_ICONO_TXT_1.test(t.data) || par.closest(_NO_ICONO)) continue;
+    const frag = document.createDocumentFragment();
+    let ult = 0;
+    for (const m of t.data.matchAll(_RE_ICONO_TXT)) {
+      if (m.index > ult) frag.appendChild(document.createTextNode(t.data.slice(ult, m.index)));
+      ult = m.index + m[0].length;
+      const solo = ult >= t.data.length && !t.nextSibling;
+      frag.appendChild(document.createRange().createContextualFragment(
+        _svgSimbolo(_SIMBOLOS[m[1]], solo ? "simbolo simbolo-solo" : "simbolo")));
+    }
+    if (ult < t.data.length) frag.appendChild(document.createTextNode(t.data.slice(ult)));
+    par.replaceChild(frag, t);
+    // Enlace o botón que se quedó sin texto: darle nombre.
+    if (/^(A|BUTTON)$/.test(par.tagName) && !par.textContent.trim() && !par.getAttribute("aria-label")) {
+      const e = t.data.match(_RE_ICONO_TXT_1)?.[0];
+      const n = par.getAttribute("title") || _NOMBRE_ICONO[e];
+      if (n) par.setAttribute("aria-label", n);
+    }
+  }
 }
 const _SEL_SIMBOLO = "button, .btn, [role=button], .ctx-item";
 function _simbolizar(root) {
@@ -866,12 +945,18 @@ function _simbolizar(root) {
 }
 document.addEventListener("DOMContentLoaded", () => {
   _simbolizar(document.body);
+  _simbolizarTextos(document.body);
   new MutationObserver(muts => {
     for (const m of muts) {
-      if (m.type === "characterData") { const b = m.target.parentElement?.closest(_SEL_SIMBOLO); if (b) _simbolizarBoton(b); continue; }
+      if (m.type === "characterData") {
+        const b = m.target.parentElement?.closest(_SEL_SIMBOLO);
+        if (b) _simbolizarBoton(b);
+        _simbolizarTextos(m.target);
+        continue;
+      }
       const b = m.target.closest?.(_SEL_SIMBOLO);
       if (b) _simbolizarBoton(b);
-      m.addedNodes.forEach(_simbolizar);
+      m.addedNodes.forEach(n => { _simbolizar(n); _simbolizarTextos(n); });
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 });
