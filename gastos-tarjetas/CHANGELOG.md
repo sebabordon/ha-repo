@@ -1,3 +1,7 @@
+## 2.0.72
+
+- Movimientos en escritorio: la columna Fuente muestra solo el ícono de la cuenta (el propio, o un cuadrito de su color con la inicial); el nombre queda en el tooltip. En transferencias y pagos de tarjeta, ícono de origen → ícono de destino, y la descripción vuelve a mostrar el texto real del banco en lugar de «origen → destino». El celular no cambia.
+
 ## 2.0.71
 
 - Movimientos en escritorio: la grilla pasa a ser de solo lectura, como en iOS. Un clic en la fila (o el ✎) abre el panel de edición, el mismo del celular y el iPad; se acabó editar descripción, persona y categoría con tres mecanismos distintos y el ✓ de guardar.
