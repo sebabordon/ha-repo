@@ -6197,6 +6197,19 @@ function renderVencimientos(items) {
   document.getElementById("hs-info-tarjetas").innerHTML =
     _saldoChipMonto(totTcArs, "ARS") + (totTcUsd ? ` · ${_saldoChipMonto(totTcUsd, "USD")}` : "");
   document.getElementById("hs-info-tarjetas").title = impagas ? `${impagas} por pagar` : "Al día";
+  // Semáforo: rojo si el sync de alguna tarjeta falló o está atrasado; amarillo si hay pagos
+  // pendientes; verde si todo está al día. Las tarjetas sin scraper no cuentan para el rojo.
+  const dotT = document.getElementById("tarjetas-dot");
+  if (dotT) {
+    const malas = order.map(_cuentaByFuente).filter(c => c && ["warn", "err"].includes(_scraperStatusColor(c)));
+    const estado = malas.length ? "bad" : impagas ? "warn" : "ok";
+    dotT.style.display = "";
+    dotT.className = "hs-dot " + estado;
+    dotT.title = estado === "bad" ? "Sync atrasado o fallido: " + malas.map(c => c.nombre || c.fuente).join(", ")
+               : estado === "warn" ? `${impagas} por pagar` : "Todo al día";
+    dotT.setAttribute("role", "img");
+    dotT.setAttribute("aria-label", dotT.title);
+  }
   // Primero las impagas (por urgencia), después las pagadas / sin resumen
   const _rank = f => { const x = vencByFuente[f]; return !x || x.pagada ? 9 : ({ vencido: 0, urgente: 1, pronto: 2, ok: 3 })[x.cls]; };
   order.sort((a, b) => _rank(a) - _rank(b));

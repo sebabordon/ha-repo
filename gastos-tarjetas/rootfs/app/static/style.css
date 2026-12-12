@@ -1036,6 +1036,7 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
 .hs-dot { width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; }
 .hs-dot.ok  { background: var(--c-ok); }
 .hs-dot.bad { background: var(--c-danger); }
+.hs-dot.warn { background: var(--c-warn); }
 
 /* Ancho uniforme (columnas iguales) pero alto según contenido: la grilla no
    estira las celdas, así los chips simples quedan compactos y solo los que
