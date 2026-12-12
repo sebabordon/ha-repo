@@ -3395,7 +3395,8 @@ function _gastoRowCelular(g) {
   tr.className = "gm-row";
   tr.dataset.id = g.id;
   const egreso = _isEgreso(g.monto);
-  const sub = [g.categoria || "Sin categoría", _cuentaNombre(g.fuente)];
+  // Como en la grilla de escritorio: la cuenta va como ícono (→ ícono en transferencias).
+  const sub = [g.categoria || "Sin categoría"];
   if (g.usuario) sub.push(g.usuario);
   if (!_gastosPorDia) sub.push(_fechaCorta(g.fecha));
   tr.innerHTML = `<td class="gm">
@@ -3408,7 +3409,7 @@ function _gastoRowCelular(g) {
       <button type="button" class="gm-main">
         <span class="gm-txt">
           <span class="gm-desc">${escHtml(g.descripcion_editada || g.descripcion)}</span>
-          <span class="gm-sub${g.categoria ? "" : " vacia"}">${_origenBadge(g.archivo_origen)}${sub.map(escHtml).join(" · ")}</span>
+          <span class="gm-sub${g.categoria ? "" : " vacia"}">${_origenBadge(g.archivo_origen)}${_fuenteCelda(g)} ${sub.map(escHtml).join(" · ")}</span>
         </span>
         <span class="gm-monto ${egreso ? "egreso" : "ingreso"}">${egreso ? "" : "+"}${_fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda)}</span>
       </button>
@@ -3730,14 +3731,7 @@ function _decorarMov(tr, g) {
     const eg = _isEgreso(g.monto);
     const sale = eg ? g.fuente : g.par?.fuente, entra = eg ? g.par?.fuente : g.fuente;
     const nom = f => f ? _cuentaNombre(f) : "¿?";
-    // Escritorio: el origen → destino vive en la columna Fuente y la descripción queda
-    // con el texto real del banco. Celular: «origen → destino» en la descripción.
-    if (desc && tr.classList.contains("gm-row")) {
-      desc.replaceChildren();
-      const lado = f => { const i = _cuentaIcono(_cuentaData(f)); if (i) desc.append(i); desc.append(nom(f)); };
-      lado(sale); desc.append(" → "); lado(entra);
-      desc.title = g.descripcion || "";
-    }
+    // El origen → destino vive en los íconos de Fuente; la descripción conserva el texto del banco.
     tr.querySelectorAll(".gm-monto, .col-amount").forEach(m => {
       m.classList.remove("egreso", "ingreso");
       m.textContent = _fmtMoney(Math.abs(parseFloat(g.monto)), g.moneda);
@@ -5981,17 +5975,17 @@ function _cuentaColor(fuente) {
 // Transferencias y pagos de tarjeta: ícono de origen → ícono de destino.
 function _fuenteIco(fuente) {
   const c = _cuentaData(fuente), nom = escHtml(_cuentaNombre(fuente));
-  if (c && c.icono_img) return `<span class="fte-ico" title="${nom}"><img alt="" loading="lazy" src="${BASE}/api/cuentas/${encodeURIComponent(fuente)}/icono?v=${c.icono_v || 0}"></span>`;
-  if (c && c.icono_emoji) return `<span class="fte-ico em" title="${nom}">${escHtml(c.icono_emoji)}</span>`;
+  if (c && c.icono_img) return `<span class="fte-ico" role="img" aria-label="${nom}" title="${nom}"><img alt="" loading="lazy" src="${BASE}/api/cuentas/${encodeURIComponent(fuente)}/icono?v=${c.icono_v || 0}"></span>`;
+  if (c && c.icono_emoji) return `<span class="fte-ico em" role="img" aria-label="${nom}" title="${nom}">${escHtml(c.icono_emoji)}</span>`;
   const col = _cuentaColor(fuente), ini = escHtml((_cuentaShortName(fuente) || "?").trim().charAt(0).toUpperCase());
-  return `<span class="fte-ico ini" title="${nom}"${col ? ` style="background:${escHtml(col)}"` : ""}>${ini}</span>`;
+  return `<span class="fte-ico ini" role="img" aria-label="${nom}" title="${nom}"${col ? ` style="background:${escHtml(col)}"` : ""}>${ini}</span>`;
 }
 function _fuenteCelda(g, ico = "") {
   const origen = ico || "";
   if (g.tipo_mov) {
     const eg = _isEgreso(g.monto);
     const sale = eg ? g.fuente : g.par?.fuente, entra = eg ? g.par?.fuente : g.fuente;
-    const lado = f => f ? _fuenteIco(f) : '<span class="fte-ico ini" title="Sin vincular">?</span>';
+    const lado = f => f ? _fuenteIco(f) : '<span class="fte-ico ini" role="img" aria-label="Sin vincular" title="Sin vincular">?</span>';
     return `<span class="fte-fila">${lado(sale)}<span class="fte-flecha" aria-hidden="true">→</span>${lado(entra)}</span>`;
   }
   return `<span class="fte-fila">${_fuenteIco(g.fuente)}${origen}</span>`;
