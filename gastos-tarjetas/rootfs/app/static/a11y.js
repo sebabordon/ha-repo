@@ -194,6 +194,7 @@
 
       const close = ok => {
         document.removeEventListener("keydown", onKey, true);
+        window._fantasma?.(ov);
         ov.remove();
         window._syncFondo?.();
         if (prev && prev.focus) prev.focus();

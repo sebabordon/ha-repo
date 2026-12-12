@@ -1,3 +1,14 @@
+## 2.0.52
+
+Movimiento y gestos (maqueta aprobada). Solo `transform` y `opacity`; con «Reducir movimiento» del sistema no hay desplazamientos, escalas ni cuentas.
+
+- **Entradas y salidas animadas.** Las hojas y los paneles del celular suben desde abajo con la curva de iOS (.42 s) y se van igual; las alertas y los paneles centrados entran con fundido y escala .92→1; los avisos bajan desde arriba y salen hacia arriba. La salida usa un «fantasma» (copia sin ids ni clics que se borra sola, `_fantasma` en `core.js`), así que el resto del código sigue cerrando al instante.
+- **Arrastrar la hoja hacia abajo para cerrarla** (celular): se agarra desde la manija; se cierra pasando 110 px o con un gesto rápido de más de 40 px, y si no vuelve a su lugar.
+- **Hoy:** la cifra cuenta hasta su valor y la barra de ritmo se llena una sola vez por período y base (si la tarjeta se redibuja mientras corre, sigue desde donde iba).
+- **Solapas:** el contenido entra con fundido y 8 px de subida; el cambio Presupuesto/Ingresos de Hoy también.
+- **Tirar para actualizar en Hoy** (celular): refresca tarjeta, ayer, saldos, vencimientos y «para categorizar».
+- Sin vibración: iOS no la permite en una PWA.
+
 ## 2.0.51
 
 - **Íconos propios en toda la app.** El set aprobado en la maqueta (22 íconos de línea: guardar, borrar, exportar, importar, actualizar, buscar, categorizar, probar, dividir, avisos, IA, editar…) reemplaza a los trazos anteriores. Además la sustitución ya no se limita al principio de un botón con texto: ahora también cambia los botones de solo ícono (✕ ✂ ✎ ↺ ⇄ ↗) y los emojis de acción dentro de avisos, ayudas, títulos y enlaces («⚙ Admin», «⚠ 3 pagos vencidos…»). Un botón que queda solo con el ícono conserva su `aria-label`/`title` o recibe uno por defecto, así VoiceOver no pierde el nombre. Los emojis de categoría y el contenido del usuario no se tocan. `core.js`, `style.css`, `DESIGN.md`.

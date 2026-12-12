@@ -456,6 +456,16 @@ para esto, aunque el motor no esté todavía:
 - Atajos de teclado (app.js, al final): 1–6 solapas en el orden de la barra lateral, N nuevo movimiento, / y ⌘F buscar, ⌘S guarda el panel abierto, Esc cierra, ? abre la hoja «Atajos de teclado» (también en Config → Apariencia). Letras y números solos, nunca mientras se escribe en un campo. Un atajo nuevo se suma a la hoja.
 - Pantalla de arranque (iOS): imágenes en `static/arranque/` (app vacía, clara y oscura), generadas con `tools/gen_arranque.py`; barra de estado `black-translucent` (se ve la barra de la app).
 
+## Movimiento
+
+Solo `transform` y `opacity` (nada que toque el layout). Curva `--e-ios` (`cubic-bezier(.32,.72,0,1)`).
+- Hojas y paneles del celular: suben desde abajo (.42 s), se cierran arrastrando la manija hacia abajo.
+- Alertas y paneles centrados: fundido + escala .92→1 (.3 s). Avisos: bajan desde arriba (.45 s).
+- Hoy: cifra que cuenta y barra que se llena, una sola vez por período/base (.9 s). Solapas: fundido + 8 px.
+- Tirar para actualizar: solo Hoy, celular.
+- La salida de un diálogo es un «fantasma» (`_fantasma` en `core.js`). `prefers-reduced-motion` anula todo.
+- No se promete vibración (iOS PWA no la tiene).
+
 ## Hoy (solapa de inicio, antes "Resumen")
 - Celular y tablet, una columna (`.hs-stack`, máx. 760px): fecha → **cuánto queda** del
   presupuesto del período (`#hoy-hero`) → avisos de pagos manuales vencidos (`#hs-alerts`)

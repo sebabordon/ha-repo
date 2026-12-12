@@ -101,15 +101,22 @@ function showToast(msg, type = "ok", duration = 3500) {
   // VoiceOver: los errores interrumpen (alert); el resto espera su turno (status).
   el.setAttribute("role", type === "err" ? "alert" : "status");
   el.setAttribute("aria-live", type === "err" ? "assertive" : "polite");
-  clearTimeout(el._t);
-  if (duration > 0) el._t = setTimeout(() => el.classList.remove("show"), duration);
+  clearTimeout(el._t); clearTimeout(el._s);
+  if (duration > 0) el._t = setTimeout(() => _ocultarToast(el), duration);
+}
+// Sale con la misma curva con que entró (el aviso baja y se va hacia arriba).
+function _ocultarToast(el) {
+  if (!el.classList.contains("show")) return;
+  el.classList.add("saliendo");
+  clearTimeout(el._s);
+  el._s = setTimeout(() => el.classList.remove("show", "saliendo"), 240);
 }
 // Fondo trabado mientras haya un panel, hoja, menú o confirmación abiertos: deslizar
 // dentro de ellos no debe mover la lista de atrás. En iPhone/iPad `overflow: hidden`
 // no alcanza: el body se fija en su lugar y al cerrar se vuelve a la misma altura.
 let _fondoTrabado = null;
 function _syncFondo() {
-  const abierto = [...document.querySelectorAll(".modal-overlay, .modal-backdrop")]
+  const abierto = [...document.querySelectorAll(".modal-overlay:not(.fantasma), .modal-backdrop:not(.fantasma)")]
     .some(e => e.isConnected && e.style.display !== "none" && getComputedStyle(e).display !== "none");
   const html = document.documentElement, body = document.body;
   if (abierto && !_fondoTrabado) {
@@ -158,6 +165,7 @@ function _hideDialog(el) {
   if (!el) return;
   const i = _dlgStack.findIndex(d => d.el === el);
   if (i >= 0) _dlgStack.splice(i, 1);
+  _fantasma(el);
   if (el.dataset.dialogJs) el.remove(); else { el.style.display = "none"; el.style.zIndex = ""; }
   _syncFondo();
 }
@@ -960,3 +968,152 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 });
+
+
+// ── Movimiento (DESIGN.md → «Movimiento») ────────────────────────────────────
+// Las entradas son CSS puro (style.css: hojas suben, cajas escalan, avisos bajan).
+// La salida necesita JS: el diálogo se oculta/quita enseguida (el resto del código
+// cuenta con eso), así que se deja un «fantasma» —copia sin ids ni clics— que hace
+// la animación de salida y se borra solo. Con «Reducir movimiento» no hay fantasma.
+function _fantasma(el) {
+  if (!el || !el.isConnected || el.classList.contains("ctx-fondo")) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (getComputedStyle(el).display === "none") return;
+  const g = el.cloneNode(true);
+  g.removeAttribute("id");
+  g.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+  g.classList.add("fantasma");
+  g.setAttribute("aria-hidden", "true");
+  g.inert = true;
+  document.body.appendChild(g);
+  setTimeout(() => g.remove(), 400);
+}
+window._fantasma = _fantasma;
+
+// Arrastrar una hoja hacia abajo para cerrarla (celular). Se agarra desde la manija
+// o la barra de arriba; la hoja sigue al dedo y el fondo se aclara. Suelta rápido o
+// pasado el umbral → se cierra como con Esc; si no, vuelve a su lugar.
+(() => {
+  const ZONA = 56;                // px de arriba de la hoja desde donde se agarra
+  let d = null;
+  const hojaDe = t => {
+    const box = t.closest?.(".hoja, .panel-hoja .gp-box, #gasto-panel .gp-box");
+    if (!box) return null;
+    if (!box.classList.contains("hoja") && !matchMedia("(max-width: 640px)").matches) return null;
+    return box;
+  };
+  document.addEventListener("touchstart", e => {
+    d = null;
+    if (e.touches.length !== 1) return;
+    const box = hojaDe(e.target);
+    if (!box || e.target.closest("button, a, input, select, textarea, label")) return;
+    const t = e.touches[0];
+    if (t.clientY - box.getBoundingClientRect().top > ZONA) return;
+    d = { box, ov: box.parentElement, x0: t.clientX, y0: t.clientY, t0: performance.now(), dy: 0, activo: false };
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!d) return;
+    const t = e.touches[0];
+    const dy = t.clientY - d.y0;
+    if (!d.activo) {
+      if (Math.abs(t.clientX - d.x0) > 10 || dy < -6) { d = null; return; }
+      if (dy < 6) return;
+      d.activo = true;
+      d.box.classList.add("arrastrando"); d.ov.classList.add("arrastrando");
+    }
+    e.preventDefault();
+    d.dy = Math.max(0, dy);
+    d.box.style.transform = `translateY(${d.dy}px)`;
+    d.ov.style.opacity = String(Math.max(0, 1 - d.dy / Math.max(1, d.box.offsetHeight)));
+  }, { passive: false });
+  const fin = () => {
+    if (!d) return;
+    const { box, ov, dy, t0, activo } = d;
+    d = null;
+    if (!activo) return;
+    const v = dy / Math.max(1, performance.now() - t0);
+    const limpiar = () => {
+      box.classList.remove("arrastrando"); ov.classList.remove("arrastrando");
+      box.style.transition = ov.style.transition = box.style.transform = ov.style.opacity = "";
+    };
+    if (dy > 110 || (v > .6 && dy > 40)) {
+      // El fantasma copia la posición actual y sigue hacia abajo desde ahí.
+      const cerrar = _dlgStack.find(x => x.el === ov)?.onClose;
+      if (cerrar) { cerrar(); setTimeout(limpiar, 0); return; }
+    }
+    box.classList.remove("arrastrando"); ov.classList.remove("arrastrando");
+    void box.offsetWidth;
+    box.style.transition = "transform .3s var(--e-ios)"; ov.style.transition = "opacity .3s ease";
+    box.style.transform = "translateY(0)"; ov.style.opacity = "1";
+    setTimeout(limpiar, 320);
+  };
+  document.addEventListener("touchend", fin, { passive: true });
+  document.addEventListener("touchcancel", fin, { passive: true });
+})();
+
+// Tirar para actualizar (solo Hoy, celular): arrastrar hacia abajo desde arriba de
+// todo refresca la tarjeta, los saldos y los vencimientos, lo mismo que al volver a
+// la solapa. La PWA de iOS no trae este gesto de fábrica.
+(() => {
+  const UMBRAL = 70;
+  let d = null, ind = null, ocupado = false;
+  const hoyActiva = () => document.getElementById("tab-resumen")?.classList.contains("active");
+  const indicador = () => {
+    if (ind) return ind;
+    ind = document.createElement("div");
+    ind.className = "ptr"; ind.setAttribute("aria-hidden", "true");
+    ind.innerHTML = '<span class="ptr-rueda"></span><span class="ptr-txt"></span>';
+    document.body.appendChild(ind);
+    return ind;
+  };
+  const alto = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ptr-top")) || 0;
+  document.addEventListener("touchstart", e => {
+    d = null;
+    if (ocupado || e.touches.length !== 1 || !hoyActiva() || window.scrollY > 0) return;
+    if (document.documentElement.classList.contains("fondo-trabado")) return;
+    if (e.target.closest("input, select, textarea, .gm-frente, .modal-overlay, .modal-backdrop, canvas")) return;
+    const t = e.touches[0];
+    d = { x0: t.clientX, y0: t.clientY, dy: 0, activo: false };
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!d) return;
+    const t = e.touches[0];
+    const dy = t.clientY - d.y0;
+    if (!d.activo) {
+      if (Math.abs(t.clientX - d.x0) > 12 || dy < -4 || window.scrollY > 0) { d = null; return; }
+      if (dy < 8) return;
+      d.activo = true;
+      indicador();
+    }
+    e.preventDefault();
+    d.dy = dy * .5;
+    const sec = document.getElementById("tab-resumen");
+    sec.classList.add("arrastrando"); sec.style.transform = `translateY(${d.dy}px)`;
+    ind.style.opacity = String(Math.min(1, d.dy / UMBRAL));
+    ind.querySelector(".ptr-rueda").style.transform = `rotate(${d.dy * 4}deg)`;
+    ind.querySelector(".ptr-txt").textContent = d.dy >= UMBRAL ? "Soltá para actualizar" : "Tirá para actualizar";
+  }, { passive: false });
+  const fin = async () => {
+    if (!d || !d.activo) { d = null; return; }
+    const { dy } = d; d = null;
+    const sec = document.getElementById("tab-resumen");
+    sec.classList.remove("arrastrando");
+    void sec.offsetWidth;
+    if (dy >= UMBRAL && !ocupado) {
+      ocupado = true;
+      sec.style.transform = `translateY(${UMBRAL - 10}px)`;
+      ind.classList.add("girando");
+      ind.querySelector(".ptr-txt").textContent = "Actualizando…";
+      try {
+        await Promise.allSettled([loadHoy(), loadAyer(), loadSaldos(), loadVencimientos?.(), loadHoyCategorizar()]);
+      } catch (_) { /* cada carga ya avisa sus errores */ }
+      ind.classList.remove("girando");
+      ocupado = false;
+    }
+    sec.style.transform = "";
+    ind.style.opacity = "0";
+    setTimeout(() => { if (!ocupado) sec.classList.remove("arrastrando"); }, 400);
+  };
+  document.addEventListener("touchend", fin, { passive: true });
+  document.addEventListener("touchcancel", fin, { passive: true });
+})();
