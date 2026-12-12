@@ -1,3 +1,11 @@
+## 2.0.58
+
+Fix: borrar un movimiento desde Movimientos no actualizaba el saldo de las cuentas manuales.
+
+- Al borrar un movimiento (por ejemplo una entrada a mano en Efectivo USD) el saldo de la cuenta manual seguía mostrando el valor anterior (se veía 4.400 en vez de 2.200). Ahora se recalcula al borrar.
+- Al borrar una punta de una transferencia también se suelta el vínculo, para que la otra punta no quede como «ya emparejada».
+- Migración única que recalcula los saldos de todas las cuentas manuales y limpia vínculos huérfanos: corrige el saldo que ya te quedó mal.
+
 ## 2.0.57
 
 Transferencias con IOL (y cualquier cuenta que no informe sus depósitos y retiros).
