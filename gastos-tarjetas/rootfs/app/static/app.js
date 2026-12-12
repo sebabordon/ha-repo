@@ -6749,22 +6749,24 @@ function jumpToGastosFromPresup(categoria) {
   if (mesSel && presupMes && [...mesSel.options].some(o => o.value === presupMes)) {
     mesSel.value = presupMes;
   }
-  // Filtrar por esta única categoría (sus descendientes se incluyen vía _catFilterParam)
+  // Solo la categoría y el mes del presupuesto: cualquier otro filtro que haya quedado
+  // (búsqueda, cuenta, persona, moneda, ids de Hoy…) dejaría la lista vacía. Sus
+  // descendientes se incluyen vía _catFilterParam.
+  ["filter-fuente", "filter-usuario", "filter-moneda", "filter-import", "filter-desc", "filter-tipo", "gm-q"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = "";
+  });
+  _gastosIdsFiltro = null;
   _sinCat = false;
   _selectedCats.clear();
   _selectedCats.add(categoria);
 
   _limpiarListaGastos();
-  // Activar la tab principal Gastos
-  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-  document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
-  document.querySelector('.tab[data-tab="gastos"]')?.classList.add("active");
-  document.getElementById("tab-gastos")?.classList.add("active");
-
-  // Reflejar la selección en los chips y recargar
+  document.querySelector('.tab[data-tab="gastos"]')?.click();
+  document.querySelector('.gtab[data-gtab="movimientos"]')?.click();   // si había quedado en Transferencias/Duplicados
   renderCatChips(_catList);
   _syncChipUI();
   _renderSubChips();
+  _syncChipsRapidos();
   loadGastos();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }

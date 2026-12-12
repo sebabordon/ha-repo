@@ -2882,8 +2882,8 @@ input.switch:checked::after { transform: translateX(20px); }
 /* ── Hoy: cabecera y columnas ────────────────────────────────────────────────
    Celular y tablet: una sola columna; las .hoy-col no existen (display: contents)
    y el orden lo dan estos "order". El título grande y "+ Movimiento" son de escritorio. */
-.hoy-cabecera { display: block; }
-#hoy-nuevo { display: none; }
+.hoy-cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-block); }
+#hoy-nuevo { display: inline-flex; flex: none; }   /* también en el celular: el alta se abre en la hoja de Movimientos */
 .hoy-col { display: contents; }
 .hoy-cabecera { order: 0; } #hoy-hero { order: 1; } #hs-alerts { order: 2; } #hoy-pagar { order: 3; }
 #ayer-card { order: 4; } .hs-card[data-hs="cuentas"] { order: 5; } .hs-card[data-hs="tarjetas"] { order: 6; }
