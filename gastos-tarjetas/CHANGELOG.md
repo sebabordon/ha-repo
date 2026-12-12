@@ -1,3 +1,7 @@
+## 2.0.59
+
+- Extracciones detectadas: **«Ignorar las elegidas»** las saca de la lista y siguen siendo gastos como hasta ahora (no se convierten ni pierden su categoría). **«Elegir todas»** marca o desmarca la lista. Pensado para convertir solo lo reciente e ignorar el historial viejo; las ignoradas tampoco las toma «Convertir solas las nuevas».
+
 ## 2.0.58
 
 Fix: borrar un movimiento desde Movimientos no actualizaba el saldo de las cuentas manuales.

@@ -558,6 +558,7 @@ def init_db():
         ccols = {r[1] for r in conn.execute("PRAGMA table_info(cuentas)").fetchall()}
         # Ícono de la cuenta: emoji y/o imagen (archivo en iconos/ del usuario); icono_v
         # cambia con cada edición para que el navegador no use una imagen vieja.
+        conn.execute("CREATE TABLE IF NOT EXISTS extracciones_ignoradas (gasto_id INTEGER PRIMARY KEY)")
         # Palabras del banco que identifican transferencias hacia/desde una cuenta que no
         # trae sus propios depósitos y retiros (IOL): la otra punta se crea al confirmar.
         if "punta_palabras" not in ccols:
@@ -2447,6 +2448,7 @@ def buscar_extracciones(desde: Optional[str] = None) -> list[dict]:
                 WHERE c.cuenta_tipo = 'bank' AND CAST(g.monto AS REAL) > 0
                   AND COALESCE(g.no_cuenta, 0) = 0 AND COALESCE(g.tipo_mov, '') != 'pago_tarjeta'
                   AND g.id NOT IN (SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs)
+                  AND g.id NOT IN (SELECT gasto_id FROM extracciones_ignoradas)
                   AND (? IS NULL OR g.fecha >= ?)
                 ORDER BY g.fecha DESC""", (desde, desde)).fetchall()
     out = []
@@ -2473,6 +2475,14 @@ def _crear_punta_destino(gasto: dict, destino: str) -> int:
                                      -abs(float(gasto["monto"])), gasto["moneda"], None, gasto.get("usuario"))
     mark_transfers([(int(gasto["id"]), nuevo)])
     return nuevo
+
+
+def ignorar_extracciones(ids: list) -> int:
+    """Saca extracciones de la lista de detectadas: siguen siendo gastos, como hoy."""
+    ids = [int(i) for i in ids]
+    with _conn() as conn:
+        conn.executemany("INSERT OR IGNORE INTO extracciones_ignoradas (gasto_id) VALUES (?)", [(i,) for i in ids])
+    return len(ids)
 
 
 def buscar_puntas(desde: Optional[str] = None) -> list[dict]:

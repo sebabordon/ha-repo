@@ -842,6 +842,19 @@ async function twConvertirExtracciones() {
   await loadSaldos(); await loadTransferWorkspace(); loadGastos(); refreshAfterDataChange();
 }
 document.getElementById("btn-tw-ext-conv")?.addEventListener("click", twConvertirExtracciones);
+document.getElementById("btn-tw-ext-todas")?.addEventListener("click", () => {
+  const cs = [...document.querySelectorAll("#tw-ext-list input")];
+  const todas = cs.every(c => c.checked);
+  cs.forEach(c => { c.checked = !todas; });
+});
+document.getElementById("btn-tw-ext-ign")?.addEventListener("click", async () => {
+  const ids = [...document.querySelectorAll("#tw-ext-list input:checked")].map(c => parseInt(c.dataset.id));
+  if (!ids.length) { showToast("Elegí al menos una extracción.", "warn", 2500); return; }
+  const r = await api(`/api/gastos/extracciones/ignorar`, { method: "POST", json: { ids } });
+  if (!r.ok) { showToast("No se pudo ignorar.", "err"); return; }
+  showToast(`${ids.length} extracción(es) ignoradas: siguen siendo gastos`, "ok", 3000);
+  loadTwExtracciones();
+});
 
 // Transferencias con cuentas que no traen depósitos/retiros (IOL): se crea la otra punta.
 async function loadTwPuntas() {

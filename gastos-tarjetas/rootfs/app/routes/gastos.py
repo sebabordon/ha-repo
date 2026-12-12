@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from fastapi.responses import StreamingResponse
 
 from auth import require_auth
-from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas,
+from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas, ignorar_extracciones,
                 set_destino_transferencia, list_categorias, monthly_summary, periodo_actual,
                 detect_transfers, detect_card_payments, mark_transfers,
                 get_transfer_candidates, get_existing_transfer_pairs, unmark_transfers,
@@ -469,3 +469,9 @@ def post_convertir_puntas(body: dict, request: Request):
     require_auth(request)
     ids = [int(i) for i in (body.get("ids") or [])]
     return {"ok": True, "creadas": convertir_puntas(ids)}
+
+
+@router.post("/gastos/extracciones/ignorar")
+def post_ignorar_extracciones(body: dict, request: Request):
+    require_auth(request)
+    return {"ok": True, "ignoradas": ignorar_extracciones([int(i) for i in (body.get("ids") or [])])}
