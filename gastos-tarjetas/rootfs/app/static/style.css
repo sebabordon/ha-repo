@@ -3722,3 +3722,12 @@ tr.mov-nocuenta .gm-monto, tr.mov-nocuenta .col-amount { text-decoration: line-t
 .cd-icono .cd-dom { width: 11rem; }
 .cd-icono-prev { display: inline-flex; }
 .cd-campos > .cd-ancho { grid-column: 1 / -1; }
+
+/* ── Volver (estilo iOS): «‹ Hoy» arriba del título cuando se llega desde otra pantalla ── */
+.volver { display: inline-flex; align-items: center; gap: .3rem; min-height: var(--tap, 44px); margin: 0 0 0 -.35rem; padding: 0 .6rem 0 .35rem; border: 0; background: none; color: var(--color-accent); font: inherit; font-size: var(--fs-md); font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.volver[hidden] { display: none; }
+.volver svg { width: .6rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.volver:active { opacity: .5; }
+@media (any-hover: hover) { .volver:hover { opacity: .75; } }
+.volver:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 0; border-radius: var(--r-md); }
+.pantalla-cab:has(.volver:not([hidden])) { flex-direction: column; align-items: flex-start; gap: 0; }   /* «‹ Hoy» arriba, el título grande debajo */

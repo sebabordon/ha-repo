@@ -1,3 +1,7 @@
+## 2.0.64
+
+- **Volver al estilo iOS:** al llegar a Movimientos desde otra pantalla (una fila o una cuenta de Hoy, «Sin categoría», o «Ver gastos» de una categoría del Presupuesto) aparece arriba, sobre el título, «‹ Hoy» / «‹ Presupuesto»… Al tocarlo vuelve a esa pantalla en la misma posición de scroll. Desaparece al ir a otra solapa por tu cuenta.
+
 ## 2.0.63
 
 - **«+ Movimiento» en Hoy también en el celular:** estaba oculto por debajo de 641 px (iOS). Ahora aparece a la derecha del título en todos los tamaños.
