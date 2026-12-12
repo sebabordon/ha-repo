@@ -3721,3 +3721,4 @@ tr.mov-nocuenta .gm-monto, tr.mov-nocuenta .col-amount { text-decoration: line-t
 .cd-icono .cd-emo { width: 5.5rem; }
 .cd-icono .cd-dom { width: 11rem; }
 .cd-icono-prev { display: inline-flex; }
+.cd-campos > .cd-ancho { grid-column: 1 / -1; }

@@ -1,3 +1,11 @@
+## 2.0.57
+
+Transferencias con IOL (y cualquier cuenta que no informe sus depósitos y retiros).
+
+- La API de IOL solo trae compras y ventas de títulos, no depósitos ni retiros de plata, así que esas transferencias nunca tenían con qué emparejarse. Nueva zona en Movimientos → Transferencias: **«Transferencias con cuentas sin depósitos propios»**. Lista los movimientos del banco que mencionan la cuenta (hacia o desde) y, al confirmar, **crea el movimiento del otro lado y los vincula** (queda «Banco → IOL» en una sola fila). El saldo de IOL sigue viniendo de su scraper.
+- En Config → Cuentas → detalle, campo **«Transferencias que se emparejan solas»** con las palabras del concepto del banco (por defecto «invertironline, iol» en las cuentas de IOL). Vacío = la cuenta no participa. Sirve igual para otras cuentas de este tipo.
+- Respeta la moneda (la cuenta USD solo empareja movimientos en dólares) y no toca lo ya vinculado.
+
 ## 2.0.56
 
 Ícono por cuenta.

@@ -471,6 +471,16 @@
           </label>
         </div>
 
+        <!-- Transferencias con cuentas sin movimientos propios (IOL) -->
+        <div id="tw-pun-section" class="tw-zone" style="display:none">
+          <div class="tw-zone-title">
+            Transferencias con cuentas sin depósitos propios <span class="tw-col-count" id="tw-pun-count"></span>
+            <button id="btn-tw-pun-conv" class="btn btn-sm btn-primary u-ml-auto">Crear la otra punta y vincular</button>
+          </div>
+          <p class="m">La cuenta (por ejemplo IOL) no informa sus depósitos y retiros: al confirmar se crea el movimiento del otro lado y quedan vinculados. El saldo de la cuenta sigue viniendo de su scraper.</p>
+          <div id="tw-pun-list"></div>
+        </div>
+
         <!-- Extracciones de efectivo detectadas -->
         <div id="tw-ext-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">

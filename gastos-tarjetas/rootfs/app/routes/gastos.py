@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from fastapi.responses import StreamingResponse
 
 from auth import require_auth
-from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones,
+from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas,
                 set_destino_transferencia, list_categorias, monthly_summary, periodo_actual,
                 detect_transfers, detect_card_payments, mark_transfers,
                 get_transfer_candidates, get_existing_transfer_pairs, unmark_transfers,
@@ -455,3 +455,17 @@ def patch_descripcion(gasto_id: int, body: dict, request: Request):
     require_auth(request)
     update_descripcion_editada(gasto_id, body.get("descripcion_editada", "") or None)
     return {"ok": True}
+
+
+@router.get("/gastos/puntas")
+def get_puntas(request: Request):
+    """Transferencias del banco hacia/desde cuentas sin depósitos propios (IOL) sin la otra punta."""
+    require_auth(request)
+    return buscar_puntas()
+
+
+@router.post("/gastos/puntas/convertir")
+def post_convertir_puntas(body: dict, request: Request):
+    require_auth(request)
+    ids = [int(i) for i in (body.get("ids") or [])]
+    return {"ok": True, "creadas": convertir_puntas(ids)}

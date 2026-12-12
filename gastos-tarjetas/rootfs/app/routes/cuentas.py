@@ -104,6 +104,11 @@ def put_cuenta(fuente: str, body: dict, request: Request):
         moneda = current["moneda"]
     color      = body.get("color",      current.get("color"))      or None
     short_name = body.get("short_name", current.get("short_name")) or None
+    if "punta_palabras" in body:
+        from db import _conn
+        with _conn() as conn:
+            conn.execute("UPDATE cuentas SET punta_palabras = ? WHERE fuente = ?",
+                         (str(body["punta_palabras"] or "").strip()[:300], fuente))
     update_cuenta(
         fuente=fuente,
         saldo=float(body.get("saldo", current["saldo"])),
