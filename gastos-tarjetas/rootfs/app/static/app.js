@@ -5476,7 +5476,7 @@ function _updateHomeSummaryDot() {
 function _saldoChipMonto(saldo, moneda) {
   const cls = moneda === "USD" ? "usd-val" : "ars-val";
   const sym = moneda === "USD" ? "U$S" : "$";
-  return `<span class="${cls}${saldo < 0 ? " neg" : ""}">${sym} ${_fmtSaldo(saldo)}</span>`;
+  return `<span class="${cls}${saldo < 0 ? " neg" : ""}"><span class="sim">${sym}</span> ${_fmtSaldo(saldo)}</span>`;
 }
 
 // Horas entre corridas según el schedule de la instancia.
@@ -9428,11 +9428,18 @@ function _hoyAnimacion(key) {
   const pasado = ahora - _hoyAnim.t0;
   return pasado < _HOY_ANIM_MS ? pasado : null;
 }
+// Cifra grande: el símbolo de moneda va chico y atenuado (DESIGN.md → Tipografía).
+function _setCifra(nodo, texto) {
+  const i = texto.indexOf(" ");
+  const sim = document.createElement("span");
+  sim.className = "sim"; sim.textContent = texto.slice(0, i);
+  nodo.replaceChildren(sim, document.createTextNode(" " + texto.slice(i + 1)));
+}
 function _hoyContar(nodo, valor, pasado) {
   const t0 = performance.now() - pasado;
   (function paso(t) {
     const p = Math.min(1, (t - t0) / _HOY_ANIM_MS);
-    nodo.textContent = _fmtMoney(Math.round(valor * (1 - Math.pow(1 - p, 3))), "ARS");
+    _setCifra(nodo, _fmtMoney(Math.round(valor * (1 - Math.pow(1 - p, 3))), "ARS"));
     if (p < 1 && nodo.isConnected) requestAnimationFrame(paso);
   })(performance.now());
 }
@@ -9534,7 +9541,7 @@ function _renderHoy(d) {
          { ok: "Vas bien", warn: "Vas rápido", danger: "Te pasaste" }[estado]);
   head.appendChild(chip);
   titulo.textContent = restante < 0 ? `Te pasaste en ${mes}` : cerrado ? `Te sobró en ${mes}` : `Te quedan en ${mes}`;
-  const montoEl = el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS"));
+  const montoEl = el("div", "hoy-monto"); _setCifra(montoEl, _fmtMoney(Math.abs(restante), "ARS"));
   box.appendChild(montoEl);
   if (cerrado) {
     box.appendChild(el("p", "hoy-frase", `Gastaste ${_fmtMoney(d.gastado, "ARS")}, el ${Math.round(pctGasto)}% del presupuesto.`));
@@ -9601,7 +9608,7 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
     cerrado ? (ok ? `Ahorraste ${pctAhorro}%` : "Gastaste más de lo que entró")
             : (ok ? `Ahorrás ${pctAhorro}%` : "Gastás más de lo que entra")));
   titulo.textContent = ok ? (cerrado ? `En ${mes} ahorraste` : `Te queda de lo que entró en ${mes}`) : `Gastaste de más en ${mes}`;
-  const montoEl = el("div", "hoy-monto", _fmtMoney(Math.abs(restante), "ARS"));
+  const montoEl = el("div", "hoy-monto"); _setCifra(montoEl, _fmtMoney(Math.abs(restante), "ARS"));
   box.appendChild(montoEl);
   // Si se gastó más de lo que entró, un porcentaje (p. ej. 1900%) no dice nada: montos.
   box.appendChild(el("p", "hoy-frase", ok
