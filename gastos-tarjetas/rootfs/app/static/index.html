@@ -476,20 +476,11 @@
           </label>
         </div>
 
-        <!-- Transferencias cuya otra punta se creó a mano (efectivo, IOL…) -->
-        <div id="tw-hechas-section" class="tw-zone" style="display:none">
-          <div class="tw-zone-title">
-            Transferencias con punta creada <span class="tw-col-count" id="tw-hechas-count"></span>
-          </div>
-          <p class="m">El movimiento del otro lado lo creó la app al confirmar. «Deshacer» lo borra y la transferencia vuelve a quedar sin emparejar.</p>
-          <div id="tw-hechas-list"></div>
-        </div>
-
         <!-- Transferencias con cuentas sin movimientos propios (IOL) -->
         <div id="tw-pun-section" class="tw-zone" style="display:none">
           <div class="tw-zone-title">
             Transferencias con cuentas sin depósitos propios <span class="tw-col-count" id="tw-pun-count"></span>
-            <button id="btn-tw-pun-conv" class="btn btn-sm btn-primary u-ml-auto">Crear la otra punta y vincular</button>
+            <button id="btn-tw-pun-conv" class="btn btn-sm btn-primary u-ml-auto">Crear el par y vincular</button>
           </div>
           <p class="m">La cuenta (por ejemplo IOL) no informa sus depósitos y retiros: al confirmar se crea el movimiento del otro lado y quedan vinculados. El saldo de la cuenta sigue viniendo de su scraper.</p>
           <div id="tw-pun-list"></div>
@@ -576,6 +567,18 @@
             <span id="tw-existing-arrow" class="tw-arrow">▸</span>
           </div>
           <div id="tw-existing-list" style="display:none"></div>
+        </div>
+
+        <!-- Transferencias cuyo par (el movimiento del otro lado) creó la app: historial, plegado -->
+        <div id="tw-hechas-section" class="tw-zone" style="display:none">
+          <div class="tw-zone-title tw-zone-toggle" onclick="twToggleHechas()">
+            Transferencias con par creado <span class="tw-col-count" id="tw-hechas-count"></span>
+            <span id="tw-hechas-arrow" class="tw-arrow">▸</span>
+          </div>
+          <div id="tw-hechas-body" style="display:none">
+            <p class="tw-zone-hint">El movimiento del otro lado lo creó la app al confirmar. «Deshacer» lo borra y la transferencia vuelve a quedar sin emparejar.</p>
+            <div id="tw-hechas-list"></div>
+          </div>
         </div>
 
         <!-- Ignored suggestions (collapsible) -->

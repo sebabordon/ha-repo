@@ -906,7 +906,13 @@ async function loadTwPuntas() {
     return row;
   }));
 }
-// Historial: transferencias cuya otra punta creó la app (para revisarlas o deshacerlas).
+function twToggleHechas() {
+  const body = document.getElementById("tw-hechas-body"), arrow = document.getElementById("tw-hechas-arrow");
+  const open = body.style.display === "none";
+  body.style.display = open ? "" : "none";
+  arrow.textContent = open ? "▾" : "▸";
+}
+// Historial: transferencias cuyo par creó la app (para revisarlas o deshacerlas).
 async function loadTwHechas() {
   const sec = document.getElementById("tw-hechas-section");
   if (!sec) return;
@@ -918,13 +924,14 @@ async function loadTwHechas() {
     const row = document.createElement("div");
     row.className = "tw-pair-row";
     const txt = document.createElement("span"); txt.className = "tw-item-desc";
-    txt.textContent = `${_fmtDMY(e.fecha)} · ${e.origen} → ${e.destino} · ${(e.descripcion || "").slice(0, 30)}`;
+    txt.textContent = `${_fmtDMY(e.fecha)} · ${e.origen} → ${e.destino} · ${e.descripcion || ""}`;
+    txt.title = txt.textContent;
     const mon = document.createElement("span"); mon.className = "tw-item-amount"; mon.textContent = _fmtMoney(e.monto, e.moneda);
     const und = document.createElement("button"); und.type = "button"; und.className = "btn btn-sm"; und.textContent = "Deshacer";
     und.onclick = async () => {
       const x = await api(`/api/gastos/puntas-creadas/deshacer`, { method: "POST", json: { id: e.id } });
       if (!x.ok) { showToast("No se pudo deshacer.", "err"); return; }
-      showToast("Punta borrada: la transferencia quedó sin emparejar", "ok", 3000);
+      showToast("Par borrado: la transferencia quedó sin emparejar", "ok", 3000);
       await loadSaldos(); await loadTransferWorkspace(); loadGastos(); refreshAfterDataChange();
     };
     row.append(txt, mon, und);
@@ -7438,7 +7445,7 @@ function _renderCuentaCard(c, idx = 0) {
              value="${escHtml(c.short_name || "")}" placeholder="${escHtml(c.nombre || f)}"></label>
       <label class="cd-ancho">Transferencias que se emparejan solas
         <input type="text" id="cd-pun-${f}" value="${escHtml(c.punta_palabras || "")}" placeholder="invertironline, iol" autocomplete="off"
-               title="Palabras del concepto del banco. Para cuentas que no informan sus depósitos y retiros: al confirmar se crea la otra punta."></label>
+               title="Palabras del concepto del banco. Para cuentas que no informan sus depósitos y retiros: al confirmar se crea el par."></label>
       <label>Moneda ${monedaSel}</label>
       <label>Tipo ${tipoSel}</label>
       <label class="cd-color">Color

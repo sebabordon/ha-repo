@@ -1,3 +1,7 @@
+## 2.0.74
+
+- Transferencias: «Transferencias con punta creada» pasa a llamarse «Transferencias con par creado», va plegada por defecto (▸, como «Ya emparejados») y quedó debajo de lo pendiente, así que arriba solo aparece lo nuevo para emparejar. Las filas muestran la descripción completa (con «…» si no entra) y la nota usa el estilo de las demás. También «Crear el par y vincular» en lugar de «la otra punta».
+
 ## 2.0.73
 
 - Movimientos en celular, iPad y escritorio ahora cuentan lo mismo: la cuenta va como ícono (→ ícono de destino en transferencias) y la descripción conserva el texto del banco. En celular el ícono va al principio del segundo renglón, delante de la categoría, así que nunca se corta; antes las transferencias se cortaban («MercadoPago → BBV…»). En iPad la columna Fuente (ahora angosta) deja de esconderse. Los íconos tienen etiqueta para VoiceOver con el nombre de la cuenta.
