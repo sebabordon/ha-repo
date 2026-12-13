@@ -1,3 +1,7 @@
+## 2.0.85
+
+- Movimientos (escritorio): en la fila queda solo el botón ✂ «Dividir en partes»; se sacaron ✎ Editar (la fila entera abre el panel) y ✕ Borrar (está en el panel y en el menú de la fila). Además ✂ no se veía: su ícono heredaba la clase `.tab-glyph`, oculta en escritorio, y el botón lo achicaba a 6 px; ahora se ve con el trazo gris de siempre y oscurece al apuntarlo.
+
 ## 2.0.84
 
 - Config → Cuentas: el detalle de cuenta se rehizo al estilo Ajustes de iOS (grupos Datos, Apariencia, Transferencias, Saldo y Origen). Se guarda solo al cambiar cada campo (se fue el botón «💾 Guardar»); nombre, nombre corto, moneda, tipo, color, «Mostrar en Hoy» y palabras de transferencias van en un solo guardado.
