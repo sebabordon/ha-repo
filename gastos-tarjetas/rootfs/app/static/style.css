@@ -2821,14 +2821,16 @@ input.switch:checked::after { transform: translateX(20px); }
 .gp-footer { flex-wrap: wrap; gap: var(--gap-ctl); }
 /* Acción que deshace o borra dentro de un panel: sola a la izquierda, sin relleno */
 .gp-box:focus { outline: none; }
-/* Pie del panel de un movimiento: Borrar y Dividir (texto, sin caja) a la izquierda; Cancelar y
-   Guardar juntos a la derecha. Si no entran en un renglón, cada grupo va entero (nunca un botón suelto). */
-.pie-izq, .pie-der { display: flex; align-items: center; gap: .25rem; }
-.pie-der { gap: var(--gap-ctl); margin-left: auto; }
-.pie-izq { margin-right: auto; }
-.pie-izq .btn-aparte { margin-right: 0; padding: 0 .5rem; }
-.pie-izq .btn { min-height: var(--tap); padding: 0 .5rem; background: none; border: 0; font-size: var(--fs-sm); color: var(--c-info-strong); }
-@media (any-hover: hover) { .pie-izq .btn:hover { background: var(--c-fill); } }
+/* Pie del panel de un movimiento (macOS): Cancelar y Guardar a la derecha, mismo ancho, Guardar
+   (acción por defecto) en el extremo. Dividir y Borrar son filas agrupadas al final del formulario. */
+#gasto-panel .gp-footer { justify-content: flex-end; flex-wrap: nowrap; }
+#gasto-panel .gp-footer .btn { min-width: 7.5rem; justify-content: center; }
+.gp-acciones { flex: none; display: flex; flex-direction: column; margin-top: .25rem; border-radius: var(--r-md); background: var(--c-surface-2); overflow: hidden; }
+.gp-accion { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: var(--tap); padding: 0 .9rem; border: 0; border-radius: 0; background: none; font: inherit; font-size: var(--fs-md); color: var(--c-info-strong); text-align: left; cursor: pointer; }
+.gp-accion + .gp-accion { border-top: .5px solid var(--c-border); }
+.gp-accion.peligro { color: var(--c-danger-text); }
+@media (any-hover: hover) { .gp-accion:hover { background: var(--c-fill); } }
+.gp-accion:focus-visible { background: var(--c-fill); }
 /* Un campo con `hidden` dentro del panel se esconde de verdad (el label es flex y lo pisaba) */
 #gasto-panel [hidden] { display: none !important; }
 .btn-aparte { margin-right: auto; min-height: var(--tap); padding: 0 .25rem; background: none; border: 0; font-size: var(--fs-sm); color: var(--c-danger-text); cursor: pointer; }
@@ -3497,9 +3499,9 @@ html { -webkit-tap-highlight-color: transparent; }
   .modal-title .hdr-largo { display: none; }   /* título corto entre Cancelar y Guardar */
   .hdr-izq { grid-column: 1; justify-self: start; }
   .hdr-der { grid-column: 3; justify-self: end; font-weight: 600; }
-  .modal-box:has(.hdr-accion) .modal-footer > :is(.btn-primary, .pie-cancelar, .pie-der) { display: none; }
+  .modal-box:has(.hdr-accion) .modal-footer > :is(.btn-primary, .pie-cancelar) { display: none; }
   .modal-box:has(.hdr-accion) .modal-footer { justify-content: space-between; }
-  .modal-box:has(.hdr-accion) .modal-footer:not(:has(> :not(.btn-primary, .pie-cancelar, .pie-der, [hidden], [style*="display: none"]))) { display: none; }
+  .modal-box:has(.hdr-accion) .modal-footer:not(:has(> :not(.btn-primary, .pie-cancelar, [hidden], [style*="display: none"]))) { display: none; }
 }
 
 /* ── Confirmación como alerta de iOS (táctil) ─────────────────────────────────
