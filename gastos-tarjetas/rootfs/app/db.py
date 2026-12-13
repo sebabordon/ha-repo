@@ -3156,41 +3156,37 @@ def _detect_transfer_pairs(
     """
     # Se proponen las puntas que todavía no tienen pareja (aunque ya estén tipadas como
     # transferencia): quedan afuera las ya vinculadas y las marcadas «no cuenta».
-    excl_params: list = []
+    # Antes era un JOIN de todos contra todos con cálculos por fila (sin índice posible: ~8
+    # millones de comparaciones, ~2 s en la Raspberry). Ahora se traen los dos lados ya
+    # filtrados y se cruzan por monto en memoria (lineal). Mismo criterio que el JOIN.
     _vinc = "SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs"
-    excl_a = f"AND a.id NOT IN ({_vinc}) AND COALESCE(a.no_cuenta, 0) = 0"
-    excl_b = f"AND b.id NOT IN ({_vinc}) AND COALESCE(b.no_cuenta, 0) = 0"
-    query = f"""
-        SELECT
-            a.id          AS id_out,
-            a.fecha       AS fecha_out,
-            a.descripcion AS desc_out,
-            a.monto       AS monto_out,
-            a.fuente      AS fuente_out,
-            b.id          AS id_in,
-            b.fecha       AS fecha_in,
-            b.descripcion AS desc_in,
-            b.monto       AS monto_in,
-            b.fuente      AS fuente_in
-        FROM gastos a
-        JOIN cuentas ca ON ca.fuente = a.fuente
-        JOIN gastos b ON
-            ABS(CAST(a.monto AS REAL)) = ABS(CAST(b.monto AS REAL))
-            AND ABS(julianday(a.fecha) - julianday(b.fecha)) <= {days_window}
-            AND a.moneda = 'ARS' AND b.moneda = 'ARS'
-            AND CAST(a.monto AS REAL) > 0
-            AND CAST(b.monto AS REAL) < 0
-            AND a.fuente != b.fuente
-            {excl_a}
-            {excl_b}
-        JOIN cuentas cb ON cb.fuente = b.fuente
-        WHERE ca.cuenta_tipo = ?
-          AND cb.cuenta_tipo = ?
-        ORDER BY a.fecha DESC
-    """
-    params = excl_params + [type_a, type_b]
+    lado = f"""
+        SELECT g.id, g.fecha, g.descripcion, g.monto, g.fuente
+          FROM gastos g JOIN cuentas c ON c.fuente = g.fuente
+         WHERE c.cuenta_tipo = ? AND g.moneda = 'ARS' AND CAST(g.monto AS REAL) {{signo}} 0
+           AND g.id NOT IN ({_vinc}) AND COALESCE(g.no_cuenta, 0) = 0"""
     with _conn() as conn:
-        rows = conn.execute(query, params).fetchall()
+        lado_a = conn.execute(lado.format(signo=">") + " ORDER BY g.fecha DESC, g.id", (type_a,)).fetchall()
+        lado_b = conn.execute(lado.format(signo="<") + " ORDER BY g.id", (type_b,)).fetchall()
+    from datetime import date as _date
+    def _dia(f):
+        try: return _date.fromisoformat(str(f)[:10]).toordinal()
+        except ValueError: return None
+    por_monto: dict = {}
+    for r in lado_b:
+        por_monto.setdefault(abs(float(r["monto"])), []).append((r, _dia(r["fecha"])))
+    rows = []
+    for a in lado_a:
+        da = _dia(a["fecha"])
+        if da is None:
+            continue
+        for b, db_ in por_monto.get(abs(float(a["monto"])), ()):
+            if db_ is None or a["fuente"] == b["fuente"] or abs(da - db_) > days_window:
+                continue
+            rows.append({"id_out": a["id"], "fecha_out": a["fecha"], "desc_out": a["descripcion"],
+                         "monto_out": a["monto"], "fuente_out": a["fuente"],
+                         "id_in": b["id"], "fecha_in": b["fecha"], "desc_in": b["descripcion"],
+                         "monto_in": b["monto"], "fuente_in": b["fuente"]})
     seen: set = set()
     seen_out: set = set()
     seen_in: set = set()
