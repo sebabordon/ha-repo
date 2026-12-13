@@ -9062,300 +9062,8 @@ document.getElementById("btn-apply-user-rules")?.addEventListener("click", async
   } finally { btn.disabled = false; btn.textContent = "🔄 Reaplicar a todos"; }
 });
 
-// ── Scrapers config ───────────────────────────────────────────────────────────
-// Estado local de las credenciales (se carga desde la API, nunca incluye passwords reales)
-let _scraperCreds = {};
+// ── Scrapers: estado por banco (lo llena loadCuentas) ───────────────────────────
 let _scraperStatuses = {};
-
-let _scraperJobs = {};   // banco → next_run ISO string
-
-async function renderScrapersConfig() {
-  const container = document.getElementById("scrapers-config-list");
-  if (!container) return;
-
-  // Cargar credenciales, estado y jobs del scheduler en paralelo
-  try {
-    const [credsRes, statusRes, jobsRes] = await Promise.all([
-      api(`/api/scrapers/credentials`),
-      api(`/api/scrapers/status`),
-      api(`/api/scrapers/jobs`),
-    ]);
-    _scraperCreds    = credsRes.ok    ? await credsRes.json()    : {};
-    const statuses   = statusRes.ok   ? await statusRes.json()   : [];
-    _scraperStatuses = Object.fromEntries(statuses.map(s => [s.fuente, s]));
-    const jobs       = jobsRes.ok     ? await jobsRes.json()     : [];
-    // job.name = "Scraper mercadopago" → clave = "mercadopago"
-    _scraperJobs = Object.fromEntries(
-      jobs.map(j => [j.name.replace(/^Scraper\s+/i, ""), j.next_run])
-    );
-  } catch (e) {
-    container.innerHTML = `<p class="u-danger">Error cargando configuración: ${escHtml(e.message)}</p>`;
-    return;
-  }
-
-  container.innerHTML = "";
-  for (const [banco, data] of Object.entries(_scraperCreds)) {
-    container.appendChild(_buildScraperCard(banco, data));
-  }
-}
-
-function _buildScraperCard(banco, data) {
-  const st      = _scraperStatuses[banco] || {};
-  const enabled = data.enabled || false;
-
-  // ── Badge de estado ──────────────────────────────────────────────────
-  const badgeClass = {
-    ok:      "scraper-status-ok",
-    error:   "scraper-status-error",
-    running: "scraper-status-running",
-    session_expired: "scraper-status-error",
-  }[st.estado] || "scraper-status-idle";
-
-  const badgeText = {
-    ok:              "✓ OK",
-    error:           "✗ Error",
-    running:         "⟳ Corriendo",
-    session_expired: "⚠ Sesión expirada",
-    idle:            "Sin correr",
-  }[st.estado] || "Sin correr";
-
-  // ── Campos ─────────────────────────────────────────────────────────────
-  const fieldsHtml = (data.campos || []).map(campo => {
-    const val = (data[campo.key] || "");
-    const hasPwd = campo.type === "password" && data[`has_${campo.key}`];
-    const hintHtml = campo.hint
-      ? `<span class="field-hint">${escHtml(campo.hint)}</span>` : "";
-
-    if (campo.type === "checkbox") {
-      const _defVal = campo.default !== undefined ? campo.default : false;
-      const checked = (data[campo.key] !== undefined ? data[campo.key] : _defVal) ? "checked" : "";
-      return `
-        <div class="scraper-field scraper-field-checkbox">
-          <label>
-            ${escHtml(campo.label)}
-            <input id="scr-${banco}-${campo.key}" type="checkbox" class="switch" role="switch" ${checked}>
-          </label>
-          ${hintHtml}
-        </div>`;
-    }
-
-    const placeholder = campo.type === "password"
-      ? (hasPwd ? "••••••••  (guardada — dejá vacío para no cambiar)" : "Nueva contraseña")
-      : (campo.placeholder || "");
-    const hasPwdHtml = hasPwd
-      ? `<span class="has-pwd-note">✓ Contraseña guardada</span>` : "";
-    const hintHtmlFiltered = campo.type !== "password" ? hintHtml : "";
-    return `
-      <div class="scraper-field">
-        <label for="scr-${banco}-${campo.key}">${escHtml(campo.label)}</label>
-        <input id="scr-${banco}-${campo.key}"
-               type="${campo.type === 'password' ? 'password' : 'text'}"
-               value="${campo.type === 'password' ? '' : escHtml(val)}"
-               placeholder="${escHtml(placeholder)}"
-               autocomplete="${campo.type === 'password' ? 'new-password' : 'off'}">
-        ${hintHtmlFiltered}${hasPwdHtml}
-      </div>`;
-  }).join("");
-
-  // ── TOTP (solo Galicia) ────────────────────────────────────────────────
-  const totpHtml = data.totp ? `
-    <div class="scraper-totp-area" id="totp-area-${banco}">
-      <label>Código de verificación (TOTP / email)</label>
-      <p class="u-fs-sm u-warn u-mb-05">
-        Primero hacé click en "Iniciar sesión" — el servidor abrirá el browser,
-        completará usuario y contraseña y te pedirá el código de verificación aquí.
-      </p>
-      <div class="scraper-totp-row">
-        <input id="totp-input-${banco}" type="text" maxlength="8"
-               placeholder="123456" inputmode="numeric">
-        <button class="btn btn-sm btn-primary" onclick="submitTotpCode('${banco}')">Enviar código</button>
-      </div>
-      <p class="u-fs-sm u-mt-04" id="totp-msg-${banco}"></p>
-    </div>` : "";
-
-  // ── Card completa ──────────────────────────────────────────────────────
-  const card = document.createElement("div");
-  card.className = "scraper-card";
-  card.id = `scraper-card-${banco}`;
-  card.innerHTML = `
-    <div class="scraper-card-header" onclick="_toggleScraperCard('${banco}')">
-      <input type="checkbox" class="switch" role="switch" id="scr-${banco}-enabled"
-             aria-label="Activar ${banco}" onclick="event.stopPropagation()"
-             ${enabled ? "checked" : ""}
-             onchange="_toggleScraperEnabled('${banco}', this.checked)">
-      <span class="scraper-name">${escHtml(data.nombre || banco)}</span>
-      <span class="scraper-status-badge ${badgeClass}">${badgeText}</span>
-      <span class="u-fs-sm u-muted u-ml-auto">▼</span>
-    </div>
-    <div class="scraper-card-body ${enabled ? 'open' : ''}" id="scraper-body-${banco}">
-      <div class="scraper-fields">
-        ${fieldsHtml}
-        <div class="scraper-field">
-          <label for="scr-${banco}-schedule">Frecuencia de ejecución</label>
-          ${_scheduleSelect(`scr-${banco}-schedule`, data.schedule)}
-        </div>
-      </div>
-      ${totpHtml}
-      <div class="scraper-actions">
-        <button class="btn btn-primary btn-sm" onclick="saveScraperConfig('${banco}')">
-          💾 Guardar
-        </button>
-        <button class="btn btn-sm" onclick="runScraperNow('${banco}')" id="btn-run-${banco}">
-          ▶ Ejecutar ahora
-        </button>
-        ${data.totp ? `<button class="btn btn-sm" onclick="startTotpSetup('${banco}')" id="btn-totp-${banco}">
-          🔑 Iniciar sesión TOTP
-        </button>` : ""}
-        <button class="btn btn-sm" onclick="importUnmatched('${banco}')" id="btn-import-${banco}"
-                title="Importar a Gastos todos los movimientos que no matchearon con PDFs">
-          ⬆ Importar pendientes
-        </button>
-        <button class="btn btn-sm u-danger" onclick="deleteScraperSession('${banco}')">
-          🗑 Borrar sesión
-        </button>
-        <span class="scraper-save-msg" id="save-msg-${banco}"></span>
-      </div>
-      ${st.error_msg ? `<p class="u-fs-sm u-danger u-mt-05">
-        Último error: ${escHtml(st.error_msg)}</p>` : ""}
-      <div class="u-fs-sm u-muted u-mt-04 u-flex u-fwrap u-gap-075">
-        ${st.ultimo_run ? `<span title="Cuándo arrancó el último run (puede haber sido exitoso o fallido)">▶ Último intento: ${escHtml(_fmtTs(st.ultimo_run))}</span>` : ""}
-        ${st.ultimo_ok  ? `<span class="u-ok" title="Cuándo finalizó el último run exitoso">✓ Último OK: ${escHtml(_fmtTs(st.ultimo_ok))}</span>` : ""}
-        ${_scraperJobs[banco] ? `<span class="u-info" title="Próximo run programado por el scheduler">⏱ Próximo run: ${escHtml(new Date(_scraperJobs[banco]).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : (st.estado !== 'idle' ? "" : `<span style="color:var(--c-warn)" title="El scheduler no tiene este banco programado — verificá las credenciales">⚠ No programado</span>`)}
-      </div>
-      ${st.last_log ? `<details class="scraper-log-details">
-        <summary>
-          <span>📋 Detalle del último run</span>
-          <button class="btn-copy-log" id="copy-log-btn-${banco}"
-                  onclick="event.stopPropagation();copyScraperLog('${banco}')"
-                  title="Copiar al portapapeles">⎘ Copiar</button>
-        </summary>
-        <pre class="scraper-log-pre" id="scraper-log-pre-${banco}">${escHtml(st.last_log)}</pre>
-      </details>` : ""}
-      ${st.error_msg ? `<details class="scraper-log-details">
-        <summary onclick="loadErrorScreenshot('${banco}','shot-${banco}')">
-          <span>🖼 Captura del error</span>
-        </summary>
-        <div class="scraper-shot-wrap">
-          <img id="shot-${banco}" class="scraper-shot-img" alt="Captura del último error"
-               onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-          <p class="scraper-shot-empty" style="display:none">Sin captura disponible para este error.</p>
-        </div>
-      </details>` : ""}
-      <details class="scraper-movs-details" id="movs-details-${banco}">
-        <summary onclick="loadScraperMovimientos('${banco}')">
-          <span>📦 Registros ingresados</span>
-          <button class="btn-refresh-movs" id="btn-refresh-movs-${banco}"
-                  onclick="event.stopPropagation();refreshScraperMovimientos('${banco}')"
-                  title="Actualizar lista">↻</button>
-        </summary>
-        <div id="movs-list-${banco}" class="scraper-movs-list">
-          <span class="u-fs-sm u-muted">Abrí para ver los registros.</span>
-        </div>
-      </details>
-    </div>`;
-  return card;
-}
-
-function _toggleScraperCard(banco) {
-  const body = document.getElementById(`scraper-body-${banco}`);
-  if (body) body.classList.toggle("open");
-}
-
-function _toggleScraperEnabled(banco, checked) {
-  // Abrir/cerrar el cuerpo de la card según el toggle
-  const body = document.getElementById(`scraper-body-${banco}`);
-  if (body) {
-    if (checked) body.classList.add("open");
-    else body.classList.remove("open");
-  }
-}
-
-async function saveScraperConfig(banco) {
-  const data = _scraperCreds[banco] || {};
-  const campos = data.campos || [];
-
-  // Leer valores del form
-  const body = { enabled: document.getElementById(`scr-${banco}-enabled`)?.checked || false };
-  for (const campo of campos) {
-    const el = document.getElementById(`scr-${banco}-${campo.key}`);
-    if (el) body[campo.key] = campo.type === "checkbox" ? el.checked : el.value;
-  }
-  const schedEl = document.getElementById(`scr-${banco}-schedule`);
-  if (schedEl) body.schedule = schedEl.value;
-
-  const msgEl = document.getElementById(`save-msg-${banco}`);
-  if (msgEl) { msgEl.className = "scraper-save-msg"; msgEl.textContent = ""; }
-
-  try {
-    const res = await api(`/api/scrapers/credentials/${banco}`, {
-      method: "PUT",
-      json: body,
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: "Error desconocido" }));
-      throw new Error(err.detail || "Error al guardar");
-    }
-    if (msgEl) { msgEl.className = "scraper-save-msg ok"; msgEl.textContent = "✓ Guardado"; }
-    // Refrescar la tarjeta después de guardar para actualizar has_password
-    setTimeout(renderScrapersConfig, 800);
-  } catch (e) {
-    if (msgEl) { msgEl.className = "scraper-save-msg error"; msgEl.textContent = "✗ " + e.message; }
-  }
-}
-
-async function runScraperNow(banco) {
-  const btn = document.getElementById(`btn-run-${banco}`);
-  if (btn) { btn.disabled = true; btn.textContent = "⟳ Corriendo…"; }
-  try {
-    const res  = await api(`/api/scrapers/${banco}/run`, { method: "POST" });
-    const data = await res.json();
-    if (res.ok) {
-      const mov = data.movimientos ?? 0;
-      const imp = data.auto_imported ?? 0;
-      const msg = imp > 0
-        ? `✓ ${banco}: ${mov} scrapeados, ${imp} importados a Gastos`
-        : `✓ ${banco}: ${mov} movimientos (${imp} importados)`;
-      showToast(msg, "ok");
-    } else {
-      showToast(`✗ ${banco}: ${data.detail || "Error"}`, "err", 0);
-    }
-    // Refrescar estado
-    setTimeout(renderScrapersConfig, 1000);
-  } catch (e) {
-    showToast(`✗ Error: ${e.message}`, "err", 0);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "▶ Ejecutar ahora"; }
-  }
-}
-
-async function importUnmatched(banco) {
-  const btn = document.getElementById(`btn-import-${banco}`);
-  if (btn) { btn.disabled = true; btn.textContent = "⟳ Importando…"; }
-  try {
-    const res  = await api(`/api/scrapers/${banco}/importar-pendientes`, { method: "POST" });
-    const data = await res.json();
-    if (res.ok) {
-      showToast(
-        data.imported > 0
-          ? `✓ ${data.imported} movimientos importados a Gastos`
-          : "Sin movimientos pendientes",
-        "ok"
-      );
-      if (data.imported > 0) {
-        // Refrescar la lista de registros y recargar tabla principal si está visible
-        const details = document.getElementById(`movs-details-${banco}`);
-        if (details) { details.dataset.loaded = "0"; }
-        if (typeof loadData === "function") loadData();
-      }
-    } else {
-      showToast(`✗ ${data.detail || "Error"}`, "err");
-    }
-  } catch(e) {
-    showToast(`✗ ${e.message}`, "err");
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "⬆ Importar pendientes"; }
-  }
-}
 
 async function deleteScraperSession(banco) {
   if (!(await askConfirm("Se volverá a hacer login en el próximo run.", { title: `¿Borrar la sesión guardada de ${banco}?`, confirmLabel: "🗑 Borrar", danger: true }))) return;
@@ -9538,55 +9246,6 @@ async function deleteMovimientoRaw(rawId, banco, isIgnored = false) {
     }
   } catch(e) {
     showToast(`✗ ${e.message}`, "err");
-  }
-}
-
-// ── TOTP (Galicia) ─────────────────────────────────────────────────────────────
-let _totpRequestId = {};
-
-async function startTotpSetup(banco) {
-  const btn = document.getElementById(`btn-totp-${banco}`);
-  if (btn) { btn.disabled = true; btn.textContent = "Iniciando…"; }
-  try {
-    const res  = await api(`/api/scrapers/${banco}/session-setup`, { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Error");
-    _totpRequestId[banco] = data.request_id;
-    // Mostrar área de TOTP
-    const area = document.getElementById(`totp-area-${banco}`);
-    if (area) area.classList.add("open");
-    document.getElementById(`totp-input-${banco}`)?.focus();
-    showToast("Browser iniciado — esperando código TOTP", "ok", 5000);
-  } catch (e) {
-    showToast(`✗ ${e.message}`, "err", 0);
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "🔑 Iniciar sesión TOTP"; }
-  }
-}
-
-async function submitTotpCode(banco) {
-  const code = document.getElementById(`totp-input-${banco}`)?.value?.trim();
-  if (!code) { showToast("Ingresá el código primero", "err"); return; }
-  const requestId = _totpRequestId[banco];
-  if (!requestId) { showToast("Primero iniciá la sesión TOTP", "err"); return; }
-
-  const msgEl = document.getElementById(`totp-msg-${banco}`);
-  try {
-    const res  = await api(`/api/scrapers/${banco}/totp`, {
-      method: "POST",
-      json: { request_id: requestId, code },
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Error");
-    if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "✓ " + data.message; }
-    // Ocultar área después de éxito
-    setTimeout(() => {
-      const area = document.getElementById(`totp-area-${banco}`);
-      if (area) area.classList.remove("open");
-      delete _totpRequestId[banco];
-    }, 3000);
-  } catch (e) {
-    if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = "✗ " + e.message; }
   }
 }
 
@@ -11138,6 +10797,36 @@ document.addEventListener("click", e => {
   txt.hidden = !txt.hidden;
   b.setAttribute("aria-expanded", String(!txt.hidden));
 });
+
+// ⓘ en filas de Config: la explicación de una fila (.cfg-fila-desc) que pasa de 80 caracteres
+// se esconde detrás de un ⓘ junto al nombre y se despliega en el lugar (el click lo maneja el
+// handler de .info-btn de arriba). Las cortas quedan a la vista, como el texto gris de Ajustes.
+// Los errores (.od-error) nunca se esconden. Corre solo: mira #tab-config y marca lo que se agregue.
+const _INFO_FILA_MAX = 80;
+let _infoFilaSeq = 0;
+function _infoFilas(raiz) {
+  raiz.querySelectorAll(".cfg-fila-desc:not([data-info]):not(.od-error)").forEach(d => {
+    if (d.textContent.trim().length <= _INFO_FILA_MAX) return;   // corta (o vacía por ahora): se revisa en el próximo escaneo
+    const nombre = d.parentElement?.querySelector(".cfg-fila-nombre");
+    if (!nombre) return;
+    d.dataset.info = "1";
+    if (!d.id) d.id = "info-fila-" + (++_infoFilaSeq);
+    d.classList.add("info-texto"); d.hidden = true;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "info-btn"; b.textContent = "ⓘ";
+    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", d.id);
+    b.setAttribute("aria-label", "Más información sobre " + nombre.textContent.trim());
+    nombre.append(" ", b);
+  });
+}
+(() => {
+  const tc = document.getElementById("tab-config");
+  if (!tc) return;
+  let t = 0;
+  new MutationObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => _infoFilas(tc)); })
+    .observe(tc, { childList: true, subtree: true });
+  _infoFilas(tc);
+})();
 
 // ── Atajos de teclado (iPad con teclado y escritorio) ─────────────────────────
 // Letras y números solos solo cuando no se está escribiendo en un campo; ⌘ siempre.
