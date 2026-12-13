@@ -1,3 +1,12 @@
+## 2.0.84
+
+- Config → Cuentas: el detalle de cuenta se rehizo al estilo Ajustes de iOS (grupos Datos, Apariencia, Transferencias, Saldo y Origen). Se guarda solo al cambiar cada campo (se fue el botón «💾 Guardar»); nombre, nombre corto, moneda, tipo, color, «Mostrar en Hoy» y palabras de transferencias van en un solo guardado.
+- Nuevo: el ícono se elige en una hoja («Ícono») con Emoji / Imagen / Del sitio y «Quitar ícono»; «Listo» guarda.
+- Las palabras de transferencias ahora son chips, con la explicación visible debajo (antes solo en un tooltip). El saldo se edita con ✎ → ✓ / ✕ (sin «❌ Cancelar»).
+- «Archivar cuenta» y «Eliminar cuenta» pasaron a filas al final del detalle.
+- El detalle va al costado de la lista recién desde 1200 px (antes 900) para que los campos no queden aplastados. DESIGN.md actualizado (detalle de cuenta, ícono en vez de badge).
+- Sin cambios: el panel de scraper y el de parser PDF conservan su formulario.
+
 ## 2.0.83
 
 - Cuentas archivadas: cada cuenta tiene «Archivar cuenta» / «Desarchivar cuenta» en su detalle. Una cuenta archivada sale de Hoy, de los totales de saldo, del alta de movimientos y del destino de transferencias (y no recibe pares creados solos); si era la última cuenta activa de su scraper, el scraper se pausa, y se reanuda al desarchivar. Los movimientos se conservan y la cuenta sigue en los filtros de Movimientos como «(archivada)».

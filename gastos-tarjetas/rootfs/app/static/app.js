@@ -7237,6 +7237,19 @@ function _getInstanceById(id) {
   return _scraperInstances.find(i => i.id === id || i.id === Number(id));
 }
 
+// Contenido de la lista: activas (con orden) y, plegadas al final, las archivadas.
+function _cuentasListaHtml() {
+  const activas = _cuentasData.filter(c => !c.archivada), archivadas = _cuentasData.filter(c => c.archivada);
+  const sel = _cuentasData.find(c => c.fuente === _cuentaSel);
+  const archAbierta = !!sel?.archivada || sessionStorage.getItem("cuentas-arch") === "1";
+  return activas.map((c, i) => _renderCuentaFila(c, i, activas.length - 1)).join("") + (archivadas.length ? `
+      <details class="cfg-plegable cuentas-archivadas"${archAbierta ? " open" : ""}
+               ontoggle="sessionStorage.setItem('cuentas-arch', this.open ? '1' : '')">
+        <summary class="cfg-grupo-tit">Archivadas (${archivadas.length})</summary>
+        ${archivadas.map((c, i) => _renderCuentaFila(c, activas.length + i, -1)).join("")}
+      </details>` : "");
+}
+
 function renderCuentas() {
   const list = document.getElementById("cuentas-list");
   if (!_cuentasData.length) {
@@ -7249,21 +7262,13 @@ function renderCuentas() {
   if (_cuentaSel && !_cuentasData.some(c => c.fuente === _cuentaSel)) _cuentaSel = null;
   const idxSel = _cuentasData.findIndex(c => c.fuente === _cuentaSel);
   const sel = idxSel >= 0 ? _cuentasData[idxSel] : null;
-  const activas = _cuentasData.filter(c => !c.archivada), archivadas = _cuentasData.filter(c => c.archivada);
-  // Archivadas: sección plegada al final de la lista; se abre sola si la elegida está ahí.
-  const archAbierta = !!sel?.archivada || sessionStorage.getItem("cuentas-arch") === "1";
   list.className = "cuentas-md" + (sel ? " con-detalle" : "") + (_cuentasOrdenando ? " ordenando" : "");
   list.innerHTML = `
-    <div class="cuentas-lista">${activas.map((c, i) => _renderCuentaFila(c, i, activas.length - 1)).join("")}${archivadas.length ? `
-      <details class="cfg-plegable cuentas-archivadas"${archAbierta ? " open" : ""}
-               ontoggle="sessionStorage.setItem('cuentas-arch', this.open ? '1' : '')">
-        <summary class="cfg-grupo-tit">Archivadas (${archivadas.length})</summary>
-        ${archivadas.map((c, i) => _renderCuentaFila(c, activas.length + i, -1)).join("")}
-      </details>` : ""}</div>
+    <div class="cuentas-lista">${_cuentasListaHtml()}</div>
     <div class="cuentas-detalle">${sel ? _renderCuentaCard(sel, idxSel)
       : `<p class="hint cd-vacio">Elegí una cuenta para ver y cambiar su configuración.</p>`}</div>`;
   if (sel?.tipo === "manual") loadMovimientos(sel.fuente);
-  if (sel) _cuentaIconoWire(sel);
+  if (sel) document.querySelectorAll("#cuenta-card-" + CSS.escape(sel.fuente) + " textarea[data-chips]").forEach(_chipsMontar);
   const bo = document.getElementById("btn-ordenar-cuentas");
   if (bo) bo.textContent = _cuentasOrdenando ? "✓ Listo" : "↕ Ordenar";
 }
@@ -7271,37 +7276,68 @@ function renderCuentas() {
 let _cuentaSel = sessionStorage.getItem("cuenta-sel") || null;   // fuente abierta en el detalle
 let _cuentasOrdenando = false;
 
-// Ícono de la cuenta abierta en el detalle: emoji, imagen subida o traída del sitio.
-async function _cuentaIconoWire(c) {
-  const box = document.querySelector(`.cd-icono[data-fuente="${c.fuente}"]`);
-  if (!box) return;
-  const prev = box.querySelector(".cd-icono-prev");
-  prev.replaceChildren(_cuentaIcono(c, "grande") || _catTile(c.nombre));
-  const base = `/api/cuentas/${encodeURIComponent(c.fuente)}/icono`;
-  const refrescar = async msg => { await loadCuentas(); await loadSaldos(); if (msg) showToast(msg, "ok", 2000); if (_gastosData?.length) _renderGastos(); };
+// Hoja «Ícono» (se abre desde la fila Ícono del detalle): emoji, imagen subida o traída del
+// sitio. «Listo» guarda lo escrito y cierra; subir una imagen y «Quitar ícono» actúan al toque.
+function _cuentaIconoAbrir(fuente, origen) {
+  const c = _cuentasData.find(x => x.fuente === fuente); if (!c) return;
+  const base = `/api/cuentas/${encodeURIComponent(fuente)}/icono`;
+  const refrescar = async () => { await loadSaldos(); await loadCuentas(); if (_gastosData?.length) _renderGastos(); };
   const falla = async (r, txt) => { const e = await r.json().catch(() => ({})); showToast(e.detail || txt, "err", 4000); };
-  box.querySelector('[data-act="emoji"]').onclick = async () => {
-    const r = await api(base, { method: "PUT", json: { emoji: box.querySelector(".cd-emo").value.trim() } });
-    r.ok ? refrescar("✓ Ícono guardado") : falla(r, "No se pudo guardar.");
+  const prev = document.createElement("div"); prev.className = "ci-prev";
+  const pintar = () => { const x = _cuentasData.find(y => y.fuente === fuente) || c; prev.replaceChildren(_cuentaIcono(x, "grande") || _catTile(x.nombre)); };
+  pintar();
+  const tabs = document.createElement("div"); tabs.className = "gtabs"; tabs.setAttribute("role", "tablist");
+  const nombres = [["emoji", "Emoji"], ["imagen", "Imagen"], ["sitio", "Del sitio"]];
+  const emo = document.createElement("input"); emo.type = "text"; emo.maxLength = 8; emo.value = c.icono_emoji || "";
+  emo.placeholder = "Escribí un emoji, por ejemplo 🏦"; emo.autocomplete = "off"; emo.setAttribute("aria-label", "Emoji de la cuenta");
+  const subir = document.createElement("input"); subir.type = "file"; subir.accept = "image/png,image/jpeg,image/webp,image/gif,image/x-icon";
+  subir.setAttribute("aria-label", "Imagen de la cuenta");
+  const dom = document.createElement("input"); dom.type = "text"; dom.placeholder = "Sitio del banco, por ejemplo galicia.com.ar";
+  dom.autocomplete = "off"; dom.spellcheck = false; dom.setAttribute("aria-label", "Sitio del banco");
+  const paneles = { emoji: emo, imagen: subir, sitio: dom };
+  let modo = c.icono_img ? "imagen" : "emoji";
+  const elegir = m => {
+    modo = m;
+    tabs.querySelectorAll(".gtab").forEach(t => { const on = t.dataset.m === m; t.classList.toggle("active", on); t.setAttribute("aria-selected", String(on)); });
+    for (const [k, el] of Object.entries(paneles)) el.hidden = k !== m;
   };
-  box.querySelector('input[type="file"]').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
+  for (const [k, txt] of nombres) {
+    const t = document.createElement("button"); t.type = "button"; t.className = "gtab"; t.setAttribute("role", "tab");
+    t.dataset.m = k; t.textContent = txt; t.onclick = () => elegir(k); tabs.appendChild(t);
+  }
+  subir.onchange = async () => {
+    const f = subir.files[0]; if (!f) return;
     const fd = new FormData(); fd.append("file", f);
     const r = await api(base + "-imagen", { method: "POST", body: fd });
-    r.ok ? refrescar("✓ Imagen guardada") : falla(r, "No se pudo subir la imagen.");
+    if (!r.ok) { falla(r, "No se pudo subir la imagen."); return; }
+    await refrescar(); pintar(); showToast("✓ Imagen guardada", "ok", 2000);
   };
-  box.querySelector('[data-act="sitio"]').onclick = async ev => {
-    const dom = box.querySelector(".cd-dom").value.trim();
-    if (!dom) { showToast("Escribí el sitio del banco, por ejemplo galicia.com.ar.", "warn", 3000); return; }
-    ev.currentTarget.disabled = true;
-    const r = await api(`/api/cuentas/${encodeURIComponent(c.fuente)}/icono-sitio`, { method: "POST", json: { dominio: dom } });
-    ev.currentTarget.disabled = false;
-    r.ok ? refrescar("✓ Ícono traído del sitio") : falla(r, "No se pudo traer el ícono.");
-  };
-  box.querySelector('[data-act="quitar"]')?.addEventListener("click", async () => {
-    const r = await api(base, { method: "DELETE" });
-    r.ok ? refrescar("Ícono quitado") : falla(r, "No se pudo quitar.");
-  });
+  const cuerpo = [prev, tabs, emo, subir, dom];
+  let quitar = null;
+  if (c.icono_img || c.icono_emoji) {
+    quitar = document.createElement("div"); quitar.className = "gp-acciones";
+    const q = document.createElement("button"); q.type = "button"; q.className = "gp-accion peligro"; q.textContent = "Quitar ícono";
+    q.onclick = async () => {
+      const r = await api(base, { method: "DELETE" });
+      if (!r.ok) { falla(r, "No se pudo quitar."); return; }
+      await refrescar(); panel.cerrar(); showToast("Ícono quitado", "ok", 2000);
+    };
+    quitar.appendChild(q); cuerpo.push(quitar);
+  }
+  const panel = _abrirPanel("cuenta-icono", "Ícono", cuerpo, [
+    { label: "Cancelar", onClick: cerrar => cerrar() },
+    { label: "✓ Listo", primary: true, onClick: async cerrar => {
+      if (modo === "emoji" && emo.value.trim() !== (c.icono_emoji || "")) {
+        const r = await api(base, { method: "PUT", json: { emoji: emo.value.trim() } });
+        if (!r.ok) { falla(r, "No se pudo guardar."); return; }
+      } else if (modo === "sitio" && dom.value.trim()) {
+        const r = await api(`/api/cuentas/${encodeURIComponent(fuente)}/icono-sitio`, { method: "POST", json: { dominio: dom.value.trim() } });
+        if (!r.ok) { falla(r, "No se pudo traer el ícono."); return; }
+      } else if (modo === "sitio") { showToast("Escribí el sitio del banco, por ejemplo galicia.com.ar.", "warn", 3000); return; }
+      cerrar(); await refrescar();
+    } },
+  ], origen);
+  elegir(modo);
 }
 
 function _cuentaAbrir(fuente) {
@@ -7310,12 +7346,12 @@ function _cuentaAbrir(fuente) {
   else sessionStorage.removeItem("cuenta-sel");
   renderCuentas();
   // En pantalla angosta el detalle (o la lista, al volver) arranca desde arriba.
-  if (window.innerWidth < 900) document.getElementById("cfg-tab-cuentas")?.scrollIntoView({ block: "start" });
+  if (window.innerWidth < 1200) document.getElementById("cfg-tab-cuentas")?.scrollIntoView({ block: "start" });
 }
 
 function toggleOrdenarCuentas() {
   _cuentasOrdenando = !_cuentasOrdenando;
-  if (_cuentasOrdenando && window.innerWidth < 900) { _cuentaSel = null; sessionStorage.removeItem("cuenta-sel"); }
+  if (_cuentasOrdenando && window.innerWidth < 1200) { _cuentaSel = null; sessionStorage.removeItem("cuenta-sel"); }
   renderCuentas();
 }
 
@@ -7354,10 +7390,6 @@ function _renderCuentaCard(c, idx = 0) {
   const isMulti  = c.moneda === "MULTI";
   const isUsd    = c.moneda === "USD";
 
-  const badge = isManual
-    ? `<span class="cuenta-badge cuenta-badge-manual">Manual</span>`
-    : `<span class="cuenta-badge cuenta-badge-auto">Auto</span>`;
-
   // Saldo display — color por moneda (--color-ars/--color-usd, configurable en
   // Config → UI); negativo pisa ese color con rojo de alerta.
   let saldoDisplay;
@@ -7378,47 +7410,6 @@ function _renderCuentaCard(c, idx = 0) {
     saldoDisplay = `<span class="cuenta-saldo ${cls}">$ ${_fmtSaldo(ars)}</span>`;
   }
 
-  // Moneda selector (manual: ARS|USD; auto: ARS|USD|MULTI)
-  const monedaOpts = (isManual ? ["ARS","USD"] : ["ARS","USD","MULTI"])
-    .map(m => `<option value="${m}"${c.moneda===m?" selected":""}>${m}</option>`).join("");
-  const monedaSel = `<select class="moneda-sel" title="Moneda de la cuenta"
-    onchange="saveCuentaMoneda('${c.fuente}',this.value);this.blur()">${monedaOpts}</select>`;
-
-  const cuentaTipo = c.cuenta_tipo || "bank";
-  const tipoSel = `<select class="moneda-sel" title="Tipo de cuenta (afecta matching de transferencias y pagos)"
-    onchange="saveCuentaTipo('${c.fuente}',this.value);this.blur()">
-    <option value="bank"${cuentaTipo==="bank"?" selected":""}>🏦 Banco</option>
-    <option value="credit_card"${cuentaTipo==="credit_card"?" selected":""}>💳 Tarjeta</option>
-  </select>`;
-
-  // Saldo edit row (auto only — manual recalculated from movements)
-  let editSaldoRow;
-  if (isManual) {
-    editSaldoRow = `<p class="cuenta-meta cuenta-meta-manual">
-      Saldo calculado automáticamente de los movimientos.</p>`;
-  } else if (isMulti) {
-    editSaldoRow = `
-    <div class="saldo-edit-row ce-edit-row u-fwrap" id="ce-edit-${c.fuente}" style="display:none">
-      <label class="u-fs-sm u-self-center">ARS</label>
-      <input class="u-w-110" id="ce-inp-ars-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo||0)}"
-             onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
-      <label class="u-fs-sm u-self-center">USD</label>
-      <input class="u-w-110" id="ce-inp-usd-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo_usd||0)}"
-             onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
-      <button class="btn btn-sm btn-primary" onclick="saveCuentaSaldo('${c.fuente}')">✓</button>
-      <button class="btn btn-sm" onclick="toggleCuentaEdit('${c.fuente}')">❌ Cancelar</button>
-    </div>`;
-  } else {
-    const curVal = isUsd ? (c.saldo_usd||0) : (c.saldo||0);
-    editSaldoRow = `
-    <div class="saldo-edit-row ce-edit-row" id="ce-edit-${c.fuente}" style="display:none">
-      <input class="u-w-110" id="ce-inp-${c.fuente}" type="text" inputmode="decimal" value="${_fmtNum2(curVal)}"
-             onkeydown="if(event.key==='Enter')saveCuentaSaldo('${c.fuente}')">
-      <button class="btn btn-sm btn-primary" onclick="saveCuentaSaldo('${c.fuente}')">✓</button>
-      <button class="btn btn-sm" onclick="toggleCuentaEdit('${c.fuente}')">❌ Cancelar</button>
-    </div>`;
-  }
-
   // Movements section (manual accounts only)
   const movsSection = isManual ? `
     <div class="cuenta-movs">
@@ -7437,62 +7428,91 @@ function _renderCuentaCard(c, idx = 0) {
     : "";
 
   const f = c.fuente;
+  const arch = !!c.archivada;
+  const cuentaTipo = c.cuenta_tipo || "bank";
+  const ico = (_cuentaIcono(c, "grande") || _catTile(c.nombre)).outerHTML;
+  const sub = [cuentaTipo === "credit_card" ? "Tarjeta" : "Banco", isMulti ? "Multi" : c.moneda, isManual ? "Manual" : "Auto"].join(" · ");
+  const tipoOpts = `<option value="bank"${cuentaTipo==="bank"?" selected":""}>Banco</option>
+    <option value="credit_card"${cuentaTipo==="credit_card"?" selected":""}>Tarjeta</option>`;
+  const monedaOpts2 = (isManual ? ["ARS","USD"] : ["ARS","USD","MULTI"])
+    .map(m => `<option value="${m}"${c.moneda===m?" selected":""}>${m}</option>`).join("");
+  const palabras = String(c.punta_palabras || "").split(",").map(x => x.trim()).filter(Boolean).join("\n");
+  const fila = (nombre, valor, extra = "") =>
+    `<div class="cfg-fila${extra}"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">${nombre}</span></span><span class="cfg-valor">${valor}</span></div>`;
+  const saldoBtn = isManual ? "" : `<button type="button" class="btn btn-sm btn-action" aria-label="Editar saldo" onclick="toggleCuentaEdit('${f}')">✎</button>`;
   return `
-  <div class="cuenta-detalle" id="cuenta-card-${f}">
+  <div class="cuenta-detalle cd-ajustes" id="cuenta-card-${f}">
     <div class="cd-head">
       <button type="button" class="btn btn-sm cd-volver" onclick="_cuentaAbrir(null)">← Cuentas</button>
-      <h3 class="cd-titulo">${escHtml(c.nombre)}</h3>
-      ${badge}
+      <span class="cd-head-ico">${ico}</span>
+      <div class="cd-head-txt"><h3 class="cd-titulo">${escHtml(c.nombre)}</h3><span class="cd-sub">${escHtml(sub)}${arch ? " · Archivada" : ""}</span></div>
     </div>
-    <div class="cd-saldo">
-      ${saldoDisplay}
-      ${isManual ? "" : `<button type="button" class="btn btn-sm" onclick="toggleCuentaEdit('${f}')">✎ Editar saldo</button>`}
+
+    <div class="cfg-grupo-tit">Datos</div>
+    <div class="cfg-grupo" data-autosave="saveCuentaCampos">
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Nombre</span></span>
+        <input type="text" class="cfg-texto" id="cd-nom-${f}" value="${escHtml(c.nombre || "")}" autocomplete="off"></label>
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Nombre corto</span></span>
+        <input type="text" class="cfg-texto cfg-texto-corto" id="cd-sn-${f}" maxlength="12"
+               value="${escHtml(c.short_name || "")}" placeholder="${escHtml(c.nombre || f)}" autocomplete="off"></label>
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Moneda</span></span>
+        <select id="cd-mon-${f}" aria-label="Moneda">${monedaOpts2}</select></label>
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Tipo</span></span>
+        <select id="cd-tip-${f}" aria-label="Tipo de cuenta">${tipoOpts}</select></label>
     </div>
-    ${editSaldoRow}
-    <div class="cuenta-meta">
-      ${c.fecha_actualizacion ? `Actualizado: ${_fmtDMY(c.fecha_actualizacion)}` : "Sin datos"}${!isManual ? ` · <code class="u-fs-xs">${f}</code>` : ""}
+    <div class="cfg-grupo-pie">El nombre corto se usa donde no entra el nombre entero (gráficos y filtros). El tipo afecta el emparejado de transferencias y pagos.</div>
+
+    <div class="cfg-grupo-tit">Apariencia</div>
+    <div class="cfg-grupo cfg-grupo-colores" data-autosave="saveCuentaCampos">
+      <div class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Ícono</span></span>
+        <button type="button" class="cfg-link" onclick="_cuentaIconoAbrir('${f}', this)" aria-label="Cambiar el ícono de la cuenta">${ico} Cambiar</button></div>
+      <div class="ui-color-row">
+        <div class="ui-color-label"><span class="ui-color-name">Color</span></div>
+        <div class="ui-color-pick">
+          <input type="color" id="cd-col-${f}" value="${c.color || "#64748b"}" aria-label="Color de la cuenta"
+                 oninput="document.getElementById('cd-hex-${f}').value=this.value">
+          <input type="text" id="cd-hex-${f}" class="hex-input" aria-label="Código hex" placeholder="#64748b"
+                 value="${c.color || ""}" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 onchange="if(/^#[0-9a-fA-F]{6}$/.test(this.value.trim()))document.getElementById('cd-col-${f}').value=this.value.trim()">
+        </div>
+      </div>
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Mostrar en Hoy</span></span>
+        <input type="checkbox" class="switch" role="switch" id="cd-act-${f}" ${c.activa ? "checked" : ""}></label>
     </div>
-    <div class="cd-campos">
-      <label>Nombre <input type="text" id="cd-nom-${f}" value="${escHtml(c.nombre || "")}"></label>
-      <label>Nombre corto <input type="text" id="cd-sn-${f}" class="sn-input" maxlength="12"
-             value="${escHtml(c.short_name || "")}" placeholder="${escHtml(c.nombre || f)}"></label>
-      <label class="cd-ancho">Transferencias que se emparejan solas
-        <input type="text" id="cd-pun-${f}" value="${escHtml(c.punta_palabras || "")}" placeholder="invertironline, iol" autocomplete="off"
-               title="Palabras del concepto del banco. Para cuentas que no informan sus depósitos y retiros: al confirmar se crea el par."></label>
-      <label>Moneda ${monedaSel}</label>
-      <label>Tipo ${tipoSel}</label>
-      <label class="cd-color">Color
-        <span class="u-flex u-gap-04 u-ac">
-          <input type="color" id="cd-col-${f}" value="${c.color || "#64748b"}" aria-label="Color de la cuenta">
-          <input type="text" id="cd-hex-${f}" class="hex-input" aria-label="Código hex"
-                 value="${c.color || ""}" placeholder="#64748b" autocomplete="off" spellcheck="false">
-        </span>
-      </label>
+
+    <div class="cfg-grupo-tit">Transferencias</div>
+    <div class="cfg-grupo" data-autosave="saveCuentaCampos">
+      <div class="cfg-fila cfg-fila-lista">
+        <span class="cfg-fila-nombre">Palabras del banco</span>
+        <textarea data-chips id="cd-pun-${f}" rows="1" placeholder="invertironline" aria-label="Palabras del banco" hidden>${escHtml(palabras)}</textarea>
+      </div>
     </div>
-    <div class="cd-icono" data-fuente="${f}">
-      <span class="cd-icono-prev"></span>
-      <input type="text" class="cd-emo" maxlength="8" placeholder="Emoji" aria-label="Emoji de la cuenta" value="${escHtml(c.icono_emoji || "")}" autocomplete="off">
-      <button type="button" class="btn btn-sm" data-act="emoji">Guardar emoji</button>
-      <label class="btn btn-sm cd-subir">Subir imagen<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" hidden></label>
-      <input type="text" class="cd-dom" placeholder="galicia.com.ar" aria-label="Sitio del banco" autocomplete="off" spellcheck="false">
-      <button type="button" class="btn btn-sm" data-act="sitio">Traer del sitio</button>
-      ${c.icono_img || c.icono_emoji ? '<button type="button" class="btn btn-sm" data-act="quitar">Quitar ícono</button>' : ""}
+    <div class="cfg-grupo-pie">Para cuentas que no informan sus depósitos y retiros: los movimientos de otras cuentas cuyo concepto tenga alguna de estas palabras se emparejan solos con esta, y al confirmar se crea el par.</div>
+
+    <div class="cfg-grupo-tit">Saldo</div>
+    <div class="cfg-grupo">
+      ${fila("Saldo actual", saldoDisplay + saldoBtn)}
+      ${isManual ? "" : `<div class="cfg-fila saldo-edit-row" id="ce-edit-${f}" style="display:none">
+        ${isMulti ? `<span class="cfg-unidad">$</span><input class="u-w-110" id="ce-inp-ars-${f}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo||0)}" onkeydown="if(event.key==='Enter')saveCuentaSaldo('${f}')">
+        <span class="cfg-unidad">U$S</span><input class="u-w-110" id="ce-inp-usd-${f}" type="text" inputmode="decimal" value="${_fmtNum2(c.saldo_usd||0)}" onkeydown="if(event.key==='Enter')saveCuentaSaldo('${f}')">`
+        : `<span class="cfg-unidad">${isUsd ? "U$S" : "$"}</span><input class="u-w-110" id="ce-inp-${f}" type="text" inputmode="decimal" value="${_fmtNum2(isUsd ? (c.saldo_usd||0) : (c.saldo||0))}" onkeydown="if(event.key==='Enter')saveCuentaSaldo('${f}')">`}
+        <button type="button" class="btn btn-sm btn-action" aria-label="Guardar saldo" onclick="saveCuentaSaldo('${f}')">✓</button>
+        <button type="button" class="btn btn-sm btn-action" aria-label="Cancelar" onclick="toggleCuentaEdit('${f}')">✕</button>
+      </div>`}
+      ${fila("Actualizado", c.fecha_actualizacion ? _fmtDMY(c.fecha_actualizacion) : "Sin datos")}
     </div>
-    <label class="ui-check-row cd-check">
-      Mostrar en Hoy
-      <input type="checkbox" class="switch" role="switch" ${c.activa ? "checked" : ""} onchange="toggleCuentaActiva('${f}', this.checked ? 1 : 0)">
-    </label>
-    <div class="u-row-actions">
-      <button type="button" class="btn btn-primary" onclick="saveCuentaDatos('${f}')">💾 Guardar</button>
-    </div>
+    ${isManual ? `<div class="cfg-grupo-pie">El saldo de una cuenta manual se calcula solo con sus movimientos.</div>` : ""}
+
     ${movsSection}
+    ${parserSection || scraperSection ? `<div class="cfg-grupo-tit">Origen de los movimientos</div>` : ""}
     ${parserSection}
     ${scraperSection}
-    <div class="cd-pie">
-      <button type="button" class="btn btn-sm" onclick="archivarCuenta('${f}', ${c.archivada ? "false" : "true"})"
-              title="${c.archivada ? "Vuelve a Hoy, a los totales y a los selectores; su scraper se reanuda" : "Sale de Hoy, de los totales y de los selectores; su scraper se pausa. Los movimientos se conservan"}">${c.archivada ? "Desarchivar cuenta" : "Archivar cuenta"}</button>
-      <button type="button" class="btn btn-sm btn-danger" onclick="deleteCuenta('${f}')">🗑 Eliminar cuenta</button>
+
+    <div class="gp-acciones cd-acciones">
+      <button type="button" class="gp-accion" onclick="archivarCuenta('${f}', ${arch ? "false" : "true"})">${arch ? "Desarchivar cuenta" : "Archivar cuenta"}</button>
+      <button type="button" class="gp-accion peligro" onclick="deleteCuenta('${f}')">🗑 Eliminar cuenta</button>
     </div>
+    <div class="cfg-grupo-pie">${arch ? "Desarchivar la vuelve a Hoy, a los totales y a los selectores, y reanuda su scraper." : "Archivar la saca de Hoy, de los totales y de los selectores y pausa su scraper; se puede deshacer."} Eliminar borra también sus movimientos.</div>
   </div>`;
 }
 
@@ -8265,44 +8285,38 @@ async function saveCuentaSaldo(fuente) {
   loadCuentas(); loadSaldos();
 }
 
-async function saveCuentaMoneda(fuente, moneda) {
-  await api(`/api/cuentas/${fuente}`, {
-    method: "PUT",
-    json: {moneda},
-  });
-  loadCuentas(); loadSaldos();
-}
-
-async function saveCuentaTipo(fuente, cuenta_tipo) {
-  await api(`/api/cuentas/${fuente}`, {
-    method: "PUT",
-    json: {cuenta_tipo},
-  });
-  loadCuentas();
-  showToast(`Tipo actualizado: ${cuenta_tipo === "credit_card" ? "💳 Tarjeta" : "🏦 Banco"}`, "ok");
-}
-
-// Nombre, nombre corto y color de la cuenta, en un solo guardado. (Moneda, tipo y
-// "Mostrar en Hoy" se guardan al cambiarlos.)
-async function saveCuentaDatos(fuente) {
-  const nombre  = document.getElementById(`cd-nom-${fuente}`)?.value.trim();
-  const colorEl = document.getElementById(`cd-col-${fuente}`);
-  const hexEl   = document.getElementById(`cd-hex-${fuente}`);
-  const snEl    = document.getElementById(`cd-sn-${fuente}`);
+// Datos de la cuenta abierta (guardado al cambiar, Config → Cuentas): nombre, nombre corto,
+// moneda, tipo, color, «Mostrar en Hoy» y palabras de transferencias, en un solo PUT.
+// Solo se vuelve a dibujar el detalle si cambió la moneda o el tipo (para no sacarle el
+// foco a quien sigue escribiendo); lo demás actualiza la lista y el título.
+async function saveCuentaCampos() {
+  const fuente = _cuentaSel;
+  const c = _cuentasData.find(x => x.fuente === fuente);
+  const v = id => document.getElementById(`${id}-${fuente}`);
+  if (!c || !v("cd-nom")) return;
+  const nombre = v("cd-nom").value.trim();
+  const hex = v("cd-hex").value.trim();
   const body = {
-    color: hexEl.value.trim() ? colorEl.value : null,   // texto vacío = sin color propio
-    short_name: (snEl?.value.trim()) || null,
+    color: /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : null,   // vacío o inválido = sin color propio
+    short_name: v("cd-sn").value.trim() || null,
+    moneda: v("cd-mon").value, cuenta_tipo: v("cd-tip").value,
+    activa: v("cd-act").checked ? 1 : 0,
+    punta_palabras: v("cd-pun").value.split("\n").map(x => x.trim()).filter(Boolean).join(", "),
   };
-  const punEl = document.getElementById(`cd-pun-${fuente}`);
-  if (punEl) body.punta_palabras = punEl.value.trim();
   if (nombre) body.nombre = nombre;
+  const estructural = body.moneda !== c.moneda || body.cuenta_tipo !== (c.cuenta_tipo || "bank");
   const res = await api(`/api/cuentas/${fuente}`, { method: "PUT", json: body });
-  if (!res.ok) { showToast("No se pudo guardar la cuenta", "err"); return; }
-  // loadSaldos actualiza _widgetCuentas (caché de los badges): antes de loadGastos.
+  if (!res.ok) throw new Error("PUT cuenta " + res.status);
+  // loadSaldos actualiza _widgetCuentas (caché de los íconos): antes de dibujar.
   await loadSaldos();
-  await loadCuentas();
+  _cuentasData = _ordenarArchivadas(_cuentasData);
+  if (estructural) await loadCuentas();
+  else {
+    const lista = document.querySelector(".cuentas-lista"); if (lista) lista.innerHTML = _cuentasListaHtml();
+    const t = document.querySelector(`#cuenta-card-${CSS.escape(fuente)} .cd-titulo`);
+    const n = _cuentasData.find(x => x.fuente === fuente)?.nombre; if (t && n) t.textContent = n;
+  }
   await loadGastos();
-  showToast("✓ Cuenta guardada", "ok");
 }
 
 async function moveCuenta(fuente, dir) {
