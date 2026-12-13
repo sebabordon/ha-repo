@@ -1,3 +1,8 @@
+## 2.0.88
+
+- Cuentas iniciales: un usuario nuevo arranca solo con la cuenta manual «Efectivo» (ARS). Antes se creaban BBVA Cuenta, MercadoPago, InvertirOnline, AMEX, BBVA Mastercard, BBVA Visa y Galicia Mastercard, y había que borrarlas a mano.
+- Corregido: las cuentas «predeterminadas» no se podían eliminar de verdad. El arranque las volvía a insertar en cada reinicio (`INSERT OR IGNORE`), así que una cuenta borrada reaparecía. Ahora la siembra ocurre una sola vez, al crearse la base del usuario; las cuentas de instalaciones existentes no se tocan y lo que se borre queda borrado.
+
 ## 2.0.87
 
 - Config: las explicaciones largas de una fila (más de 80 caracteres, p. ej. las de la conexión del scraper) se esconden detrás de un ⓘ junto al nombre y se despliegan en el lugar; las cortas siguen visibles como texto gris. Un único mecanismo (`_infoFilas`) para toda Config, sin tocar el contenido de las filas. Los errores no se esconden. Documentado en DESIGN.md como «Info ⓘ en fila».
