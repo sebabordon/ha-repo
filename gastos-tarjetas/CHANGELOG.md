@@ -1,3 +1,7 @@
+## 2.0.76
+
+- Transferencias: la detección de pares (transferencias entre cuentas y pagos de tarjeta) hacía un JOIN de todos los egresos contra todos los ingresos con cálculos por fila, sin índice posible, y corría dos veces por carga: ~320 ms en la Mac y ~2 s en la Raspberry, que es lo que tardaba en terminar de cargar la pestaña. Ahora se traen ambos lados ya filtrados y se cruzan por monto en memoria: ~10 ms en la Mac con tus datos reales. Mismos criterios y mismos resultados; solo puede cambiar cuál de dos movimientos idénticos (mismo monto y día) se propone primero.
+
 ## 2.0.75
 
 - Transferencias: las secciones de extracciones, pares por crear y pares creados tardaban ~1 s en aparecer porque esperaban el pedido grande del workspace (~380 ms, 286 KB) antes de pedir sus propios datos (~12 ms cada uno). Ahora se piden en paralelo y aparecen enseguida.
