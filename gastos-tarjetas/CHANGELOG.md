@@ -1,3 +1,8 @@
+## 2.0.79
+
+- Panel de edición de un movimiento: el pie ahora sigue el patrón de los demás paneles. Cancelar a la izquierda de Guardar (a la derecha), y Borrar y Dividir juntos a la izquierda, con Borrar lejos de Guardar. En táctil Cancelar y Guardar siguen arriba (barra de iOS) y el pie queda solo con Borrar y Dividir.
+- Fix: «Destino de la transferencia» (vacío) aparecía también en movimientos que no son transferencias, y «Recordar» podía quedar a la vista: el atributo `hidden` lo pisaba el estilo del campo. Ahora se esconden de verdad.
+
 ## 2.0.78
 
 - Transferencias, Duplicados y detalle de cuotas muestran la cuenta como ícono (el mismo de la grilla de Movimientos) en lugar del chip con el nombre corto; el nombre queda en el tooltip y en la etiqueta para VoiceOver.

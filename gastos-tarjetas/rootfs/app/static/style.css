@@ -2821,6 +2821,11 @@ input.switch:checked::after { transform: translateX(20px); }
 .gp-footer { flex-wrap: wrap; gap: var(--gap-ctl); }
 /* Acción que deshace o borra dentro de un panel: sola a la izquierda, sin relleno */
 .gp-box:focus { outline: none; }
+/* Pie del panel de un movimiento: Borrar y Dividir a la izquierda, Cancelar y Guardar a la derecha */
+.pie-izq { display: flex; align-items: center; gap: var(--gap-ctl); margin-right: auto; }
+.pie-izq .btn-aparte { margin-right: 0; padding: 0 .6rem; }
+/* Un campo con `hidden` dentro del panel se esconde de verdad (el label es flex y lo pisaba) */
+#gasto-panel [hidden] { display: none !important; }
 .btn-aparte { margin-right: auto; min-height: var(--tap); padding: 0 .25rem; background: none; border: 0; font-size: var(--fs-sm); color: var(--c-danger-text); cursor: pointer; }
 
 /* En celular los avisos con campo y botones se acomodan en dos renglones */
