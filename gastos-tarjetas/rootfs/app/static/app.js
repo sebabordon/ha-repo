@@ -6162,8 +6162,11 @@ function renderVencimientos(items) {
       cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${v.chipMonto}</span><span>${v.fechaStr}</span></span>
         <span class="hs-card-sub">Consumo del período abierto ${consumo}</span>`;
     } else {
-      const prox = v && v.proxVenc ? ` · próx. venc. ${_fmtDMY(v.proxVenc)}` : "";
-      cuerpo = `<span class="hs-card-sub">Consumo ${consumo}${prox}</span>`;
+      // «Próx. venc.» siempre en su propia línea: antes iba a continuación del consumo y
+      // saltaba de línea solo cuando el consumo era largo (con ARS y USD), quedando
+      // distinto de una tarjeta a otra.
+      const prox = v && v.proxVenc ? `<span class="hs-card-sub">Próx. venc. ${_fmtDMY(v.proxVenc)}</span>` : "";
+      cuerpo = `<span class="hs-card-sub">Consumo ${consumo}</span>${prox}`;
     }
 
     const scrape    = _scraperStatusColor(cuenta);
