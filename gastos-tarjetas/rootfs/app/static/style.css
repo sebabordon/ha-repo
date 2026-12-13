@@ -428,7 +428,6 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
 
 /* Description inline edit */
 .desc-cell { cursor: pointer; max-width: 280px; }
-@media (any-hover: hover) { .desc-cell:hover .desc-display:not(.desc-overridden) { text-decoration: underline dotted #9ca3af; } }
 .desc-overridden { font-style: italic; color: #4f46e5; }
 .desc-edit-mark { margin-left: .3rem; font-size: var(--fs-xs); opacity: .6; vertical-align: middle; }
 .desc-input { border: 1px solid #6366f1; width: 200px; }
