@@ -1,3 +1,9 @@
+## 2.0.86
+
+- Config → Cuentas: los paneles de Scraper y de PDF del detalle de cuenta pasan al estilo Ajustes de iOS (filas agrupadas: Scraper, Conexión, Última ejecución, PDF; acciones como filas al final, las destructivas en rojo). Es solo presentación: mismos ids, mismas funciones y mismos endpoints (ejecutar, importar pendientes, borrar sesión, eliminar, TOTP, navegador en vivo, parser y subida de PDF, detalle del run, captura y registros).
+- La conexión del scraper se guarda sola al cambiar un campo (se fue el «💾 Guardar»): manda el mismo PUT de siempre, una contraseña vacía no se cambia, y no redibuja el detalle para no borrar lo que se escribe en el campo siguiente. «Eliminar instancia» ahora dice «Eliminar scraper».
+- Verificado cuenta por cuenta (15) que no falta ningún id ni handler respecto de la versión anterior, salvo el botón Guardar y su mensaje.
+
 ## 2.0.85
 
 - Movimientos (escritorio): en la fila queda solo el botón ✂ «Dividir en partes»; se sacaron ✎ Editar (la fila entera abre el panel) y ✕ Borrar (está en el panel y en el menú de la fila). Además ✂ no se veía: su ícono heredaba la clase `.tab-glyph`, oculta en escritorio, y el botón lo achicaba a 6 px; ahora se ve con el trazo gris de siempre y oscurece al apuntarlo.

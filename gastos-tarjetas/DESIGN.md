@@ -270,7 +270,10 @@ cambiar** con `data-autosave="saveCuentaCampos"` (un solo PUT; no hay «Guardar�
   explicación en `.cfg-grupo-pie`. **Saldo:** ✎ → campo + ✓ / ✕ solo ícono.
 - **Archivar / Eliminar cuenta:** filas `.gp-acciones` al final (Eliminar en rojo). Las
   archivadas van en la sección plegada «Archivadas (N)» al final de la lista.
-- Pendiente: el panel de scraper y el de parser PDF siguen con su formulario propio.
+- **Scraper y PDF** (mismas reglas): grupos Scraper / Conexión (`data-autosave="saveCuentaInstanciaCampos"`,
+  no redibuja el detalle) / Última ejecución (filas de solo lectura y `.od-det`, filas que se despliegan:
+  detalle del run, captura, navegador en vivo, registros) / PDF. Acciones del scraper como `.gp-acciones`
+  al final (Ejecutar, Importar pendientes, TOTP; Borrar sesión y Eliminar scraper en rojo).
 
 ## Color y nombre por cuenta
 - El **color de cada cuenta** (el que se ve en los badges/chips de la tab Gastos)

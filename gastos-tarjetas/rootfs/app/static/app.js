@@ -7500,9 +7500,8 @@ function _renderCuentaCard(c, idx = 0) {
     ${isManual ? `<div class="cfg-grupo-pie">El saldo de una cuenta manual se calcula solo con sus movimientos.</div>` : ""}
 
     ${movsSection}
-    ${parserSection || scraperSection ? `<div class="cfg-grupo-tit">Origen de los movimientos</div>` : ""}
-    ${parserSection}
     ${scraperSection}
+    ${parserSection}
 
     <div class="gp-acciones cd-acciones">
       <button type="button" class="gp-accion" onclick="archivarCuenta('${f}', ${arch ? "false" : "true"})">${arch ? "Desarchivar cuenta" : "Archivar cuenta"}</button>
@@ -7518,6 +7517,7 @@ function _renderCuentaParserInline(c) {
   // Lista de parsers conocidos (cacheo en _parsersList)
   const parsers = window._parsersList || [];
   const cur     = c.parser_type || "";
+  const f       = c.fuente;
 
   const opts = [`<option value="">(sin parser asignado)</option>`];
   for (const p of parsers) {
@@ -7527,35 +7527,28 @@ function _renderCuentaParserInline(c) {
 
   const curParser  = parsers.find(p => p.key === cur);
   const acceptStr  = curParser?.accept || ".pdf";
-  const uploadBtn  = cur
-    ? `<button class="btn btn-sm" onclick="triggerCuentaUpload('${c.fuente}')">⬆ Subir ${escHtml(curParser?.sub || 'PDF')}</button>`
-    : `<span class="u-fs-sm u-muted">Asigná un parser para habilitar el upload</span>`;
+  const subir = cur
+    ? `<button type="button" class="gp-accion" onclick="triggerCuentaUpload('${f}')">⬆ Subir ${escHtml(curParser?.sub || 'PDF')}</button>`
+    : "";
 
-  const lastImp  = _lastImportByFuente[c.fuente];
-  const lastLine = lastImp
-    ? `<span class="parser-card-last u-fs-xs u-muted">
-         Último: ${lastImp.mes_resumen ? _fmtMes(lastImp.mes_resumen) : (lastImp.fecha_import||"").slice(0,10)} · ${lastImp.cantidad} mov.
-       </span>`
-    : `<span class="parser-card-last parser-card-last-none u-fs-xs u-muted">Sin imports</span>`;
+  const lastImp  = _lastImportByFuente[f];
+  const lastTxt  = lastImp
+    ? `${lastImp.mes_resumen ? _fmtMes(lastImp.mes_resumen) : (lastImp.fecha_import||"").slice(0,10)} · ${lastImp.cantidad} mov.`
+    : "Sin imports";
 
   return `
-    <details class="cuenta-parser-details">
-      <summary>📄 PDF parser ${cur ? `<span class="parser-current">→ ${escHtml(curParser?.label || cur)}</span>` : `<span class="u-muted">(no asignado)</span>`} ${lastLine}</summary>
-      <div class="cuenta-parser-row">
-        <label for="cp-sel-${c.fuente}">Parser:</label>
-        <select id="cp-sel-${c.fuente}" onchange="saveCuentaParser('${c.fuente}', this.value)">
-          ${opts.join("")}
-        </select>
-        ${uploadBtn}
-        <input type="file" id="cp-file-${c.fuente}" accept="${acceptStr}" style="display:none"
-               onchange="onCuentaFileChange('${c.fuente}', this)">
-      </div>
-      <p class="field-hint u-mt-04">
-        Subí el resumen oficial (PDF) o el export (XLSX para MercadoPago) de esta cuenta.
-        El parser elegido procesa el archivo y los gastos se guardan con la fuente <code>${escHtml(c.fuente)}</code>.
-      </p>
-      <span id="cp-msg-${c.fuente}" class="cp-msg"></span>
-    </details>`;
+    <div class="cfg-grupo-tit">PDF</div>
+    <div class="cfg-grupo">
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Parser</span></span>
+        <select id="cp-sel-${f}" aria-label="Parser" onchange="saveCuentaParser('${f}', this.value)">${opts.join("")}</select></label>
+      <div class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Último import</span></span><span class="cfg-valor">${escHtml(lastTxt)}</span></div>
+      ${subir}
+    </div>
+    <input type="file" id="cp-file-${f}" accept="${acceptStr}" style="display:none"
+           onchange="onCuentaFileChange('${f}', this)">
+    <div class="cfg-grupo-pie"><span id="cp-msg-${f}" class="cp-msg"></span>
+      ${cur ? "" : "Asigná un parser para habilitar la subida. "}Subí el resumen oficial (PDF) o el export (XLSX para MercadoPago) de esta cuenta.
+      El parser elegido procesa el archivo y los gastos se guardan con la fuente <code>${escHtml(f)}</code>.</div>`;
 }
 
 async function saveCuentaParser(fuente, parserType) {
@@ -7801,31 +7794,27 @@ function _renderCuentaScraperInline(c) {
   }
 
   const combo = `
-    <div class="cuenta-scraper-combo-row">
-      <label for="cs-sel-${c.fuente}">Scraper que la alimenta:</label>
-      <select id="cs-sel-${c.fuente}" onchange="onCuentaScraperChange('${c.fuente}', this.value)">
-        ${opts.join("")}
-      </select>
-    </div>`;
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Alimenta esta cuenta</span></span>
+        <select id="cs-sel-${c.fuente}" aria-label="Scraper que alimenta esta cuenta" onchange="onCuentaScraperChange('${c.fuente}', this.value)">
+          ${opts.join("")}
+        </select></label>`;
 
   if (!inst) {
     return `
-      <details class="cuenta-scraper-details">
-        <summary>🤖 Scraper</summary>
-        ${combo}
-        <p class="hint u-my-05">
-          Esta cuenta no tiene un scraper asignado. Elegí uno del combo, o creá uno nuevo.
-        </p>
-      </details>`;
+      <div class="cfg-grupo-tit">Scraper</div>
+      <div class="cfg-grupo">${combo}</div>
+      <div class="cfg-grupo-pie">Esta cuenta no tiene un scraper asignado. Elegí uno de la lista, o creá uno nuevo.</div>`;
   }
 
   // ── Instancia asignada: render full panel ─────────────────────────────────
   return `
-    <details class="cuenta-scraper-details" open>
-      <summary>🤖 Scraper — ${escHtml(inst.banco)}: ${escHtml(inst.nombre)} ${_instanceStatusBadge(inst)}</summary>
-      ${combo}
-      ${_renderInstanceFullPanel(c, inst)}
-    </details>`;
+      <div class="cfg-grupo-tit">Scraper</div>
+      <div class="cfg-grupo">
+        ${combo}
+        <div class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Estado</span></span><span class="cfg-valor">${_instanceStatusBadge(inst)}</span></div>
+      </div>
+      <div class="cfg-grupo-pie">El scraper entra al banco solo y trae los movimientos. Una misma conexión puede alimentar varias cuentas.</div>
+      ${_renderInstanceFullPanel(c, inst)}`;
 }
 
 function _instanceStatusBadge(inst) {
@@ -7844,90 +7833,76 @@ function _renderInstanceFullPanel(c, inst) {
   // Type def (campos definitions) for this banco
   const tdef   = _scraperTypes.find(t => t.banco === inst.banco) || { campos: [] };
   const cfg    = inst.config || {};
+  const id     = inst.id;
 
-  // Build fields (similar to scraper-tab card)
+  // Un campo = una fila (nombre a la izquierda, valor a la derecha, ayuda debajo del nombre).
+  // Los ids (ci-<id>-<clave>) son los que lee saveCuentaInstanciaCampos.
   const fieldsHtml = (tdef.campos || []).map(campo => {
     const val    = (cfg[campo.key] || "");
     const hasPwd = campo.type === "password" && cfg[`has_${campo.key}`];
-    const hintHtml = campo.hint ? `<span class="field-hint">${escHtml(campo.hint)}</span>` : "";
+    const hint   = campo.hint ? `<span class="cfg-fila-desc">${escHtml(campo.hint)}</span>` : "";
 
     if (campo.type === "checkbox") {
       const _defVal = campo.default !== undefined ? campo.default : false;
       const checked = (cfg[campo.key] !== undefined ? cfg[campo.key] : _defVal) ? "checked" : "";
       return `
-        <div class="scraper-field scraper-field-checkbox">
-          <label>
-            ${escHtml(campo.label)}
-            <input id="ci-${inst.id}-${campo.key}" type="checkbox" class="switch" role="switch" ${checked}>
-          </label>
-          ${hintHtml}
-        </div>`;
+        <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">${escHtml(campo.label)}</span>${hint}</span>
+          <input id="ci-${id}-${campo.key}" type="checkbox" class="switch" role="switch" ${checked}></label>`;
     }
 
     const placeholder = campo.type === "password"
-      ? (hasPwd ? "••••••••  (guardada — dejá vacío para no cambiar)" : "Nueva contraseña")
+      ? (hasPwd ? "••••••••  (guardada)" : "Nueva contraseña")
       : (campo.placeholder || "");
-    const hasPwdHtml = hasPwd ? `<span class="has-pwd-note">✓ Contraseña guardada</span>` : "";
-    const hintShown  = campo.type !== "password" ? hintHtml : "";
+    const nota = campo.type === "password"
+      ? `<span class="cfg-fila-desc" id="ci-${id}-${campo.key}-nota">${hasPwd ? "✓ Contraseña guardada; dejá vacío para no cambiarla" : ""}</span>` : hint;
     return `
-      <div class="scraper-field">
-        <label for="ci-${inst.id}-${campo.key}">${escHtml(campo.label)}</label>
-        <input id="ci-${inst.id}-${campo.key}"
-               type="${campo.type === 'password' ? 'password' : 'text'}"
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">${escHtml(campo.label)}</span>${nota}</span>
+        <input id="ci-${id}-${campo.key}" class="cfg-texto" type="${campo.type === 'password' ? 'password' : 'text'}"
                value="${campo.type === 'password' ? '' : escHtml(val)}"
                placeholder="${escHtml(placeholder)}"
-               autocomplete="${campo.type === 'password' ? 'new-password' : 'off'}">
-        ${hintShown}${hasPwdHtml}
-      </div>`;
+               autocomplete="${campo.type === 'password' ? 'new-password' : 'off'}"></label>`;
   }).join("");
 
-  // Schedule + nombre + enabled toggle
-  const headerRow = `
-    <div class="scraper-field-row">
-      <div class="scraper-field sf-ancho">
-        <label for="ci-${inst.id}-nombre">Nombre</label>
-        <input id="ci-${inst.id}-nombre" type="text" value="${escHtml(inst.nombre)}">
-      </div>
-      <div class="scraper-field sf-medio">
-        <label for="ci-${inst.id}-schedule">Frecuencia</label>
-        ${_scheduleSelect(`ci-${inst.id}-schedule`, inst.schedule || tdef.schedule_default)}
-      </div>
-      <div class="scraper-field scraper-field-checkbox sf-al-pie">
-        <label>
-          Activa
-          <input id="ci-${inst.id}-enabled" type="checkbox" class="switch" role="switch" ${inst.enabled ? "checked" : ""}>
-        </label>
-      </div>
-    </div>`;
+  // Nombre + frecuencia + activa, y después los campos del banco
+  const headerRows = `
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Nombre</span></span>
+        <input id="ci-${id}-nombre" class="cfg-texto" type="text" value="${escHtml(inst.nombre)}" autocomplete="off"></label>
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Frecuencia</span></span>
+        ${_scheduleSelect(`ci-${id}-schedule`, inst.schedule || tdef.schedule_default)}</label>
+      <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Activa</span></span>
+        <input id="ci-${id}-enabled" type="checkbox" class="switch" role="switch" ${inst.enabled ? "checked" : ""}></label>`;
 
-  // Status info (next_run, ultimo_run, last_log)
-  const nextRun = _instanceJobs[String(inst.id)];
-  const statusInfo = `
-    <div class="scraper-status-info">
-      ${inst.ultimo_run ? `<span title="Cuándo arrancó el último run">▶ Último intento: ${escHtml(_fmtTs(inst.ultimo_run))}</span>` : ""}
-      ${inst.ultimo_ok  ? `<span class="u-ok">✓ Último OK: ${escHtml(_fmtTs(inst.ultimo_ok))}</span>` : ""}
-      ${nextRun ? `<span class="u-info">⏱ Próximo: ${escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</span>` : ""}
-    </div>
-    ${inst.error_msg ? `<p class="u-fs-sm u-danger u-mt-04">Último error: ${escHtml(inst.error_msg)}</p>` : ""}`;
+  // Última ejecución (solo lectura)
+  const nextRun = _instanceJobs[String(id)];
+  const fila = (nombre, valor, cls = "") =>
+    `<div class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre${cls}">${nombre}</span></span><span class="cfg-valor">${valor}</span></div>`;
+  const statusRows = [
+    inst.ultimo_run ? fila("Último intento", escHtml(_fmtTs(inst.ultimo_run))) : "",
+    inst.ultimo_ok  ? fila("Último OK", `<span class="u-ok">${escHtml(_fmtTs(inst.ultimo_ok))}</span>`) : "",
+    nextRun ? fila("Próximo", escHtml(new Date(nextRun).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))) : "",
+  ].join("");
+  const errorRow = inst.error_msg ? `
+      <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-nombre u-danger">Último error</span>
+        <span class="cfg-fila-desc od-error">${escHtml(inst.error_msg)}</span></div>` : "";
 
   const logSection = inst.last_log ? `
-    <details class="scraper-log-details">
+    <details class="od-det">
       <summary>
-        <span>📋 Detalle del último run</span>
-        <button class="btn-copy-log" id="copy-log-btn-inst-${inst.id}"
-                onclick="event.stopPropagation();copyScraperLog('inst-${inst.id}')"
-                title="Copiar al portapapeles">⎘ Copiar</button>
+        <span>Detalle del último run</span>
+        <button type="button" class="btn-copy-log" id="copy-log-btn-inst-${id}"
+                onclick="event.stopPropagation();copyScraperLog('inst-${id}')"
+                title="Copiar al portapapeles" aria-label="Copiar el detalle">⎘ Copiar</button>
       </summary>
-      <pre class="scraper-log-pre" id="scraper-log-pre-inst-${inst.id}">${escHtml(inst.last_log)}</pre>
+      <pre class="scraper-log-pre" id="scraper-log-pre-inst-${id}">${escHtml(inst.last_log)}</pre>
     </details>` : "";
 
   const shotSection = inst.error_msg ? `
-    <details class="scraper-log-details">
-      <summary onclick="loadErrorScreenshot('${inst.banco}','shot-inst-${inst.id}')">
-        <span>🖼 Captura del error</span>
+    <details class="od-det">
+      <summary onclick="loadErrorScreenshot('${inst.banco}','shot-inst-${id}')">
+        <span>Captura del error</span>
       </summary>
       <div class="scraper-shot-wrap">
-        <img id="shot-inst-${inst.id}" class="scraper-shot-img" alt="Captura del último error"
+        <img id="shot-inst-${id}" class="scraper-shot-img" alt="Captura del último error"
              onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
         <p class="scraper-shot-empty" style="display:none">Sin captura disponible para este error.</p>
       </div>
@@ -7937,10 +7912,10 @@ function _renderInstanceFullPanel(c, inst) {
   // mientras corre el scraper (lo vigila _visorVigilar) y se abre solo si pide
   // verificación (captcha / código).
   const visorSection = cfg.chrome_local_aparte ? `
-    <details class="scraper-log-details" id="visor-${inst.banco}" hidden
+    <details class="od-det" id="visor-${inst.banco}" hidden
              ontoggle="_visorConectar('${inst.banco}')">
       <summary>
-        <span>🖥 Navegador en vivo</span>
+        <span>Navegador en vivo</span>
         <span class="estado-chip estado-warn" id="visor-chip-${inst.banco}" hidden>Pide verificación</span>
       </summary>
       <div class="scraper-visor-wrap"><iframe id="visor-frame-${inst.banco}" title="Navegador en vivo"></iframe></div>
@@ -7951,61 +7926,69 @@ function _renderInstanceFullPanel(c, inst) {
     </details>` : "";
   if (cfg.chrome_local_aparte) setTimeout(() => _visorVigilar(inst.banco), 0);
 
-  // Movimientos guardados (reusa el endpoint legacy filtrado por la fuente de esta cuenta)
+  // Registros ingresados (reusa el endpoint legacy filtrado por la fuente de esta cuenta)
   const movsSection = `
-    <details class="scraper-movs-details" id="movs-details-${c.fuente}">
+    <details class="od-det" id="movs-details-${c.fuente}">
       <summary onclick="loadScraperMovimientos('${c.fuente}')">
-        <span>📦 Registros ingresados</span>
-        <button class="btn-refresh-movs" id="btn-refresh-movs-${c.fuente}"
+        <span>Registros ingresados</span>
+        <button type="button" class="btn-refresh-movs" id="btn-refresh-movs-${c.fuente}"
                 onclick="event.stopPropagation();refreshScraperMovimientos('${c.fuente}')"
-                title="Actualizar">↻</button>
+                title="Actualizar" aria-label="Actualizar los registros">↻</button>
       </summary>
       <div id="movs-list-${c.fuente}" class="scraper-movs-list">
         <span class="u-fs-sm u-muted">Abrí para ver los registros.</span>
       </div>
     </details>`;
 
-  const totpBtns = tdef.totp ? `
-    <button class="btn btn-sm" onclick="startTotpSetupInst('${inst.banco}', ${inst.id})"
-            id="btn-totp-inst-${inst.id}">🔑 Iniciar sesión TOTP</button>` : "";
+  const totpBtn = tdef.totp ? `
+      <button type="button" class="gp-accion" onclick="startTotpSetupInst('${inst.banco}', ${id})"
+              id="btn-totp-inst-${id}">🔑 Iniciar sesión TOTP</button>` : "";
 
   const totpArea = tdef.totp ? `
-    <div class="scraper-totp-area" id="totp-area-inst-${inst.id}" style="display:none">
+    <div class="scraper-totp-area" id="totp-area-inst-${id}" style="display:none">
       <label>Código de verificación (TOTP / email)</label>
       <p class="u-fs-sm u-warn u-mb-05">
         Hacé click en "Iniciar sesión TOTP" — el servidor abrirá el browser,
         completará usuario y contraseña y te pedirá el código aquí.
       </p>
       <div class="scraper-totp-row">
-        <input id="totp-input-inst-${inst.id}" type="text" maxlength="8"
+        <input id="totp-input-inst-${id}" type="text" maxlength="8"
                placeholder="123456" inputmode="numeric">
         <button class="btn btn-sm btn-primary"
-                onclick="submitTotpCodeInst('${inst.banco}', ${inst.id})">Enviar código</button>
+                onclick="submitTotpCodeInst('${inst.banco}', ${id})">Enviar código</button>
       </div>
-      <p class="u-fs-sm u-mt-04" id="totp-msg-inst-${inst.id}"></p>
+      <p class="u-fs-sm u-mt-04" id="totp-msg-inst-${id}"></p>
     </div>` : "";
 
   return `
     <div class="scraper-instance-panel" id="cuenta-inst-${c.fuente}">
-      ${headerRow}
-      <div class="scraper-fields">${fieldsHtml}</div>
-      <div class="scraper-actions">
-        <button class="btn btn-primary btn-sm" onclick="saveCuentaInstance('${c.fuente}', ${inst.id})">💾 Guardar</button>
-        <button class="btn btn-sm" onclick="runCuentaInstance('${c.fuente}', ${inst.id})" id="btn-cuenta-run-${c.fuente}">▶ Ejecutar ahora</button>
-        <button class="btn btn-sm" onclick="importUnmatchedInst('${inst.banco}', ${inst.id})"
-                id="btn-import-inst-${inst.id}"
-                title="Importar a Gastos los registros sin match con PDF">⬆ Importar pendientes</button>
-        ${totpBtns}
-        <button class="btn btn-sm u-danger" onclick="deleteScraperSession('${inst.banco}')">🗑 Borrar sesión</button>
-        <button class="btn btn-sm u-danger" onclick="deleteCuentaInstance('${c.fuente}', ${inst.id})">🗑 Eliminar instancia</button>
-        <span class="scraper-save-msg" id="cuenta-save-msg-${c.fuente}"></span>
+      <div class="cfg-grupo-tit">Conexión</div>
+      <div class="cfg-grupo" data-autosave="saveCuentaInstanciaCampos">
+        ${headerRows}
+        ${fieldsHtml}
       </div>
+      <div class="cfg-grupo-pie">Se guarda solo al cambiar un campo. La contraseña queda guardada y cifrada; si la dejás vacía no cambia.</div>
+
+      <div class="cfg-grupo-tit">Última ejecución</div>
+      <div class="cfg-grupo">
+        ${statusRows || fila("Último intento", "Todavía no corrió")}
+        ${errorRow}
+        ${logSection}
+        ${shotSection}
+        ${visorSection}
+        ${movsSection}
+      </div>
+
+      <div class="gp-acciones od-acciones">
+        <button type="button" class="gp-accion" onclick="runCuentaInstance('${c.fuente}', ${id})" id="btn-cuenta-run-${c.fuente}">▶ Ejecutar ahora</button>
+        <button type="button" class="gp-accion" onclick="importUnmatchedInst('${inst.banco}', ${id})"
+                id="btn-import-inst-${id}">⬆ Importar pendientes</button>
+        ${totpBtn}
+        <button type="button" class="gp-accion peligro" onclick="deleteScraperSession('${inst.banco}')">🗑 Borrar sesión</button>
+        <button type="button" class="gp-accion peligro" onclick="deleteCuentaInstance('${c.fuente}', ${id})">🗑 Eliminar scraper</button>
+      </div>
+      <div class="cfg-grupo-pie">«Importar pendientes» pasa a Movimientos los registros sin match con un PDF. «Borrar sesión» obliga a iniciar sesión de nuevo en el próximo run. «Eliminar scraper» no borra ningún gasto: las cuentas que lo usaban quedan sin scraper.</div>
       ${totpArea}
-      ${statusInfo}
-      ${visorSection}
-      ${logSection}
-      ${shotSection}
-      ${movsSection}
     </div>`;
 }
 
@@ -8112,43 +8095,58 @@ async function _createInstanceForCuenta(fuente, banco) {
   }
 }
 
-async function saveCuentaInstance(fuente, instanceId) {
-  const inst = _getInstanceById(instanceId);
+// Conexión del scraper de la cuenta abierta (guardado al cambiar, Config → Cuentas): manda
+// el mismo PUT de siempre (la contraseña vacía no se cambia) y NO redibuja el detalle, para
+// no borrarle lo que se esté escribiendo en el campo siguiente. Después sincroniza la copia
+// local de la instancia y la lista.
+async function saveCuentaInstanciaCampos() {
+  const c = _cuentasData.find(x => x.fuente === _cuentaSel);
+  const instanceId = c?.scraper_instance_id;
+  const inst = instanceId ? _getInstanceById(instanceId) : null;
   if (!inst) return;
   const tdef = _scraperTypes.find(t => t.banco === inst.banco) || { campos: [] };
 
-  // Recolectar valores del form
   const config = {};
   for (const campo of (tdef.campos || [])) {
     const el = document.getElementById(`ci-${instanceId}-${campo.key}`);
     if (!el) continue;
     config[campo.key] = campo.type === "checkbox" ? el.checked : el.value;
   }
-  // enabled toggle (separado de config)
   const enabledEl = document.getElementById(`ci-${instanceId}-enabled`);
   const nombreEl  = document.getElementById(`ci-${instanceId}-nombre`);
   const schedEl   = document.getElementById(`ci-${instanceId}-schedule`);
-
   const body = {
     nombre: nombreEl?.value || inst.nombre,
     config,
     schedule: schedEl?.value || inst.schedule,
     enabled: enabledEl ? enabledEl.checked : !!inst.enabled,
   };
-
-  const msgEl = document.getElementById(`cuenta-save-msg-${fuente}`);
-  if (msgEl) { msgEl.className = "scraper-save-msg"; msgEl.textContent = ""; }
-  try {
-    const res = await api(`/api/scraper-instances/${instanceId}`, {
-      method: "PUT",
-      json: body,
-    });
-    if (!res.ok) throw new Error(await res.text());
-    if (msgEl) { msgEl.className = "scraper-save-msg ok"; msgEl.textContent = "✓ Guardado"; }
-    setTimeout(loadCuentas, 600);
-  } catch (e) {
-    if (msgEl) { msgEl.className = "scraper-save-msg error"; msgEl.textContent = "✗ " + e.message; }
+  const res = await api(`/api/scraper-instances/${instanceId}`, { method: "PUT", json: body });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    showToast("✗ No se pudo guardar el scraper" + (txt ? ": " + txt.slice(0, 160) : ""), "err", 5000);
+    throw new Error("PUT instancia " + res.status);
   }
+  // Copia local (la que usan la lista y el próximo render del detalle)
+  inst.nombre = body.nombre; inst.schedule = body.schedule; inst.enabled = body.enabled ? 1 : 0;
+  inst.config = inst.config || {};
+  for (const campo of (tdef.campos || [])) {
+    const el = document.getElementById(`ci-${instanceId}-${campo.key}`);
+    if (!el) continue;
+    if (campo.type === "password") {
+      if (el.value) {   // se guardó una contraseña nueva: queda guardada, el campo se vacía
+        inst.config[`has_${campo.key}`] = true;
+        el.value = ""; el.placeholder = "••••••••  (guardada)";
+        const nota = document.getElementById(`ci-${instanceId}-${campo.key}-nota`);
+        if (nota) nota.textContent = "✓ Contraseña guardada; dejá vacío para no cambiarla";
+      }
+    } else inst.config[campo.key] = config[campo.key];
+  }
+  const opt = document.querySelector(`#cs-sel-${CSS.escape(_cuentaSel)} option[value="${instanceId}"]`);
+  if (opt) opt.textContent = `${inst.banco} — ${inst.nombre}`;
+  await loadSaldos();   // estado de los chips de Hoy (activa / pausada)
+  _cuentasData = _ordenarArchivadas(_cuentasData);
+  const lista = document.querySelector(".cuentas-lista"); if (lista) lista.innerHTML = _cuentasListaHtml();
 }
 
 // Dispara /run de una instancia de scraper y muestra el toast de resultado.
