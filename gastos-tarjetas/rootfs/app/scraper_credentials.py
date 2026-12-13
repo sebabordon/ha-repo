@@ -160,14 +160,6 @@ BANKS: dict[str, dict] = {
                 "hint":        "Nombre que verán los gastos importados de este scraper (ej. Titular, Adicional). Si está vacío, se usa el default configurado en Config → Usuarios → fuente_usuario['bbva_cuenta'].",
             },
             {
-                "key":         "monedas",
-                "label":       "Monedas a importar (legacy)",
-                "type":        "text",
-                "required":    False,
-                "placeholder": "ARS",
-                "hint":        "Códigos de moneda separados por coma (ej. ARS, USD, EUR). Vacío = solo ARS. Filtra qué cuentas BBVA procesar. NOTA: en v0.4.0+ este campo se usa SOLO si la instancia no tiene cuentas mapeadas (modo legacy). Cuando linkees cuentas desde la tab Cuentas, este campo se ignora porque las cuentas ya implican qué monedas procesar.",
-            },
-            {
                 "key":      "filtro_fecha_api",
                 "label":    "Filtrar fechas en la API",
                 "type":     "checkbox",

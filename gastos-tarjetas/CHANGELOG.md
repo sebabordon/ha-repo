@@ -1,3 +1,9 @@
+## 2.0.87
+
+- Config: las explicaciones largas de una fila (más de 80 caracteres, p. ej. las de la conexión del scraper) se esconden detrás de un ⓘ junto al nombre y se despliegan en el lugar; las cortas siguen visibles como texto gris. Un único mecanismo (`_infoFilas`) para toda Config, sin tocar el contenido de las filas. Los errores no se esconden. Documentado en DESIGN.md como «Info ⓘ en fila».
+- Se eliminó el campo legacy «Monedas a importar (legacy)» del scraper BBVA (solo se leía en modo sin cuentas mapeadas; sin el campo usa ARS, y los valores ya guardados quedan inertes).
+- Limpieza de código muerto: el viejo tab «Scrapers» (renderScrapersConfig, _buildScraperCard, saveScraperConfig, runScraperNow, importUnmatched, startTotpSetup, submitTotpCode; su contenedor ya no existía en la página) y ~65 reglas de CSS que quedaron sin uso tras los rediseños de Cuentas. Verificado cuenta por cuenta que no se pierde ningún id ni handler del detalle de cuenta.
+
 ## 2.0.86
 
 - Config → Cuentas: los paneles de Scraper y de PDF del detalle de cuenta pasan al estilo Ajustes de iOS (filas agrupadas: Scraper, Conexión, Última ejecución, PDF; acciones como filas al final, las destructivas en rojo). Es solo presentación: mismos ids, mismas funciones y mismos endpoints (ejecutar, importar pendientes, borrar sesión, eliminar, TOTP, navegador en vivo, parser y subida de PDF, detalle del run, captura y registros).
