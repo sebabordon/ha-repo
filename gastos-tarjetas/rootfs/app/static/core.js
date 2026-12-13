@@ -48,9 +48,24 @@ function api(path, opts = {}) {
     init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
     init.body = JSON.stringify(json);
   }
+  // Pedidos de lectura idénticos y simultáneos (p. ej. /api/cuentas lo piden seis
+  // cargadores a la vez al abrir Config) comparten un solo viaje al servidor. Cualquier
+  // escritura vacía la lista: lo que se lea después ya ve el cambio.
+  const lectura = !init.method && !init.body && !init.signal && Object.keys(init).length === 0;
+  if (!lectura) _enCurso.clear();
+  else {
+    let p = _enCurso.get(path);
+    if (!p) {
+      _fetchPendientes++;
+      p = fetch(BASE + path).finally(() => { _fetchPendientes--; if (_enCurso.get(path) === p) _enCurso.delete(path); });
+      _enCurso.set(path, p);
+    }
+    return p.then(r => r.clone());
+  }
   _fetchPendientes++;
   return fetch(BASE + path, init).finally(() => { _fetchPendientes--; });
 }
+const _enCurso = new Map();
 
 // Lo último que mostró Hoy queda guardado en el navegador (por usuario: la clave
 // lleva USER_KEY, que pone el servidor). Al abrir la app se dibuja al instante y se

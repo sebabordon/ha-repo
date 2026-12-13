@@ -1,3 +1,8 @@
+## 2.0.77
+
+- Carga más liviana: los pedidos de lectura idénticos que salen a la vez comparten un solo viaje al servidor (al abrir Config se pedía `/api/cuentas` seis veces y varios `/api/config/*` dos o tres). Cualquier escritura vacía lo compartido, así que lo que se lee después ve el cambio.
+- Los íconos de cuenta se guardan un año en el navegador (la URL ya lleva la versión del ícono, así que al cambiarlo se baja el nuevo) en vez de un día.
+
 ## 2.0.76
 
 - Transferencias: la detección de pares (transferencias entre cuentas y pagos de tarjeta) hacía un JOIN de todos los egresos contra todos los ingresos con cálculos por fila, sin índice posible, y corría dos veces por carga: ~320 ms en la Mac y ~2 s en la Raspberry, que es lo que tardaba en terminar de cargar la pestaña. Ahora se traen ambos lados ya filtrados y se cruzan por monto en memoria: ~10 ms en la Mac con tus datos reales. Mismos criterios y mismos resultados; solo puede cambiar cuál de dos movimientos idénticos (mismo monto y día) se propone primero.

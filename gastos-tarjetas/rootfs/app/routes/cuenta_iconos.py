@@ -96,7 +96,7 @@ def get_icono(fuente: str, request: Request):
     with open(ruta, "rb") as f:
         t = _tipo_imagen(f.read(16))
     return FileResponse(ruta, media_type=t[1] if t else "application/octet-stream",
-                        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+                        headers={"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
 @router.put("/cuentas/{fuente}/icono")
