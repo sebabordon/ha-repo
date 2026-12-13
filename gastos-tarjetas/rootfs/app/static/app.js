@@ -6793,12 +6793,27 @@ document.getElementById("btn-add-presup-row").addEventListener("click", () => {
     if (!shown.has(c) && !opts.some(o => o.value === c)) opts.push({ value: c, label: c });
   });
   if (!opts.length) { showToast("Todas las categorías ya están en el presupuesto.", "ok"); return; }
-  showSelectPrompt("Agregar al presupuesto:", opts, name => {
-    if (name && !_presupItems.find(it => it.categoria === name))
-      _presupItems.push({ categoria: name, monto_mensual: 0, moneda: "ARS" });
-    renderPresupuesto();
-    _scheduleSavePresup();
-  });
+  // Panel de edición (el mismo que al tocar una fila): categoría, monto y moneda de una vez.
+  const sel = document.createElement("select");
+  sel.setAttribute("aria-label", "Categoría");
+  opts.forEach(o => sel.append(new Option(o.label, o.value)));
+  const monto = Object.assign(document.createElement("input"), { type: "text", inputMode: "decimal", autocomplete: "off", placeholder: "0" });
+  monto.onfocus = () => monto.select();
+  const mon = document.createElement("select");
+  mon.append(new Option("Pesos (ARS)", "ARS"), new Option("Dólares (USD)", "USD"));
+  _abrirPanel("panel-presup-nuevo", "Agregar al presupuesto",
+    [_campoPanel("Categoría", sel), _campoPanel("Presupuesto mensual", monto), _campoPanel("Moneda", mon)],
+    [{ label: "💾 Agregar", primary: true, onClick: cerrar => {
+      const name = sel.value;
+      if (name && !_presupItems.find(it => it.categoria === name)) {
+        const val = parseFloat(monto.value.replace(/\./g, "").replace(",", ".")) || 0;
+        _presupItems.push({ categoria: name, monto_mensual: val, moneda: mon.value });
+      }
+      cerrar();
+      renderPresupuesto();
+      _scheduleSavePresup();
+    } }],
+    document.getElementById("btn-add-presup-row"));
 });
 
 // ── Presupuesto por usuario ───────────────────────────────────────────────────
@@ -6930,12 +6945,24 @@ document.getElementById("presup-u-table-wrap").addEventListener("keydown", e => 
 });
 
 document.getElementById("btn-add-presup-u-row").addEventListener("click", () => {
-  showPrompt("Nombre de la persona:", "ej: Titular", name => {
-    if (!_presupUItems.find(it => it.usuario === name))
-      _presupUItems.push({usuario: name, monto_mensual: 0, moneda: "ARS"});
-    renderPresupuestoUsuario();
-    _scheduleSavePresupU();
-  });
+  const nombre = Object.assign(document.createElement("input"), { type: "text", autocomplete: "off", placeholder: "ej: Titular" });
+  nombre.setAttribute("aria-label", "Nombre de la persona");
+  const monto = Object.assign(document.createElement("input"), { type: "text", inputMode: "decimal", autocomplete: "off", placeholder: "0" });
+  monto.onfocus = () => monto.select();
+  _abrirPanel("panel-presup-u-nuevo", "Agregar persona",
+    [_campoPanel("Nombre de la persona", nombre), _campoPanel("Presupuesto mensual", monto)],
+    [{ label: "💾 Agregar", primary: true, onClick: cerrar => {
+      const name = nombre.value.trim();
+      if (!name) { showToast("Poné un nombre.", "err", 2500); nombre.focus(); return; }
+      if (!_presupUItems.find(it => it.usuario === name)) {
+        const val = parseFloat(monto.value.replace(/\./g, "").replace(",", ".")) || 0;
+        _presupUItems.push({ usuario: name, monto_mensual: val, moneda: "ARS" });
+      }
+      cerrar();
+      renderPresupuestoUsuario();
+      _scheduleSavePresupU();
+    } }],
+    document.getElementById("btn-add-presup-u-row"));
 });
 
 // ── Forecast chart ─────────────────────────────────────────────────────────────
@@ -6967,18 +6994,21 @@ async function _onForecastExcludeAdd() {
   const cats = await api(`/api/categorias`).then(r => r.json());
   const available = cats.filter(c => !_forecastExcludes.includes(c));
   if (!available.length) { showToast("No hay más categorías para excluir.", "ok"); return; }
-  showSelectPrompt(
-    "Excluir categoría de ingresos:",
-    available.map(c => ({value: c, label: c})),
-    cat => {
-      if (!_forecastExcludes.includes(cat)) {
+  const sel = document.createElement("select");
+  sel.setAttribute("aria-label", "Categoría");
+  available.forEach(c => sel.append(new Option(c, c)));
+  _abrirPanel("panel-forecast-excluir", "Excluir de ingresos", [_campoPanel("Categoría", sel)],
+    [{ label: "Excluir", primary: true, onClick: cerrar => {
+      const cat = sel.value;
+      cerrar();
+      if (cat && !_forecastExcludes.includes(cat)) {
         _forecastExcludes.push(cat);
         localStorage.setItem("forecastExcludeCategories", JSON.stringify(_forecastExcludes));
         _renderForecastExcludes();
         loadForecast();
       }
-    }
-  );
+    } }],
+    document.getElementById("btn-forecast-exclude-add"));
 }
 // Note: btn-forecast-exclude-add is re-bound in _buildChartBox each time the grid rebuilds
 

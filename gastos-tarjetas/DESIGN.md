@@ -57,7 +57,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Quitar en fila | `.btn.btn-action.btn-quitar` (con `aria-label`) | borrar una fila de tabla en escritorio; rojo solo al pasar o enfocar | 44 | sm |
 | Mensaje de estado | `_msgTipo(el, "ok"/"err"/"")` → `.u-msg-ok` / `.u-msg-err` / `.u-msg` | resultado de una acción junto al botón; nunca `style.color` | | sm |
 | Campos de panel | `.gp-body label` | etiqueta arriba, campo a todo el ancho | 44 | sm / md |
-| Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
+| Aviso y confirmación | `showToast`, `showConfirm`, `showLearnPrompt` | mensajes arriba. **Pedir un dato (agregar algo) no va en el aviso de arriba: se usa el panel de edición** (`_abrirPanel` + `_campoPanel`, acción principal «💾 …»), con la lista como `<select>` dentro del panel. `showPrompt` y `showSelectPrompt` se eliminaron | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
 | Lista + detalle | `.cuentas-md` > `.cuentas-lista` (`.cuenta-fila` > `.cf-abrir`) + `.cuentas-detalle` | Config → Cuentas: lista a la izquierda y detalle al lado desde 1200px; más angosto el detalle reemplaza a la lista y "← Cuentas" vuelve | 44 | |

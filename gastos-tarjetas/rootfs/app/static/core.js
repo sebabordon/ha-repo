@@ -314,20 +314,6 @@ function showConfirm(titulo, onConfirm, opts = {}) {
   // Devuelve si se confirmó (para quien necesite deshacer algo al cancelar).
   return askConfirm(mensaje, { title: titulo, ...resto }).then(ok => { if (ok) onConfirm(); return !!ok; });
 }
-function showPrompt(msg, placeholder, onConfirm) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <input id="t-inp" type="text" placeholder="${escHtml(placeholder)}">
-    <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
-  el.className = "toast toast-info show";
-  clearTimeout(el._t);
-  const inp = document.getElementById("t-inp");
-  const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
-  document.getElementById("t-ok").onclick = ok;
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  setTimeout(() => inp.focus(), 30);
-}
 function showLearnPrompt(keyword, categoria, onConfirm) {
   const el = document.getElementById("toast");
   el.innerHTML = `<span class="toast-msg">¿Agregar keyword a "<strong>${escHtml(categoria)}</strong>"?</span>
@@ -343,21 +329,6 @@ function showLearnPrompt(keyword, categoria, onConfirm) {
   inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
   // En celular no enfocar solo: abriría el teclado y taparía la lista
   if (!_mqCelular.matches) setTimeout(() => { inp.focus(); inp.select(); }, 30);
-}
-function showSelectPrompt(msg, options, onConfirm) {
-  const el = document.getElementById("toast");
-  const opts = options.map(o => `<option value="${o.value}">${escHtml(o.label)}</option>`).join("");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <select id="t-sel">${opts}</select>
-    <button class="btn btn-sm btn-primary" id="t-ok">OK</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">✕</button>`;
-  el.className = "toast toast-info show";
-  clearTimeout(el._t);
-  const sel = document.getElementById("t-sel");
-  const ok  = () => { const v = sel.value; el.classList.remove("show"); onConfirm(v); };
-  document.getElementById("t-ok").onclick = ok;
-  sel.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  setTimeout(() => sel.focus(), 30);
 }
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && _dlgStack.length) _dlgStack[_dlgStack.length - 1].onClose();
