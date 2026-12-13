@@ -7,7 +7,7 @@ from db import (
     create_cuenta_manual, create_cuenta_auto, delete_cuenta_manual,
     delete_cuenta_any, count_gastos_cuenta, update_cuenta_parser,
     get_movimientos_cuenta, insert_movimiento_manual, delete_movimiento_manual,
-    split_iol_multi_to_ars, reorder_cuentas,
+    split_iol_multi_to_ars, reorder_cuentas, set_cuenta_archivada,
 )
 
 router = APIRouter()
@@ -87,6 +87,22 @@ async def post_cuenta(body: dict, request: Request):
         return new
 
     return create_cuenta_manual(nombre, moneda)
+
+
+@router.post("/cuentas/{fuente}/archivar")
+def post_archivar_cuenta(fuente: str, body: dict, request: Request):
+    """Archiva o desarchiva una cuenta. Body: {"archivada": true|false}."""
+    require_auth(request)
+    res = set_cuenta_archivada(fuente, bool(body.get("archivada", True)))
+    if res is None:
+        raise HTTPException(404, f"Cuenta {fuente} no encontrada")
+    if res["scraper"]:
+        try:
+            from scraper_scheduler import reload_scheduler
+            reload_scheduler()
+        except Exception:
+            pass
+    return {"ok": True, **res}
 
 
 @router.put("/cuentas/{fuente}")

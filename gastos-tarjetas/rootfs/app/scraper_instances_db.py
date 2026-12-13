@@ -203,7 +203,7 @@ def get_cuentas_for_instance(instance_id: int) -> list[dict]:
     with _conn() as conn:
         rows = conn.execute(
             "SELECT fuente, nombre, moneda, scraper_product_key AS product_key "
-            "FROM cuentas WHERE scraper_instance_id=? AND activa=1",
+            "FROM cuentas WHERE scraper_instance_id=? AND activa=1 AND COALESCE(archivada, 0)=0",
             (instance_id,),
         ).fetchall()
     return [dict(r) for r in rows]

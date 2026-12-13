@@ -3598,7 +3598,7 @@ function openGastoPanel(g, tr) {
   dstRow.hidden = !esTransf;
   if (esTransf) {
     el("gp-destino-lbl").textContent = esSalida ? "Destino de la transferencia" : "Origen de la transferencia";
-    const acepta = c => c.fuente !== g.fuente && (c.moneda === g.moneda || c.moneda === "MULTI") && (c.tipo === "manual" || (c.punta_palabras || "").trim());
+    const acepta = c => !c.archivada && c.fuente !== g.fuente && (c.moneda === g.moneda || c.moneda === "MULTI") && (c.tipo === "manual" || (c.punta_palabras || "").trim());
     const ops = (_widgetCuentas || []).filter(acepta);
     dst.replaceChildren(new Option("Sin vincular", ""), ...ops.map(c => new Option(c.nombre || c.fuente, c.fuente)));
     const actual = g.par?.fuente || "";
@@ -4153,7 +4153,7 @@ const _hoyLocal = () => new Date().toLocaleDateString("sv");   // YYYY-MM-DD, ho
 
 async function _traerCuentasManuales() {
   const cuentas = await (await api(`/api/cuentas`)).json();
-  return cuentas.filter(c => c.tipo === "manual");
+  return cuentas.filter(c => c.tipo === "manual" && !c.archivada);
 }
 
 function _llenarCuentas(sel, selMoneda, cuentas) {
@@ -5535,10 +5535,15 @@ function _buildFuenteOpts() {
     src.map(c => `<option value="${escHtml(c.fuente)}">${escHtml(c.nombre)}</option>`).join("");
 }
 
+// Las cuentas archivadas van siempre al final (y se ven «(archivada)» donde siguen listadas).
+function _ordenarArchivadas(cuentas) {
+  return [...cuentas.filter(c => !c.archivada), ...cuentas.filter(c => c.archivada)];
+}
+function _nombreOpcion(c) { return escHtml(c.nombre) + (c.archivada ? " (archivada)" : ""); }
 function _populateFuenteSelects() {
-  const src = _cuentasData.length > 0 ? _cuentasData : _FUENTES_FALLBACK;
+  const src = _cuentasData.length > 0 ? _ordenarArchivadas(_cuentasData) : _FUENTES_FALLBACK;
   const optHtml = `<option value="">Fuentes</option>` +
-    src.map(c => `<option value="${escHtml(c.fuente)}">${escHtml(c.nombre)}</option>`).join("");
+    src.map(c => `<option value="${escHtml(c.fuente)}">${_nombreOpcion(c)}</option>`).join("");
   ["filter-fuente","cf-fuente"].forEach(id => {
     const sel = document.getElementById(id);
     if (!sel) return;
@@ -5550,7 +5555,7 @@ function _populateFuenteSelects() {
   const dtGroup = document.querySelector('#delete-target optgroup[label="Por fuente"]');
   if (dtGroup) {
     dtGroup.innerHTML = src.map(c =>
-      `<option value="fuente:${escHtml(c.fuente)}">${escHtml(c.nombre)}</option>`
+      `<option value="fuente:${escHtml(c.fuente)}">${_nombreOpcion(c)}</option>`
     ).join("");
   }
 }
@@ -5646,7 +5651,7 @@ function _renderCuentasHoy(cuentas) {
   _updateHomeSummaryDot();
   // Las tarjetas de crédito tienen su propio widget (abajo, con vencimiento y
   // badge de pagado) — no las repetimos acá o quedan duplicadas.
-  renderSaldos(_widgetCuentas.filter(c => c.activa && c.cuenta_tipo !== "credit_card"));
+  renderSaldos(_widgetCuentas.filter(c => c.activa && !c.archivada && c.cuenta_tipo !== "credit_card"));
   // Ya tenemos las cuentas-tarjeta (con su consumo y nombre custom) → render del
   // widget de tarjetas. Se llama siempre, aunque no haya vencimientos PDF: cada
   // tarjeta muestra su consumo scrappeado del período abierto.
@@ -5659,7 +5664,7 @@ function _renderCuentasHoy(cuentas) {
 function _updateHomeSummaryDot() {
   const dot = document.getElementById("home-summary-dot");
   if (!dot) return;
-  const conEstado = (_widgetCuentas || []).filter(c => c.activa && _scraperStatusColor(c));
+  const conEstado = (_widgetCuentas || []).filter(c => c.activa && !c.archivada && _scraperStatusColor(c));
   if (!conEstado.length) {
     dot.style.display = "none";
     const aviso = document.getElementById("hs-cuentas-aviso"); if (aviso) aviso.hidden = true;
@@ -6202,7 +6207,7 @@ function renderVencimientos(items) {
   // (suma de egresos del período abierto scrappeada, guardada en cuentas.saldo/
   // saldo_usd). El detalle del último resumen PDF (fecha de cierre/vencimiento)
   // sigue apareciendo al tocar, cuando existe.
-  const tarjetas = (_widgetCuentas || []).filter(c => c.cuenta_tipo === "credit_card" && c.activa);
+  const tarjetas = (_widgetCuentas || []).filter(c => c.cuenta_tipo === "credit_card" && c.activa && !c.archivada);
   const order    = tarjetas.map(c => c.fuente);
   // Fallback: fuentes con vencimiento que no tengan cuenta-tarjeta cacheada.
   // Si la cuenta existe pero fue desactivada explícitamente (👁/🚫 Widget), no
@@ -6210,7 +6215,7 @@ function renderVencimientos(items) {
   deduped.forEach(v => {
     if (order.includes(v.fuente)) return;
     const cta = _cuentaByFuente(v.fuente);
-    if (cta && !cta.activa) return;
+    if (cta && (!cta.activa || cta.archivada)) return;
     order.push(v.fuente);
   });
 
@@ -7205,7 +7210,7 @@ async function loadCuentas() {
     api(`/api/scrapers/status`),
     api(`/api/parsers`),
   ]);
-  _cuentasData     = await cuentasRes.json();
+  _cuentasData     = _ordenarArchivadas(await cuentasRes.json());
   _scraperInstances = instRes.ok  ? await instRes.json()  : [];
   _scraperTypes     = typesRes.ok ? await typesRes.json() : [];
   window._parsersList = parsersRes.ok ? await parsersRes.json() : [];
@@ -7240,12 +7245,21 @@ function renderCuentas() {
   }
   // Lista de cuentas + detalle de la elegida (al costado desde 900px; en pantallas
   // angostas el detalle reemplaza a la lista y "← Cuentas" vuelve).
+  _cuentasData = _ordenarArchivadas(_cuentasData);
   if (_cuentaSel && !_cuentasData.some(c => c.fuente === _cuentaSel)) _cuentaSel = null;
   const idxSel = _cuentasData.findIndex(c => c.fuente === _cuentaSel);
   const sel = idxSel >= 0 ? _cuentasData[idxSel] : null;
+  const activas = _cuentasData.filter(c => !c.archivada), archivadas = _cuentasData.filter(c => c.archivada);
+  // Archivadas: sección plegada al final de la lista; se abre sola si la elegida está ahí.
+  const archAbierta = !!sel?.archivada || sessionStorage.getItem("cuentas-arch") === "1";
   list.className = "cuentas-md" + (sel ? " con-detalle" : "") + (_cuentasOrdenando ? " ordenando" : "");
   list.innerHTML = `
-    <div class="cuentas-lista">${_cuentasData.map((c, i) => _renderCuentaFila(c, i)).join("")}</div>
+    <div class="cuentas-lista">${activas.map((c, i) => _renderCuentaFila(c, i, activas.length - 1)).join("")}${archivadas.length ? `
+      <details class="cfg-plegable cuentas-archivadas"${archAbierta ? " open" : ""}
+               ontoggle="sessionStorage.setItem('cuentas-arch', this.open ? '1' : '')">
+        <summary class="cfg-grupo-tit">Archivadas (${archivadas.length})</summary>
+        ${archivadas.map((c, i) => _renderCuentaFila(c, activas.length + i, -1)).join("")}
+      </details>` : ""}</div>
     <div class="cuentas-detalle">${sel ? _renderCuentaCard(sel, idxSel)
       : `<p class="hint cd-vacio">Elegí una cuenta para ver y cambiar su configuración.</p>`}</div>`;
   if (sel?.tipo === "manual") loadMovimientos(sel.fuente);
@@ -7306,7 +7320,7 @@ function toggleOrdenarCuentas() {
 }
 
 // Fila de la lista: cuadrito, nombre, "Tipo · Moneda · Origen" y saldo.
-function _renderCuentaFila(c, idx) {
+function _renderCuentaFila(c, idx, ultimo) {
   const isManual = (c.tipo || "auto") === "manual";
   const inst = c.scraper_instance_id ? _getInstanceById(c.scraper_instance_id) : null;
   const estado = !inst ? "" : !inst.enabled ? " (pausado)"
@@ -7314,7 +7328,7 @@ function _renderCuentaFila(c, idx) {
     : (inst.estado === "error" || inst.estado === "session_expired") ? " ⚠" : "";
   const origen = isManual ? "Manual" : inst ? "Scraper" + estado : c.parser_type ? "PDF" : "Auto";
   const partes = [c.cuenta_tipo === "credit_card" ? "Tarjeta" : "Banco", c.moneda === "MULTI" ? "Multi" : c.moneda, origen];
-  if (!c.activa) partes.push("oculta en Hoy");
+  if (!c.activa && !c.archivada) partes.push("oculta en Hoy");
   const monto = (v, mon) => `<span class="cuenta-saldo ${mon === "USD" ? "usd" : "ars"}${v < 0 ? " negativo" : ""}">${mon === "USD" ? "U$S" : "$"} ${_fmtSaldo(v)}</span>`;
   const saldo = c.moneda === "MULTI" ? monto(c.saldo || 0, "ARS") + monto(c.saldo_usd || 0, "USD")
               : c.moneda === "USD" ? monto(c.saldo_usd || 0, "USD") : monto(c.saldo || 0, "ARS");
@@ -7327,10 +7341,10 @@ function _renderCuentaFila(c, idx) {
         <span class="li-main"><span class="li-title">${escHtml(c.nombre)}</span><span class="li-sub">${escHtml(partes.join(" · "))}</span></span>
         <span class="cf-saldo">${saldo}</span>
       </button>
-      <span class="cf-orden">
+      ${c.archivada ? "" : `<span class="cf-orden">
         <button type="button" class="cuenta-move-btn" title="Subir" aria-label="Subir ${escHtml(c.nombre)}" onclick="moveCuenta('${f}',-1)" ${idx === 0 ? "disabled" : ""}>▲</button>
-        <button type="button" class="cuenta-move-btn" title="Bajar" aria-label="Bajar ${escHtml(c.nombre)}" onclick="moveCuenta('${f}',1)" ${idx === _cuentasData.length - 1 ? "disabled" : ""}>▼</button>
-      </span>
+        <button type="button" class="cuenta-move-btn" title="Bajar" aria-label="Bajar ${escHtml(c.nombre)}" onclick="moveCuenta('${f}',1)" ${idx === ultimo ? "disabled" : ""}>▼</button>
+      </span>`}
     </div>`;
 }
 
@@ -7475,6 +7489,8 @@ function _renderCuentaCard(c, idx = 0) {
     ${parserSection}
     ${scraperSection}
     <div class="cd-pie">
+      <button type="button" class="btn btn-sm" onclick="archivarCuenta('${f}', ${c.archivada ? "false" : "true"})"
+              title="${c.archivada ? "Vuelve a Hoy, a los totales y a los selectores; su scraper se reanuda" : "Sale de Hoy, de los totales y de los selectores; su scraper se pausa. Los movimientos se conservan"}">${c.archivada ? "Desarchivar cuenta" : "Archivar cuenta"}</button>
       <button type="button" class="btn btn-sm btn-danger" onclick="deleteCuenta('${f}')">🗑 Eliminar cuenta</button>
     </div>
   </div>`;
@@ -8311,6 +8327,18 @@ async function moveCuenta(fuente, dir) {
     showToast("✗ No se pudo guardar el orden", "err");
     loadCuentas();  // resync desde backend
   }
+}
+
+// Archivar: la cuenta sale de Hoy, de los totales y de los selectores y su scraper se pausa
+// (si ya no le queda otra cuenta activa); los movimientos se conservan. Es reversible.
+async function archivarCuenta(fuente, archivada) {
+  const r = await api(`/api/cuentas/${encodeURIComponent(fuente)}/archivar`, { method: "POST", json: { archivada } });
+  if (!r.ok) { showToast("No se pudo " + (archivada ? "archivar" : "desarchivar") + " la cuenta", "err"); return; }
+  const j = await r.json();
+  const extra = j.scraper === "pausado" ? ": su scraper quedó pausado" : j.scraper === "reanudado" ? ": su scraper se reanudó" : "";
+  showToast((archivada ? "Cuenta archivada" : "Cuenta desarchivada") + extra, "ok", 3500);
+  await loadSaldos(); await loadCuentas();
+  if (typeof refreshAfterDataChange === "function") refreshAfterDataChange();
 }
 
 async function toggleCuentaActiva(fuente, activa) {
