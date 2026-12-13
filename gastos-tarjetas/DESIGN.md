@@ -37,6 +37,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
 | Texto editable en tabla | descripción (`.desc-display`, subrayado de puntos al pasar el mouse, clic para editar); categoría y persona en Movimientos (`.cat-input`, `.usuario-select`) y monto y moneda en Presupuesto (`.presup-input`, `.presup-moneda-sel`): sin marco ni fondo (los menús, también sin flecha; el lugar de la flecha queda reservado), el marco (`--c-border-strong`) aparece al pasar el mouse **por la celda** (no por la fila), al editar o con cambios sin guardar | filas existentes de Movimientos y Presupuesto en escritorio con mouse; la fila de alta y el táctil muestran el campo con marco | 38 | sm |
+| Acciones del movimiento | `.gp-acciones` > `.gp-accion` (+ `.peligro`): filas agrupadas (radio, fondo `--c-surface-2`, 44 de alto, texto azul; Borrar rojo) | final del panel de un movimiento: «✂ Dividir en partes», «🗑 Borrar movimiento»; el pie del panel queda solo con Cancelar y Guardar del mismo ancho | 44 | md |
 | Casilla | `input[type=checkbox]` dentro de un `label` | opciones | 24 (fila 44) | |
 | Chip de filtro | `.cat-chip` (`.active`) | elegir categorías | 32 | sm |
 | Chip rápido | `.cat-chip` en `.gm-chips` (`#gm-chip-mes`, `#gm-chip-gastos`, `#gm-chip-sincat`) | filtros de un toque arriba de Movimientos (celular) | 32 | sm |

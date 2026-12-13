@@ -1,3 +1,7 @@
+## 2.0.81
+
+- Panel de edición de un movimiento, rehecho con la convención de macOS: el pie queda solo con Cancelar y Guardar (mismo ancho, Guardar a la derecha como acción por defecto) y nunca se parte. «Dividir en partes» y «Borrar movimiento» pasan al final del formulario como filas agrupadas (Borrar en rojo), como en Contactos o Calendario. En celular se mantiene la barra de iOS arriba y las dos filas quedan al final del formulario.
+
 ## 2.0.80
 
 - Panel de edición de un movimiento: en el ancho del panel de escritorio el pie se partía y Guardar quedaba solo en un segundo renglón. Borrar y Dividir pasan a texto sin caja (más angostos) a la izquierda, y Cancelar y Guardar van juntos a la derecha; si algún día no entran en un renglón, cada grupo baja entero.

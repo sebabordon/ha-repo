@@ -1365,19 +1365,16 @@
           <input type="checkbox" role="switch" class="switch" id="gp-nocuenta">
         </label>
         <p class="gp-original gp-solo-editar" id="gp-origen" hidden></p>
+        <!-- Acciones sobre el movimiento: filas agrupadas al final del formulario (como Contactos o
+             Calendario en macOS/iOS); el pie queda solo con Cancelar y Guardar. -->
+        <div class="gp-acciones gp-solo-editar">
+          <button type="button" class="gp-accion" onclick="splitDesdePanel()">✂ Dividir en partes</button>
+          <button type="button" class="gp-accion peligro" onclick="deleteDesdePanel()">🗑 Borrar movimiento</button>
+        </div>
       </div>
       <div class="modal-footer gp-footer">
-        <!-- Borrar y Dividir a la izquierda (Borrar lejos del Guardar: no se toca queriendo guardar);
-             Cancelar y Guardar a la derecha, como en los demás paneles. En táctil Cancelar/Guardar
-             van arriba (hdr-accion) y el pie queda solo con Borrar y Dividir. -->
-        <span class="pie-izq gp-solo-editar">
-          <button class="btn-aparte" onclick="deleteDesdePanel()">🗑 Borrar</button>
-          <button class="btn" onclick="splitDesdePanel()">✂ Dividir</button>
-        </span>
-        <span class="pie-der">
-          <button class="btn pie-cancelar" onclick="closeGastoPanel()">Cancelar</button>
-          <button class="btn btn-primary" onclick="saveGastoPanel()">💾 Guardar</button>
-        </span>
+        <button class="btn pie-cancelar" onclick="closeGastoPanel()">Cancelar</button>
+        <button class="btn btn-primary" onclick="saveGastoPanel()">💾 Guardar</button>
       </div>
     </div>
   </div>
