@@ -429,6 +429,13 @@ def patch_categoria(gasto_id: int, body: dict, request: Request):
     update_categoria(gasto_id, categoria)
     # Return suggestion so the frontend can prompt the user before adding to rules
     sugerencia = _keyword_suggestion(gasto["descripcion"]) if (categoria and gasto) else None
+    if sugerencia:
+        import unicodedata
+        from user_config import read_user_config
+        _n = lambda t: "".join(c for c in unicodedata.normalize("NFD", " ".join(str(t).split()).casefold())
+                               if unicodedata.category(c) != "Mn")
+        if _n(gasto["descripcion"]) in {_n(x) for x in (read_user_config().get("sugerencia_excluir") or [])}:
+            sugerencia = None
     return {"ok": True, "sugerencia_keyword": sugerencia, "categoria": categoria}
 
 

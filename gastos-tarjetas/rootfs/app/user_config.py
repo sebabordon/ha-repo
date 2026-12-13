@@ -48,6 +48,9 @@ _DEFAULT_CONFIG: dict = {
     "venc_pago_match_categorias": ["Pago de Tarjeta"],
     # Hoy → «Ingresos»: categorías que cuentan como ingreso (con sus subcategorías, sin especiales)
     "hoy_ingresos_categorias": ["Ingresos"],
+    # Categorizar a mano propone agregar la palabra clave a la categoría; estas
+    # descripciones completas (sin mayúsculas ni acentos) no disparan esa pregunta.
+    "sugerencia_excluir": [],
     # Aviso push de vencimientos de tarjeta (feature b1). Opt-in: apagado hasta
     # que el usuario lo prenda. `dias_antes` son los umbrales de antelación (manda
     # un push cuando faltan exactamente N días para un vencimiento IMPAGO); `hora`
