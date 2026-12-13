@@ -13,14 +13,7 @@ def _user_config_path() -> str:
 
 _DEFAULT_CONFIG: dict = {
     "usuarios": ["Titular", "Adicional"],
-    "fuente_usuario": {
-        "amex":        "Titular",
-        "bbva_mc":     "Titular",
-        "bbva_visa":   "Titular",
-        "bbva_cuenta": "Titular",
-        "galicia_mc":  "Titular",
-        "mercadopago": "Titular",
-    },
+    "fuente_usuario": {},
     "reglas_usuario": [],
     # Mapeo titular de tarjeta → persona. Las claves son el texto exacto del
     # cardholder tal como aparece en el resumen (ej. "NOMBRE APELLIDO - 00000").
