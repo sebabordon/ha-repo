@@ -4291,6 +4291,11 @@ function _twUpdateSortIndicators() {
 }
 
 async function loadTransferWorkspace() {
+  // Extracciones, pares y pares creados son pedidos chicos y no dependen del workspace
+  // (que es grande): salen en paralelo para no esperarlo.
+  loadTwExtracciones();
+  loadTwPuntas();
+  loadTwHechas();
   const res = await api(`/api/gastos/transfer-workspace`);
   if (!res.ok) { showToast("Error al cargar workspace", "err"); return; }
   _twData = await res.json();
@@ -4300,9 +4305,6 @@ async function loadTransferWorkspace() {
   _twCardQueue = [];
   _twCardQueuedIds = new Set();
   document.getElementById("tw-selection-bar").style.display = "none";
-  loadTwExtracciones();
-  loadTwPuntas();
-  loadTwHechas();
   renderTwCardSuggestions();
   renderTwSuggestions();
   renderTwCandidates();
