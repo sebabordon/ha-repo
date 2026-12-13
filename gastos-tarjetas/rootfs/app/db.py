@@ -709,11 +709,7 @@ def init_db():
                 movimientos_nuevos  INTEGER DEFAULT 0
             )
         """)
-        for _f in ("amex", "bbva", "galicia", "mercadopago"):
-            conn.execute(
-                "INSERT OR IGNORE INTO scraper_status (fuente, estado) VALUES (?, 'idle')",
-                (_f,),
-            )
+        # (las filas de scraper_status se crean al primer upsert de cada banco)
 
         # ── One-time migrations ─────────────────────────────────────────────────
         _run_migrations(conn, deferred_logs)

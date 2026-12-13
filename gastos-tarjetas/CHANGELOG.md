@@ -1,3 +1,9 @@
+## 2.0.91
+
+- Limpieza de defaults: un usuario nuevo ya no arrastra nada de las cuentas de antes. Se sacaron las listas fijas de cuentas del HTML (filtros de Movimientos, Gráficos, Pagos, Dividir gráfico, «Borrar por fuente»), que ahora se llenan solo con las cuentas reales; el respaldo «cuentas conocidas» de la UI quedó vacío; se eliminaron las tablas de nombres fijos (AMEX, BBVA…) y la lista de parsers sin uso.
+- Los defaults de configuración dejan de apuntar a cuentas que no existen: `fuente_usuario` arranca vacío (antes mapeaba amex, bbva_mc, bbva_visa, bbva_cuenta, galicia_mc y mercadopago a «Titular») y ya no se pre-cargan filas de `scraper_status` para amex/bbva/galicia/mercadopago/invertironline (se crean al primer uso).
+- Los usuarios existentes no cambian: sus cuentas y su configuración guardada se respetan.
+
 ## 2.0.90
 
 - Config: se elimina la sección «Pantalla de inicio» (Accesos rápidos e Íconos por cuenta). Se van también sus endpoints (`/api/config/pwa-shortcuts`, `/api/config/iconos`), los atajos del manifest, las claves `pwa_shortcuts` y `fuente_icon_styles` de la configuración del usuario (los valores ya guardados quedan inertes) y el CSS y JS asociados.

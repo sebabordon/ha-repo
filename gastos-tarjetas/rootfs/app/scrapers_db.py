@@ -148,12 +148,6 @@ def _ensure_scraper_tables(conn: sqlite3.Connection) -> None:
     if "last_log" not in cols:
         conn.execute("ALTER TABLE scraper_status ADD COLUMN last_log TEXT")
 
-    # Pre-cargar filas para los bancos conocidos
-    for f in ("amex", "bbva", "galicia", "mercadopago", "invertironline"):
-        conn.execute(
-            "INSERT OR IGNORE INTO scraper_status (fuente, estado) VALUES (?, 'idle')",
-            (f,),
-        )
 
 
 @contextmanager

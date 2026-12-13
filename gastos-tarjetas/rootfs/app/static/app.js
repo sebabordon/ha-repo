@@ -5003,10 +5003,6 @@ function dupToggleIgnored() {
 document.getElementById("btn-dup-refresh").addEventListener("click", loadDuplicates);
 
 // ── Import batches ────────────────────────────────────────────────────────────
-const _FUENTE_LABEL = {
-  amex:"AMEX", bbva_mc:"BBVA MC", bbva_visa:"BBVA Visa",
-  bbva_cuenta:"BBVA Cuenta", galicia_mc:"Galicia MC", mercadopago:"MercadoPago",
-};
 
 let _lastImportByFuente = {};
 
@@ -5028,7 +5024,7 @@ async function loadImportaciones() {
       grp.innerHTML = "<option disabled>Sin importaciones registradas</option>";
     } else {
       grp.innerHTML = data.map(imp => {
-        const fLabel = _FUENTE_LABEL[imp.fuente] || imp.fuente;
+        const fLabel = (_cuentaData(imp.fuente)?.nombre || imp.fuente);
         const mes    = imp.mes_resumen ? ` (${_fmtMes(imp.mes_resumen)})` : "";
         const arch   = imp.archivo && imp.archivo !== imp.fuente ? ` — ${imp.archivo}` : "";
         const fecha  = (imp.fecha_import || "").slice(0, 10);
@@ -5044,7 +5040,7 @@ async function loadImportaciones() {
     const current = filterImport.value;
     filterImport.innerHTML = `<option value="">Todas las importaciones</option>` +
       data.map(imp => {
-        const fLabel = _FUENTE_LABEL[imp.fuente] || imp.fuente;
+        const fLabel = (_cuentaData(imp.fuente)?.nombre || imp.fuente);
         const mes    = imp.mes_resumen ? ` (${_fmtMes(imp.mes_resumen)})` : "";
         const arch   = imp.archivo && imp.archivo !== imp.fuente ? ` — ${imp.archivo}` : "";
         const fecha  = (imp.fecha_import || "").slice(0, 10);
@@ -5087,17 +5083,6 @@ document.getElementById("btn-delete-all").addEventListener("click", () => {
     } else { showToast("Error al borrar", "err", 0); }
   }, { mensaje: "No se puede deshacer.", confirmLabel: "🗑 Eliminar", danger: true });
 });
-
-// ── Upload — per-parser grid ──────────────────────────────────────────────────
-const _PARSERS = [
-  { fuente: "amex",        label: "AMEX",        sub: "PDF",  accept: ".pdf" },
-  { fuente: "bbva_mc",     label: "BBVA MC",      sub: "PDF",  accept: ".pdf" },
-  { fuente: "bbva_visa",   label: "BBVA Visa",    sub: "PDF",  accept: ".pdf" },
-  { fuente: "bbva_cuenta", label: "BBVA Cuenta",  sub: "PDF",  accept: ".pdf" },
-  { fuente: "galicia_mc",  label: "Galicia MC",   sub: "PDF",  accept: ".pdf" },
-  { fuente: "mercadopago", label: "MercadoPago",  sub: "XLSX", accept: ".xls,.xlsx" },
-];
-
 
 // ── Categorization rules ──────────────────────────────────────────────────────
 let _rules = [];
@@ -5397,14 +5382,8 @@ async function applySelectedPreview() {
 }
 
 // ── Match rules ───────────────────────────────────────────────────────────────
-const _FUENTES_FALLBACK = [
-  {fuente:"amex",        nombre:"AMEX"},
-  {fuente:"bbva_mc",     nombre:"BBVA Mastercard"},
-  {fuente:"bbva_visa",   nombre:"BBVA Visa"},
-  {fuente:"bbva_cuenta", nombre:"BBVA Cuenta"},
-  {fuente:"galicia_mc",  nombre:"Galicia Mastercard"},
-  {fuente:"mercadopago", nombre:"MercadoPago"},
-];
+// Sin cuentas cargadas todavía no se muestra ninguna (nada hardcodeado).
+const _FUENTES_FALLBACK = [];
 
 function _buildFuenteOpts() {
   const src = _cuentasData.length > 0 ? _cuentasData : _FUENTES_FALLBACK;
@@ -5421,11 +5400,13 @@ function _populateFuenteSelects() {
   const src = _cuentasData.length > 0 ? _ordenarArchivadas(_cuentasData) : _FUENTES_FALLBACK;
   const optHtml = `<option value="">Fuentes</option>` +
     src.map(c => `<option value="${escHtml(c.fuente)}">${_nombreOpcion(c)}</option>`).join("");
-  ["filter-fuente","cf-fuente"].forEach(id => {
+  ["filter-fuente","cf-fuente","cq-filter-fuente","cm-fuente"].forEach(id => {
     const sel = document.getElementById(id);
     if (!sel) return;
     const cur = sel.value;
-    sel.innerHTML = optHtml;
+    // El primer <option> (el vacío: «Fuentes» / «Global») viene del HTML; las cuentas, de acá.
+    const vacio = sel.options[0]?.value === "" ? sel.options[0].outerHTML : optHtml.slice(0, optHtml.indexOf("</option>") + 9);
+    sel.innerHTML = vacio + src.map(c => `<option value="${escHtml(c.fuente)}">${_nombreOpcion(c)}</option>`).join("");
     if (cur) sel.value = cur;
   });
   // delete-target "Por fuente" optgroup
@@ -5818,21 +5799,16 @@ document.addEventListener("visibilitychange", () => {
 
 // ── Vencimientos widget ───────────────────────────────────────────────────────
 
-const _FUENTE_LABELS = {
-  amex: "AMEX", bbva_mc: "BBVA Mastercard", bbva_visa: "BBVA Visa",
-  galicia_mc: "Galicia MC", bbva_cuenta: "BBVA Cuenta",
-  mercadopago: "MercadoPago",
-};
 
 // Nombre custom de la cuenta (el que edita el usuario en Config → Cuentas).
 // Cae al label fijo de la fuente si todavía no se cargaron las cuentas.
 function _cuentaNombre(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
-  return (c && c.nombre) || _FUENTE_LABELS[fuente] || fuente;
+  return (c && c.nombre) || fuente;
 }
 function _cuentaShortName(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
-  return (c && (c.short_name || c.nombre)) || _FUENTE_LABELS[fuente] || fuente.replace(/_/g, " ");
+  return (c && (c.short_name || c.nombre)) || fuente.replace(/_/g, " ");
 }
 // ── Ícono de cuenta: imagen → emoji → nada (el llamador pone su ícono genérico) ──
 function _cuentaData(fuente) {
@@ -7544,7 +7520,7 @@ function _rcnFmtAmt(monto, moneda) {
 function _rcnBuildModal(data) {
   const { fuente, periodo, pdf_records, scraper_orphans, summary } = data;
   const label = periodo ? `${periodo.desde} – ${periodo.hasta}` : "—";
-  const fLabel = _FUENTE_LABEL[fuente] || fuente;
+  const fLabel = (_cuentaData(fuente)?.nombre || fuente);
 
   const highRecs     = pdf_records.filter(r => r.status === "raw_match_high");
   const lowRecs      = pdf_records.filter(r => r.status === "raw_match_low");
