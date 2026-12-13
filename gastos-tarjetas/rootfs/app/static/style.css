@@ -1927,11 +1927,6 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 
 .cq-pagos-man { border-left: 2px solid var(--c-border); }
 
-/* ── PWA / Pantalla de inicio — columnas ────────────────────────────────── */
-.pwa-cols { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-top: .75rem; }
-.pwa-col  { flex: 1; min-width: 220px; }
-.pwa-col-title { font-weight: 600; font-size: var(--fs-md); margin: 0 0 .4rem; }
-
 /* ── Pagos/Vencimientos manuales — form ──────────────────────────────────── */
 .pago-form {
   display: flex;
@@ -2363,8 +2358,6 @@ html[data-theme-resolved="dark"] .hoy-mas { color: var(--c-text-2); }
 /* Cuadrito de categoría: color fijo por nombre (--h = tono), inicial adentro */
 .cat-tile { flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--r-md); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: 700; background: hsl(var(--h) 60% 92%); color: hsl(var(--h) 55% 28%); }
 html[data-theme-resolved="dark"] .cat-tile { background: hsl(var(--h) 30% 24%); color: hsl(var(--h) 70% 84%); }
-/* Ícono de cuenta (Config → Pantalla de inicio): colores propios, siglas en uno o dos renglones */
-.cat-tile.cuenta-tile { flex-direction: column; font-size: .6rem; line-height: 1.05; letter-spacing: .02em; }
 .list-row.has-lead { justify-content: flex-start; gap: var(--gap-block); }
 .list-row.has-lead .li-main { flex: 1; }
 #ayer-list .list-row:first-child { border-top: 0; }
@@ -3034,7 +3027,6 @@ label.cfg-fila { cursor: pointer; }
 .cfg-grupo-colores .ui-colors-grid-section-hdr { margin: 0; padding: .6rem .9rem .2rem; border-top: 1px solid var(--c-border); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .cfg-grupo-colores .ui-color-name { font-weight: 400; }
 .cfg-grupo-colores .ui-color-desc { font-size: var(--fs-xs); }
-.pwa-shortcuts-list { display: flex; flex-direction: column; gap: .5rem; }
 
 /* Editor de lista con chips */
 .chips-editor {
@@ -3066,40 +3058,6 @@ label.cfg-fila { cursor: pointer; }
   .cfg-fila { padding: .55rem .75rem; }
   .cfg-fila .cfg-texto { width: 9rem; }
 }
-/* Pantalla de inicio: una columna; ícono por cuenta en una fila */
-#cfg-tab-inicio .pwa-cols { display: block; margin: 0; }
-#cfg-tab-inicio .pwa-col { min-width: 0; }
-#iconos-list { display: flex; flex-direction: column; container-type: inline-size; }
-.icono-fila {
-  display: grid; align-items: center; gap: .5rem .6rem; padding: .5rem 0; border-top: 1px solid var(--c-border-soft);
-  grid-template-columns: 2.5rem 8rem auto auto 4.5rem 4.5rem 2.25rem;
-  grid-template-areas: "prev cuenta bg fg l1 l2 quitar";
-}
-.icono-fila:first-child { border-top: 0; }
-.icono-prev { grid-area: prev; } .icon-fuente { grid-area: cuenta; } .icono-bg { grid-area: bg; } .icono-fg { grid-area: fg; }
-.icon-l1 { grid-area: l1; } .icon-l2 { grid-area: l2; } .icono-quitar { grid-area: quitar; }
-.icono-prev {
-  width: 2.5rem; height: 2.5rem; border-radius: .6rem; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; font-size: .6rem; font-weight: 700; line-height: 1.1;
-  border: 1px solid var(--c-border); letter-spacing: .02em;
-}
-.icono-color { display: inline-flex; align-items: center; gap: .3rem; }
-.icono-color input[type="color"] { width: 2rem; height: 1.8rem; padding: 1px 2px; border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); }
-.icono-color .hex-input { width: 6.2rem; }
-.icono-fila .icon-fuente { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
-.icono-fila input[type="text"] { border: 1px solid var(--c-border-strong); min-width: 0; }
-/* Fila compacta según el ancho de la lista (no de la pantalla): al lado de la lista
-   de Config, en un iPad horizontal, la fila de una línea no entraba. */
-@container (max-width: 760px) {
-  .icono-fila {
-    grid-template-columns: 2.5rem minmax(0,1fr) minmax(0,1fr) 2.75rem;
-    grid-template-areas: "prev cuenta cuenta quitar" "prev l1 l2 ." "bg bg fg fg";
-  }
-  .icono-color { min-width: 0; }
-  .icono-color .hex-input { flex: 1; min-width: 0; width: auto; font-size: var(--fs-sm); padding-inline: .3rem; }
-  .icono-color .cfg-unidad { font-size: var(--fs-xs); }
-}
-
 /* Personas: las tablas de cuenta → persona y titular → persona se ven como filas */
 #cfg-tab-personas .cfg-grupo-libre:has(table) { padding: 0; }
 #cfg-tab-personas .cfg-grupo table { width: 100%; border-collapse: collapse; margin: 0; }

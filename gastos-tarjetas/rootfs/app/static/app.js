@@ -283,7 +283,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); renderPwaShortcuts(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); loadIconosConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); }
   });
 });
 
@@ -947,124 +947,12 @@ document.getElementById("btn-tw-pun-conv")?.addEventListener("click", async () =
   await loadSaldos(); await loadTransferWorkspace(); loadGastos(); refreshAfterDataChange();
 });
 
-// ── Íconos PWA por fuente ────────────────────────────────────────────────────
-let _iconStyles = {};
-let _iconStylesCargados = false;
-
-async function loadIconosConfig() {
-  try {
-    const r = await api(`/api/config/iconos`);
-    if (!r.ok) return;
-    const d = await r.json();
-    // Mostrar siempre las fuentes default + las overrides guardadas.
-    _iconStyles = { ...(d.defaults || {}), ...(d.fuente_icon_styles || {}) };
-    _iconStylesCargados = true;
-    _renderIconRows();
-  } catch (e) { console.warn("loadIconosConfig:", e); }
-}
-
-// Cuadrito de una cuenta con el ícono de Config → Pantalla de inicio (fondo, letra
-// y siglas). Sin ícono configurado, el cuadrito de siempre con la inicial.
+// ── Ícono de la cuenta en "Para pagar" ───────────────────────────────────────
+// El de la cuenta (imagen o emoji, de su detalle en Config → Cuentas); sin ícono, el
+// cuadrito de siempre con la inicial.
 function _cuentaTile(fuente, nombre) {
-  const st = _iconStyles[fuente];
-  if (!st || !st.bg) return _catTile(nombre);
-  const el = document.createElement("span");
-  el.className = "cat-tile cuenta-tile"; el.setAttribute("aria-hidden", "true");
-  el.style.background = st.bg; el.style.color = st.fg || "#fff";
-  const lineas = (st.lines || []).filter(x => String(x).trim());
-  if (lineas.length) el.append(...lineas.map(t => { const sp = document.createElement("span"); sp.textContent = t; return sp; }));
-  else el.textContent = (nombre || "?").charAt(0).toUpperCase();
-  return el;
-}
-
-function _renderIconRows() {
-  const wrap = document.getElementById("iconos-list");
-  if (!wrap) return;
-  wrap.innerHTML = "";
-  Object.keys(_iconStyles).sort().forEach(f => _appendIconRow(f, _iconStyles[f]));
-}
-
-function _appendIconRow(fuente, st) {
-  const wrap = document.getElementById("iconos-list");
-  if (!wrap) return;
-  st = st || {};
-  const lines = st.lines || [];
-  // Una fila por cuenta: vista previa del ícono, cuenta, colores de fondo y texto, siglas y quitar.
-  const row = document.createElement("div");
-  row.className = "icono-fila";
-
-  const prev = document.createElement("span");
-  prev.className = "icono-prev"; prev.setAttribute("aria-hidden", "true");
-
-  const fIn = document.createElement("input");
-  fIn.type = "text"; fIn.placeholder = "cuenta"; fIn.value = fuente || "";
-  fIn.className = "icon-fuente"; fIn.setAttribute("aria-label", "Cuenta");
-
-  const par = (cls, valor, nombre) => {
-    const inp = document.createElement("input");
-    inp.type = "color"; inp.value = valor; inp.className = cls; inp.setAttribute("aria-label", nombre);
-    const cont = document.createElement("span");
-    cont.className = "icono-color " + cls.replace("icon-", "icono-");
-    const lab = document.createElement("span"); lab.className = "cfg-unidad"; lab.textContent = nombre;
-    cont.append(lab, inp, _hexField(inp));
-    return [inp, cont];
-  };
-  const [bgIn, bgCont] = par("icon-bg", st.bg || "#16213e", "Fondo");
-  const [fgIn, fgCont] = par("icon-fg", st.fg || "#ffffff", "Letra");
-
-  const linea = (cls, v, ph) => {
-    const el = document.createElement("input");
-    el.type = "text"; el.placeholder = ph; el.value = v || ""; el.className = cls + " icono-linea";
-    el.maxLength = 6; el.setAttribute("aria-label", ph);
-    return el;
-  };
-  const l1 = linea("icon-l1", lines[0], "Línea 1");
-  const l2 = linea("icon-l2", lines[1], "Línea 2");
-
-  const del = document.createElement("button");
-  del.type = "button"; del.className = "btn btn-sm icono-quitar"; del.textContent = "✕";
-  del.setAttribute("aria-label", "Quitar " + (fuente || "fila"));
-  del.onclick = () => row.remove();
-
-  const pintar = () => {
-    prev.style.background = bgIn.value; prev.style.color = fgIn.value;
-    prev.replaceChildren(...[l1.value, l2.value].filter(x => x.trim()).map(t => {
-      const sp = document.createElement("span"); sp.textContent = t; return sp;
-    }));
-    if (!prev.childElementCount) prev.textContent = (fIn.value || "?").slice(0, 2).toUpperCase();
-  };
-  [bgIn, fgIn, l1, l2, fIn].forEach(el => el.addEventListener("input", pintar));
-  pintar();
-
-  row.append(prev, fIn, bgCont, fgCont, l1, l2, del);
-  wrap.appendChild(row);
-}
-
-function addIconRow() { _appendIconRow("", {}); }
-
-async function saveIconosConfig() {
-  const msgEl = document.getElementById("iconos-save-msg");
-  const styles = {};
-  document.querySelectorAll("#iconos-list > div").forEach(row => {
-    const fuente = (row.querySelector(".icon-fuente")?.value || "").trim();
-    if (!fuente) return;
-    const lines = [row.querySelector(".icon-l1")?.value, row.querySelector(".icon-l2")?.value]
-                    .map(s => (s || "").trim()).filter(Boolean);
-    styles[fuente] = {
-      bg:    row.querySelector(".icon-bg")?.value || "",
-      fg:    row.querySelector(".icon-fg")?.value || "",
-      lines: lines,
-    };
-  });
-  try {
-    const r = await api(`/api/config/iconos`, {
-      method: "PUT",
-      json: { fuente_icon_styles: styles },
-    });
-    if (r.ok) {
-      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓"; setTimeout(() => { msgEl.textContent = ""; }, 2500); }
-    }
-  } catch (e) { console.warn("saveIconosConfig:", e); }
+  const ico = _cuentaIcono(_cuentaData(fuente), "grande");
+  return ico || _catTile(nombre);
 }
 
 function renderUiSettings() {
@@ -1113,13 +1001,6 @@ function _normHex(v) {
   let h = String(v || "").trim().replace(/^#/, "");
   if (/^[0-9a-fA-F]{3}$/.test(h)) h = h.replace(/./g, "$&$&");
   return /^[0-9a-fA-F]{6}$/.test(h) ? "#" + h.toLowerCase() : null;
-}
-function _hexField(picker, value) {
-  const t = document.createElement("input");
-  t.type = "text"; t.className = "hex-input"; t.value = value ?? picker.value;
-  t.setAttribute("aria-label", "Código hex" + (picker.title ? ": " + picker.title : ""));
-  t.autocomplete = "off"; t.spellcheck = false;
-  return t;
 }
 // Al entrar se selecciona todo. El mouseup posterior al foco desarma la selección
 // (lo escrito se sumaba al valor viejo), así que ahí se vuelve a seleccionar.
@@ -6331,7 +6212,6 @@ async function _loadVencProximos() {
   if (!document.getElementById("hoy-pagar")) return;
   const horizonte = getUiPref("venc_proximos_dias");
   const aviso = getUiPref("dias_pronto");
-  if (!_iconStylesCargados) await loadIconosConfig();   // íconos de cuenta de "Para pagar"
   try {
     await _apiConCache(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`,
                        d => _renderVencProximos(horizonte, d.items || []));
@@ -9247,118 +9127,6 @@ async function deleteMovimientoRaw(rawId, banco, isIgnored = false) {
   } catch(e) {
     showToast(`✗ ${e.message}`, "err");
   }
-}
-
-// ── PWA Shortcuts config ──────────────────────────────────────────────────────
-
-const _FUENTES_CONOCIDAS = [
-  { fuente: "amex",        label: "AMEX" },
-  { fuente: "bbva_mc",     label: "BBVA Mastercard" },
-  { fuente: "bbva_visa",   label: "BBVA Visa" },
-  { fuente: "bbva_cuenta", label: "BBVA Cuenta" },
-  { fuente: "galicia_mc",  label: "Galicia Mastercard" },
-  { fuente: "mercadopago", label: "MercadoPago" },
-];
-
-let _pwaShortcuts = [];     // [{fuente, label}, ...]
-let _cuentasManuales = [];  // cuentas manuales del usuario
-
-async function renderPwaShortcuts() {
-  try {
-    const [scRes, cRes] = await Promise.all([
-      api(`/api/config/pwa-shortcuts`),
-      api(`/api/cuentas`),
-    ]);
-    _pwaShortcuts    = scRes.ok ? await scRes.json() : [];
-    const allCuentas = cRes.ok ? await cRes.json() : [];
-    _cuentasManuales = allCuentas.filter(c => c.tipo === "manual");
-  } catch {
-    _pwaShortcuts = [];
-  }
-  _renderPwaShortcutsList();
-}
-
-function _allFuenteOptions() {
-  const opts = [..._FUENTES_CONOCIDAS];
-  for (const c of _cuentasManuales) {
-    if (!opts.find(o => o.fuente === c.fuente)) {
-      opts.push({ fuente: c.fuente, label: c.nombre });
-    }
-  }
-  return opts;
-}
-
-function _renderPwaShortcutsList() {
-  const container = document.getElementById("pwa-shortcuts-list");
-  if (!container) return;
-  if (!_pwaShortcuts.length) {
-    container.innerHTML = `<p class="u-muted u-italic u-fs-sm">Sin accesos rápidos configurados.</p>`;
-    _renderIosGuide();
-    return;
-  }
-  const opts = _allFuenteOptions();
-  container.innerHTML = _pwaShortcuts.map((sc, idx) => `
-    <div class="u-flex u-ac u-gap-05">
-      <select class="u-flex1" onchange="_pwaShortcutChange(${idx},'fuente',this.value)">
-        ${opts.map(o => `<option value="${escHtml(o.fuente)}" ${o.fuente===sc.fuente?"selected":""}>${escHtml(o.label)}</option>`).join("")}
-      </select>
-      <input class="u-flex1" type="text" value="${escHtml(sc.label)}" placeholder="Nombre del shortcut"
-        oninput="_pwaShortcutChange(${idx},'label',this.value)"
-       >
-      <button class="btn btn-sm btn-danger" onclick="_removePwaShortcut(${idx})">✕</button>
-    </div>
-  `).join("");
-  _renderIosGuide();
-}
-
-function _renderIosGuide() {
-  const el = document.getElementById("pwa-ios-guide");
-  if (!el) return;
-  if (!_pwaShortcuts.length) { el.innerHTML = ""; return; }
-
-  const prefix = window.INGRESS_PREFIX || "";
-  const links = _pwaShortcuts.map(sc => {
-    const url = `${prefix}/quick?fuente=${encodeURIComponent(sc.fuente)}&label=${encodeURIComponent(sc.label)}`;
-    return `<a href="${url}" target="_blank" style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .7rem;border:1px solid var(--c-border-strong);border-radius:var(--r-md);font-size:var(--fs-sm);text-decoration:none;color:inherit;background:var(--c-surface-2)">
-      <span class="u-fs-md">↗</span> ${escHtml(sc.label)}
-    </a>`;
-  }).join("");
-
-  el.innerHTML = `
-    <div style="border:1px solid var(--c-border);border-radius:var(--r-md);padding:.85rem 1rem;margin-bottom:1.5rem;background:var(--c-surface-2)">
-      <div class="u-semibold u-fs-sm u-mb-05">Instalar en iOS</div>
-      <p style="font-size:var(--fs-sm);color:var(--text-muted);margin-bottom:.65rem;line-height:1.5">
-        Abrí el link de cada acceso rápido en Safari, luego
-        <strong>Compartir → Agregar al inicio</strong>.
-        Cada uno queda como ícono independiente con el nombre correcto.
-      </p>
-      <div class="u-flex u-fwrap u-gap-04">${links}</div>
-    </div>`;
-}
-
-function _pwaShortcutChange(idx, field, value) {
-  if (_pwaShortcuts[idx]) _pwaShortcuts[idx][field] = value;
-}
-
-function _removePwaShortcut(idx) {
-  _pwaShortcuts.splice(idx, 1);
-  _renderPwaShortcutsList();
-}
-
-function addPwaShortcut() {
-  const opts = _allFuenteOptions();
-  const first = opts[0] || { fuente: "amex", label: "AMEX" };
-  _pwaShortcuts.push({ fuente: first.fuente, label: first.label });
-  _renderPwaShortcutsList();
-}
-
-async function savePwaShortcuts(silencioso) {
-  const res = await api(`/api/config/pwa-shortcuts`, {
-    method: "PUT",
-    json: _pwaShortcuts,
-  });
-  if (!res.ok) { showToast("Error al guardar los accesos.", "err"); throw new Error("pwa"); }
-  if (!silencioso) showToast("Accesos guardados. Recargá la app para verlos.", "ok", 4000);
 }
 
 // ── Budget vs real home chart ─────────────────────────────────────────────────

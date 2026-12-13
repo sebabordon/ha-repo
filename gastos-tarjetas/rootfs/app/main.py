@@ -293,25 +293,7 @@ async def health():
 
 @app.get("/manifest.json")
 async def serve_manifest(request: Request):
-    """PWA manifest dinámico — incluye shortcuts del usuario si está logueado."""
-    shortcuts = []
-    user = request.session.get("user")
-    if user and user.get("email"):
-        try:
-            from user_config import read_user_config
-            cfg = read_user_config()
-            for sc in cfg.get("pwa_shortcuts", []):
-                fuente = sc.get("fuente", "")
-                label  = sc.get("label", fuente)
-                if fuente:
-                    shortcuts.append({
-                        "name":        label,
-                        "url":         f"/quick?fuente={fuente}&label={label}",
-                        "description": f"Cargar gasto {label}",
-                    })
-        except Exception:
-            pass
-
+    """PWA manifest."""
     manifest = {
         "name":             "SnapBudget",
         "short_name":       "SnapBudget",
@@ -334,9 +316,6 @@ async def serve_manifest(request: Request):
             },
         ],
     }
-    if shortcuts:
-        manifest["shortcuts"] = shortcuts
-
     return JSONResponse(manifest, media_type="application/manifest+json")
 
 
@@ -402,8 +381,8 @@ async def serve_manifest_quick(fuente: str = "", label: str = ""):
 
 
 # ── Paleta de íconos por fuente ────────────────────────────────────────────────
-# Fallback por defecto. La paleta efectiva se obtiene con _icon_style(), que
-# mergea las overrides del usuario (Config → Interfaz → Íconos PWA) por encima.
+# Paleta de los íconos de /quick (accesos ya instalados en el inicio). _icon_style()
+# devuelve el color y la sigla fijos de cada banco.
 _FUENTE_ICON_STYLES: dict[str, dict] = {
     "amex":        {"bg": "#016FD0", "lines": ["AMEX"],          "fg": "#FFFFFF"},
     "mercadopago": {"bg": "#009EE3", "lines": ["MP"],            "fg": "#FFFFFF"},
@@ -416,18 +395,8 @@ _FUENTE_ICON_STYLES: dict[str, dict] = {
 
 
 def _icon_style(fuente: str) -> dict:
-    """Estilo de ícono para `fuente`: override del usuario > default hardcodeado."""
-    style = dict(_FUENTE_ICON_STYLES.get(fuente, _FUENTE_ICON_STYLES["__default__"]))
-    try:
-        from user_config import read_user_config
-        overrides = (read_user_config().get("fuente_icon_styles") or {}).get(fuente)
-        if isinstance(overrides, dict):
-            for k in ("bg", "fg", "lines"):
-                if overrides.get(k):
-                    style[k] = overrides[k]
-    except Exception:
-        pass
-    return style
+    """Estilo de ícono para `fuente`."""
+    return dict(_FUENTE_ICON_STYLES.get(fuente, _FUENTE_ICON_STYLES["__default__"]))
 
 
 @app.get("/quick-icon/{fuente}.svg")

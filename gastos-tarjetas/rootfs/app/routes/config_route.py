@@ -64,28 +64,6 @@ def apply_user_rules_endpoint(request: Request):
     return {"asignados": count}
 
 
-@router.get("/config/pwa-shortcuts")
-def get_pwa_shortcuts(request: Request):
-    require_auth(request)
-    cfg = read_user_config()
-    return cfg.get("pwa_shortcuts", [])
-
-
-@router.put("/config/pwa-shortcuts")
-def put_pwa_shortcuts(request: Request, body: list = Body(...)):
-    require_auth(request)
-    shortcuts = []
-    for sc in body:
-        fuente = str(sc.get("fuente", "")).strip()
-        label  = str(sc.get("label", "")).strip()
-        if fuente and label:
-            shortcuts.append({"fuente": fuente, "label": label})
-    cfg = read_user_config()
-    cfg["pwa_shortcuts"] = shortcuts
-    write_user_config(cfg)
-    return {"ok": True}
-
-
 @router.post("/config/usuarios/preview")
 def preview_user_rule(body: dict, request: Request):
     """Dry-run: return gastos that would match a single user-assignment rule."""
@@ -448,45 +426,6 @@ def put_efectivo_config(body: dict, request: Request):
     write_user_config(cfg)
     return {"ok": True}
 
-
-# ── Paleta de íconos PWA por fuente ──────────────────────────────────────────
-
-_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-
-
-@router.get("/config/iconos")
-def get_iconos_config(request: Request):
-    require_auth(request)
-    from user_config import config_default
-    cfg = read_user_config()
-    return {
-        "fuente_icon_styles": cfg.get("fuente_icon_styles")
-                              or config_default("fuente_icon_styles"),
-        "defaults": config_default("fuente_icon_styles"),
-    }
-
-
-@router.put("/config/iconos")
-def put_iconos_config(request: Request, body: dict = Body(...)):
-    require_auth(request)
-    styles = body.get("fuente_icon_styles", body)
-    clean: dict = {}
-    for fuente, st in (styles or {}).items():
-        if not isinstance(st, dict):
-            continue
-        bg = str(st.get("bg", "")).strip()
-        fg = str(st.get("fg", "")).strip()
-        lines = [str(l).strip() for l in (st.get("lines") or []) if str(l).strip()][:2]
-        entry: dict = {}
-        if _HEX_RE.match(bg): entry["bg"] = bg.upper()
-        if _HEX_RE.match(fg): entry["fg"] = fg.upper()
-        if lines:             entry["lines"] = lines
-        if entry:
-            clean[str(fuente).strip()] = entry
-    cfg = read_user_config()
-    cfg["fuente_icon_styles"] = clean
-    write_user_config(cfg)
-    return {"ok": True}
 
 
 # ── Export / backup / restore de los datos ───────────────────────────────────

@@ -410,7 +410,7 @@ Python. Default sensato OK, pero override desde la UI siempre. (Ver CLAUDE.md.)
 
 Diseño de Config (estilo Ajustes de iOS, 1.2.167):
 - **Secciones:** Categorías, Personas, Cuentas · Importación, Categorización, Pagos y
-  período · Apariencia, Avisos, Pantalla de inicio · Datos, Log. Una sección nueva es un
+  período · Apariencia, Avisos · Datos, Log. Una sección nueva es un
   `.cfg-tab` más con su `#cfg-tab-<id>`; el encabezado (título, "‹ Config", estado del
   guardado) lo arma el JS.
 - **Grupos de filas:** nombre corto a la izquierda, valor o interruptor a la derecha;
@@ -525,8 +525,8 @@ esas filas: las muestra en gris y sin signo, y el resumen dice qué dejó afuera
   período en más del margen de Config → Interfaz → Solapa Hoy), `estado-vencido` "Te pasaste".
 - Rojo solo para alertas (vence en ≤ "días urgente", te pasaste); ámbar para "pronto".
 - Desde 900px, dos columnas: la principal (presupuesto, Para pagar, Ayer, Para categorizar)
-  y la lateral (Cuentas, Tarjetas). En "Para pagar" la tarjeta lleva el ícono de la cuenta
-  de Config → Pantalla de inicio (`_cuentaTile`); un pago manual, el de su categoría.
+  y la lateral (Cuentas, Tarjetas). En "Para pagar" la tarjeta lleva el ícono
+  de la cuenta (`_cuentaTile`: imagen o emoji de su detalle; sin ícono, la inicial); un pago manual, el de su categoría.
 - Tarjeta del día (`#ayer-card`): arranca en **hoy**; si hoy todavía no hay gastos, en ayer (lo
   decide `/api/stats/dia` sin fecha). Título "Hoy" / "Ayer" / "Lunes, 7 dic"; ← → recorren días y →
   no pasa de hoy. Lista con `_catTile`; mismo comercio y categoría en el día van en una fila

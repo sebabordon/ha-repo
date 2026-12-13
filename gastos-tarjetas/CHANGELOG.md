@@ -1,3 +1,9 @@
+## 2.0.90
+
+- Config: se elimina la sección «Pantalla de inicio» (Accesos rápidos e Íconos por cuenta). Se van también sus endpoints (`/api/config/pwa-shortcuts`, `/api/config/iconos`), los atajos del manifest, las claves `pwa_shortcuts` y `fuente_icon_styles` de la configuración del usuario (los valores ya guardados quedan inertes) y el CSS y JS asociados.
+- «Para pagar» (Hoy): el cuadrito de cada tarjeta ahora es el ícono de la cuenta (imagen o emoji de su detalle en Config → Cuentas); sin ícono, el cuadrito con la inicial. Antes salía de la paleta de «Pantalla de inicio».
+- Se mantienen `/quick` y `/quick-icon` (con los colores fijos por banco) para que sigan funcionando los accesos que ya estén instalados en el inicio del teléfono.
+
 ## 2.0.89
 
 - Seguridad (privacidad entre usuarios): cuando un request recargaba el scheduler (p. ej. al borrar una cuenta), las líneas «Programado inst …» de TODOS los usuarios se escribían en el Log del usuario que hizo el request, mostrándole los nombres de instancias de scraper ajenas y el nombre de carpeta de otro usuario. Ahora cada línea se escribe en el Log de su dueño y ya no incluye el nombre de la carpeta.

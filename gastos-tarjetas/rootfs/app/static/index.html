@@ -839,7 +839,6 @@
         <span class="cfg-nav-sep" aria-hidden="true"></span>
         <button class="cfg-tab" data-cfgtab="ui"><span class="cfg-ico ico-azul" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" class="relleno"/></svg></span><span class="tab-text">Apariencia</span></button>
         <button class="cfg-tab" data-cfgtab="avisos"><span class="cfg-ico ico-rojo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span class="tab-text">Avisos</span></button>
-        <button class="cfg-tab" data-cfgtab="inicio"><span class="cfg-ico ico-indigo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span><span class="tab-text">Pantalla de inicio</span></button>
         <span class="cfg-nav-sep" aria-hidden="true"></span>
         <button class="cfg-tab" data-cfgtab="datos"><span class="cfg-ico ico-gris" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg></span><span class="tab-text">Datos</span></button>
         <button class="cfg-tab" data-cfgtab="log"><span class="cfg-ico ico-gris" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg></span><span class="tab-text">Log</span></button>
@@ -1196,31 +1195,6 @@
           </div>
           <p class="cfg-grupo-pie">Un solo aviso por día cubre las tarjetas impagas y los pagos manuales pendientes.</p>
           <div class="cfg-acciones"><button id="btn-test-venc-notif" class="btn btn-sm">▶ Probar aviso ahora</button></div>
-      </div>
-
-      <!-- ── Pantalla de inicio (PWA) ─────────────────────────────── -->
-      <div id="cfg-tab-inicio" class="cfg-tab-content">
-        <div class="pwa-cols">
-          <div class="pwa-col">
-            <h3 class="cfg-grupo-tit">Accesos rápidos</h3>
-            <div class="cfg-grupo cfg-grupo-libre" data-autosave="savePwaShortcuts">
-              <div id="pwa-shortcuts-list" class="pwa-shortcuts-list"></div>
-              <button class="btn btn-sm u-mt-05" onclick="addPwaShortcut()">+ Acceso</button>
-            </div>
-            <p class="cfg-grupo-pie">Cada acceso abre la carga rápida de un gasto. En Android aparecen al mantener presionado el ícono; recargá la app para verlos.</p>
-          </div>
-          <div class="pwa-col">
-            <h3 class="cfg-grupo-tit">Íconos por cuenta</h3>
-            <div class="cfg-grupo cfg-grupo-libre" data-autosave="saveIconosConfig">
-              <div id="iconos-list"></div>
-              <button class="btn btn-sm u-mt-05" onclick="addIconRow()">+ Cuenta</button>
-            </div>
-            <p class="cfg-grupo-pie">Color de fondo y hasta dos líneas de siglas para el ícono de cada acceso. <span class="u-msg-ok" id="iconos-save-msg"></span></p>
-          </div>
-          <div class="pwa-col">
-            <div id="pwa-ios-guide"></div>
-          </div>
-        </div>
       </div>
 
       <!-- ── Sub-tab: Datos (export · backup · borrar) ──────────────── -->

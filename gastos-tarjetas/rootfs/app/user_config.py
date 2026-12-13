@@ -28,7 +28,6 @@ _DEFAULT_CONFIG: dict = {
     # fuente, para que tarjetas con varios titulares (ej. AMEX adicionales)
     # asignen la persona correcta. Editable en Config → Usuarios.
     "cardholder_usuario": {},
-    "pwa_shortcuts": [],
     # Ciclo de cobro (período contable ≠ mes calendario). Inactivo por defecto:
     # cuando está apagado, todos los agregados usan el mes calendario como siempre.
     # Modelo delta: los últimos `periodo_delta_dias` días de cada mes cuentan
@@ -118,17 +117,6 @@ _DEFAULT_CONFIG: dict = {
     # Tipo de cotización a usar al convertir presupuestos/gastos en USD a ARS.
     # Valores: "tarjeta" (oficial + impuestos, default), "oficial", "blue".
     "tc_dolar_tipo": "tarjeta",
-    # ── Paleta de íconos PWA por fuente (color de fondo + siglas) ────────────
-    # Antes hardcodeada en main.py (_FUENTE_ICON_STYLES). Cada entrada:
-    #   {"bg": "#RRGGBB", "fg": "#RRGGBB", "lines": ["LIN1", "LIN2"]}
-    "fuente_icon_styles": {
-        "amex":        {"bg": "#016FD0", "lines": ["AMEX"],         "fg": "#FFFFFF"},
-        "mercadopago": {"bg": "#009EE3", "lines": ["MP"],           "fg": "#FFFFFF"},
-        "bbva_mc":     {"bg": "#004481", "lines": ["BBVA", "MC"],   "fg": "#FFFFFF"},
-        "bbva_visa":   {"bg": "#004481", "lines": ["BBVA", "VISA"], "fg": "#FFFFFF"},
-        "bbva_cuenta": {"bg": "#004481", "lines": ["BBVA", "CTA"],  "fg": "#FFFFFF"},
-        "galicia_mc":  {"bg": "#E31837", "lines": ["GAL", "MC"],    "fg": "#FFFFFF"},
-    },
 }
 
 
@@ -153,8 +141,6 @@ def read_user_config() -> dict:
                 data["reglas_usuario"] = []
             if "cardholder_usuario" not in data:
                 data["cardholder_usuario"] = {}
-            if "pwa_shortcuts" not in data:
-                data["pwa_shortcuts"] = []
             return data
         except Exception:
             pass
