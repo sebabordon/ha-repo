@@ -3220,6 +3220,9 @@ label.cfg-fila { cursor: pointer; }
 .cfg-acciones { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .7rem .25rem 0; }
 .cfg-grupo .cfg-apagado { display: none; }   /* lo que no aplica se oculta, no se atenúa */
 .cfg-link { background: none; border: 0; padding: 0 .25rem; font: inherit; color: var(--c-info-strong); cursor: pointer; min-height: var(--tap); }
+.cuentas-archivadas { margin-top: .75rem; }
+.cuentas-archivadas > summary { padding: .5rem .25rem; }
+.cuentas-archivadas .cuenta-fila { opacity: .75; }
 .cfg-plegable > summary { cursor: pointer; list-style: none; }
 .cfg-plegable > summary::-webkit-details-marker { display: none; }
 .cfg-plegable > summary::before { content: "▸ "; }

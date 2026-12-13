@@ -1,3 +1,8 @@
+## 2.0.83
+
+- Cuentas archivadas: cada cuenta tiene «Archivar cuenta» / «Desarchivar cuenta» en su detalle. Una cuenta archivada sale de Hoy, de los totales de saldo, del alta de movimientos y del destino de transferencias (y no recibe pares creados solos); si era la última cuenta activa de su scraper, el scraper se pausa, y se reanuda al desarchivar. Los movimientos se conservan y la cuenta sigue en los filtros de Movimientos como «(archivada)».
+- Config → Cuentas: las archivadas quedan debajo de todo, en una sección plegada «Archivadas (N)» (se abre sola si la elegida está ahí), sin botones de orden.
+
 ## 2.0.82
 
 - Movimientos (escritorio): se quita el subrayado punteado de la descripción al pasar el mouse; era la pista de «clic para editar en el lugar», que ya no existe (la fila entera abre el panel).

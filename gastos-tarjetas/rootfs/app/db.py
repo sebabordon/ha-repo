@@ -565,6 +565,11 @@ def init_db():
             conn.execute("ALTER TABLE cuentas ADD COLUMN punta_palabras TEXT")
             conn.execute("UPDATE cuentas SET punta_palabras = 'invertironline, iol' "
                          "WHERE fuente IN ('invertironline','manual_iol_usd')")
+        # Cuentas archivadas: salen de Hoy, de los totales y de los selectores, y su scraper se
+        # pausa (archivo_pausa recuerda que lo pausó el archivo, para reanudarlo al desarchivar).
+        for _c in ("archivada INTEGER DEFAULT 0", "archivo_pausa INTEGER DEFAULT 0"):
+            if _c.split()[0] not in ccols:
+                conn.execute(f"ALTER TABLE cuentas ADD COLUMN {_c}")
         # Reservas de Mercado Pago: «Transferencia hacia Reserva X» se empareja por el nombre.
         conn.execute("UPDATE cuentas SET punta_palabras = nombre "
                      "WHERE fuente LIKE 'mp_reserva_%' AND punta_palabras IS NULL")
@@ -2505,7 +2510,7 @@ def buscar_puntas(desde: Optional[str] = None) -> list[dict]:
     with _conn() as conn:
         ctas = [dict(r) for r in conn.execute(
             "SELECT fuente, nombre, moneda, punta_palabras FROM cuentas "
-            "WHERE TRIM(COALESCE(punta_palabras, '')) != ''")]
+            "WHERE TRIM(COALESCE(punta_palabras, '')) != '' AND COALESCE(archivada, 0) = 0")]
         if not ctas:
             return []
         nombres = {r["fuente"]: r["nombre"] for r in conn.execute("SELECT fuente, nombre FROM cuentas")}
@@ -4004,6 +4009,33 @@ def get_cuentas() -> list[dict]:
             "         c.activa DESC, c.fuente"
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def set_cuenta_archivada(fuente: str, archivada: bool) -> Optional[dict]:
+    """Archiva o desarchiva una cuenta. Al archivar, si ya no queda ninguna cuenta sin archivar
+    en su scraper, se pausa (y se anota); al desarchivar se reanuda solo si lo pausó el archivo.
+    Devuelve {"scraper": "pausado" | "reanudado" | None} o None si la cuenta no existe."""
+    with _conn() as conn:
+        row = conn.execute("SELECT scraper_instance_id, COALESCE(archivo_pausa, 0) AS ap FROM cuentas WHERE fuente=?",
+                           (fuente,)).fetchone()
+        if not row:
+            return None
+        conn.execute("UPDATE cuentas SET archivada=? WHERE fuente=?", (1 if archivada else 0, fuente))
+        inst, scraper = row["scraper_instance_id"], None
+        if inst:
+            if archivada:
+                vivas = conn.execute("SELECT COUNT(*) FROM cuentas WHERE scraper_instance_id=? AND COALESCE(archivada,0)=0",
+                                     (inst,)).fetchone()[0]
+                si = conn.execute("SELECT enabled FROM scraper_instances WHERE id=?", (inst,)).fetchone()
+                if vivas == 0 and si and si["enabled"]:
+                    conn.execute("UPDATE scraper_instances SET enabled=0 WHERE id=?", (inst,))
+                    conn.execute("UPDATE cuentas SET archivo_pausa=1 WHERE scraper_instance_id=?", (inst,))
+                    scraper = "pausado"
+            elif row["ap"]:
+                conn.execute("UPDATE scraper_instances SET enabled=1 WHERE id=?", (inst,))
+                conn.execute("UPDATE cuentas SET archivo_pausa=0 WHERE scraper_instance_id=?", (inst,))
+                scraper = "reanudado"
+    return {"scraper": scraper}
 
 
 def _next_orden(conn) -> int:
