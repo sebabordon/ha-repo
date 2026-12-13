@@ -1807,11 +1807,11 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
 /* ── Cuentas: lista + detalle (DESIGN.md → Config → Cuentas) ──────────────── */
 .cuentas-md { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-block); }
 .cuentas-detalle { min-width: 0; }
-@media (min-width: 900px) {
+@media (min-width: 1200px) {
   .cuentas-md { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); align-items: start; }
   .cd-volver { display: none; }
 }
-@media (max-width: 899px) {
+@media (max-width: 1199px) {
   .cuentas-md.con-detalle .cuentas-lista,
   .cuentas-md:not(.con-detalle) .cuentas-detalle { display: none; }
 }
@@ -1836,6 +1836,18 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 .cuenta-detalle { padding: var(--card-pad); }
 .cd-head { display: flex; align-items: center; gap: var(--gap-ctl); flex-wrap: wrap; margin-bottom: .4rem; }
 .cd-titulo { margin: 0; font-size: var(--fs-lg); flex: 1; min-width: 0; }
+.cd-head-ico { display: inline-flex; }
+.cd-head-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cd-sub { font-size: var(--fs-sm); color: var(--text-muted); }
+.cd-ajustes .cfg-grupo { max-width: none; }
+.cd-ajustes .cfg-grupo-tit:first-of-type { margin-top: .8rem; }
+.cd-acciones { margin-top: 1.4rem; }
+.cd-ajustes .cfg-fila input.cfg-texto { width: min(14rem, 60%); text-align: right; }
+.cd-ajustes .cfg-link { display: inline-flex; align-items: center; gap: .4rem; }
+.cd-ajustes .cuenta-parser-details, .cd-ajustes .cuenta-scraper-details { margin-top: .5rem; }
+.ci-prev { display: flex; justify-content: center; padding: .5rem 0 1rem; }
+.ci-prev .cta-ico { transform: scale(2); margin: .6rem 0; }
+#cuenta-icono .gp-body > :is(input[type=text], input[type=file]) { width: 100%; box-sizing: border-box; margin-top: .6rem; }
 .cd-saldo { display: flex; align-items: baseline; gap: var(--gap-ctl); flex-wrap: wrap; }
 .cd-saldo .cuenta-saldo { font-size: var(--fs-lg); }
 .cd-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem var(--gap-block); margin: var(--gap-block) 0 .6rem; }

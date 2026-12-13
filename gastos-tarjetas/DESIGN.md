@@ -49,7 +49,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Interruptor | `input[type=checkbox].switch[role=switch]`, **texto a la izquierda y el interruptor a la derecha** | todo sí/no: filas de Config, "Mostrar todos", "Monto = último pagado", "Activa" de scrapers y cuentas, "Solo egresos" de reglas, "No cuenta en mi flujo" del panel de un movimiento, "Auto (30s)" del log. Las casillas quedan solo para elegir varios de una lista o filas de una tabla | 30 (fila 44) | sm |
 | Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords; y las listas de Config: `textarea[data-chips]` oculto se dibuja como `.chips-editor` (Enter agrega, × quita) | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
-| Cuenta | `.badge` (`_fuenteBadge(fuente, archivoOrigen)`) | cuenta de un movimiento; en la tabla de Movimientos (escritorio) lleva adentro, a la izquierda del nombre, el ícono de origen `.badge-origen` (SVG 13px, color del texto): nube con flecha = bajado del banco (scraper), hoja = resumen, lápiz = a mano; la explicación va en `title`/`aria-label`. En la lista del celular el origen sigue como `.origen-icon` | no se toca | xs |
+| Cuenta | ícono `.fte-ico` (`_fuenteIco` / `_fuenteCelda` / `_fuenteBadge(fuente, archivoOrigen)`; ya no `.badge` con texto) | cuenta de un movimiento; en la tabla de Movimientos (escritorio) lleva adentro, a la izquierda del nombre, el ícono de origen `.badge-origen` (SVG 13px, color del texto): nube con flecha = bajado del banco (scraper), hoja = resumen, lápiz = a mano; la explicación va en `title`/`aria-label`. En la lista del celular el origen sigue como `.origen-icon` | no se toca | xs |
 | Diálogo / panel | `.modal-overlay` > `.modal-box` (header, body, footer) | editar, dividir, crear | | |
 | Panel genérico | `_abrirPanel(id, título, cuerpo, acciones, origen)` → `.panel-hoja` > `.gp-box` (✕ arriba, `.gp-body`, `.gp-footer`); campos con `_campoPanel(texto, control)` e interruptores con `_switchPanel(texto, prendido)` | editar o crear una fila en celular (Categorías, Presupuesto); centrado en escritorio, hoja inferior en celular; el foco va a la caja, no a un campo (no abre el teclado) | 44 | sm / md |
 | Más acciones (celular) | `.btn.solo-celular` "⋯ Más" → `_abrirHoja` | acciones secundarias de una barra (importar, exportar, reaplicar…) que en celular se esconden | 44 | sm |
@@ -59,7 +59,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Aviso y confirmación | `showToast`, `showConfirm`, `showPrompt`, `showSelectPrompt`, `showLearnPrompt` | mensajes arriba | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
-| Lista + detalle | `.cuentas-md` > `.cuentas-lista` (`.cuenta-fila` > `.cf-abrir`) + `.cuentas-detalle` | Config → Cuentas: lista a la izquierda y detalle al lado desde 900px; más angosto el detalle reemplaza a la lista y "← Cuentas" vuelve | 44 | |
+| Lista + detalle | `.cuentas-md` > `.cuentas-lista` (`.cuenta-fila` > `.cf-abrir`) + `.cuentas-detalle` | Config → Cuentas: lista a la izquierda y detalle al lado desde 1200px; más angosto el detalle reemplaza a la lista y "← Cuentas" vuelve | 44 | |
 | Modo ordenar | botón "↕ Ordenar" ↔ "✓ Listo"; `.ordenando` muestra ▲▼ (`.cuenta-move-btn`) por fila y desactiva abrir | listas que se reordenan a mano (Cuentas) | 36 | |
 | Tarjeta plegable | `.hs-card` (`data-hs`; `data-hs-default="collapsed"` = arranca cerrada) | Hoy (Cuentas, Tarjetas, Para categorizar); recuerda abierta/cerrada por tarjeta | 44 | |
 | Navegador en vivo | `details.scraper-log-details#visor-<banco>` > `.scraper-visor-wrap` (iframe a `/visor/<banco>?embed=1`) + `.scraper-visor-pie` con `.btn.btn-sm` "↗ Pantalla completa"; chip `estado-chip estado-warn` "Pide verificación" | panel del scraper con "Chrome local abierto aparte"; visible solo mientras corre (`_visorVigilar`), se abre sola si pide captcha o código | 44 | sm |
@@ -260,14 +260,25 @@ movimientos, reglas), llamar `refreshAfterDataChange()` — no listar `load*()` 
 mano (se olvida alguno). Excepción: edición de una sola celda de la grilla →
 refrescar solo gráficos (no `loadGastos`, perdería ediciones en curso).
 
+## Detalle de cuenta (Config → Cuentas)
+Estilo Ajustes de iOS, como el resto de Config: `.cd-ajustes` con grupos `.cfg-grupo`
+(Datos, Apariencia, Transferencias, Saldo, Origen de los movimientos), **guardado al
+cambiar** con `data-autosave="saveCuentaCampos"` (un solo PUT; no hay «Guardar»).
+- **Ícono:** fila «Ícono» → hoja `_cuentaIconoAbrir` (`_abrirPanel`): vista previa, control
+  segmentado Emoji | Imagen | Del sitio y fila roja «Quitar ícono»; «Listo» guarda.
+- **Color:** `.ui-color-row`. **Palabras del banco:** chips (`textarea[data-chips]`) con la
+  explicación en `.cfg-grupo-pie`. **Saldo:** ✎ → campo + ✓ / ✕ solo ícono.
+- **Archivar / Eliminar cuenta:** filas `.gp-acciones` al final (Eliminar en rojo). Las
+  archivadas van en la sección plegada «Archivadas (N)» al final de la lista.
+- Pendiente: el panel de scraper y el de parser PDF siguen con su formulario propio.
+
 ## Color y nombre por cuenta
 - El **color de cada cuenta** (el que se ve en los badges/chips de la tab Gastos)
   es **por cuenta**, editable en la tab **Cuentas** (NO en Interfaz). Se guarda en
-  la tabla `cuentas` (columna `color`). El badge usa ese color inline; el CSS
-  `.badge-<fuente>` hardcodeado queda como fallback.
-- Cada cuenta tiene un **short name** (alias corto, columna `short_name`) editable
-  en Cuentas, que se usa como label del badge en lugar del `fuente` crudo
-  ("bbva_cuenta"). Fallback: `short_name` → `nombre` → `fuente`.
+  la tabla `cuentas` (columna `color`).
+- Cada cuenta se muestra como **ícono** (emoji, imagen o cuadrito con la inicial); el
+  **short name** (columna `short_name`, hasta 12 letras) queda para donde no entra el
+  nombre entero (gráficos, filtros). Fallback: `short_name` → `nombre` → `fuente`.
 - **Interfaz** (Config → UI) tiene los selectores de colores **globales**
   (ARS/USD/categorías/acentos/estados), no los por-cuenta.
 
