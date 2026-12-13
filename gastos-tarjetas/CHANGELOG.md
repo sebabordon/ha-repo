@@ -1,3 +1,7 @@
+## 2.0.75
+
+- Transferencias: las secciones de extracciones, pares por crear y pares creados tardaban ~1 s en aparecer porque esperaban el pedido grande del workspace (~380 ms, 286 KB) antes de pedir sus propios datos (~12 ms cada uno). Ahora se piden en paralelo y aparecen enseguida.
+
 ## 2.0.74
 
 - Transferencias: «Transferencias con punta creada» pasa a llamarse «Transferencias con par creado», va plegada por defecto (▸, como «Ya emparejados») y quedó debajo de lo pendiente, así que arriba solo aparece lo nuevo para emparejar. Las filas muestran la descripción completa (con «…» si no entra) y la nota usa el estilo de las demás. También «Crear el par y vincular» en lugar de «la otra punta».
