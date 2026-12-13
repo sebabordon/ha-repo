@@ -521,7 +521,7 @@ def export_backup(request: Request):
     fd, tmp_zip = tempfile.mkstemp(prefix="gastos_backup_", suffix=".zip")
     os.close(fd)
     try:
-        with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
             if tmp_db:
                 z.write(tmp_db, "gastos.db")
             for fname in _BACKUP_FILES:

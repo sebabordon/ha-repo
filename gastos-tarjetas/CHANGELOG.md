@@ -1,3 +1,8 @@
+## 2.0.93
+
+- Corregido: Admin → «Exportar todo» daba Internal Server Error (`ZIP does not support timestamps before 1980`) cuando algún archivo de /data tenía fecha anterior a 1980. El zip ahora acepta esas fechas; lo mismo en el backup por usuario.
+- Usuarios nuevos: además de las 17 categorías de siempre, arrancan con «Ingresos» y las categorías especiales del sistema (Transferencia, Transferencia Intercuentas, Pago de Tarjeta, Créditos tarjeta), todas con su emoji. Solo aplica a bases nuevas; los usuarios existentes no cambian.
+
 ## 2.0.92
 
 - Admin → Eliminar usuario: ahora también aparta sus datos. Antes solo se borraba el acceso y la carpeta con la base de datos quedaba en `/data`, así que si el mismo email se volvía a registrar reaparecía todo lo anterior (cuentas, movimientos, scrapers con sus credenciales), y el scheduler seguía corriendo los scrapers de una cuenta ya eliminada. Ahora la carpeta se mueve a `/data/_eliminados/<carpeta>-<fecha>` (no se borra: se puede recuperar a mano), se libera el nombre de carpeta y se recarga el scheduler. Quien se registre de nuevo con ese email arranca limpio.
