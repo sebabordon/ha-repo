@@ -1367,9 +1367,14 @@
         <p class="gp-original gp-solo-editar" id="gp-origen" hidden></p>
       </div>
       <div class="modal-footer gp-footer">
-        <!-- Borrar va solo, chico y en la otra punta: no se toca queriendo guardar -->
-        <button class="btn-aparte gp-solo-editar" onclick="deleteDesdePanel()">🗑 Borrar</button>
-        <button class="btn gp-solo-editar" onclick="splitDesdePanel()">✂ Dividir</button>
+        <!-- Borrar y Dividir a la izquierda (Borrar lejos del Guardar: no se toca queriendo guardar);
+             Cancelar y Guardar a la derecha, como en los demás paneles. En táctil Cancelar/Guardar
+             van arriba (hdr-accion) y el pie queda solo con Borrar y Dividir. -->
+        <span class="pie-izq gp-solo-editar">
+          <button class="btn-aparte" onclick="deleteDesdePanel()">🗑 Borrar</button>
+          <button class="btn" onclick="splitDesdePanel()">✂ Dividir</button>
+        </span>
+        <button class="btn pie-cancelar" onclick="closeGastoPanel()">Cancelar</button>
         <button class="btn btn-primary" onclick="saveGastoPanel()">💾 Guardar</button>
       </div>
     </div>
