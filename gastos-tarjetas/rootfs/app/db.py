@@ -530,6 +530,11 @@ def init_db():
         if "proximo_venc"   not in icols:
             conn.execute("ALTER TABLE importaciones ADD COLUMN proximo_venc TEXT")
 
+        # Cuentas iniciales: solo se siembran cuando la tabla se crea (usuario nuevo). Antes se
+        # re-insertaban en cada arranque, así que una cuenta borrada volvía al reiniciar.
+        _cuentas_nueva = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cuentas'"
+        ).fetchone() is None
         conn.execute("""
             CREATE TABLE IF NOT EXISTS cuentas (
                 fuente TEXT PRIMARY KEY,
@@ -541,20 +546,6 @@ def init_db():
                 auto_saldo INTEGER DEFAULT 1
             )
         """)
-        _defaults = [
-            ("bbva_cuenta",    "BBVA Cuenta",       0, "ARS",   None, 1, 1),
-            ("mercadopago",    "MercadoPago",        0, "ARS",   None, 1, 1),
-            ("invertironline", "InvertirOnline",     0, "MULTI", None, 1, 1),
-            ("amex",           "AMEX",               0, "ARS",   None, 0, 0),
-            ("bbva_mc",        "BBVA Mastercard",    0, "ARS",   None, 0, 0),
-            ("bbva_visa",      "BBVA Visa",          0, "ARS",   None, 0, 0),
-            ("galicia_mc",     "Galicia Mastercard", 0, "ARS",   None, 0, 0),
-        ]
-        conn.executemany(
-            "INSERT OR IGNORE INTO cuentas (fuente,nombre,saldo,moneda,fecha_actualizacion,activa,auto_saldo) VALUES (?,?,?,?,?,?,?)",
-            _defaults,
-        )
-
         ccols = {r[1] for r in conn.execute("PRAGMA table_info(cuentas)").fetchall()}
         # Ícono de la cuenta: emoji y/o imagen (archivo en iconos/ del usuario); icono_v
         # cambia con cada edición para que el navegador no use una imagen vieja.
@@ -602,6 +593,11 @@ def init_db():
             conn.execute("ALTER TABLE cuentas ADD COLUMN color TEXT")
         if "short_name" not in ccols:
             conn.execute("ALTER TABLE cuentas ADD COLUMN short_name TEXT")
+        if _cuentas_nueva:
+            conn.execute(
+                "INSERT OR IGNORE INTO cuentas (fuente,nombre,saldo,moneda,activa,auto_saldo,tipo,cuenta_tipo,orden) "
+                "VALUES ('manual_efectivo','Efectivo',0,'ARS',1,0,'manual','bank',0)"
+            )
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS presupuestos (
