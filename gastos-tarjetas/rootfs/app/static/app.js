@@ -283,7 +283,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadSugerenciaExcluir(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); }
   });
 });
 
@@ -684,6 +684,23 @@ async function saveIngresosConfig() {
   } catch (e) {
     if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = "Error al guardar"; }
   }
+}
+
+async function loadSugerenciaExcluir() {
+  try {
+    const r = await api(`/api/config/sugerencia-excluir`);
+    if (!r.ok) return;
+    const d = await r.json();
+    const ta = document.getElementById("sugerencia-excluir");
+    if (ta) ta.value = (d.sugerencia_excluir || []).join("\n");
+  } catch (e) { console.warn("loadSugerenciaExcluir:", e); }
+}
+
+async function saveSugerenciaExcluir() {
+  const lista = (document.getElementById("sugerencia-excluir")?.value || "")
+                  .split("\n").map(s => s.trim()).filter(Boolean);
+  const r = await api(`/api/config/sugerencia-excluir`, { method: "PUT", json: { sugerencia_excluir: lista } });
+  if (!r.ok) throw new Error("guardar");
 }
 
 async function loadVencMatchConfig() {
@@ -6801,7 +6818,7 @@ document.getElementById("btn-add-presup-row").addEventListener("click", () => {
   monto.onfocus = () => monto.select();
   const mon = document.createElement("select");
   mon.append(new Option("Pesos (ARS)", "ARS"), new Option("Dólares (USD)", "USD"));
-  _abrirPanel("panel-presup-nuevo", "Agregar al presupuesto",
+  _abrirPanel("panel-presup-nuevo", "Agregar categoría",
     [_campoPanel("Categoría", sel), _campoPanel("Presupuesto mensual", monto), _campoPanel("Moneda", mon)],
     [{ label: "💾 Agregar", primary: true, onClick: cerrar => {
       const name = sel.value;

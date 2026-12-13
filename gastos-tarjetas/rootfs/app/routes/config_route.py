@@ -229,6 +229,26 @@ def put_ingresos_config(body: dict, request: Request):
     return {"ok": True}
 
 
+@router.get("/config/sugerencia-excluir")
+def get_sugerencia_excluir(request: Request):
+    require_auth(request)
+    return {"sugerencia_excluir": list(read_user_config().get("sugerencia_excluir") or [])}
+
+
+@router.put("/config/sugerencia-excluir")
+def put_sugerencia_excluir(body: dict, request: Request):
+    require_auth(request)
+    cfg = read_user_config()
+    vistos, lista = set(), []
+    for x in (body.get("sugerencia_excluir") or []):
+        s = " ".join(str(x).split())
+        if s and s.casefold() not in vistos:
+            vistos.add(s.casefold()); lista.append(s)
+    cfg["sugerencia_excluir"] = lista[:200]
+    write_user_config(cfg)
+    return {"ok": True}
+
+
 @router.get("/config/venc-match")
 def get_venc_match_config(request: Request):
     require_auth(request)
