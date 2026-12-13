@@ -1,3 +1,7 @@
+## 2.0.92
+
+- Admin → Eliminar usuario: ahora también aparta sus datos. Antes solo se borraba el acceso y la carpeta con la base de datos quedaba en `/data`, así que si el mismo email se volvía a registrar reaparecía todo lo anterior (cuentas, movimientos, scrapers con sus credenciales), y el scheduler seguía corriendo los scrapers de una cuenta ya eliminada. Ahora la carpeta se mueve a `/data/_eliminados/<carpeta>-<fecha>` (no se borra: se puede recuperar a mano), se libera el nombre de carpeta y se recarga el scheduler. Quien se registre de nuevo con ese email arranca limpio.
+
 ## 2.0.91
 
 - Limpieza de defaults: un usuario nuevo ya no arrastra nada de las cuentas de antes. Se sacaron las listas fijas de cuentas del HTML (filtros de Movimientos, Gráficos, Pagos, Dividir gráfico, «Borrar por fuente»), que ahora se llenan solo con las cuentas reales; el respaldo «cuentas conocidas» de la UI quedó vacío; se eliminaron las tablas de nombres fijos (AMEX, BBVA…) y la lista de parsers sin uso.

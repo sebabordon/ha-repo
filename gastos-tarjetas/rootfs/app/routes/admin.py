@@ -18,6 +18,9 @@ from auth import (
 from config import DATA_DIR, APP_VERSION
 from pages import base_css_link, safe_prefix as _safe_prefix
 
+import logging
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 # Artefactos temporales / volátiles que NO entran en el backup completo: los
@@ -258,8 +261,26 @@ async def toggle_registration(request: Request, enabled: str = Form(...)):
 async def admin_delete_user(request: Request, email: str = Form(...)):
     if not _require_admin(request):
         return _redirect(request, "/")
-    delete_user(email.lower())
-    return _render_panel(request, f"Usuario {escape(email)} eliminado.")
+    email = email.lower()
+    if not delete_user(email):
+        return _render_panel(request, f"Error: el usuario {escape(email)} no existe.")
+    # Sus datos se apartan (no se borran) para que el mismo email, al volver a registrarse,
+    # arranque limpio y su scheduler deje de correr.
+    apartada = None
+    try:
+        import userctx
+        apartada = userctx.apartar_datos_usuario(email)
+        import main
+        main._initialized_users.discard(email)
+    except Exception as exc:
+        logger.warning("[admin] no pude apartar los datos de %s: %s", email, exc)
+    try:
+        from scraper_scheduler import reload_scheduler
+        reload_scheduler()
+    except Exception:
+        pass
+    extra = " Sus datos quedaron apartados en <code>/data/_eliminados</code>." if apartada else ""
+    return _render_panel(request, f"Usuario {escape(email)} eliminado.{extra}")
 
 
 @router.post("/users/reset-password", response_class=HTMLResponse)

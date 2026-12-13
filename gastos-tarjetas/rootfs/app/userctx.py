@@ -138,6 +138,37 @@ def set_user_context(email: str):
     return token
 
 
+def apartar_datos_usuario(email: str) -> str | None:
+    """
+    Al eliminar un usuario, aparta su carpeta de datos a /data/_eliminados/<carpeta>-<fecha>
+    (se mueve, no se borra: es recuperable a mano). Sin esto el mismo email, al volver a
+    registrarse, heredaba todos los datos del anterior, y el scheduler seguía corriendo
+    los scrapers de una cuenta ya eliminada. Devuelve la nueva ruta, o None si no había carpeta.
+    """
+    import time
+    email = email.lower()
+    nombre = _dir_name_for(email)
+    origen = os.path.join(_DATA_DIR, nombre)
+    destino = None
+    if os.path.isdir(origen):
+        papelera = os.path.join(_DATA_DIR, "_eliminados")
+        os.makedirs(papelera, exist_ok=True)
+        destino = os.path.join(papelera, f"{nombre}-{time.strftime('%Y%m%d_%H%M%S')}")
+        shutil.move(origen, destino)
+    # Libera el nombre de carpeta para quien se registre después con ese email.
+    with _map_lock:
+        _dir_cache.pop(email, None)
+        try:
+            with open(_MAP_FILE) as f:
+                owners = json.load(f)
+            if owners.get(nombre) == email:
+                del owners[nombre]
+                _guardar_mapa(owners)
+        except (FileNotFoundError, json.JSONDecodeError):
+            pass
+    return destino
+
+
 def reset_user_context(token) -> None:
     """Restore the previous context (call in a finally block)."""
     _user_data_dir.reset(token)
