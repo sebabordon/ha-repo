@@ -1,3 +1,7 @@
+## 2.0.82
+
+- Movimientos (escritorio): se quita el subrayado punteado de la descripción al pasar el mouse; era la pista de «clic para editar en el lugar», que ya no existe (la fila entera abre el panel).
+
 ## 2.0.81
 
 - Panel de edición de un movimiento, rehecho con la convención de macOS: el pie queda solo con Cancelar y Guardar (mismo ancho, Guardar a la derecha como acción por defecto) y nunca se parte. «Dividir en partes» y «Borrar movimiento» pasan al final del formulario como filas agrupadas (Borrar en rojo), como en Contactos o Calendario. En celular se mantiene la barra de iOS arriba y las dos filas quedan al final del formulario.
