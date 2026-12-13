@@ -1,5 +1,5 @@
-## 2.0.95
+## 2.0.96
 
-- Config → Categorías: nuevo grupo «No sugerir palabra clave» con la lista «Descripción igual a». Al categorizar un movimiento a mano, si su descripción completa coincide con alguna de la lista (sin distinguir mayúsculas ni acentos), ya no propone agregar la palabra clave a la categoría. Se guarda solo, como el resto de Config. Es coincidencia con la descripción entera, no por palabra suelta.
-- Presupuesto → «+ Categoría»: el título del panel pasa a «Agregar categoría» (en el celular se cortaba).
+- Config → Apariencia → «Tamaño de texto»: al arrastrar el control ya no parpadea ni «se vuelve loco». Antes el tamaño se aplicaba en vivo y cambiaba el tamaño de la propia fila bajo el mouse, así que el control se movía mientras lo arrastrabas. Ahora mientras arrastrás solo cambia el número y el tamaño se aplica al soltar.
+- «Seguir el tamaño de letra del sistema» ahora solo actúa en iPhone/iPad. En la Mac, Safari devuelve 13 px para esa letra del sistema (no 17 como el iPhone) y la app achicaba todo el texto aunque la opción no tuviera sentido ahí.
 

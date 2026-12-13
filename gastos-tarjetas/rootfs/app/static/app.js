@@ -1076,8 +1076,9 @@ function syncFontSize() {
   if (!el) return;
   const px = parseInt(el.value, 10);
   if (lbl) lbl.textContent = px + "px";
-  const sis = document.getElementById("ui-font-sistema");
-  document.documentElement.style.fontSize = _letraBase(px, sis ? sis.checked : undefined) + "px";   // live preview
+  // Mientras se arrastra solo cambia el número: el tamaño real se aplica al soltar
+  // (saveUiSettings → applyUiPrefs). Aplicarlo en vivo cambiaba el tamaño de la propia
+  // fila bajo el mouse y el control saltaba (parpadeo).
 }
 
 // ── Tamaño de letra del sistema (iPhone/iPad) ────────────────────────────────
@@ -1085,7 +1086,14 @@ function syncFontSize() {
 // letra -apple-system-body (17px en el tamaño estándar). Si está activo, el tamaño de
 // Config → Apariencia se multiplica por esa proporción (tope 1,6× para que las
 // pantallas no se desarmen con los tamaños de Accesibilidad).
-function _hayLetraSistema() { return window.CSS?.supports?.("font", "-apple-system-body") || false; }
+// Solo iPhone/iPad. Safari de Mac también conoce -apple-system-body pero devuelve 13px
+// (no 17), y al dividir por 17 achicaba todo el texto en la Mac. El iPad moderno se
+// presenta como "MacIntel" con pantalla táctil.
+function _esIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function _hayLetraSistema() { return _esIOS() && (window.CSS?.supports?.("font", "-apple-system-body") || false); }
 function _factorLetraSistema() {
   if (!_hayLetraSistema()) return 1;
   const m = document.createElement("span");
