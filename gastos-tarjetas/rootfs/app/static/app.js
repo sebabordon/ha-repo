@@ -3768,9 +3768,7 @@ function _gastoRowBase(g) {
       </td>
       <td class="monto col-amount ${egreso?"egreso":"ingreso"}">${egreso?"":"+"}${_fmtMoney(displayMonto, g.moneda)}</td>
       <td class="col-act u-nowrap"><span class="fila-acc">
-        <button type="button" class="btn btn-sm btn-action btn-editar" title="Editar" aria-label="Editar">${_GLIFO_EDITAR}</button>
         <button type="button" class="btn btn-sm btn-action btn-split" title="Dividir en partes" aria-label="Dividir en partes">${_GLIFO_DIV}</button>
-        <button type="button" class="btn btn-sm btn-action btn-quitar" title="Eliminar este gasto" aria-label="Eliminar este gasto">${_GLIFO_BORRAR}</button>
       </span></td>`;
 
     tr.querySelector(".gm-tile-slot").replaceWith(_catTile(g.categoria));
@@ -3778,9 +3776,7 @@ function _gastoRowBase(g) {
       if (e.target.closest("button, a, .split-resumen")) return;
       openGastoPanel(g, tr);
     });
-    tr.querySelector(".btn-editar").onclick = () => openGastoPanel(g, tr);
     tr.querySelector(".btn-split").onclick = () => openSplit(g, tr);
-    tr.querySelector(".btn-quitar").onclick = () => deleteGasto(g.id);
     const resumen = tr.querySelector(".split-resumen");
     if (resumen) resumen.onclick = e => { e.stopPropagation(); openSplit(g, tr); };
     _conMenuGasto(tr, g, () => tr);
