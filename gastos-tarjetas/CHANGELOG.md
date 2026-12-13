@@ -1,3 +1,7 @@
+## 2.0.80
+
+- Panel de edición de un movimiento: en el ancho del panel de escritorio el pie se partía y Guardar quedaba solo en un segundo renglón. Borrar y Dividir pasan a texto sin caja (más angostos) a la izquierda, y Cancelar y Guardar van juntos a la derecha; si algún día no entran en un renglón, cada grupo baja entero.
+
 ## 2.0.79
 
 - Panel de edición de un movimiento: el pie ahora sigue el patrón de los demás paneles. Cancelar a la izquierda de Guardar (a la derecha), y Borrar y Dividir juntos a la izquierda, con Borrar lejos de Guardar. En táctil Cancelar y Guardar siguen arriba (barra de iOS) y el pie queda solo con Borrar y Dividir.
