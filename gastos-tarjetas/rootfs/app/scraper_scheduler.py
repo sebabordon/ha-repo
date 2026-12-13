@@ -593,11 +593,16 @@ def start_scheduler() -> None:
                 misfire_grace_time=3600,
             )
             jobs_added += 1
-            logger.info(
-                "[scheduler] Programado inst %d (%s/%s) schedule=%r ±%smin en %s",
-                inst["id"], inst["banco"], inst["nombre"],
-                schedule_str, jitter_min, os.path.basename(data_dir),
-            )
+            # El log va al app_log del DUEÑO de la instancia: sin contexto, caía en el del
+            # usuario cuyo request disparó el reload y le mostraba instancias ajenas.
+            _tok = _user_data_dir.set(data_dir)
+            try:
+                logger.info(
+                    "[scheduler] Programado inst %d (%s/%s) schedule=%r ±%smin",
+                    inst["id"], inst["banco"], inst["nombre"], schedule_str, jitter_min,
+                )
+            finally:
+                _user_data_dir.reset(_tok)
 
     # Notifier de vencimientos (feature b1): job horario, independiente de los
     # scrapers. Corre cada hora a :05; cada usuario decide su hora vía config y la

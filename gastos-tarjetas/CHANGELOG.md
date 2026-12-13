@@ -1,3 +1,8 @@
+## 2.0.89
+
+- Seguridad (privacidad entre usuarios): cuando un request recargaba el scheduler (p. ej. al borrar una cuenta), las líneas «Programado inst …» de TODOS los usuarios se escribían en el Log del usuario que hizo el request, mostrándole los nombres de instancias de scraper ajenas y el nombre de carpeta de otro usuario. Ahora cada línea se escribe en el Log de su dueño y ya no incluye el nombre de la carpeta.
+- Confirmado el origen de que las cuentas borradas «volvieran»: el reload del scheduler (que corre `init_db()` de todos los usuarios) las reinsertaba al instante. Lo resuelve la siembra única de 2.0.88.
+
 ## 2.0.88
 
 - Cuentas iniciales: un usuario nuevo arranca solo con la cuenta manual «Efectivo» (ARS). Antes se creaban BBVA Cuenta, MercadoPago, InvertirOnline, AMEX, BBVA Mastercard, BBVA Visa y Galicia Mastercard, y había que borrarlas a mano.
