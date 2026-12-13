@@ -5999,14 +5999,11 @@ function _fuenteCelda(g, ico = "") {
   }
   return `<span class="fte-fila">${_fuenteIco(g.fuente)}${origen}</span>`;
 }
-// Con `archivoOrigen`, el origen va como ícono dentro de la misma etiqueta, a la
-// izquierda del nombre (lista de Movimientos en escritorio; ver DESIGN.md).
+// Cuenta como ícono en listas (Transferencias, Duplicados, cuotas); con `archivoOrigen`,
+// el origen va como ícono al lado.
 function _fuenteBadge(fuente, archivoOrigen) {
-  const color = _cuentaColor(fuente);
-  const label = _cuentaShortName(fuente);
-  const style = color ? ` style="background:${escHtml(color)};color:#fff"` : "";
-  const ico = archivoOrigen ? _origenIcono(archivoOrigen) : "";
-  return `<span class="badge badge-${escHtml(fuente)}${ico ? " badge-con-origen" : ""}"${style}>${ico}${escHtml(label)}</span>`;
+  // Ícono de la cuenta (como en la grilla de Movimientos); el nombre va en tooltip y etiqueta.
+  return _fuenteIco(fuente) + (archivoOrigen ? _origenIcono(archivoOrigen) : "");
 }
 
 const _ORIGEN_SVG = {

@@ -1,3 +1,7 @@
+## 2.0.78
+
+- Transferencias, Duplicados y detalle de cuotas muestran la cuenta como ícono (el mismo de la grilla de Movimientos) en lugar del chip con el nombre corto; el nombre queda en el tooltip y en la etiqueta para VoiceOver.
+
 ## 2.0.77
 
 - Carga más liviana: los pedidos de lectura idénticos que salen a la vez comparten un solo viaje al servidor (al abrir Config se pedía `/api/cuentas` seis veces y varios `/api/config/*` dos o tres). Cualquier escritura vacía lo compartido, así que lo que se lee después ve el cambio.
