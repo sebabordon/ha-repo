@@ -119,7 +119,9 @@ def _build_full_backup_zip(data_dir: str) -> str:
     """Arma un .zip con TODO /data (snapshot de cada .db + archivos crudos)."""
     fd, tmp_zip = tempfile.mkstemp(prefix="gastos_full_", suffix=".zip")
     os.close(fd)
-    with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as z:
+    # strict_timestamps=False: un archivo con fecha anterior a 1980 (p. ej. de otra imagen o un
+    # restore) hacía fallar todo el backup con «ZIP does not support timestamps before 1980».
+    with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
         for root, _dirs, files in os.walk(data_dir):
             for fn in files:
                 if fn.endswith(_BACKUP_SKIP_SUFFIXES) or fn.startswith(_BACKUP_SKIP_PREFIXES):

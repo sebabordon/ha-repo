@@ -1089,6 +1089,28 @@ def _run_migrations(conn, deferred_logs: list | None = None):
                     "INSERT OR IGNORE INTO categorias (nombre, orden, especial) VALUES (?,?,?)",
                     (_nombre, _i, _especial),
                 )
+            # Un usuario nuevo arranca también con «Ingresos» y las categorías especiales
+            # del sistema (transferencias y pagos de tarjeta no cuentan como gasto), y todas
+            # con su emoji. Esta migración solo corre en una base nueva: no toca a los existentes.
+            _n = conn.execute("SELECT COUNT(*) FROM categorias").fetchone()[0]
+            for _j, (_nombre, _especial) in enumerate((
+                ("Ingresos", 0), ("Transferencia", 1), ("Transferencia Intercuentas", 1),
+                ("Pago de Tarjeta", 1), ("Créditos tarjeta", 1),
+            )):
+                conn.execute(
+                    "INSERT OR IGNORE INTO categorias (nombre, orden, especial) VALUES (?,?,?)",
+                    (_nombre, _n + _j, _especial),
+                )
+            _emojis = {
+                "Supermercado": "🛒", "Combustible": "⛽", "Restaurante": "🍽", "Farmacia": "💊",
+                "Entretenimiento": "🎬", "Viajes": "✈", "Tecnología": "💻", "Ropa": "👕",
+                "Servicios": "⚡", "Educación": "📚", "Salud": "🩺", "Impuestos": "🏛",
+                "Seguros": "🛡", "Hogar": "🏠", "Deporte": "⚽", "Mascotas": "🐾", "Belleza": "💇",
+                "Ingresos": "💰", "Transferencia": "🔁", "Transferencia Intercuentas": "🔁",
+                "Pago de Tarjeta": "💳", "Créditos tarjeta": "💳",
+            }
+            for _nombre, _emo in _emojis.items():
+                conn.execute("UPDATE categorias SET emoji=? WHERE nombre=? AND emoji IS NULL", (_emo, _nombre))
         except Exception:
             pass
         conn.execute("INSERT INTO db_migrations (name) VALUES ('categorias_seed_v1')")
