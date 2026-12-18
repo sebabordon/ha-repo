@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.13
+
+- Bump automático de Authentik 2026.11.0 → 2026.11.1. Ver [release notes](https://docs.goauthentik.io/releases/2026.11/) antes de aplicar el update desde Home Assistant.
+
+
 ## 0.1.12
 
 - Bump automático de Authentik 2026.8.7 → 2026.11.0. Ver [release notes](https://docs.goauthentik.io/releases/2026.11/) antes de aplicar el update desde Home Assistant.
