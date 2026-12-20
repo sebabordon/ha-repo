@@ -4089,6 +4089,7 @@ def get_cuentas() -> list[dict]:
     with _conn() as conn:
         rows = conn.execute(
             "SELECT c.*, "
+            "       si.id         AS scraper_estado_inst, "
             "       si.estado     AS scraper_estado, "
             "       si.ultimo_run AS scraper_ultimo_run, "
             "       si.ultimo_ok  AS scraper_ultimo_ok, "
@@ -4096,7 +4097,12 @@ def get_cuentas() -> list[dict]:
             "       si.enabled    AS scraper_enabled, "
             "       si.error_msg  AS scraper_error_msg "
             "FROM cuentas c "
-            "LEFT JOIN scraper_instances si ON si.id = c.scraper_instance_id "
+            # La Tarjeta MP y las Reservas las alimenta el scraper de MP pero no
+            # están vinculadas a él (el remap del scheduler les mandaría todos los
+            # movimientos de MP): muestran su estado igual.
+            "LEFT JOIN scraper_instances si ON si.id = COALESCE(c.scraper_instance_id, "
+            "     CASE WHEN c.fuente = 'tarjeta_mp' OR c.fuente LIKE 'mp_reserva_%' THEN "
+            "          (SELECT id FROM scraper_instances WHERE banco = 'mercadopago' ORDER BY id LIMIT 1) END) "
             "ORDER BY CASE WHEN c.orden IS NULL THEN 1 ELSE 0 END, c.orden, "
             "         c.activa DESC, c.fuente"
         ).fetchall()

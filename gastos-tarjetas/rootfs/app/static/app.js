@@ -5586,7 +5586,7 @@ function _scheduleIntervalHours(schedule) {
 //   "ok"   (verde)    → corrió OK dentro de la ventana esperada
 //   null              → la cuenta no tiene scraper (manual) o está deshabilitado
 function _scraperStatusColor(c) {
-  if (!c || !c.scraper_instance_id || !c.scraper_enabled) return null;
+  if (!c || !c.scraper_estado_inst || !c.scraper_enabled) return null;
   if (c.scraper_estado === "running") return "run";   // azul — corriendo ahora mismo
   if (c.scraper_estado === "error" || c.scraper_estado === "session_expired") return "err";
   const last = c.scraper_ultimo_ok || c.scraper_ultimo_run;
@@ -5711,10 +5711,10 @@ function renderSaldos(cuentas) {
 
     // Cuentas AUTO con scraper asignado pueden forzar un refresh desde el chip
     // (sin ir a Config → Cuentas). Manual no aplica: su saldo sale de movimientos.
-    const canForceRun = (c.tipo || "auto") !== "manual" && !!c.scraper_instance_id;
+    const canForceRun = (c.tipo || "auto") !== "manual" && !!c.scraper_estado_inst;
     const refreshBtn = canForceRun
       ? `<button class="saldo-chip-refresh" title="Forzar actualización ahora"
-           onclick="event.stopPropagation();runCuentaFromChip('${c.fuente}',${c.scraper_instance_id},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
+           onclick="event.stopPropagation();runCuentaFromChip('${c.fuente}',${c.scraper_estado_inst},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
       : "";
 
     return `
@@ -6181,10 +6181,10 @@ function renderVencimientos(items) {
 
     // Igual que en el widget de saldos: cuentas AUTO con scraper asignado
     // pueden forzar un refresh desde el chip (ver DESIGN.md).
-    const canForceRun = cuenta && (cuenta.tipo || "auto") !== "manual" && !!cuenta.scraper_instance_id;
+    const canForceRun = cuenta && (cuenta.tipo || "auto") !== "manual" && !!cuenta.scraper_estado_inst;
     const refreshBtn = canForceRun
       ? `<button class="saldo-chip-refresh" title="Forzar actualización ahora"
-           onclick="event.stopPropagation();runCuentaFromChip('${fuente}',${cuenta.scraper_instance_id},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
+           onclick="event.stopPropagation();runCuentaFromChip('${fuente}',${cuenta.scraper_estado_inst},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
       : "";
 
     return `

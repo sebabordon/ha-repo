@@ -1,3 +1,7 @@
+## 2.0.102
+
+- **Tarjeta MP y Reservas con la barra de estado del scraper de MP:** en Hoy, la cuenta Tarjeta MP y las Reservas de MP ahora muestran la barrita de estado del scraper que las alimenta (verde = último run OK, roja = falló, amarilla = atrasado), igual que la cuenta MercadoPago. También tienen el botón para forzar la actualización, que corre el scraper de MP. No quedan vinculadas al scraper, para que el scheduler no les mande los movimientos de la cuenta MercadoPago: solo muestran su estado.
+
 ## 2.0.101
 
 - **Vencimiento de la Tarjeta MP en el widget de Tarjetas:** nuevo campo en la config del scraper de MP, «Tarjeta MP — día de vencimiento». Con ese dato, la Tarjeta MP se muestra igual que las tarjetas con PDF. Se ve el monto del último resumen cerrado (las cuotas entre los dos últimos cierres), su vencimiento, el tilde ✓ Pagada cuando se detectó el pago, y el próximo cierre y vencimiento. También entra en «Próximos vencimientos» y en los avisos push. El resumen se arma al vuelo con los días de cierre y vencimiento, sin PDF. Con el campo vacío no cambia nada: solo se muestra el consumo.
