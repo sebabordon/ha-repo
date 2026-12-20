@@ -1,3 +1,7 @@
+## 2.0.110
+
+- **La app se trababa 15 s por cada log escrito con una transacción abierta:** el handler que guarda los logs en `app_log` abría una segunda conexión a la DB dentro de un `with _conn()` del mismo thread; SQLite no le daba la escritura, esperaba el `busy_timeout` entero (15 s) con el lock tomado y fallaba en silencio (el log se perdía). Toda la app quedaba esperando: importar el resumen de BBVA USD tardaba ~2 minutos (15 s por movimiento fusionado) y una pantalla cortó con «No se pudo obtener el lock de DB … tras 30s». Ahora esos logs se encolan y se escriben apenas se cierra la transacción (la misma importación: menos de 1 s, y los logs quedan guardados). Aplica a `db.py` y `scrapers_db.py`.
+
 ## 2.0.109
 
 - **Resumen PDF de BBVA USD:** el scraper de BBVA ahora también baja el resumen unificado (Caja de Ahorros Euros – Cuenta Corriente Pesos – Caja de Ahorros Dólares) y toma solo la sección en dólares, para la cuenta mapeada a USD (BBVA USD). Usa la misma ventana de meses y el mismo guardado de archivos que el de pesos, y se fusiona con los movimientos que ya trajo el scraper (el PDF manda y hereda categoría, persona y transferencias). Antes ese resumen se salteaba porque el parser solo leía pesos.

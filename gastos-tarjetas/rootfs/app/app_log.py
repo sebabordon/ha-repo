@@ -57,7 +57,23 @@ def init_app_log_table() -> None:
 
 # ── Escritura ─────────────────────────────────────────────────────────────────
 
-def write_log(level: str, source: str, message: str) -> None:
+# Logs emitidos dentro de un `with _conn()` del mismo thread: escribirlos ahí abriría
+# una segunda conexión que espera 15s el lock de escritura de la primera (y falla).
+# Se encolan por thread y se escriben al cerrarse la conexión de afuera.
+_pendientes = threading.local()
+
+
+def flush_pendientes() -> None:
+    """Escribe los logs encolados mientras había una transacción abierta en este thread."""
+    cola = getattr(_pendientes, "cola", None)
+    if not cola:
+        return
+    _pendientes.cola = []
+    for args in cola:
+        write_log(*args)
+
+
+def write_log(level: str, source: str, message: str, ts: Optional[str] = None) -> None:
     """
     Inserta una entrada en app_log.  Nunca levanta excepción.
 
@@ -72,8 +88,13 @@ def write_log(level: str, source: str, message: str) -> None:
         from userctx import _user_data_dir
         if _user_data_dir.get() is None:
             return
-        from db import _conn
-        ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        from db import _conn, en_conexion
+        ts = ts or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        if en_conexion():
+            if not hasattr(_pendientes, "cola"):
+                _pendientes.cola = []
+            _pendientes.cola.append((level, source, message, ts))
+            return
         msg = str(message)[:2000]
         with _lock:
             _prune_counter += 1

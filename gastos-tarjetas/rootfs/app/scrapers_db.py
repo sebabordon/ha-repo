@@ -162,6 +162,8 @@ def _conn():
             f"No se pudo obtener el lock de DB para {path} tras {DB_LOCK_TIMEOUT}s "
             "(posible deadlock en otro thread/job)"
         )
+    from db import _conn_tl   # misma cuenta de anidamiento que db._conn (ver en_conexion)
+    _conn_tl.depth = getattr(_conn_tl, "depth", 0) + 1
     try:
         conn = sqlite3.connect(path, timeout=15)
         conn.row_factory = sqlite3.Row
@@ -176,7 +178,14 @@ def _conn():
         finally:
             conn.close()
     finally:
+        _conn_tl.depth -= 1
         lock.release()
+        if _conn_tl.depth == 0:
+            try:   # logs emitidos con la transacción abierta: se escriben ahora
+                from app_log import flush_pendientes
+                flush_pendientes()
+            except Exception:
+                pass
 
 
 # ── scraper_status ────────────────────────────────────────────────────────────

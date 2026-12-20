@@ -37,6 +37,18 @@ _db_locks_meta = threading.Lock()
 DB_LOCK_TIMEOUT = 30
 
 
+# Profundidad de `with _conn()` anidados en este thread. Dentro de uno, la conexión
+# de afuera puede tener una escritura sin commitear: otra conexión del mismo thread
+# que quiera escribir (p. ej. el handler de logs → app_log) no puede, y espera el
+# busy_timeout entero (15s) con el lock tomado, trabando toda la app.
+_conn_tl = threading.local()
+
+
+def en_conexion() -> bool:
+    """True si este thread está dentro de un `with _conn()` (transacción abierta)."""
+    return getattr(_conn_tl, "depth", 0) > 0
+
+
 def _get_db_lock(path: str) -> threading.RLock:
     with _db_locks_meta:
         lock = _db_locks.get(path)
@@ -1579,6 +1591,7 @@ def _conn():
             f"No se pudo obtener el lock de DB para {path} tras {DB_LOCK_TIMEOUT}s "
             "(posible deadlock en otro thread/job)"
         )
+    _conn_tl.depth = getattr(_conn_tl, "depth", 0) + 1
     try:
         conn = sqlite3.connect(path, timeout=15.0)
         conn.row_factory = sqlite3.Row
@@ -1592,7 +1605,15 @@ def _conn():
         finally:
             conn.close()
     finally:
+        _conn_tl.depth -= 1
         lock.release()
+        if _conn_tl.depth == 0:
+            # Logs emitidos con la transacción abierta: se escriben ahora que cerró.
+            try:
+                from app_log import flush_pendientes
+                flush_pendientes()
+            except Exception:
+                pass
 
 
 def insert_gastos(gastos: list[dict], import_info: dict = None) -> int:
