@@ -1,3 +1,8 @@
+## 2.0.108
+
+- **Resúmenes PDF con el diseño de Config:** cada cuenta se veía como un título de sección suelto, con mucho espacio entre una y otra. Ahora las cuentas son filas que se despliegan (›) dentro del mismo grupo «Resúmenes PDF», como en el resto de Config; los resúmenes de cada cuenta aparecen con sangría. DESIGN.md actualizado.
+- «1 movimiento» en singular en la lista de resúmenes.
+
 ## 2.0.107
 
 - **Resúmenes PDF en el orden de las cuentas:** en Config → Importación las cuentas salían por orden alfabético y las archivadas quedaban mezcladas. Ahora siguen el mismo orden que la lista de Cuentas, con las archivadas al final y marcadas «(archivada)».

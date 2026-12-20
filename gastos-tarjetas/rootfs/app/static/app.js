@@ -5119,15 +5119,15 @@ function _renderResumenes(importaciones) {
   const _orden = _ordenarArchivadas(_cuentasData || []).map(c => c.fuente);
   const pos = f => { const i = _orden.indexOf(f); return i < 0 ? Infinity : i; };
   box.innerHTML = [...porCuenta.keys()].sort((a, b) => pos(a) - pos(b) || nombre(a).localeCompare(nombre(b))).map(f => `
-    <details class="cfg-plegable" data-fuente="${escHtml(f)}"${_resumenesAbiertas.has(f) ? " open" : ""}>
-    <summary class="cfg-grupo-tit">${_nombreOpcion({ nombre: nombre(f), archivada: _cuentaData(f)?.archivada })} (${porCuenta.get(f).length})</summary>
-    <div class="cfg-grupo">${porCuenta.get(f).sort((a, b) => periodo(b).localeCompare(periodo(a))).map(i => {
+    <details class="od-det" data-fuente="${escHtml(f)}"${_resumenesAbiertas.has(f) ? " open" : ""}>
+    <summary><span>${_nombreOpcion({ nombre: nombre(f), archivada: _cuentaData(f)?.archivada })}</span><span class="cfg-fila-desc">${porCuenta.get(f).length}</span></summary>
+    <div class="od-lista">${porCuenta.get(f).sort((a, b) => periodo(b).localeCompare(periodo(a))).map(i => {
       const url = `${BASE}/api/importaciones/${i.id}/archivo`, hay = i.archivo_bytes != null;
       const estado = hay ? `${Math.max(1, Math.round(i.archivo_bytes / 1024))} KB`
                          : i.archivo_purgado ? "archivo purgado" : "sin archivo";
       const mes = periodo(i) ? _fmtMes(periodo(i)) : "Sin fecha";
       return `<div class="cfg-fila">
-        <span class="cfg-fila-txt"><span class="cfg-fila-nombre">${escHtml(mes)}</span><span class="cfg-fila-desc">${i.cantidad} movimientos · ${estado}</span></span>
+        <span class="cfg-fila-txt"><span class="cfg-fila-nombre">${escHtml(mes)}</span><span class="cfg-fila-desc">${i.cantidad} movimiento${i.cantidad === 1 ? "" : "s"} · ${estado}</span></span>
         <span class="u-flex u-gap-05">${hay ? `
           <a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Ver</a>
           <a class="btn btn-sm" href="${url}?descargar=true" download aria-label="Descargar">⬇</a>` : ""}

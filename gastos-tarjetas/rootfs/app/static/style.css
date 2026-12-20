@@ -3010,8 +3010,11 @@ label.cfg-fila { cursor: pointer; }
 .od-det[open] > summary::after { transform: rotate(90deg); }
 .od-det > summary > :is(.btn-copy-log, .btn-refresh-movs) { margin-left: 0; }
 .od-det > :not(summary) { margin: 0 .9rem .7rem; }
-.cfg-grupo > .od-det { border-top: 1px solid var(--c-border-soft); }
+.cfg-grupo > .od-det, .cfg-grupo > div > .od-det { border-top: 1px solid var(--c-border-soft); }
 .cfg-grupo > .od-det:first-child { border-top: 0; }
+/* Lista dentro de una fila que se despliega (resúmenes de una cuenta): filas sin sangría extra */
+.od-det > .od-lista { margin: 0; }
+.od-lista > .cfg-fila { padding-left: 1.8rem; }
 .cfg-grupo > .gp-accion { border-top: 1px solid var(--c-border-soft); }
 .cfg-grupo > .gp-accion:first-child { border-top: 0; }
 .od-acciones { margin-top: 1.4rem; }
