@@ -1,3 +1,8 @@
+## 2.0.113
+
+- **Tocar un gráfico muestra sus movimientos, en todos:** antes algunos filtraban el resto de los gráficos (categorías, mes a mes, fuente, persona) y otros no hacían nada (Presupuesto vs. real, mensual de egresos e ingresos, Top 15, los personalizados). Ahora tocar cualquier barra, porción o punto abre Movimientos con exactamente los movimientos que lo forman, con una etiqueta que dice de dónde vienen («5 movimientos de Restaurante · Nov 26»). El Forecast queda sin clic porque es futuro.
+- La lista sale del mismo filtro y la misma cuenta que el gráfico (rango de meses, cuenta, persona, moneda, sin transferencias ni pagos de tarjeta, egresos netos de devoluciones), así suma lo mismo que la barra. Nuevo endpoint `/api/stats/ids`. Única diferencia: un movimiento dividido en partes aparece entero en la lista.
+
 ## 2.0.112
 
 - **Ciclo de cobro automático:** cada período empieza el día en que entró el sueldo del mes anterior (la categoría del sueldo se elige en Config → Pagos y período; si llega partido, cuenta el primer pago). Los cobros chicos (ajustes) se ignoran: los de menos de un monto configurable o, si no se pone, menos del 20 % del sueldo de ese mes. Cada cobro va al período cuya fecha esperada le queda más cerca, así el sueldo de diciembre cobrado a mediados de diciembre abre enero.

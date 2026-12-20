@@ -3681,6 +3681,57 @@ def stats_monthly_by_category(fuente=None, usuario=None, meses=6, moneda='ARS', 
     return [{"mes": r["mes"], "categoria": r["cat"], "total": float(r["total"])} for r in rows]
 
 
+def ids_de_grafico(fuente=None, usuario=None, mes=None, meses=6, moneda='ARS',
+                   excluir_especiales=True, categoria=None, p_cats=None, p_mes=None,
+                   p_fuente=None, p_usuario=None, p_desc=None, tipo="egreso") -> list[int]:
+    """
+    Ids de los movimientos detrás de un punto de un gráfico (clic en una barra o
+    porción → Movimientos). Usa el mismo filtro que el gráfico (_base_where) y la
+    misma cuenta: los egresos son netos por categoría (_neto_por), así que se
+    devuelven todas las líneas de las categorías que quedan en positivo (con sus
+    devoluciones, para que la lista sume lo mismo que la barra); para ingresos,
+    las que quedan en negativo. `moneda` vacío = pesos y dólares (Presupuesto).
+    """
+    extra = []
+    xp: list = []
+    if p_cats:
+        extra.append(f"COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') IN ({','.join('?' * len(p_cats))})")
+        xp += list(p_cats)
+    if p_mes:
+        extra.append(f"{_mes_sql()} = ?"); xp.append(p_mes)
+    if p_fuente:
+        extra.append("fuente = ?"); xp.append(p_fuente)
+    if p_usuario:
+        extra.append("COALESCE(usuario,'Sin asignar') = ?"); xp.append(p_usuario)
+    if p_desc:
+        extra.append("COALESCE(NULLIF(descripcion_editada,''), descripcion) = ?"); xp.append(p_desc)
+    # `meses` se respeta aunque haya p_mes: en "mes a mes" el mes más viejo viene
+    # cortado por la ventana igual que en el gráfico. meses=0 = sin ventana.
+    where, params = _base_where(fuente, usuario, mes, meses if not mes else None,
+                                moneda=moneda or None, excluir_especiales=excluir_especiales,
+                                categoria=categoria, extra=" AND ".join(extra))
+    q = f"""SELECT id, COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat_n,
+                   CAST(monto AS REAL) AS m, {_NETO_EXPR} AS neto
+              FROM gastos_lineas {where}"""
+    with _conn() as conn:
+        rows = conn.execute(q, params + xp).fetchall()
+    neto: dict[str, float] = {}
+    for r in rows:
+        neto[r["cat_n"]] = neto.get(r["cat_n"], 0) + float(r["neto"] or 0)
+    ids = []
+    for r in rows:
+        n = neto[r["cat_n"]]
+        if tipo == "todos":          # gráficos de cantidad: cuentan todas las líneas
+            ok = True
+        elif tipo == "ingreso":
+            ok = n < 0 and float(r["m"]) != 0
+        else:
+            ok = n > 0 and float(r["neto"] or 0) != 0
+        if ok and r["id"] not in ids:
+            ids.append(r["id"])
+    return ids
+
+
 # ── Match rules ─────────────────────────────────────────────────────────────────
 
 def apply_match_rules(rules: list[dict]) -> int:

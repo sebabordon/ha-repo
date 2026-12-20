@@ -1873,6 +1873,7 @@ async function loadMonthlyChart() {
   // ordenado de más viejo a más nuevo, así que slice(-N) toma los más recientes.
   const _n    = _monthlyMeses();
   const shown = _n > 0 ? data.slice(-_n) : data;
+  _monthlyShown = shown;
   const labels   = shown.map(d => _fmtMes(d.mes));
   const egresos  = shown.map(d => d.egresos);
   const ingresos = shown.map(d => d.ingresos);
@@ -1899,11 +1900,18 @@ async function loadMonthlyChart() {
       { label:"Ingresos", data:ingresos, backgroundColor:_cIng, borderColor:_cIng, borderWidth:1, borderRadius:3 },
     ]},
     options: { responsive:true, maintainAspectRatio:true,
+      // Mismo cálculo que /api/gastos/monthly: pesos, sin especiales, por período.
+      onClick: _clicGrafico(el => {
+        const mes = _monthlyShown[el.index]?.mes, ing = el.datasetIndex === 1;
+        if (mes) _verDelGrafico({ moneda: "ARS", meses: "0", excluir_especiales: "true" },
+          { p_mes: mes, tipo: ing ? "ingreso" : "egreso" }, `de ${_fmtMes(mes)} (${ing ? "ingresos" : "egresos"})`);
+      }),
       plugins:{ legend:{position:"top"},
-        tooltip:{ callbacks:{ label: _tipSerie }}},
+        tooltip:{ callbacks:{ label: _tipSerie, footer: _TIP_VER }}},
       scales:{ y:{ ticks:{ callback: _tickK }}}},
   });
 }
+let _monthlyShown = [];
 
 
 // Cuántos meses hacia atrás muestra el gráfico mes a mes (combo, persistido).
@@ -2257,6 +2265,17 @@ async function _drawCustomChart(cid) {
   const res  = await api(`/api/stats/pivot?${p}`);
   const data = await res.json();
   const rows = data.data || [];
+  // Clic: los movimientos de ese valor de la dimensión, con los filtros del gráfico.
+  const PUNTO = { categoria: "p_cat", fuente: "p_fuente", usuario: "p_usuario", mes: "p_mes" };
+  const TIPO  = { ingresos: "ingreso", cantidad: "todos" };
+  const onClick = _clicGrafico(el => {
+    const v = rows[el.index]?.label;
+    if (v == null) return;
+    const base = new URLSearchParams(p); base.delete("dimension"); base.delete("metrica");
+    const nombre = c.dimension === "mes" ? _fmtMes(v) : c.dimension === "fuente" ? _cuentaNombre(v) : v;
+    _verDelGrafico(base, { [PUNTO[c.dimension] || "p_cat"]: v, tipo: TIPO[c.metrica] || "egreso" },
+      `de ${nombre} · ${c.nombre}`);
+  });
 
   const canvasId = `chart-custom-${c.id}`;
   const canvas   = document.getElementById(canvasId);
@@ -2272,9 +2291,9 @@ async function _drawCustomChart(cid) {
   const MET = {egresos:"Egresos", ingresos:"Ingresos", cantidad:"Cantidad"};
   const tipo = c.tipo || "bar";
   const baseOpts = {
-    responsive:true, maintainAspectRatio:true,
+    responsive:true, maintainAspectRatio:true, onClick,
     plugins:{ legend:{display:false},
-      tooltip:{callbacks:{label: _tipVal}} },
+      tooltip:{callbacks:{label: _tipVal, footer: _TIP_VER}} },
     scales:{ y:{ticks:{callback: _tickK}} },
   };
 
@@ -2285,9 +2304,9 @@ async function _drawCustomChart(cid) {
       type: tipo,
       data: { labels, datasets:[{ data:values,
         backgroundColor:bgColors, borderWidth:2, borderColor:_cssVar("--c-surface", "#fff") }] },
-      options:{ responsive:true, maintainAspectRatio:true,
+      options:{ responsive:true, maintainAspectRatio:true, onClick,
         plugins:{ legend:{position:"right",labels:{boxWidth:12}},
-          tooltip:{callbacks:{label: _tipCat}} } },
+          tooltip:{callbacks:{label: _tipCat, footer: _TIP_VER}} } },
     });
   } else if (tipo === "line") {
     _destroyAndCreate(canvasId, {
@@ -2408,6 +2427,28 @@ async function deleteCustomChart(cid) {
 }
 
 
+// ── Clic en un gráfico → sus movimientos ─────────────────────────────────────
+// Tocar una barra, porción o punto abre Movimientos con los movimientos que la
+// forman: mismo filtro que el gráfico y la misma cuenta (egresos netos por
+// categoría), así la lista suma lo mismo. Ver /api/stats/ids.
+async function _verDelGrafico(base, punto, etiqueta) {
+  const p = new URLSearchParams(base);
+  Object.entries(punto).forEach(([k, v]) => { if (v != null && v !== "") p.set(k, v); });
+  const r = await api(`/api/stats/ids?${p}`);
+  if (!r.ok) { showToast("No se pudieron traer los movimientos.", "err"); return; }
+  const { ids } = await r.json();
+  if (!ids.length) { showToast("Ese punto no tiene movimientos.", "info"); return; }
+  _verMovimientos(ids, etiqueta);
+}
+// onClick de Chart.js: llama a fn con el elemento tocado (índice y serie).
+const _clicGrafico = fn => (_, els) => { if (els.length) fn(els[0]); };
+// Rango del gráfico para la etiqueta: el mes elegido o "últimos N meses".
+function _rangoGraficos() {
+  const mes = document.getElementById("cf-mes").value;
+  return mes ? _fmtMes(mes) : `últimos ${document.getElementById("cf-meses").value} meses`;
+}
+const _TIP_VER = () => "Tocá para ver los movimientos";
+
 function _drawDonut(data) {
   // Cachear los datos top-level (solo cuando no estamos ya en drill-down)
   if (!_donutDrillCat) _donutData = data;
@@ -2436,22 +2477,16 @@ function _drawDonut(data) {
     },
     options: {
       responsive: true, maintainAspectRatio: true,
-      onClick: (_, elements) => {
-        if (!elements.length) return;
-        const cat = top[elements[0].index].categoria;
-        if (_catHierarchy[cat]?.length) {
-          _setDonutDrill(cat);   // padre → drill-down visual, sin llamada API
-        } else {
-          _donutDrillCat = null;
-          setCrossFilter(cat);   // hoja → cross-filter normal
-        }
-      },
+      onClick: _clicGrafico(el => {
+        const cat = top[el.index].categoria;
+        _verDelGrafico(_chartParams(), { p_cat: cat }, `de ${cat} · ${_rangoGraficos()}`);
+      }),
       plugins: {
         legend: { position: "right", labels: { boxWidth: 12 } },
         tooltip: {
           callbacks: {
             label: _tipCat,
-            footer: () => "Click para filtrar",
+            footer: _TIP_VER,
           },
         },
       },
@@ -2479,8 +2514,12 @@ function _drawTopDesc(data) {
     options: {
       indexAxis: "y",
       responsive: true, maintainAspectRatio: false,
+      onClick: _clicGrafico(el => {
+        const desc = d[el.index].descripcion;
+        _verDelGrafico(_chartParams(), { p_desc: desc }, `de «${desc}» · ${_rangoGraficos()}`);
+      }),
       plugins: { legend:{ display:false },
-        tooltip:{ callbacks:{ label: _tipVal }} },
+        tooltip:{ callbacks:{ label: _tipVal, footer: _TIP_VER }} },
       scales: { x:{ ticks:{ callback: _tickK }},
                 y:{ ticks:{}} },
     },
@@ -2508,20 +2547,17 @@ function _drawMonthlyCat(rows) {
     data: { labels: months.map(_fmtMes), datasets },
     options: {
       responsive: true, maintainAspectRatio: true,
-      onClick: (_, elements) => {
-        if (!elements.length) return;
-        setCrossFilter(cats[elements[0].datasetIndex]);
-      },
+      onClick: _clicGrafico(el => {
+        const cat = cats[el.datasetIndex], mes = months[el.index];
+        _verDelGrafico(_chartParams(), { p_cat: cat, p_mes: mes }, `de ${cat} · ${_fmtMes(mes)}`);
+      }),
       plugins: {
-        legend: {
-          position:"top", labels:{ boxWidth:12 },
-          onClick: (e, item) => { setCrossFilter(item.text); },
-        },
+        legend: { position:"top", labels:{ boxWidth:12 } },
         tooltip: {
           mode:"index",
           callbacks:{
             label: _tipSerie,
-            footer: () => "Click para filtrar",
+            footer: _TIP_VER,
           },
         },
       },
@@ -2546,17 +2582,14 @@ function _drawByFuente(data) {
     },
     options: {
       responsive:true, maintainAspectRatio:true,
-      onClick: (_, elements) => {
-        if (!elements.length) return;
-        const fuente = data[elements[0].index].fuente;
-        const sel = document.getElementById("cf-fuente");
-        sel.value = sel.value === fuente ? "" : fuente;
-        loadCharts();
-      },
+      onClick: _clicGrafico(el => {
+        const fuente = data[el.index].fuente;
+        _verDelGrafico(_chartParams(), { p_fuente: fuente }, `de ${_cuentaNombre(fuente)} · ${_rangoGraficos()}`);
+      }),
       plugins:{ legend:{display:false},
         tooltip:{callbacks:{
           label: _tipVal,
-          footer: () => "Click para filtrar por fuente",
+          footer: _TIP_VER,
         }} },
       scales:{ y:{ ticks:{callback: _tickK} } },
     },
@@ -2577,17 +2610,14 @@ function _drawByUsuario(data) {
     },
     options: {
       responsive:true, maintainAspectRatio:true,
-      onClick: (_, elements) => {
-        if (!elements.length) return;
-        const usr = data[elements[0].index].usuario;
-        const sel = document.getElementById("cf-usuario");
-        sel.value = sel.value === usr ? "" : usr;
-        loadCharts();
-      },
+      onClick: _clicGrafico(el => {
+        const usr = data[el.index].usuario;
+        _verDelGrafico(_chartParams(), { p_usuario: usr }, `de ${usr} · ${_rangoGraficos()}`);
+      }),
       plugins:{ legend:{position:"bottom"},
         tooltip:{callbacks:{
           label: _tipCat,
-          footer: () => "Click para filtrar por persona",
+          footer: _TIP_VER,
         }} },
     },
   });
@@ -9867,6 +9897,7 @@ async function loadBudgetChart() {
 }
 
 
+let _budgetVisible = [];
 // Título del chart: "Presupuesto (xxK) vs Real (xxK)" con los totales del mes
 // seleccionado en el combo (suma de categorías top-level, sin doble conteo).
 function _updateBudChartTitle() {
@@ -9951,6 +9982,7 @@ function _drawBudgetChart() {
   if (canvas) canvas.style.display = "";
   if (empty)  empty.style.display  = "none";
 
+  _budgetVisible = visible;
   const labels     = visible.map(d => d.categoria);
   const presup     = visible.map(d => d.presupuesto);
   const gastado    = visible.map(d => d.gastado);
@@ -9981,9 +10013,19 @@ function _drawBudgetChart() {
       responsive: true,
       maintainAspectRatio: true,
       aspectRatio: window.innerWidth <= 600 ? 1 : 2,
+      // Lo gastado de esa categoría en el mes (pesos y dólares, con sus
+      // subcategorías, como la barra Real). "X (sin subcat.)" = solo la madre.
+      onClick: _clicGrafico(el => {
+        const d = _budgetVisible[el.index], mes = document.getElementById("bud-mes")?.value;
+        if (!d || !mes) return;
+        const soloMadre = d.categoria.endsWith(" (sin subcat.)");
+        const cat = soloMadre ? d.parent : d.categoria;
+        _verDelGrafico({ moneda: "", meses: "0", excluir_especiales: "true" },
+          { p_cat: cat, p_sub: soloMadre ? "" : "true", p_mes: mes }, `de ${cat} · ${_fmtMes(mes)}`);
+      }),
       plugins: {
         legend: { position: "top" },
-        tooltip: { callbacks: { label: _tipSerie } },
+        tooltip: { callbacks: { label: _tipSerie, footer: _TIP_VER } },
       },
       scales: {
         x: { ticks: { maxRotation: 0, autoSkip: false, callback: _tickRenglones } },

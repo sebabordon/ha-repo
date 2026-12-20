@@ -35,6 +35,41 @@ def get_stats(
     }
 
 
+@router.get("/stats/ids")
+def get_stats_ids(
+    request: Request,
+    fuente:              Optional[str] = Query(None),
+    usuario:             Optional[str] = Query(None),
+    mes:                 Optional[str] = Query(None),
+    meses:               int  = Query(6),
+    moneda:              str  = Query('ARS'),
+    excluir_especiales:  bool = Query(True),
+    categoria:           Optional[str] = Query(None),
+    p_cat:               Optional[str] = Query(None),
+    p_sub:               bool = Query(False),
+    p_mes:               Optional[str] = Query(None),
+    p_fuente:            Optional[str] = Query(None),
+    p_usuario:           Optional[str] = Query(None),
+    p_desc:              Optional[str] = Query(None),
+    tipo:                str  = Query("egreso"),
+):
+    """Movimientos detrás de un punto de un gráfico (ver db.ids_de_grafico).
+    p_sub=true suma las subcategorías de p_cat (porción de un padre)."""
+    require_auth(request)
+    from db import ids_de_grafico, _get_categorias_children_map, _get_all_descendants
+    if moneda not in ('ARS', 'USD', ''):
+        moneda = 'ARS'
+    cats = None
+    if p_cat:
+        cats = [p_cat]
+        if p_sub:
+            cats += list(_get_all_descendants(p_cat, _get_categorias_children_map()))
+    return {"ids": ids_de_grafico(fuente=fuente, usuario=usuario, mes=mes, meses=meses, moneda=moneda,
+                                  excluir_especiales=excluir_especiales, categoria=categoria,
+                                  p_cats=cats, p_mes=p_mes, p_fuente=p_fuente, p_usuario=p_usuario,
+                                  p_desc=p_desc, tipo=tipo if tipo in ("ingreso", "todos") else "egreso")}
+
+
 @router.get("/stats/vencimientos")
 def get_vencimientos(request: Request):
     """Return the most-recent statement per fuente that has a fecha_venc."""
