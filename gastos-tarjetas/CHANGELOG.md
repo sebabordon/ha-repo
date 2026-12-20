@@ -1,3 +1,7 @@
+## 2.0.107
+
+- **Resúmenes PDF en el orden de las cuentas:** en Config → Importación las cuentas salían por orden alfabético y las archivadas quedaban mezcladas. Ahora siguen el mismo orden que la lista de Cuentas, con las archivadas al final y marcadas «(archivada)».
+
 ## 2.0.106
 
 - **Resúmenes PDF plegados por cuenta:** la lista de Config → Importación se hacía muy larga. Ahora cada cuenta muestra su nombre y cuántos resúmenes tiene, y se abre al tocarla.

@@ -5115,9 +5115,12 @@ function _renderResumenes(importaciones) {
   });
   const nombre = f => _cuentaData(f)?.nombre || f;
   const periodo = i => i.mes_resumen || (i.fecha_import || "").slice(0, 7);
-  box.innerHTML = [...porCuenta.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b))).map(f => `
+  // Mismo orden que la lista de Cuentas (las archivadas al final); las fuentes sin cuenta, después.
+  const _orden = _ordenarArchivadas(_cuentasData || []).map(c => c.fuente);
+  const pos = f => { const i = _orden.indexOf(f); return i < 0 ? Infinity : i; };
+  box.innerHTML = [...porCuenta.keys()].sort((a, b) => pos(a) - pos(b) || nombre(a).localeCompare(nombre(b))).map(f => `
     <details class="cfg-plegable" data-fuente="${escHtml(f)}"${_resumenesAbiertas.has(f) ? " open" : ""}>
-    <summary class="cfg-grupo-tit">${escHtml(nombre(f))} (${porCuenta.get(f).length})</summary>
+    <summary class="cfg-grupo-tit">${_nombreOpcion({ nombre: nombre(f), archivada: _cuentaData(f)?.archivada })} (${porCuenta.get(f).length})</summary>
     <div class="cfg-grupo">${porCuenta.get(f).sort((a, b) => periodo(b).localeCompare(periodo(a))).map(i => {
       const url = `${BASE}/api/importaciones/${i.id}/archivo`, hay = i.archivo_bytes != null;
       const estado = hay ? `${Math.max(1, Math.round(i.archivo_bytes / 1024))} KB`
