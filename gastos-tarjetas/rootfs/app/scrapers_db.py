@@ -533,6 +533,60 @@ def _buscar_autorizado(conn, fuente: str, fecha: str, moneda: str, monto: str,
     return None
 
 
+def _buscar_gemelo_cocos(conn, fuente: str, fecha: str, moneda: str, monto: str,
+                         desc: str, uid: str):
+    """
+    Cocos informa un movimiento primero sin id (el scraper arma uno "syn_...") y
+    días después con su id real ("cm_"/"tk_"), a veces con otra fecha y otro
+    texto. Devuelve la fila ya guardada que es la otra versión de éste, o None.
+
+    Uno a uno: la fila se queda con el id real en transaction_id (y el provisorio
+    en syn_id), así no puede absorber un segundo movimiento del mismo importe.
+    """
+    from datetime import date, timedelta
+    provisorio = uid.startswith("syn_")
+    try:
+        dia = date.fromisoformat(fecha)
+    except ValueError:
+        return None
+    rows = conn.execute(
+        """SELECT id, fecha, gasto_id, raw_data FROM movimientos_raw
+           WHERE fuente = ? AND moneda = ? AND CAST(monto AS REAL) = CAST(? AS REAL)
+             AND fecha BETWEEN ? AND ?
+           ORDER BY ABS(julianday(fecha) - julianday(?)), id""",
+        (fuente, moneda, monto, (dia - timedelta(days=3)).isoformat(),
+         (dia + timedelta(days=3)).isoformat(), fecha),
+    ).fetchall()
+    for r in rows:
+        try:
+            rd = json.loads(r["raw_data"] or "{}")
+        except ValueError:
+            continue
+        otro = str(rd.get("transaction_id") or "")
+        if provisorio:
+            # Llega la versión provisoria de uno ya guardado con id real.
+            if otro.startswith(("cm_", "tk_")) and rd.get("syn_id") in (None, uid):
+                rd["syn_id"] = uid
+                conn.execute("UPDATE movimientos_raw SET raw_data=? WHERE id=?",
+                             (json.dumps(rd), r["id"]))
+                return r
+        elif otro.startswith("syn_"):
+            # Llega el id real de uno guardado como provisorio.
+            rd["syn_id"], rd["transaction_id"] = otro, uid
+            conn.execute(
+                "UPDATE movimientos_raw SET fecha=?, descripcion=?, raw_data=? WHERE id=?",
+                (fecha, desc, json.dumps(rd), r["id"]),
+            )
+            if r["gasto_id"]:
+                # Solo el nombre de relleno: cualquier otro texto se respeta.
+                conn.execute(
+                    "UPDATE gastos SET descripcion=? WHERE id=? AND descripcion='Movimiento Cocos'",
+                    (desc, r["gasto_id"]),
+                )
+            return r
+    return None
+
+
 def insert_movimientos_raw(
     movimientos: list[dict],
     _out_inserted: list[dict] | None = None,
@@ -625,6 +679,14 @@ def insert_movimientos_raw(
                     ).fetchone()
                     if existing:
                         existing_check_name = "scraper_uid_edge_case"
+
+            # Cocos: el mismo movimiento con id provisorio y con id real.
+            if (not existing and scraper_uid and scraper_uid[0] == "transaction_id"
+                    and scraper_uid[1].startswith(("syn_", "cm_", "tk_"))):
+                existing = _buscar_gemelo_cocos(
+                    conn, fuente, fecha, moneda, monto, desc, scraper_uid[1])
+                if existing:
+                    existing_check_name = "cocos_provisorio"
 
             # Dedup por saldo corriente real (modo filtro_fecha_api=False).
             # BBVA devuelve el saldo RESULTANTE de cada movimiento: para el MISMO

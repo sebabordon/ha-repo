@@ -1,3 +1,7 @@
+## 2.0.104
+
+- **Movimientos duplicados en Cocos:** Cocos informa algunos movimientos primero sin identificador y días después con el definitivo (a veces con otra fecha o descripción), y se cargaban dos veces. Ahora se reconocen como el mismo (mismo monto, hasta 3 días de diferencia, uno a uno). Si el primero quedó como «Movimiento Cocos», toma el nombre real. Los duplicados ya cargados no se borran solos.
+
 ## 2.0.103
 
 - **Consumos duplicados en las tarjetas BBVA:** cuando un consumo pasaba de autorizado a liquidado y BBVA le cambiaba el texto («help.hbomax.com» → «help hbomax com», «AUTOPISTAS URBANAS» → «AUTOPISTAS URBAN 000…»), se cargaba dos veces. Ahora se reconocen como el mismo consumo (misma tarjeta, fecha, monto y comienzo del comercio, uno a uno). Los duplicados ya cargados no se borran solos.
