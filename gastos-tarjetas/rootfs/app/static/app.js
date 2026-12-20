@@ -2008,43 +2008,12 @@ _hoyListo.then(loadChartLayout);  // trae el layout, arma la grilla y marca _lay
 
 // ── Charts tab ────────────────────────────────────────────────────────────────
 const _charts = {};
-let _crossFilterCat  = null;
-let _donutDrillCat  = null;  // drill-down visual sin llamada API
-let _donutData      = [];    // cache de datos del donut para restaurar al salir
 
 // Consistent color map built by _drawDonut so all charts share the same
 // category→color assignment.
 const _categoryColors = {};
 function _catColor(cat, fallbackIdx) {
   return _categoryColors[cat] || PALETTE[fallbackIdx % PALETTE.length];
-}
-
-function setCrossFilter(cat) {
-  if (_crossFilterCat === cat) { clearCrossFilter(); return; }
-  _crossFilterCat = cat;
-  const badge = document.getElementById("cross-filter-badge");
-  document.getElementById("cross-filter-label").textContent = cat;
-  badge.style.display = "";
-  loadCharts();
-}
-function _setDonutDrill(cat) {
-  _donutDrillCat = cat;
-  const badge = document.getElementById("cross-filter-badge");
-  document.getElementById("cross-filter-label").textContent = "↳ " + cat;
-  badge.style.display = "";
-  _drawDonut(_donutData);   // re-dibuja solo el donut con datos ya cacheados
-}
-
-function clearCrossFilter() {
-  if (_donutDrillCat) {                             // salir del drill-down visual
-    _donutDrillCat = null;
-    document.getElementById("cross-filter-badge").style.display = "none";
-    _drawDonut(_donutData);
-    return;
-  }
-  _crossFilterCat = null;
-  document.getElementById("cross-filter-badge").style.display = "none";
-  loadCharts();
 }
 
 function _chartParams() {
@@ -2060,7 +2029,6 @@ function _chartParams() {
   if (mes)             p.set("mes",       mes);
   else                 p.set("meses",     meses);
   if (moneda)          p.set("moneda",    moneda);
-  if (_crossFilterCat) p.set("categoria", _crossFilterCat);
   p.set("excluir_especiales", excluirEsp ? "true" : "false");
   return p;
 }
@@ -2069,18 +2037,7 @@ async function loadCharts() {
   const res  = await api(`/api/stats?${_chartParams()}`);
   const data = await res.json();
 
-  // The category donut always shows ALL categories (so the gray dimming makes
-  // sense). When cross-filtering we make a second call without the categoria
-  // param so we get the full list, then dim non-selected slices client-side.
-  if (_crossFilterCat) {
-    const p = new URLSearchParams(_chartParams().toString());
-    p.delete("categoria");
-    const res2 = await api(`/api/stats?${p}`);
-    const data2 = await res2.json();
-    _drawDonut(data2.by_category);
-  } else {
-    _drawDonut(data.by_category);
-  }
+  _drawDonut(data.by_category);
   _drawTopDesc(data.top_descriptions);
   _drawMonthlyCat(data.monthly_by_category);
   _drawByFuente(data.by_fuente);
@@ -2259,7 +2216,6 @@ async function _drawCustomChart(cid) {
   if (usr)            p.set("usuario", usr);
   if (moneda)         p.set("moneda",  moneda);
   if (filtros.categoria) p.set("categoria", filtros.categoria);
-  if (_crossFilterCat)   p.set("categoria", _crossFilterCat);
   p.set("excluir_especiales", excl ? "true" : "false");
 
   const res  = await api(`/api/stats/pivot?${p}`);
@@ -2450,29 +2406,17 @@ function _rangoGraficos() {
 const _TIP_VER = () => "Tocá para ver los movimientos";
 
 function _drawDonut(data) {
-  // Cachear los datos top-level (solo cuando no estamos ya en drill-down)
-  if (!_donutDrillCat) _donutData = data;
-
-  const drillChildren = _donutDrillCat ? (_catHierarchy[_donutDrillCat] || []) : [];
-  const isDrillDown   = drillChildren.length > 0;
-  const displayData   = isDrillDown
-    ? data.filter(d => drillChildren.includes(d.categoria))
-    : data;
-
-  const total = displayData.reduce((s, d) => s + (d.total || 0), 0);
+  const total = data.reduce((s, d) => s + (d.total || 0), 0);
   const _tc = document.getElementById("total-category");
   if (_tc) _tc.textContent = total ? ` — ${_fmtNum2(total)}` : "";
-  const top = (displayData.length ? displayData : data).slice(0, 12);
+  const top = data.slice(0, 12);
   top.forEach((d, i) => { _categoryColors[d.categoria] = PALETTE[i % PALETTE.length]; });
   _destroyAndCreate("chart-by-category", {
     type: "doughnut",
     data: {
       labels:   top.map(d => d.categoria),
       datasets: [{ data: top.map(d => d.total),
-        backgroundColor: top.map(d =>
-          !isDrillDown && _crossFilterCat && d.categoria !== _crossFilterCat
-            ? "#d1d5db"
-            : _categoryColors[d.categoria]),
+        backgroundColor: top.map(d => _categoryColors[d.categoria]),
         borderWidth: 2, borderColor: _cssVar("--c-surface", "#fff") }],
     },
     options: {
@@ -2549,7 +2493,9 @@ function _drawMonthlyCat(rows) {
       responsive: true, maintainAspectRatio: true,
       onClick: _clicGrafico(el => {
         const cat = cats[el.datasetIndex], mes = months[el.index];
-        _verDelGrafico(_chartParams(), { p_cat: cat, p_mes: mes }, `de ${cat} · ${_fmtMes(mes)}`);
+        // Este gráfico no usa el mes de arriba (siempre muestra la ventana de meses).
+        const base = _chartParams(); base.delete("mes");
+        _verDelGrafico(base, { p_cat: cat, p_mes: mes }, `de ${cat} · ${_fmtMes(mes)}`);
       }),
       plugins: {
         legend: { position:"top", labels:{ boxWidth:12 } },

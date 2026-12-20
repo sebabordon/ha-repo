@@ -1,3 +1,9 @@
+## 2.0.114
+
+- Se borró el filtro cruzado de Gráficos que quedó sin uso desde la 2.0.113 (el aviso «categoría ×» arriba de los gráficos, el gris de las porciones no elegidas y la vista de subcategorías de la torta).
+- Tocar una barra de «Egresos por categoría — mes a mes» con un mes elegido arriba no mostraba nada: ese gráfico siempre muestra la ventana de meses y el clic mandaba igual el mes de arriba. Ahora lo ignora, como el gráfico.
+- Todos los gráficos que abren sus movimientos muestran la manito al pasar el mouse (antes solo cuatro).
+
 ## 2.0.113
 
 - **Tocar un gráfico muestra sus movimientos, en todos:** antes algunos filtraban el resto de los gráficos (categorías, mes a mes, fuente, persona) y otros no hacían nada (Presupuesto vs. real, mensual de egresos e ingresos, Top 15, los personalizados). Ahora tocar cualquier barra, porción o punto abre Movimientos con exactamente los movimientos que lo forman, con una etiqueta que dice de dónde vienen («5 movimientos de Restaurante · Nov 26»). El Forecast queda sin clic porque es futuro.
