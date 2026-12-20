@@ -1,3 +1,7 @@
+## 2.0.103
+
+- **Consumos duplicados en las tarjetas BBVA:** cuando un consumo pasaba de autorizado a liquidado y BBVA le cambiaba el texto («help.hbomax.com» → «help hbomax com», «AUTOPISTAS URBANAS» → «AUTOPISTAS URBAN 000…»), se cargaba dos veces. Ahora se reconocen como el mismo consumo (misma tarjeta, fecha, monto y comienzo del comercio, uno a uno). Los duplicados ya cargados no se borran solos.
+
 ## 2.0.102
 
 - **Tarjeta MP y Reservas con la barra de estado del scraper de MP:** en Hoy, la cuenta Tarjeta MP y las Reservas de MP ahora muestran la barrita de estado del scraper que las alimenta (verde = último run OK, roja = falló, amarilla = atrasado), igual que la cuenta MercadoPago. También tienen el botón para forzar la actualización, que corre el scraper de MP. No quedan vinculadas al scraper, para que el scheduler no les mande los movimientos de la cuenta MercadoPago: solo muestran su estado.

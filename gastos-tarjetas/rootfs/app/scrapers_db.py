@@ -9,6 +9,7 @@ fallback para mantener compatibilidad.
 import json
 import logging
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -496,6 +497,42 @@ def _backfill_cardholder(conn, raw_id: int, cardholder: str, fuente: str) -> boo
     return changed
 
 
+def _comercio_prefijo(desc: str) -> str:
+    """Primeros 4 alfanuméricos del comercio, sin el prefijo DLO*/DLOCAL*."""
+    d = re.sub(r"^\s*DLO(CAL)?\*", "", desc or "", flags=re.IGNORECASE)
+    return "".join(c for c in d.upper() if c.isalnum())[:4]
+
+
+def _buscar_autorizado(conn, fuente: str, fecha: str, moneda: str, monto: str,
+                       desc: str, tarjeta, excluir: set[int]):
+    """
+    Fila AUTHORIZED de la que el consumo liquidado (PURCHASE) es la segunda
+    versión: BBVA reescribe el texto al liquidar ("help.hbomax.com" →
+    "help hbomax com", "AUTOPISTAS URBANAS" → "AUTOPISTAS URBAN 0000...").
+    La fila no se modifica: las corridas siguientes la vuelven a encontrar igual.
+    """
+    prefijo = _comercio_prefijo(desc)
+    if not prefijo:
+        return None
+    rows = conn.execute(
+        """SELECT id, descripcion, raw_data FROM movimientos_raw
+           WHERE fuente = ? AND fecha = ? AND moneda = ?
+             AND CAST(monto AS REAL) = CAST(? AS REAL)
+           ORDER BY id""",
+        (fuente, fecha, moneda, monto),
+    ).fetchall()
+    for r in rows:
+        if r["id"] in excluir or _comercio_prefijo(r["descripcion"]) != prefijo:
+            continue
+        try:
+            rd = json.loads(r["raw_data"] or "{}")
+        except ValueError:
+            continue
+        if rd.get("tx_type") == "AUTHORIZED" and rd.get("tarjeta") == tarjeta:
+            return r
+    return None
+
+
 def insert_movimientos_raw(
     movimientos: list[dict],
     _out_inserted: list[dict] | None = None,
@@ -703,6 +740,15 @@ def insert_movimientos_raw(
                 ).fetchone()
                 if existing:
                     existing_check_name = "fallback_descriptor"
+
+            # Consumo de tarjeta que pasó de autorizado a liquidado.
+            if not existing and not scraper_uid and raw.get("tx_type") == "PURCHASE":
+                existing = _buscar_autorizado(
+                    conn, fuente, fecha, moneda, monto, desc,
+                    raw.get("tarjeta"), _used_raw_ids,
+                )
+                if existing:
+                    existing_check_name = "autorizado_liquidado"
 
             # Cross-run: mismo día + mismo monto pero la descripción cambió de
             # mayúsculas o le agregaron un sufijo (típico de tarjetas de crédito
