@@ -6,6 +6,7 @@ from fastapi import APIRouter, File, Form, UploadFile, Request, HTTPException
 
 from auth import require_auth
 from uploads import leer_subida, TOPE_RESUMEN
+import resumenes
 
 logger = logging.getLogger(__name__)
 from categorizer import categorize
@@ -42,6 +43,9 @@ async def upload_file(
 
     filename_key = file.filename or effective_fuente
     if importacion_exists(effective_fuente, filename_key):
+        # Volver a subir un resumen ya importado sirve para guardar su archivo.
+        if resumenes.falta(effective_fuente, filename_key):
+            resumenes.guardar(effective_fuente, filename_key, await leer_subida(file, TOPE_RESUMEN))
         return {
             "importados": 0,
             "total_parseados": 0,
@@ -153,6 +157,7 @@ async def upload_file(
         "proximo_venc":    str(proximo_venc)      if proximo_venc    else None,
     }
     count = insert_gastos(records, import_info=import_info)
+    resumenes.guardar(effective_fuente, import_info["archivo"], content)
     try:   # extracciones nuevas → transferencia a efectivo (si está activado en Config)
         from db import aplicar_extracciones_auto
         aplicar_extracciones_auto()

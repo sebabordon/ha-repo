@@ -113,6 +113,9 @@ _DEFAULT_CONFIG: dict = {
     # Tipo de cotización a usar al convertir presupuestos/gastos en USD a ARS.
     # Valores: "tarjeta" (oficial + impuestos, default), "oficial", "blue".
     "tc_dolar_tipo": "tarjeta",
+    # ── Archivos de los resúmenes (Config → Importación) ─────────────────────
+    "guardar_resumenes": True,
+    "resumenes_conservar_meses": 24,    # 0 = siempre
 }
 
 

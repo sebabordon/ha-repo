@@ -288,6 +288,7 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 .btn.btn-pagado { background: var(--c-ok-bg); color: var(--text-ok); font-weight: 600; }
 @media (any-hover: hover) { .btn.btn-pagado:hover { background: color-mix(in srgb, var(--c-ok-bg) 85%, var(--c-ok)); } }
 .btn.btn-sm { padding: .25rem .6rem; font-size: var(--fs-sm); }
+a.btn { text-decoration: none; }
 .btn.btn-action { padding: 0; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; }
 .fecha-input {
   border: none; background: transparent; font-size: inherit;

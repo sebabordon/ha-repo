@@ -1542,6 +1542,7 @@ class BbvaScraper(BaseScraper):
         """
         from datetime import date
         from db import importacion_exists
+        import resumenes
 
         cutoff, years = self._resumenes_window(config)
         log_fn(f"Buscando resúmenes PDF de Caja de Ahorro (desde {cutoff.isoformat()})…")
@@ -1575,7 +1576,7 @@ class BbvaScraper(BaseScraper):
             reporte  = (ex.get("reporte") or "").strip()
             filename = f"BBVA_CUENTA_ARS_{reporte}_auto.pdf"
 
-            if importacion_exists(fuente_target, filename):
+            if importacion_exists(fuente_target, filename) and not resumenes.falta(fuente_target, filename):
                 log_fn(f"  [cuenta] al día ({ex.get('fechaCierre')})")
                 continue
 
@@ -1585,8 +1586,10 @@ class BbvaScraper(BaseScraper):
                 continue
 
             log_fn(f"  [cuenta] PDF descargado ({len(pdf_bytes):,} bytes), importando…")
-            self._import_resumen(pdf_bytes, filename, "bbva_cuenta", fuente_target, config, log_fn)
-            importados += 1
+            if not importacion_exists(fuente_target, filename):
+                self._import_resumen(pdf_bytes, filename, "bbva_cuenta", fuente_target, config, log_fn)
+                importados += 1
+            resumenes.guardar(fuente_target, filename, pdf_bytes, log_fn)
 
         if importados:
             log_fn(f"  [cuenta] {importados} resumen(es) nuevos importados")

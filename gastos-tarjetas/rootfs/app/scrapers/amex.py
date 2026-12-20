@@ -1368,6 +1368,7 @@ class AmexScraper(BaseScraper):
         sin necesidad de llamadas a API ni tokens adicionales.
         """
         from db import importacion_exists
+        import resumenes
 
         log_fn("Buscando resúmenes PDF AMEX…")
 
@@ -1543,7 +1544,7 @@ class AmexScraper(BaseScraper):
                 continue
 
             filename = f"AMEX_{date}_auto.pdf"
-            if importacion_exists("amex", filename):
+            if importacion_exists("amex", filename) and not resumenes.falta("amex", filename):
                 log_fn(f"  [amex-pdf] al día ({date or link.get('title', '')})")
                 continue
 
@@ -1551,10 +1552,12 @@ class AmexScraper(BaseScraper):
             pdf_bytes = self._fetch_amex_pdf(driver, url, log_fn)
             if not pdf_bytes:
                 continue  # error de descarga puntual, seguir con el resto
-            count = self._import_resumen_amex(pdf_bytes, filename, log_fn)
-            log_fn(f"  [amex-pdf] {filename}: {count} gastos importados")
-            if count > 0:
-                importados += 1
+            if not importacion_exists("amex", filename):
+                count = self._import_resumen_amex(pdf_bytes, filename, log_fn)
+                log_fn(f"  [amex-pdf] {filename}: {count} gastos importados")
+                if count > 0:
+                    importados += 1
+            resumenes.guardar("amex", filename, pdf_bytes, log_fn)
 
         if importados:
             log_fn(f"  [amex-pdf] {importados} resumen(es) nuevos importados")

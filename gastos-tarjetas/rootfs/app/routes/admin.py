@@ -300,7 +300,7 @@ async def admin_reset_password(
 
 
 @router.get("/export-all")
-async def admin_export_all(request: Request):
+def admin_export_all(request: Request):
     """Descarga un .zip con TODO /data (todos los usuarios + credenciales cifradas)."""
     if not _require_admin(request):
         return _redirect(request, "/")
@@ -312,12 +312,13 @@ async def admin_export_all(request: Request):
         tmp_zip,
         media_type="application/zip",
         filename=f"snap-budget_full_{stamp}.zip",
+        headers={"Content-Encoding": "identity"},
         background=BackgroundTask(lambda: os.path.exists(tmp_zip) and os.unlink(tmp_zip)),
     )
 
 
 @router.post("/import-all", response_class=HTMLResponse)
-async def admin_import_all(request: Request, file: UploadFile = File(...)):
+def admin_import_all(request: Request, file: UploadFile = File(...)):
     """
     Restaura un backup completo (.zip de /admin/export-all). SOBRESCRIBE los
     archivos presentes en el backup; los usuarios/archivos que no estén en el
@@ -327,18 +328,11 @@ async def admin_import_all(request: Request, file: UploadFile = File(...)):
     if not _require_admin(request):
         return _redirect(request, "/")
 
-    from uploads import leer_subida, leer_del_zip, TOPE_BACKUP_TODO
+    from uploads import abrir_zip_subido, extraer_del_zip, TOPE_BACKUP_TODO
     try:
-        raw = await leer_subida(file, TOPE_BACKUP_TODO)
+        zf = abrir_zip_subido(file, TOPE_BACKUP_TODO)
     except HTTPException as e:
         return _render_panel(request, f"Error: {e.detail}")
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile:
-        return _render_panel(request, "Error: el archivo no es un .zip válido.")
-    # Tope del total descomprimido (zip-bomb): se mira antes de escribir nada.
-    if sum(i.file_size for i in zf.infolist()) > TOPE_BACKUP_TODO:
-        return _render_panel(request, "Error: el backup descomprimido supera el máximo permitido.")
 
     names = [n for n in zf.namelist() if not n.endswith("/")]
     if "users.json" not in names:
@@ -360,18 +354,23 @@ async def admin_import_all(request: Request, file: UploadFile = File(...)):
         if target is None:
             skipped.append(name)  # ruta peligrosa (zip-slip) — se descarta
             continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        # A un temporal y recién después se reemplaza: nunca queda un archivo a medias.
+        tmp = target + ".restore_tmp"
         try:
-            data = leer_del_zip(zf, name, TOPE_BACKUP_TODO)
+            extraer_del_zip(zf, name, tmp, TOPE_BACKUP_TODO)
         except HTTPException:
+            os.unlink(tmp)
             skipped.append(name)
             continue
         # Validar que las .db sean SQLite reales antes de pisar nada.
-        if name.endswith(".db") and not data.startswith(_SQLITE_MAGIC):
-            skipped.append(name)
-            continue
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        # Borrar WAL/SHM viejos para que SQLite no los aplique sobre la DB nueva.
         if name.endswith(".db"):
+            with open(tmp, "rb") as f:
+                if f.read(16) != _SQLITE_MAGIC:
+                    os.unlink(tmp)
+                    skipped.append(name)
+                    continue
+            # Borrar WAL/SHM viejos para que SQLite no los aplique sobre la DB nueva.
             for ext in ("-wal", "-shm"):
                 p = target + ext
                 if os.path.exists(p):
@@ -379,8 +378,7 @@ async def admin_import_all(request: Request, file: UploadFile = File(...)):
                         os.unlink(p)
                     except OSError:
                         pass
-        with open(target, "wb") as f:
-            f.write(data)
+        os.replace(tmp, target)
         restored += 1
 
     msg = (f"Restaurados {restored} archivos. "

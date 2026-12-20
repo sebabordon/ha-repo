@@ -529,6 +529,10 @@ def init_db():
             conn.execute("ALTER TABLE importaciones ADD COLUMN proximo_cierre TEXT")
         if "proximo_venc"   not in icols:
             conn.execute("ALTER TABLE importaciones ADD COLUMN proximo_venc TEXT")
+        if "archivo_path"    not in icols:
+            conn.execute("ALTER TABLE importaciones ADD COLUMN archivo_path TEXT")
+        if "archivo_purgado" not in icols:
+            conn.execute("ALTER TABLE importaciones ADD COLUMN archivo_purgado INTEGER DEFAULT 0")
 
         # Cuentas iniciales: solo se siembran cuando la tabla se crea (usuario nuevo). Antes se
         # re-insertaban en cada arranque, así que una cuenta borrada volvía al reiniciar.
@@ -1606,8 +1610,8 @@ def insert_gastos(gastos: list[dict], import_info: dict = None) -> int:
             )
             import_id = cur.lastrowid
 
-        before = conn.execute("SELECT total_changes()").fetchone()[0]
-        conn.executemany(
+        # rowcount no cuenta lo que hacen los triggers (total_changes sí, y duplicaba la cuenta)
+        cur = conn.executemany(
             """INSERT INTO gastos
                (fecha, descripcion, monto, moneda, fuente, categoria, categoria_fuente, archivo_origen, usuario, import_id, tc_ars)
                VALUES (:fecha, :descripcion, :monto, :moneda, :fuente, :categoria, :categoria_fuente, :archivo_origen, :usuario, :import_id, :tc_ars)""",
@@ -1623,7 +1627,7 @@ def insert_gastos(gastos: list[dict], import_info: dict = None) -> int:
                 for g in gastos
             ],
         )
-        count = conn.execute("SELECT total_changes()").fetchone()[0] - before
+        count = cur.rowcount
         if import_id:
             conn.execute("UPDATE importaciones SET cantidad = ? WHERE id = ?", (count, import_id))
         return count
@@ -1652,7 +1656,10 @@ def importacion_exists_mes(fuente: str, mes_resumen: str) -> bool:
 def list_importaciones() -> list[dict]:
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT id, fuente, archivo, mes_resumen, fecha_import, cantidad, fecha_venc "
+            # Los movimientos que tiene HOY cada importación (el guardado quedaba inflado)
+            "SELECT id, fuente, archivo, mes_resumen, fecha_import, fecha_venc, "
+            "(SELECT COUNT(*) FROM gastos g WHERE g.import_id = importaciones.id) AS cantidad, "
+            "archivo_path, archivo_purgado "
             "FROM importaciones ORDER BY id DESC"
         ).fetchall()
     return [dict(r) for r in rows]

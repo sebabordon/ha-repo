@@ -6,7 +6,7 @@ from typing import Optional
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from fastapi import APIRouter, HTTPException, Request, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
 
 from auth import require_auth
 from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas, listar_puntas_creadas, deshacer_punta, ignorar_extracciones,
@@ -51,7 +51,43 @@ def get_monthly(request: Request):
 @router.get("/importaciones")
 def get_importaciones(request: Request):
     require_auth(request)
-    return list_importaciones()
+    import os
+    import resumenes
+    filas = list_importaciones()
+    for f in filas:
+        full = resumenes.ruta(f.pop("archivo_path", None))
+        f["archivo_bytes"] = os.path.getsize(full) if full else None
+    return filas
+
+
+@router.get("/importaciones/{import_id}/archivo")
+def get_importacion_archivo(import_id: int, request: Request, descargar: bool = Query(False)):
+    require_auth(request)
+    import resumenes
+    imp = next((i for i in list_importaciones() if i["id"] == import_id), None)
+    full = resumenes.ruta(imp["archivo_path"]) if imp else None
+    if not full:
+        raise HTTPException(404, "No hay archivo guardado para este resumen.")
+    nombre = re.sub(r"[^A-Za-z0-9._-]+", "_", imp["archivo"] or "resumen")
+    es_pdf = nombre.lower().endswith(".pdf")
+    return FileResponse(
+        full,
+        media_type="application/pdf" if es_pdf else "application/octet-stream",
+        filename=nombre,
+        content_disposition_type="inline" if es_pdf and not descargar else "attachment",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+    )
+
+
+@router.delete("/importaciones/{import_id}")
+def delete_importacion(import_id: int, request: Request):
+    require_auth(request)
+    import resumenes
+    if not any(i["id"] == import_id for i in list_importaciones()):
+        raise HTTPException(404, "Importación no encontrada.")
+    deleted = delete_all_gastos(import_id=import_id)
+    resumenes.borrar_huerfanos()
+    return {"eliminados": deleted}
 
 
 @router.get("/categorias")
@@ -362,6 +398,8 @@ def delete_all(
 ):
     require_auth(request)
     deleted = delete_all_gastos(fuente=fuente, import_id=import_id)
+    import resumenes
+    resumenes.borrar_huerfanos()
     return {"ok": True, "eliminados": deleted, "fuente": fuente, "import_id": import_id}
 
 

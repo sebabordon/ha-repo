@@ -13,8 +13,8 @@ MB = 1024 * 1024
 # per-usuario típico < 50 MB).
 TOPE_RESUMEN  = 50 * MB     # PDF / XLSX / CSV de un banco
 TOPE_REGLAS   = 5 * MB      # rules.yaml
-TOPE_BACKUP   = 300 * MB    # backup .zip de un usuario (y su gastos.db descomprimido)
-TOPE_BACKUP_TODO = 1024 * MB  # backup completo del admin (todos los usuarios)
+TOPE_BACKUP   = 1024 * MB   # backup .zip de un usuario, con sus resúmenes (se procesa en disco)
+TOPE_BACKUP_TODO = 4096 * MB  # backup completo del admin (todos los usuarios)
 
 _CHUNK = MB
 
@@ -50,3 +50,35 @@ def leer_del_zip(zf, nombre: str, limite: int) -> bytes:
     if len(data) > limite:
         raise _demasiado_grande(limite)
     return data
+
+
+def abrir_zip_subido(file, limite: int):
+    """ZipFile sobre una subida SIN cargarla en memoria (Starlette ya la dejó en un
+    temporal en disco). Corta si pesa más de `limite`, comprimida o descomprimida."""
+    import zipfile
+    f = file.file
+    f.seek(0, 2)
+    if f.tell() > limite:
+        raise _demasiado_grande(limite)
+    f.seek(0)
+    try:
+        zf = zipfile.ZipFile(f)
+    except zipfile.BadZipFile:
+        raise HTTPException(400, "El archivo no es un .zip válido.")
+    if sum(i.file_size for i in zf.infolist()) > limite:
+        raise _demasiado_grande(limite)
+    return zf
+
+
+def extraer_del_zip(zf, nombre: str, destino: str, limite: int) -> None:
+    """Copia un miembro del zip a `destino` de a pedazos, con tope real."""
+    total = 0
+    with zf.open(nombre) as origen, open(destino, "wb") as salida:
+        while True:
+            chunk = origen.read(_CHUNK)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > limite:
+                raise _demasiado_grande(limite)
+            salida.write(chunk)

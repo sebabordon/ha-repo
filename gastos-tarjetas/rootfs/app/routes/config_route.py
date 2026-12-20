@@ -171,6 +171,31 @@ def put_dedup_config(body: dict, request: Request):
     return {"ok": True}
 
 
+@router.get("/config/resumenes")
+def get_resumenes_config(request: Request):
+    require_auth(request)
+    from user_config import config_default
+    cfg = read_user_config()
+    return {k: (cfg.get(k) if cfg.get(k) is not None else config_default(k))
+            for k in ("guardar_resumenes", "resumenes_conservar_meses")}
+
+
+@router.put("/config/resumenes")
+def put_resumenes_config(body: dict, request: Request):
+    require_auth(request)
+    cfg = read_user_config()
+    if "guardar_resumenes" in body:
+        cfg["guardar_resumenes"] = bool(body["guardar_resumenes"])
+    if "resumenes_conservar_meses" in body:
+        try:
+            cfg["resumenes_conservar_meses"] = max(0, min(600, int(body["resumenes_conservar_meses"])))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "El plazo debe ser un número de meses.")
+        cfg.pop("resumenes_ultima_purga", None)   # el plazo nuevo se aplica en la próxima revisión
+    write_user_config(cfg)
+    return {"ok": True}
+
+
 @router.get("/config/periodo")
 def get_periodo_config(request: Request):
     require_auth(request)
@@ -548,11 +573,23 @@ def export_backup(request: Request):
                 p = os.path.join(data_dir, fname)
                 if os.path.exists(p):
                     z.write(p, fname)
+            # Archivos de los resúmenes: ya vienen comprimidos, se copian tal cual.
+            # z.write los lee de a pedazos desde disco.
+            for root, _dirs, files in os.walk(os.path.join(data_dir, "resumenes")):
+                for fn in files:
+                    if fn.endswith(".tmp"):
+                        continue
+                    full = os.path.join(root, fn)
+                    try:
+                        z.write(full, os.path.relpath(full, data_dir), compress_type=zipfile.ZIP_STORED)
+                    except FileNotFoundError:
+                        pass  # purgado o borrado mientras se armaba el zip
             manifest = {
+                "incluye_resumenes": True,
                 "app_version": APP_VERSION,
                 "created_at":  datetime.now().isoformat(timespec="seconds"),
                 "contents":    "gastos.db (sin credenciales de scrapers) + "
-                               + ", ".join(_BACKUP_FILES),
+                               + ", ".join(_BACKUP_FILES) + ", resumenes/",
             }
             z.writestr("backup_manifest.json",
                        json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -565,39 +602,32 @@ def export_backup(request: Request):
         tmp_zip,
         media_type="application/zip",
         filename=f"gastos_backup_{stamp}.zip",
+        # Un zip no se vuelve a comprimir: conserva el Content-Length (barra de avance).
+        headers={"Content-Encoding": "identity"},
         background=BackgroundTask(lambda: os.path.exists(tmp_zip) and os.unlink(tmp_zip)),
     )
 
 
 @router.post("/config/import-backup")
-async def import_backup(request: Request, file: UploadFile = File(...)):
+def import_backup(request: Request, file: UploadFile = File(...)):
     """
     Restaura un backup completo (.zip) generado por /config/export-backup.
 
-    REEMPLAZA la base de datos y los archivos de config del usuario actual.
-    Valida que el .zip traiga un gastos.db SQLite íntegro antes de pisar nada.
+    REEMPLAZA la base de datos, los archivos de config y los resúmenes del usuario
+    actual. Valida que el .zip traiga un gastos.db SQLite íntegro antes de pisar nada.
+    Todo se copia de disco a disco: el tamaño del backup no pasa por la memoria.
     """
     require_auth(request)
     import os
-    import io
+    import shutil
     import sqlite3
-    import zipfile
     from userctx import get_data_dir, get_db_path
-    from uploads import leer_subida, leer_del_zip, TOPE_BACKUP, TOPE_REGLAS
+    from uploads import abrir_zip_subido, extraer_del_zip, leer_del_zip, TOPE_BACKUP, TOPE_REGLAS, TOPE_RESUMEN
 
-    raw = await leer_subida(file, TOPE_BACKUP)
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile:
-        raise HTTPException(400, "El archivo no es un .zip válido.")
-
+    zf = abrir_zip_subido(file, TOPE_BACKUP)
     names = set(zf.namelist())
     if "gastos.db" not in names:
         raise HTTPException(400, "El backup no contiene gastos.db — ¿es un backup de Gastos?")
-
-    db_bytes = leer_del_zip(zf, "gastos.db", TOPE_BACKUP)
-    if not db_bytes.startswith(b"SQLite format 3\x00"):
-        raise HTTPException(400, "El gastos.db del backup no es una base SQLite válida.")
 
     data_dir = get_data_dir()
     os.makedirs(data_dir, exist_ok=True)
@@ -605,8 +635,12 @@ async def import_backup(request: Request, file: UploadFile = File(...)):
 
     # 1. Escribir la DB a un temp en el mismo dir y validarla antes de reemplazar.
     tmp = db_path + ".restore_tmp"
-    with open(tmp, "wb") as f:
-        f.write(db_bytes)
+    extraer_del_zip(zf, "gastos.db", tmp, TOPE_BACKUP)
+    with open(tmp, "rb") as f:
+        es_sqlite = f.read(16) == b"SQLite format 3\x00"
+    if not es_sqlite:
+        os.unlink(tmp)
+        raise HTTPException(400, "El gastos.db del backup no es una base SQLite válida.")
     try:
         chk = sqlite3.connect(f"file:{tmp}?mode=ro", uri=True)
         try:
@@ -624,6 +658,24 @@ async def import_backup(request: Request, file: UploadFile = File(...)):
             os.unlink(tmp)
         raise HTTPException(400, "El gastos.db del backup no se pudo abrir.")
 
+    # Los resúmenes se extraen a una carpeta aparte ANTES de reemplazar nada: si el
+    # disco se llena, los datos actuales quedan intactos. Solo nombres planos
+    # resumenes/<cuenta>/<archivo> (sin zip-slip).
+    patron = re.compile(r"^resumenes/[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*$")
+    archivos = [n for n in names if patron.match(n)]
+    destino = os.path.join(data_dir, "resumenes")
+    staging = destino + ".restore_tmp"
+    shutil.rmtree(staging, ignore_errors=True)
+    try:
+        for n in archivos:
+            full = os.path.join(staging, *n.split("/")[1:])
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            extraer_del_zip(zf, n, full, TOPE_RESUMEN)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        os.unlink(tmp)
+        raise
+
     # Borrar WAL/SHM viejos para que SQLite no los aplique sobre la DB nueva.
     for ext in ("-wal", "-shm"):
         p = db_path + ext
@@ -634,6 +686,11 @@ async def import_backup(request: Request, file: UploadFile = File(...)):
                 pass
     os.replace(tmp, db_path)
     restored = ["gastos.db"]
+    # Un backup anterior a los resúmenes no trae ninguno: los actuales se conservan.
+    if archivos:
+        shutil.rmtree(destino, ignore_errors=True)
+        os.replace(staging, destino)
+        restored.append(f"{len(archivos)} resúmenes")
 
     # 2. Archivos de config (whitelist por basename, sin paths → sin zip-slip).
     for fname in _BACKUP_FILES:

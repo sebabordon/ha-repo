@@ -642,6 +642,21 @@ def start_scheduler() -> None:
     except Exception as exc:
         logger.warning("[scheduler] No pude programar la categorización IA: %s", exc)
 
+    # Purga de archivos de resúmenes viejos: se revisa a diario y cada usuario
+    # purga como mucho cada 15 días.
+    try:
+        from resumenes import purgar_todos_los_usuarios
+        _scheduler.add_job(
+            purgar_todos_los_usuarios,
+            trigger=CronTrigger(hour=4, minute=40),
+            id="purga_resumenes",
+            name="Purga de resúmenes",
+            replace_existing=True,
+            misfire_grace_time=3600,
+        )
+    except Exception as exc:
+        logger.warning("[scheduler] No pude programar la purga de resúmenes: %s", exc)
+
     if jobs_added == 0:
         logger.info(
             "[scheduler] Sin instancias de scraper configuradas — sólo corre el "

@@ -69,6 +69,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Cuadrito de categoría | `_catTile(categoria)` → `.cat-tile` (+ `.cat-tile-emoji` si la categoría tiene emoji: Noto Emoji monocromático, del color del cuadrito; si no, la inicial) | a la izquierda de una fila de lista (`_listRow(…, lead)`); en la tabla de Gastos de escritorio, chico, junto al campo de categoría (`.col-cat-wrap`) y se actualiza al guardar | no se toca | sm |
 | Barra de ritmo | `.hoy-barra` (`.hoy-barra-gasto` + marca `.hoy-barra-hoy`) | % gastado vs. % del período | no se toca | xs |
 | Ver más | `.hoy-mas` | "Y N más →" al pie de una tarjeta de Hoy | 44 | sm |
+| Archivo guardado en fila | `.cfg-fila` con `.btn.btn-sm`: «Ver», ⬇ y 🗑 `.btn-danger` | resúmenes en Config → Importación, un `.cfg-grupo` por cuenta | 32 | md |
 | Fila de ajuste | `.cfg-grupo` > `.cfg-fila` (`.cfg-fila-nombre`, `.cfg-fila-desc`, valor en `.cfg-valor` + `.cfg-unidad`, o `.switch`); `.cfg-fila-lista` para listas; título `.cfg-grupo-tit`, nota `.cfg-grupo-pie` | todos los ajustes de Config; colores con `.ui-color-row` dentro de `.cfg-grupo-colores` | 44 | md |
 | Estado vacío | `_emptyState` / `_setEmptyRow` | listas sin datos | | sm |
 | Volver arriba | `#btn-scroll-top` | listas largas | 36 | lg |

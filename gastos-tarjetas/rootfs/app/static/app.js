@@ -283,7 +283,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadSugerenciaExcluir(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadSugerenciaExcluir(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); loadResumenesConfig(); }
   });
 });
 
@@ -5059,6 +5059,8 @@ async function loadImportaciones() {
     }
   }
 
+  _renderResumenes(data);
+
   // Populate gastos filter-import combo
   const filterImport = document.getElementById("filter-import");
   if (filterImport) {
@@ -5077,6 +5079,70 @@ async function loadImportaciones() {
     }
   }
 
+}
+
+// ── Resúmenes guardados (Config → Importación) ────────────────────────────────
+async function loadResumenesConfig() {
+  try {
+    const r = await api(`/api/config/resumenes`);
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById("resumenes-guardar").checked = !!d.guardar_resumenes;
+    const sel = document.getElementById("resumenes-meses"), v = String(d.resumenes_conservar_meses);
+    if (![...sel.options].some(o => o.value === v)) sel.add(new Option(`${v} meses`, v));
+    sel.value = v;
+  } catch (e) { console.warn("loadResumenesConfig:", e); }
+}
+
+async function saveResumenesConfig() {
+  try {
+    await api(`/api/config/resumenes`, { method: "PUT", json: {
+      guardar_resumenes: document.getElementById("resumenes-guardar").checked,
+      resumenes_conservar_meses: document.getElementById("resumenes-meses").value,
+    } });
+  } catch (e) { console.warn("saveResumenesConfig:", e); }
+}
+
+// Un grupo por cuenta, del resumen más nuevo al más viejo.
+function _renderResumenes(importaciones) {
+  const box = document.getElementById("resumenes-lista");
+  if (!box) return;
+  const porCuenta = new Map();
+  importaciones.filter(i => i.cantidad > 0 || i.archivo_bytes != null).forEach(i => {
+    if (!porCuenta.has(i.fuente)) porCuenta.set(i.fuente, []);
+    porCuenta.get(i.fuente).push(i);
+  });
+  const nombre = f => _cuentaData(f)?.nombre || f;
+  const periodo = i => i.mes_resumen || (i.fecha_import || "").slice(0, 7);
+  box.innerHTML = [...porCuenta.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b))).map(f => `
+    <h3 class="cfg-grupo-tit">${escHtml(nombre(f))}</h3>
+    <div class="cfg-grupo">${porCuenta.get(f).sort((a, b) => periodo(b).localeCompare(periodo(a))).map(i => {
+      const url = `${BASE}/api/importaciones/${i.id}/archivo`, hay = i.archivo_bytes != null;
+      const estado = hay ? `${Math.max(1, Math.round(i.archivo_bytes / 1024))} KB`
+                         : i.archivo_purgado ? "archivo purgado" : "sin archivo";
+      const mes = periodo(i) ? _fmtMes(periodo(i)) : "Sin fecha";
+      return `<div class="cfg-fila">
+        <span class="cfg-fila-txt"><span class="cfg-fila-nombre">${escHtml(mes)}</span><span class="cfg-fila-desc">${i.cantidad} movimientos · ${estado}</span></span>
+        <span class="u-flex u-gap-05">${hay ? `
+          <a class="btn btn-sm" href="${url}" target="_blank" rel="noopener">Ver</a>
+          <a class="btn btn-sm" href="${url}?descargar=true" download aria-label="Descargar">⬇</a>` : ""}
+          <button type="button" class="btn btn-sm btn-danger" data-borrar="${i.id}" aria-label="Borrar la importación">🗑</button>
+        </span></div>`;
+    }).join("")}</div>`).join("");
+
+  box.querySelectorAll("[data-borrar]").forEach(btn => btn.onclick = () => {
+    const i = importaciones.find(x => x.id === +btn.dataset.borrar);
+    const mes = periodo(i) ? _fmtMes(periodo(i)) : "";
+    showConfirm(`¿Borrar el resumen ${mes} de ${nombre(i.fuente)}?`, async () => {
+      const res = await api(`/api/importaciones/${i.id}`, { method: "DELETE" });
+      if (!res.ok) { showToast("Error al borrar", "err", 0); return; }
+      const d = await res.json();
+      showToast(`✓ ${d.eliminados} movimientos eliminados`, "ok");
+      await loadImportaciones();
+      refreshAfterDataChange();
+    }, { mensaje: `Se borran sus ${i.cantidad} movimientos${i.archivo_bytes != null ? " y el archivo" : ""}. Si el banco todavía lo ofrece, el scraper puede volver a bajarlo.`,
+         confirmLabel: "🗑 Borrar", danger: true });
+  });
 }
 
 // ── Delete all ────────────────────────────────────────────────────────────────

@@ -1,3 +1,11 @@
+## 2.0.105
+
+- **Los resúmenes importados se guardan:** el PDF (o XLSX/CSV) de cada importación queda en los datos del usuario, por cuenta, tanto el que baja el scraper como el que subís a mano. En Config → Importación → «Resúmenes PDF» se pueden ver, descargar y borrar (borra la importación con sus movimientos y el archivo).
+- **Resúmenes ya importados:** el scraper de BBVA y el de Amex vuelven a bajar, solo para guardarlos, los que están dentro de su ventana de resúmenes; no reimporta movimientos. Los subidos a mano se guardan al volver a subirlos.
+- **Purga:** cada 15 días se borran los archivos de más de 24 meses (configurable: 12, 24, 36 o siempre). Los movimientos quedan.
+- **Backup y restauración con los resúmenes:** el backup completo (.zip) incluye los archivos, y tanto el del usuario como el del administrador se restauran de disco a disco, sin cargar el .zip en memoria. Topes: 1 GB por usuario y 4 GB el completo.
+- **Cantidad de movimientos por importación:** figuraba al doble; ahora muestra los que tiene.
+
 ## 2.0.104
 
 - **Movimientos duplicados en Cocos:** Cocos informa algunos movimientos primero sin identificador y días después con el definitivo (a veces con otra fecha o descripción), y se cargaban dos veces. Ahora se reconocen como el mismo (mismo monto, hasta 3 días de diferencia, uno a uno). Si el primero quedó como «Movimiento Cocos», toma el nombre real. Los duplicados ya cargados no se borran solos.
