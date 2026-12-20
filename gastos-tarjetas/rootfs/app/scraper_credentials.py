@@ -300,6 +300,14 @@ BANKS: dict[str, dict] = {
                 "hint":        "Día del mes en que cierra el resumen de la Tarjeta Mercado Pago (1-31). Define el período abierto para el consumo de la cuenta «Tarjeta MP». Vacío = mes calendario.",
             },
             {
+                "key":         "tarjeta_mp_vencimiento",
+                "label":       "Tarjeta MP — día de vencimiento",
+                "type":        "text",
+                "required":    False,
+                "placeholder": "sin vencimiento",
+                "hint":        "Día del mes en que vence el resumen de la Tarjeta Mercado Pago (1-31). Con este dato el widget de Tarjetas muestra lo que hay que pagar del último resumen cerrado y su vencimiento, como en las tarjetas con PDF. Vacío = solo el consumo.",
+            },
+            {
                 "key":         "debug_log",
                 "label":       "Log de debug",
                 "type":        "checkbox",

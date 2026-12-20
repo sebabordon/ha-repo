@@ -2186,7 +2186,85 @@ def list_vencimientos() -> list[dict]:
             ORDER BY i.fecha_venc DESC, i.id
         """, params).fetchall()
 
-    return [dict(r) for r in rows]
+    out = [dict(r) for r in rows]
+    try:
+        tmp = _vencimiento_tarjeta_mp()
+    except Exception as exc:
+        logger.warning("[vencimientos] Tarjeta MP: %s", exc)
+        tmp = None
+    if tmp:
+        out.append(tmp)
+        out.sort(key=lambda v: (str(v.get("fecha_venc") or ""), ), reverse=True)
+    return out
+
+
+def _vencimiento_tarjeta_mp(fuente: str = "tarjeta_mp") -> Optional[dict]:
+    """
+    Último resumen cerrado de la Tarjeta Mercado Pago, con la misma forma que una
+    fila de list_vencimientos (la tarjeta no tiene PDF). Se arma al vuelo con los
+    días de cierre y vencimiento de la config del scraper de MP: monto = cuotas
+    entre los dos últimos cierres; pagado si hay pagos detectados en la tarjeta
+    (sync_pagos_tarjeta_mp) después del cierre que lo cubren. Sin día de
+    vencimiento configurado, o sin cuotas en el resumen, no devuelve nada.
+    """
+    import calendar
+    from datetime import date, datetime, timedelta, timezone
+    from scraper_instances_db import get_instance_by_banco_default
+    from scrapers.mercadopago import _inicio_periodo_tarjeta, _sumar_meses
+
+    inst = get_instance_by_banco_default("mercadopago")
+    cfg  = (inst or {}).get("config") or {}
+    try:
+        venc = int(str(cfg.get("tarjeta_mp_vencimiento") or "").strip())
+        if not 1 <= venc <= 31:
+            raise ValueError
+    except ValueError:
+        return None
+    cierre_cfg = cfg.get("tarjeta_mp_cierre")
+
+    def _dia(y, m, d):
+        return date(y, m, min(d, calendar.monthrange(y, m)[1]))
+
+    def _venc_despues(c: date) -> date:
+        v = _dia(c.year, c.month, venc)
+        if v <= c:
+            n = _sumar_meses(c.replace(day=1), 1)
+            v = _dia(n.year, n.month, venc)
+        return v
+
+    hoy    = datetime.now(timezone(timedelta(hours=-3))).date()
+    cierre = _inicio_periodo_tarjeta(hoy, cierre_cfg)          # último cierre
+    previo = _inicio_periodo_tarjeta(cierre, cierre_cfg)       # el anterior
+    # Próximo cierre: el primer día posterior que es cierre de su período.
+    prox_c = cierre + timedelta(days=1)
+    while _inicio_periodo_tarjeta(prox_c + timedelta(days=1), cierre_cfg) != prox_c:
+        prox_c += timedelta(days=1)
+    with _conn() as conn:
+        if not conn.execute("SELECT 1 FROM cuentas WHERE fuente=?", (fuente,)).fetchone():
+            return None
+        total = conn.execute(
+            "SELECT COALESCE(ROUND(SUM(CAST(monto AS REAL)), 2), 0) FROM gastos "
+            "WHERE fuente=? AND moneda='ARS' AND CAST(monto AS REAL) > 0 "
+            "AND fecha > ? AND fecha <= ?", (fuente, previo.isoformat(), cierre.isoformat()),
+        ).fetchone()[0]
+        pagado = conn.execute(
+            "SELECT COALESCE(-SUM(CAST(monto AS REAL)), 0) FROM gastos "
+            "WHERE fuente=? AND moneda='ARS' AND CAST(monto AS REAL) < 0 AND fecha > ?",
+            (fuente, cierre.isoformat()),
+        ).fetchone()[0]
+    if not total:
+        return None
+    return {
+        "id": None, "fuente": fuente, "archivo": None,
+        "mes_resumen": cierre.strftime("%Y-%m"),
+        "fecha_venc": _venc_despues(cierre).isoformat(),
+        "total_ars": None, "total_usd": None,
+        "proximo_cierre": prox_c.isoformat(),
+        "proximo_venc": _venc_despues(prox_c).isoformat(),
+        "sum_ars": total, "sum_usd": 0, "net_ars": total, "net_usd": 0, "rg5617_ars": 0,
+        "pago_confirmado": 1 if pagado >= total - 0.5 else 0,
+        "pago_probable": 0,
+    }
 
 
 def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
