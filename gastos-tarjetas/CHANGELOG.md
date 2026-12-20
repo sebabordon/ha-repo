@@ -1,3 +1,10 @@
+## 2.0.99
+
+- **Tarjeta Mercado Pago como cuenta propia:** el scraper de MP ya no descarta las compras hechas con la tarjeta de crédito de Mercado Pago (emisor «Tarjeta Mercado Pago»); las carga en la cuenta **«Tarjeta MP»**, que se crea sola como tarjeta de crédito. Las otras tarjetas de crédito se siguen descartando porque vienen de sus PDF.
+- **Una fila por cuota, como en los resúmenes:** una compra en 2 cuotas genera «… CUOTA 01/02» en la fecha de compra y «… CUOTA 02/02» un mes después, cuando le toca (la búsqueda mira 25 meses para atrás, así llegan todas). El monto es lo realmente cobrado, con los descuentos aplicados. Entran en el widget de cuotas pendientes.
+- **Consumo del período abierto:** nuevo campo en la config del scraper de MP, «Tarjeta MP — día de cierre». Con ese día se calcula el consumo del período en la cuenta; vacío = mes calendario. Se actualiza en cada run aunque no haya compras nuevas.
+- Las compras con la tarjeta no tocan el saldo de la cuenta MercadoPago (no salen del disponible).
+
 ## 2.0.98
 
 - **Los saldos respetan Config → Interfaz → Decimales.** Los saldos de Cuentas y los consumos de Tarjetas tenían su propia regla: menos de 10.000 se mostraba con centavos, en cualquier moneda. Por eso «U$S 1.891,23» de Efectivo o «U$S 19,12» salían con decimales al lado de otros saldos sin ellos. Ahora usan la misma preferencia de decimales que el resto de los montos de la app.

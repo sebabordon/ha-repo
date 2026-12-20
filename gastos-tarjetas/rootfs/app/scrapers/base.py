@@ -119,6 +119,10 @@ class ScraperResult:
     session_expired: bool = False
     # Líneas de diagnóstico legibles — se guardan en scraper_status.last_log
     log_lines:       list[str] = field(default_factory=list)
+    # Consumo del período abierto ya calculado por el scraper, por fuente de
+    # tarjeta: {fuente: (ars, usd)}. Si está, el scheduler lo usa en vez de
+    # sumar result.movimientos (que para estas fuentes trae solo lo nuevo).
+    consumos:        dict = field(default_factory=dict)
 
 
 # ── Clase base ─────────────────────────────────────────────────────────────────

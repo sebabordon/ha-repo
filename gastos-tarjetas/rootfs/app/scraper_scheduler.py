@@ -457,8 +457,14 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
             "tarjeta_consumo_pago_patrones",
             ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"],
         )
-        for fuente in emitted_fuentes:
-            if fuente in _cc_fuentes:
+        for fuente in emitted_fuentes | set(result.consumos):
+            if fuente in _cc_fuentes and fuente in result.consumos:
+                ars, usd = result.consumos[fuente]
+                set_tarjeta_consumo(fuente, ars, usd)
+                result.log_lines.append(
+                    f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
+                )
+            elif fuente in _cc_fuentes:
                 # Tarjeta: el consumo del período abierto es la suma del snapshot
                 # completo del scraper (result.movimientos), no el delta nuevo.
                 _apply_tarjeta_consumo(
@@ -789,8 +795,14 @@ async def run_instance_now(instance_id: int, data_dir: str | None = None) -> dic
             "tarjeta_consumo_pago_patrones",
             ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"],
         )
-        for fuente in emitted_fuentes:
-            if fuente in _cc_fuentes:
+        for fuente in emitted_fuentes | set(result.consumos):
+            if fuente in _cc_fuentes and fuente in result.consumos:
+                ars, usd = result.consumos[fuente]
+                set_tarjeta_consumo(fuente, ars, usd)
+                result.log_lines.append(
+                    f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
+                )
+            elif fuente in _cc_fuentes:
                 _apply_tarjeta_consumo(
                     fuente, result.movimientos, result.log_lines, set_tarjeta_consumo,
                     _pago_patrones,

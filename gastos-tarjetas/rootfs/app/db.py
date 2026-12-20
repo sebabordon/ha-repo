@@ -4205,6 +4205,25 @@ def create_cuenta_manual(nombre: str, moneda: str = "ARS") -> dict:
             "fecha_actualizacion": None}
 
 
+def ensure_cuenta_tarjeta_mp(fuente: str, nombre: str) -> bool:
+    """
+    Crea la cuenta de la Tarjeta Mercado Pago si no existe (tarjeta de crédito,
+    visible en Hoy). SIN scraper_instance_id a propósito: la instancia de MP es
+    single-product y el remap del scheduler mandaría todos sus movimientos a la
+    primera cuenta mapeada. Devuelve True si la creó.
+    """
+    with _conn() as conn:
+        if conn.execute("SELECT 1 FROM cuentas WHERE fuente=?", (fuente,)).fetchone():
+            return False
+        conn.execute(
+            "INSERT INTO cuentas (fuente,nombre,saldo,saldo_usd,moneda,fecha_actualizacion,"
+            " activa,auto_saldo,tipo,cuenta_tipo,orden) "
+            "VALUES (?,?,0,0,'ARS',date('now'),1,0,'auto','credit_card',?)",
+            (fuente, nombre, _next_orden(conn)),
+        )
+    return True
+
+
 def sync_reservas_mp(inserted: list, log_fn=None) -> None:
     """
     Cuentas de las Reservas de MercadoPago («Reserva Guita», …), una por

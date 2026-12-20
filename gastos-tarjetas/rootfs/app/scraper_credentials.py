@@ -292,6 +292,14 @@ BANKS: dict[str, dict] = {
                 "hint":        "Solicita un nuevo reporte de liquidaciones si el último tiene más de N horas (default: 1). A menor valor, menor latencia en transferencias CBU/CVU.",
             },
             {
+                "key":         "tarjeta_mp_cierre",
+                "label":       "Tarjeta MP — día de cierre",
+                "type":        "text",
+                "required":    False,
+                "placeholder": "fin de mes",
+                "hint":        "Día del mes en que cierra el resumen de la Tarjeta Mercado Pago (1-31). Define el período abierto para el consumo de la cuenta «Tarjeta MP». Vacío = mes calendario.",
+            },
+            {
                 "key":         "debug_log",
                 "label":       "Log de debug",
                 "type":        "checkbox",

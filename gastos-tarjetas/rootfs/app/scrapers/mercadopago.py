@@ -61,6 +61,15 @@ _PAGE_SIZE    = 50    # máximo que acepta la API
 # Argentina no tiene horario de verano → UTC-3 fijo
 _ART = timezone(timedelta(hours=-3))
 
+# Tarjeta de crédito Mercado Pago: emisor 12468 («Tarjeta Mercado Pago» en
+# /v1/payment_methods/card_issuers). Sus compras no tienen resumen PDF, así que
+# en vez de descartarlas (como el resto de las tarjetas de crédito) van a su
+# propia cuenta, una fila por cuota.
+_TARJETA_MP_ISSUER = "12468"
+_TARJETA_MP_FUENTE = "tarjeta_mp"
+_TARJETA_MP_NOMBRE = "Tarjeta MP"
+_TARJETA_MP_MESES  = 25   # ventana de búsqueda: cubre compras en hasta 24 cuotas
+
 # Códigos técnicos que puede devolver la API en reason/description; los filtramos
 # para no usarlos como nombre del comercio.
 # Patrón para detectar transferencias salientes con collector_id pendiente de resolver.
@@ -154,6 +163,12 @@ class MercadoPagoScraper(BaseScraper):
                 )
                 movimientos.extend(rpt_movs)
 
+                # 3d. Tarjeta Mercado Pago → cuenta propia, una fila por cuota.
+                tmp_movs, tmp_consumo = await self._fetch_tarjeta_mp(
+                    client, user_id, existing_ids, config.get("tarjeta_mp_cierre"), _l,
+                )
+                movimientos.extend(tmp_movs)
+
                 # 4. Saldo: primero la API directa (da 403 en cuentas personales);
                 #    si no hay, el release report re-ancla el saldo al valor real.
                 saldos = await self._fetch_balance(client, user_id, _l)
@@ -169,6 +184,7 @@ class MercadoPagoScraper(BaseScraper):
                 movimientos = movimientos,
                 saldos      = saldos,
                 log_lines   = log,
+                consumos    = {_TARJETA_MP_FUENTE: tmp_consumo} if tmp_consumo else {},
             )
             upsert_scraper_status(
                 self.fuente,
@@ -336,6 +352,11 @@ class MercadoPagoScraper(BaseScraper):
                 if status in _SKIP_STATUSES:
                     rej_skipped += 1
                     _dbg("OMITIDO-ST")
+                    continue
+
+                # Tarjeta Mercado Pago: la procesa _fetch_tarjeta_mp (cuotas).
+                if pay_type == "credit_card" and str(payment.get("issuer_id")) == _TARJETA_MP_ISSUER:
+                    _dbg("TARJETA-MP")
                     continue
 
                 # Excluir pagos con tarjeta de crédito: esos cargos ya aparecen
@@ -627,6 +648,122 @@ class MercadoPagoScraper(BaseScraper):
 
         if updated:
             log_fn(f"  → {updated} transferencia(s) existente(s) actualizadas con nombre del receptor")
+
+    async def _fetch_tarjeta_mp(
+        self,
+        client: httpx.AsyncClient,
+        user_id: int,
+        existing_ids: set,
+        cierre_cfg,
+        log_fn,
+    ) -> tuple[list, Optional[tuple]]:
+        """
+        Compras con la Tarjeta Mercado Pago → fuente `tarjeta_mp`, una fila por
+        cuota ya vencida: «<desc> CUOTA 01/02» con fecha = compra + (i-1) meses,
+        id `{payment_id}_c{i}` (dedup). Monto = lo realmente cobrado
+        (transaction_details: installment_amount / total_paid_amount, ya con
+        descuentos); la última cuota absorbe el redondeo. Las cuotas futuras se
+        emiten en el run del mes que les toca (la búsqueda mira 25 meses), así
+        el widget de cuotas pendientes las proyecta igual que las de los PDF.
+
+        Devuelve (movimientos nuevos, (consumo_ars, 0.0) del período abierto)
+        o ([], None) si no hay compras con la tarjeta.
+        """
+        today = datetime.now(_ART).date()
+        since = (datetime.now(timezone.utc) - timedelta(days=31 * _TARJETA_MP_MESES))
+        until = datetime.now(timezone.utc)
+        payments: list = []
+        offset = 0
+        try:
+            while True:
+                resp = await client.get(f"{_BASE}/v1/payments/search", params={
+                    "payer.id":        user_id,
+                    "payment_type_id": "credit_card",
+                    "issuer_id":       _TARJETA_MP_ISSUER,
+                    "range":           "date_created",
+                    "begin_date":      since.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                    "end_date":        until.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                    "sort":            "date_created",
+                    "criteria":        "desc",
+                    "limit":           _PAGE_SIZE,
+                    "offset":          offset,
+                })
+                if resp.status_code != 200:
+                    log_fn(f"Tarjeta MP: búsqueda status {resp.status_code}")
+                    return [], None
+                data = resp.json()
+                res  = data.get("results") or []
+                payments += res
+                offset += len(res)
+                if not res or offset >= (data.get("paging") or {}).get("total", 0):
+                    break
+        except Exception as exc:
+            log_fn(f"Tarjeta MP: error buscando pagos — {exc}")
+            return [], None
+
+        # Sólo compras de la tarjeta, aprobadas (los filtros de la API se
+        # vuelven a chequear por si los ignorara).
+        payments = [
+            p for p in payments
+            if str(p.get("issuer_id")) == _TARJETA_MP_ISSUER
+            and p.get("payment_type_id") == "credit_card"
+            and p.get("status") == "approved"
+        ]
+        if not payments:
+            return [], None
+
+        from db import ensure_cuenta_tarjeta_mp
+        if ensure_cuenta_tarjeta_mp(_TARJETA_MP_FUENTE, _TARJETA_MP_NOMBRE):
+            log_fn(f"Tarjeta MP: cuenta «{_TARJETA_MP_NOMBRE}» creada")
+
+        inicio = _inicio_periodo_tarjeta(today, cierre_cfg)
+        nuevos: list = []
+        consumo = 0.0
+        for p in payments:
+            fecha_compra = (p.get("date_created") or "")[:10]
+            try:
+                f0 = date.fromisoformat(fecha_compra)
+            except ValueError:
+                continue
+            n     = max(int(p.get("installments") or 1), 1)
+            td    = p.get("transaction_details") or {}
+            total = float(td.get("total_paid_amount") or p.get("transaction_amount") or 0)
+            cuota = float(td.get("installment_amount") or 0) or round(total / n, 2)
+            # Título de la compra (ej. el artículo de ML) o el descriptor del
+            # resumen (ej. MERPAGO*MERCADOLIBRE); poi_name sería "checkout_on".
+            base  = ((p.get("description") or "").strip()
+                     or (p.get("statement_descriptor") or "").strip()
+                     or _TARJETA_MP_NOMBRE)
+            for i in range(1, n + 1):
+                fecha_i = _sumar_meses(f0, i - 1)
+                if fecha_i > today:
+                    break
+                monto_i = cuota if i < n else round(total - cuota * (n - 1), 2)
+                if fecha_i > inicio:
+                    consumo += monto_i
+                uid = f"{p.get('id')}_c{i}"
+                if uid in existing_ids:
+                    continue
+                desc = f"{base} CUOTA {i:02d}/{n:02d}" if n > 1 else base
+                raw  = self._build_raw_data(p, +1)
+                raw.update({"payment_id": uid, "cuota": i, "cuotas": n,
+                            "tarjeta_last4": (p.get("card") or {}).get("last_four_digits")})
+                nuevos.append(MovimientoRaw(
+                    fuente      = _TARJETA_MP_FUENTE,
+                    fecha       = fecha_i.isoformat(),
+                    descripcion = desc,
+                    monto       = round(monto_i, 2),
+                    moneda      = "USD" if p.get("currency_id") == "USD" else "ARS",
+                    raw_data    = raw,
+                ))
+                existing_ids.add(uid)
+        log_fn(
+            f"Tarjeta MP: {len(payments)} compra(s), {len(nuevos)} cuota(s) nuevas; "
+            f"consumo del período (desde {inicio + timedelta(days=1):%d/%m}) ${consumo:,.2f}"
+        )
+        for m in nuevos:
+            log_fn(f"  [tmp] {m.fecha}  {m.descripcion[:50]:<50} {m.monto:>12,.2f}")
+        return nuevos, (round(consumo, 2), 0.0)
 
     async def _retroactive_fix_reservas(self, client: httpx.AsyncClient, log_fn) -> None:
         """
@@ -1490,6 +1627,34 @@ def _clean_report_desc(desc: str) -> str:
 
 # ── Helpers DB ────────────────────────────────────────────────────────────────
 
+def _sumar_meses(d: date, meses: int) -> date:
+    """d + N meses, con el día recortado al último del mes si no existe."""
+    import calendar
+    m = d.month - 1 + meses
+    y, m = d.year + m // 12, m % 12 + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def _inicio_periodo_tarjeta(today: date, cierre_cfg) -> date:
+    """
+    Último cierre anterior a hoy (el período abierto es lo posterior a esa
+    fecha). cierre_cfg = día del mes (1-31, recortado al fin de mes); vacío o
+    inválido = mes calendario (cierre el último día del mes anterior).
+    """
+    import calendar
+    try:
+        dia = int(str(cierre_cfg).strip())
+        if not 1 <= dia <= 31:
+            raise ValueError
+    except (TypeError, ValueError):
+        return today.replace(day=1) - timedelta(days=1)
+    este = today.replace(day=min(dia, calendar.monthrange(today.year, today.month)[1]))
+    if este < today:
+        return este
+    prev = _sumar_meses(today.replace(day=1), -1)
+    return prev.replace(day=min(dia, calendar.monthrange(prev.year, prev.month)[1]))
+
+
 def _reserva_info(p: dict) -> tuple[Optional[str], Optional[str], Optional[str]]:
     """
     Dirección real de un partition_transfer (cuenta ↔ Reserva), según las
@@ -1623,7 +1788,7 @@ def _movs_after_cutoff(cutoff_date: date, source_ids: set, new_movs: list,
         logger.warning("[mp] No se pudieron leer movimientos posteriores al corte: %s", exc)
 
     for m in new_movs:
-        if (m.moneda or "ARS") != "ARS":
+        if (m.moneda or "ARS") != "ARS" or m.fuente != "mercadopago":
             continue
         pid = (m.raw_data or {}).get("payment_id")
         _consider(pid, m.fecha, m.descripcion, float(m.monto))
@@ -1651,8 +1816,9 @@ def _get_existing_payment_ids(dias: int) -> set:
         with _conn() as conn:
             rows = conn.execute(
                 "SELECT raw_data FROM movimientos_raw "
-                "WHERE fuente='mercadopago' "
+                "WHERE fuente IN ('mercadopago', ?) "
                 "AND estado IN ('new','imported','matched','ignored')",
+                (_TARJETA_MP_FUENTE,),
             ).fetchall()
         for row in rows:
             if row["raw_data"]:
