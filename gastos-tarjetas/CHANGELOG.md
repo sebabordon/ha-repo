@@ -1,3 +1,7 @@
+## 2.0.106
+
+- **Resúmenes PDF plegados por cuenta:** la lista de Config → Importación se hacía muy larga. Ahora cada cuenta muestra su nombre y cuántos resúmenes tiene, y se abre al tocarla.
+
 ## 2.0.105
 
 - **Los resúmenes importados se guardan:** el PDF (o XLSX/CSV) de cada importación queda en los datos del usuario, por cuenta, tanto el que baja el scraper como el que subís a mano. En Config → Importación → «Resúmenes PDF» se pueden ver, descargar y borrar (borra la importación con sus movimientos y el archivo).

@@ -5103,7 +5103,8 @@ async function saveResumenesConfig() {
   } catch (e) { console.warn("saveResumenesConfig:", e); }
 }
 
-// Un grupo por cuenta, del resumen más nuevo al más viejo.
+// Una sección plegable por cuenta (cerrada al entrar), del resumen más nuevo al más viejo.
+const _resumenesAbiertas = new Set();   // sobrevive a los redibujados (p. ej. al borrar uno)
 function _renderResumenes(importaciones) {
   const box = document.getElementById("resumenes-lista");
   if (!box) return;
@@ -5115,7 +5116,8 @@ function _renderResumenes(importaciones) {
   const nombre = f => _cuentaData(f)?.nombre || f;
   const periodo = i => i.mes_resumen || (i.fecha_import || "").slice(0, 7);
   box.innerHTML = [...porCuenta.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b))).map(f => `
-    <h3 class="cfg-grupo-tit">${escHtml(nombre(f))}</h3>
+    <details class="cfg-plegable" data-fuente="${escHtml(f)}"${_resumenesAbiertas.has(f) ? " open" : ""}>
+    <summary class="cfg-grupo-tit">${escHtml(nombre(f))} (${porCuenta.get(f).length})</summary>
     <div class="cfg-grupo">${porCuenta.get(f).sort((a, b) => periodo(b).localeCompare(periodo(a))).map(i => {
       const url = `${BASE}/api/importaciones/${i.id}/archivo`, hay = i.archivo_bytes != null;
       const estado = hay ? `${Math.max(1, Math.round(i.archivo_bytes / 1024))} KB`
@@ -5128,7 +5130,10 @@ function _renderResumenes(importaciones) {
           <a class="btn btn-sm" href="${url}?descargar=true" download aria-label="Descargar">⬇</a>` : ""}
           <button type="button" class="btn btn-sm btn-danger" data-borrar="${i.id}" aria-label="Borrar la importación">🗑</button>
         </span></div>`;
-    }).join("")}</div>`).join("");
+    }).join("")}</div></details>`).join("");
+
+  box.querySelectorAll("details[data-fuente]").forEach(d => d.ontoggle = () =>
+    _resumenesAbiertas[d.open ? "add" : "delete"](d.dataset.fuente));
 
   box.querySelectorAll("[data-borrar]").forEach(btn => btn.onclick = () => {
     const i = importaciones.find(x => x.id === +btn.dataset.borrar);
