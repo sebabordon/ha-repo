@@ -421,6 +421,9 @@ function _chipsMontar(ta) {
       const chip = document.createElement("span");
       chip.className = "tag";
       const t = document.createElement("span"); t.textContent = txt;
+      t.className = "tag-label al-mantener";
+      t.title = "Doble clic (o mantener apretado) para editar";
+      t.ondblclick = () => editar(t, i, txt);
       const x = document.createElement("button");
       x.type = "button"; x.className = "tag-x"; x.textContent = "×";
       x.setAttribute("aria-label", "Quitar " + txt);
@@ -428,6 +431,30 @@ function _chipsMontar(ta) {
       chip.append(t, x);
       caja.insertBefore(chip, entrada);
     });
+  };
+  // Doble clic (o mantener apretado) sobre un chip: se edita en el lugar, como las
+  // palabras clave. Enter o salir guarda, Esc cancela; vacío lo quita.
+  const editar = (t, i, orig) => {
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.className = "tag-edit-input"; inp.value = orig;
+    inp.setAttribute("aria-label", "Editar " + orig);
+    inp.style.width = Math.max(60, orig.length * 8) + "px";
+    let listo = false;
+    const guardar = () => {
+      if (listo) return; listo = true;
+      const v = inp.value.trim(), l = items();
+      if (v === orig) { dibujar(); return; }
+      if (!v || l.some((x, k) => k !== i && x === v)) l.splice(i, 1);
+      else l[i] = v;
+      escribir(l);
+    };
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); guardar(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); listo = true; dibujar(); }
+    });
+    inp.addEventListener("blur", guardar);
+    t.replaceWith(inp);
+    inp.focus(); inp.select();
   };
   const agregar = () => {
     const v = entrada.value.trim();
@@ -4152,12 +4179,13 @@ function _abrirPanelNuevo(cuentas) {
   _showDialog("gasto-panel", closeGastoPanel);
 }
 
-// Hoy (escritorio): "+ Movimiento" lleva a Gastos → Movimientos y abre el alta ahí,
-// en el mismo lugar donde se edita (ver DESIGN.md "Alta y edición").
-document.getElementById("hoy-nuevo").addEventListener("click", () => {
-  document.querySelector('.tab[data-tab="gastos"]').click();
-  document.querySelector('.gtab[data-gtab="movimientos"]').click();
-  document.getElementById("btn-new-mov").click();
+// Hoy (escritorio): "+ Movimiento" abre el panel de alta ahí mismo, sin ir a
+// Movimientos; al guardar, refreshAfterDataChange actualiza Hoy (ver DESIGN.md
+// "Alta y edición": en Hoy no hay tabla donde poner la fila).
+document.getElementById("hoy-nuevo").addEventListener("click", async () => {
+  const cuentas = await _traerCuentasManuales();
+  if (!cuentas.length) { showToast("Primero creá una cuenta manual en Config → Cuentas.", "err"); return; }
+  _abrirPanelNuevo(cuentas);
 });
 
 document.getElementById("btn-new-mov").addEventListener("click", async () => {

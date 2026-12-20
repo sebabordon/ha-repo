@@ -34,7 +34,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Título de pantalla | `header.pantalla-cab` > `h2.pantalla-titulo` | arriba de cada pantalla principal (Hoy, Gráficos, Gastos, Pagos, Presupuesto, Config); 2rem en escritorio, 34 en táctil; tapado por la barra, la barra muestra el nombre (`.navbar.con-pantalla`, `_navPantalla`) | — | 34 |
 | Info ⓘ | `button.info-btn` con `aria-controls` → `.info-texto[hidden]` | al lado de un título: abre/cierra en el lugar la explicación de la pantalla o sección (Presupuesto, Pagos manuales) en vez de dejarla siempre a la vista | 28 (toque 44) | md |
 | Info ⓘ en fila | el mismo `button.info-btn`, puesto por `_infoFilas` (app.js) junto a `.cfg-fila-nombre`, que despliega el `.cfg-fila-desc` de esa fila | filas de Config cuya explicación pasa de 80 caracteres (`_INFO_FILA_MAX`); las cortas quedan visibles como texto gris (estilo Ajustes de iOS). Los errores (`.od-error`) nunca se esconden. Se aplica solo, a lo que aparezca en `#tab-config` | 28 (toque 44) | md |
-| Mantener apretado | clase `.al-mantener` (core.js dispara su `dblclick` a los ½ s y se come el toque siguiente) | en táctil, lo que en escritorio es doble clic: renombrar un chip de categoría, editar una palabra clave | — | — |
+| Mantener apretado | clase `.al-mantener` (core.js dispara su `dblclick` a los ½ s y se come el toque siguiente) | en táctil, lo que en escritorio es doble clic: renombrar un chip de categoría, editar una palabra clave o un chip de una lista de Config | — | — |
 | Campo | `input`, `select`, `textarea` | formularios y filtros | 44 | md |
 | Campo compacto | dentro de `td` o fila de edición | tablas (escritorio) | 38–44 | sm (celular md) |
 | Texto editable en tabla | descripción (`.desc-display`, subrayado de puntos al pasar el mouse, clic para editar); categoría y persona en Movimientos (`.cat-input`, `.usuario-select`) y monto y moneda en Presupuesto (`.presup-input`, `.presup-moneda-sel`): sin marco ni fondo (los menús, también sin flecha; el lugar de la flecha queda reservado), el marco (`--c-border-strong`) aparece al pasar el mouse **por la celda** (no por la fila), al editar o con cambios sin guardar | filas existentes de Movimientos y Presupuesto en escritorio con mouse; la fila de alta y el táctil muestran el campo con marco | 38 | sm |
@@ -48,7 +48,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Categorías frecuentes | `.gp-cats` > `.gp-cat-btn` (con `.cat-tile`) | grilla de 4 en el panel de edición | 44 | xs |
 | Emoji de categoría | `.cat-emoji-inp` dentro de `.cat-emoji-cell` (con cuadrito de muestra) | columna Ícono de Config → Categorías; guarda un solo carácter (`_primerGrafema`); el gris es la sugerencia (`_sugerirEmoji`) | 44 | lg |
 | Interruptor | `input[type=checkbox].switch[role=switch]`, **texto a la izquierda y el interruptor a la derecha** | todo sí/no: filas de Config, "Mostrar todos", "Monto = último pagado", "Activa" de scrapers y cuentas, "Solo egresos" de reglas, "No cuenta en mi flujo" del panel de un movimiento, "Auto (30s)" del log. Las casillas quedan solo para elegir varios de una lista o filas de una tabla | 30 (fila 44) | sm |
-| Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords; y las listas de Config: `textarea[data-chips]` oculto se dibuja como `.chips-editor` (Enter agrega, × quita) | 32 | sm |
+| Etiqueta editable | `.tag` + `.tag-x`, campo `.tag-input` | keywords; y las listas de Config: `textarea[data-chips]` oculto se dibuja como `.chips-editor` (Enter agrega, × quita, doble clic o mantener apretado edita en el lugar con `.tag-edit-input`) | 32 | sm |
 | Estado | `.estado-chip` (`estado-ok`, `estado-pend`, `estado-warn`, `estado-vencido`) | pagado / pendiente / ritmo de gasto | no se toca | xs |
 | Cuenta | ícono `.fte-ico` (`_fuenteIco` / `_fuenteCelda` / `_fuenteBadge(fuente, archivoOrigen)`; ya no `.badge` con texto) | cuenta de un movimiento; en la tabla de Movimientos (escritorio) lleva adentro, a la izquierda del nombre, el ícono de origen `.badge-origen` (SVG 13px, color del texto): nube con flecha = bajado del banco (scraper), hoja = resumen, lápiz = a mano; la explicación va en `title`/`aria-label`. En la lista del celular el origen sigue como `.origen-icon` | no se toca | xs |
 | Diálogo / panel | `.modal-overlay` > `.modal-box` (header, body, footer) | editar, dividir, crear | | |
@@ -640,6 +640,8 @@ atenuado (`.row-paid`), nunca `opacity`.
   campos y en las mismas columnas; ✓ o Enter guardan, ✕ o Esc cancelan.
 - **Celular:** el alta abre **el mismo panel** que la edición, con los campos que
   solo hacen falta al crear (cuenta, tipo, monto, moneda) y sin Dividir ni Borrar.
+- **Hoy:** «+ Movimiento» abre ese mismo panel ahí, sin ir a Movimientos (en Hoy no
+  hay tabla donde poner la fila); al guardar, Hoy se actualiza.
 
 ## Gastos en celular (fila de lectura + panel)
 - **Fila:** `.cat-tile` + descripción (16 px) y abajo "categoría · cuenta · persona";

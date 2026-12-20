@@ -1,3 +1,8 @@
+## 2.0.111
+
+- **«+ Movimiento» de Hoy ya no te lleva a Movimientos:** abre el panel de alta ahí mismo (el mismo que usa el celular) y, al guardar, Hoy se actualiza. El de la pantalla Movimientos sigue agregando la fila en la tabla.
+- **Los chips de las listas de Config se editan en el lugar:** doble clic (o mantener apretado en el celular) sobre un chip, como las excepciones del ciclo de cobro o las categorías de ingreso, lo vuelve un campo; Enter o salir guarda, Esc cancela y vacío lo quita. Ya no hace falta borrarlo y volver a cargarlo.
+
 ## 2.0.110
 
 - **La app se trababa 15 s por cada log escrito con una transacción abierta:** el handler que guarda los logs en `app_log` abría una segunda conexión a la DB dentro de un `with _conn()` del mismo thread; SQLite no le daba la escritura, esperaba el `busy_timeout` entero (15 s) con el lock tomado y fallaba en silencio (el log se perdía). Toda la app quedaba esperando: importar el resumen de BBVA USD tardaba ~2 minutos (15 s por movimiento fusionado) y una pantalla cortó con «No se pudo obtener el lock de DB … tras 30s». Ahora esos logs se encolan y se escriben apenas se cierra la transacción (la misma importación: menos de 1 s, y los logs quedan guardados). Aplica a `db.py` y `scrapers_db.py`.
