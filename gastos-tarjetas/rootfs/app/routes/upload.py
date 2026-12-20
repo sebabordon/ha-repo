@@ -119,6 +119,11 @@ async def upload_file(
     # Detect the most common month in the imported records (statement month)
     fechas = [str(r.get("fecha", ""))[:7] for r in records if r.get("fecha")]
     mes_resumen = Counter(fechas).most_common(1)[0][0] if fechas else None
+    # Resumen unificado BBVA (CA U$S): el mes es el del cierre, como al bajarlo el scraper
+    # (la mayoría de sus movimientos son del mes anterior al cierre).
+    _fecha_cierre = getattr(PARSERS[fuente], "fecha_cierre", None) if fuente == "bbva_cuenta_usd" else None
+    if _fecha_cierre is not None:
+        mes_resumen = str(_fecha_cierre)[:7]
 
     fecha_venc      = getattr(PARSERS[fuente], "fecha_vencimiento", None)
     stmt_ars        = getattr(PARSERS[fuente], "stmt_total_ars",    None)

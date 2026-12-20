@@ -1,3 +1,9 @@
+## 2.0.109
+
+- **Resumen PDF de BBVA USD:** el scraper de BBVA ahora también baja el resumen unificado (Caja de Ahorros Euros – Cuenta Corriente Pesos – Caja de Ahorros Dólares) y toma solo la sección en dólares, para la cuenta mapeada a USD (BBVA USD). Usa la misma ventana de meses y el mismo guardado de archivos que el de pesos, y se fusiona con los movimientos que ya trajo el scraper (el PDF manda y hereda categoría, persona y transferencias). Antes ese resumen se salteaba porque el parser solo leía pesos.
+- Nuevo parser «BBVA Cuenta USD» (`bbva_cuenta_usd`) para subir ese PDF a mano desde la cuenta; el mes del resumen es el del cierre.
+- El parser de la cuenta BBVA deduce el año del cierre aunque el resumen no traiga la tabla de transferencias (antes podía tomar un año equivocado, p. ej. el de vencimiento de un acuerdo).
+
 ## 2.0.108
 
 - **Resúmenes PDF con el diseño de Config:** cada cuenta se veía como un título de sección suelto, con mucho espacio entre una y otra. Ahora las cuentas son filas que se despliegan (›) dentro del mismo grupo «Resúmenes PDF», como en el resto de Config; los resúmenes de cada cuenta aparecen con sangría. DESIGN.md actualizado.

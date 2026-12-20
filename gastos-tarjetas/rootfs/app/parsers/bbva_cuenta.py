@@ -81,12 +81,43 @@ def _detect_close_date(pdf) -> tuple[int, int]:
         m = re.search(r"informaci[oó]n\s+al:\s*(\d{2})/(\d{2})/(\d{4})", text, re.IGNORECASE)
         if m:
             return int(m.group(3)), int(m.group(2))
+    # Sin tabla de transferencias: «SALDO AL 15 DE OCTUBRE» da día y mes, y el código
+    # de la primera página (…202610151DIGITAL) lleva la fecha de cierre AAAAMMDD.
+    cierre = _close_from_saldo_al(pdf)
+    if cierre:
+        return cierre.year, cierre.month
     for page in pdf.pages[:2]:
         text = page.extract_text() or ""
         m = re.search(r"\b(20\d{2})\b", text)
         if m:
             return int(m.group(1)), 12
     return datetime.now().year, 12
+
+
+_MESES = {m: i for i, m in enumerate(
+    ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
+     "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"], start=1)}
+_MESES["SETIEMBRE"] = 9
+
+
+def _close_from_saldo_al(pdf) -> Optional[date]:
+    """Fecha de cierre desde «SALDO AL DD DE MES» + el año del código AAAAMMDD de la portada."""
+    textos = [p.extract_text() or "" for p in pdf.pages[:4]]
+    dia = mes = None
+    for t in textos:
+        m = re.search(r"SALDO AL (\d{1,2}) DE ([A-Z]+)", t.upper())
+        if m and m.group(2) in _MESES:
+            dia, mes = int(m.group(1)), _MESES[m.group(2)]
+            break
+    if not dia:
+        return None
+    m = re.search(rf"(20\d{{2}}){mes:02d}{dia:02d}", textos[0] if textos else "")
+    if not m:
+        return None
+    try:
+        return date(int(m.group(1)), mes, dia)
+    except ValueError:
+        return None
 
 
 def _parse_date_dm(s: str, close_year: int, close_month: int = 12) -> Optional[date]:
@@ -308,5 +339,68 @@ class BBVACuentaParser(BaseParser):
         # Expose the final running balance so upload.py can persist it.
         if last_saldo is not None:
             self.saldo_final = float(last_saldo)
+
+        return gastos
+
+
+# ── Caja de ahorros en dólares (resumen unificado) ────────────────────────────
+# BBVA manda la CA U$S en un resumen «unificado» junto con la cuenta corriente en
+# pesos y la caja en euros. Cada cuenta es una sección de «Movimientos en cuentas»
+# que abre con su encabezado («CA U$S 000-000000/0 (Caja de Ahorros) - A consumidor
+# final») y cierra con «TOTAL MOVIMIENTOS». Cada fila de movimiento, en texto:
+#   29/09 100 TRANSFERENCIA INMEDIATA COE 00000000000 12.345,67 11.234,56
+#   fecha origen concepto…                            importe   saldo
+# El importe viene con signo (negativo = débito), igual que en la cuenta en pesos.
+
+_SECCION_CUENTA_RE = re.compile(r"^C[AC]\s+(\$|U\$S|EUR)\s+\d{3}-\d+/\d", re.IGNORECASE)
+_MOV_LINEA_RE = re.compile(
+    r"^(\d{2}/\d{2})\s+\d+\s+(.+?)\s+(-?[\d.]+,\d{2})\s+(-?[\d.]+,\d{2})$"
+)
+
+
+class BBVACuentaUSDParser(BBVACuentaParser):
+    """Solo la sección CA U$S del resumen unificado de BBVA (montos en dólares)."""
+
+    def parse(self, file: BinaryIO, filename: str):
+        gastos = []
+        self.saldo_final = None
+        self.fecha_cierre = None
+
+        with pdfplumber.open(file) as pdf:
+            close_year, close_month = _detect_close_date(pdf)
+            self.fecha_cierre = _close_from_saldo_al(pdf)
+            transfer_details = _parse_transfer_details(pdf, close_year, close_month)
+
+            en_usd = False
+            for page in pdf.pages:
+                for line in (page.extract_text() or "").split("\n"):
+                    line = line.strip()
+                    sec = _SECCION_CUENTA_RE.match(line)
+                    if sec:
+                        # Solo los encabezados de «Movimientos en cuentas» abren sección;
+                        # los del resumen de la portada no tienen filas con fecha debajo.
+                        en_usd = sec.group(1).upper() == "U$S"
+                        continue
+                    if not en_usd:
+                        continue
+                    if line.upper().startswith(("TOTAL MOVIMIENTOS", "TRANSFERENCIAS")):
+                        en_usd = False
+                        continue
+                    m = _MOV_LINEA_RE.match(line)
+                    if not m:
+                        continue
+                    fecha = _parse_date_dm(m.group(1), close_year, close_month)
+                    monto = parse_ar_amount(m.group(3))
+                    saldo = parse_ar_amount(m.group(4))
+                    description = re.sub(r"\s+", " ", m.group(2)).strip()
+                    if fecha is None or monto is None or monto == 0 or _SKIP_DESC.match(description):
+                        continue
+                    if saldo is not None:
+                        self.saldo_final = float(saldo)
+                    if description.upper().startswith("TRANSFERENCIA"):
+                        nombres = transfer_details.get((fecha, abs(monto)))
+                        if nombres:
+                            description = f"{description} — {nombres.pop(0)}"
+                    gastos.append(self._gasto(fecha, description, monto, Moneda.USD, filename))
 
         return gastos

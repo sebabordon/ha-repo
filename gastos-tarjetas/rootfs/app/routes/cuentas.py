@@ -202,6 +202,7 @@ def list_parsers(request: Request):
         {"key": "bbva_mc",     "label": "BBVA MC",      "sub": "PDF",  "accept": ".pdf"},
         {"key": "bbva_visa",   "label": "BBVA Visa",    "sub": "PDF",  "accept": ".pdf"},
         {"key": "bbva_cuenta", "label": "BBVA Cuenta",  "sub": "PDF",  "accept": ".pdf"},
+        {"key": "bbva_cuenta_usd", "label": "BBVA Cuenta USD", "sub": "PDF (unificado)", "accept": ".pdf"},
         {"key": "galicia_mc",  "label": "Galicia MC",   "sub": "PDF",  "accept": ".pdf"},
         {"key": "mercadopago", "label": "MercadoPago",  "sub": "XLSX", "accept": ".xls,.xlsx"},
     ]

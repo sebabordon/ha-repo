@@ -635,7 +635,7 @@ class BbvaScraper(BaseScraper):
 
         if config.get("auto_resumenes"):
             try:
-                self._scrape_resumenes_cuenta(driver, config, _log)
+                self._scrape_resumenes_cuenta(driver, config, _log, product_to_fuente.get("USD"))
             except Exception as exc:
                 _log(f"✗ Error descargando resúmenes de cuenta: {exc}")
                 logger.exception("[bbva] _scrape_resumenes_cuenta")
@@ -1419,7 +1419,7 @@ class BbvaScraper(BaseScraper):
                 return 0
 
         user_cfg        = read_user_config()
-        usuario_default = user_cfg["fuente_usuario"].get(parser_key)
+        usuario_default = user_cfg["fuente_usuario"].get(fuente_target) or user_cfg["fuente_usuario"].get(parser_key)
         reglas_usuario  = user_cfg.get("reglas_usuario", [])
         _usuarios       = user_cfg.get("usuarios", ["Titular", "Adicional"])
         _persona_map    = {}
@@ -1520,7 +1520,7 @@ class BbvaScraper(BaseScraper):
         count = insert_gastos(records, import_info=import_info)
         log_fn(f"  [import] {filename}: {count} gastos insertados (mes={mes_resumen})")
 
-        _RESUMEN_PARSERS = frozenset({"amex", "bbva_mc", "bbva_visa", "bbva_cuenta"})
+        _RESUMEN_PARSERS = frozenset({"amex", "bbva_mc", "bbva_visa", "bbva_cuenta", "bbva_cuenta_usd"})
         if parser_key in _RESUMEN_PARSERS:
             try:
                 deduped = consolidate_scraper_duplicates(fuente_target, records)
@@ -1533,14 +1533,16 @@ class BbvaScraper(BaseScraper):
 
         return count
 
-    def _scrape_resumenes_cuenta(self, driver, config: dict, log_fn) -> None:
+    def _scrape_resumenes_cuenta(self, driver, config: dict, log_fn, fuente_usd: str = None) -> None:
         """
-        Descarga e importa los resúmenes PDF de la Caja de Ahorro Pesos dentro de
-        la ventana configurada ('resumenes_meses', default 1 = solo el más reciente).
+        Descarga e importa los resúmenes PDF de las cuentas dentro de la ventana
+        configurada ('resumenes_meses', default 1 = solo el más reciente):
+          - Caja de Ahorro Pesos → bbva_cuenta.
+          - Resumen unificado (CA Euros + CC Pesos + CA Dólares) → su sección en
+            dólares, a la cuenta mapeada a USD (`fuente_usd`); sin cuenta USD, no se baja.
         Los ya importados se saltean. Llamado desde scrape() cuando auto_resumenes
         está activo.
         """
-        from datetime import date
         from db import importacion_exists
         import resumenes
 
@@ -1550,46 +1552,51 @@ class BbvaScraper(BaseScraper):
         if not extractos:
             return
 
-        # Filtrar a CAJA DE AHORROS PESOS dentro de la ventana, más reciente primero
-        candidatos = []
-        for ex in extractos:
-            detalle = (ex.get("detalle") or "").upper()
-            reporte = (ex.get("reporte") or "").strip()
-            if not reporte:
-                continue
-            if not ("CAJA DE AHORROS" in detalle and "PESOS" in detalle and "EUROS" not in detalle):
-                continue
-            cierre = self._parse_cierre(ex.get("fechaCierre"))
-            if cierre is None:
-                # Sin fecha de cierre parseable no podemos ubicarlo en la ventana →
-                # NO importarlo (evita colar resúmenes viejos fuera de rango).
-                log_fn(f"  [cuenta] salteado (cierre no parseable): {ex.get('fechaCierre')}")
-                continue
-            if cierre < cutoff:
-                continue
-            candidatos.append((cierre, ex))
-        candidatos.sort(key=lambda t: t[0], reverse=True)
+        # (etiqueta, filtro del 'detalle', parser, fuente destino, prefijo del archivo)
+        tipos = [("cuenta", lambda d: "CAJA DE AHORROS" in d and "PESOS" in d and "EUROS" not in d,
+                  "bbva_cuenta", "bbva_cuenta", "BBVA_CUENTA_ARS")]
+        if fuente_usd:
+            tipos.append(("cuenta USD", lambda d: "CAJA DE AHORROS DOLARES" in d,
+                          "bbva_cuenta_usd", fuente_usd, "BBVA_CUENTA_USD"))
 
-        fuente_target = "bbva_cuenta"
-        importados = 0
-        for _cierre, ex in candidatos:
-            reporte  = (ex.get("reporte") or "").strip()
-            filename = f"BBVA_CUENTA_ARS_{reporte}_auto.pdf"
+        for etiqueta, acepta, parser_key, fuente_target, prefijo in tipos:
+            # Filtrar al tipo dentro de la ventana, más reciente primero
+            candidatos = []
+            for ex in extractos:
+                detalle = (ex.get("detalle") or "").upper()
+                reporte = (ex.get("reporte") or "").strip()
+                if not reporte or not acepta(detalle):
+                    continue
+                cierre = self._parse_cierre(ex.get("fechaCierre"))
+                if cierre is None:
+                    # Sin fecha de cierre parseable no podemos ubicarlo en la ventana →
+                    # NO importarlo (evita colar resúmenes viejos fuera de rango).
+                    log_fn(f"  [{etiqueta}] salteado (cierre no parseable): {ex.get('fechaCierre')}")
+                    continue
+                if cierre < cutoff:
+                    continue
+                candidatos.append((cierre, ex))
+            candidatos.sort(key=lambda t: t[0], reverse=True)
 
-            if importacion_exists(fuente_target, filename) and not resumenes.falta(fuente_target, filename):
-                log_fn(f"  [cuenta] al día ({ex.get('fechaCierre')})")
-                continue
+            importados = 0
+            for _cierre, ex in candidatos:
+                reporte  = (ex.get("reporte") or "").strip()
+                filename = f"{prefijo}_{reporte}_auto.pdf"
 
-            log_fn(f"  [cuenta] descargando resumen {ex.get('fechaCierre')} (reporte={reporte})…")
-            pdf_bytes = self._fetch_pdf_bytes(driver, reporte, log_fn)
-            if not pdf_bytes:
-                continue
+                if importacion_exists(fuente_target, filename) and not resumenes.falta(fuente_target, filename):
+                    log_fn(f"  [{etiqueta}] al día ({ex.get('fechaCierre')})")
+                    continue
 
-            log_fn(f"  [cuenta] PDF descargado ({len(pdf_bytes):,} bytes), importando…")
-            if not importacion_exists(fuente_target, filename):
-                self._import_resumen(pdf_bytes, filename, "bbva_cuenta", fuente_target, config, log_fn)
-                importados += 1
-            resumenes.guardar(fuente_target, filename, pdf_bytes, log_fn)
+                log_fn(f"  [{etiqueta}] descargando resumen {ex.get('fechaCierre')} (reporte={reporte})…")
+                pdf_bytes = self._fetch_pdf_bytes(driver, reporte, log_fn)
+                if not pdf_bytes:
+                    continue
 
-        if importados:
-            log_fn(f"  [cuenta] {importados} resumen(es) nuevos importados")
+                log_fn(f"  [{etiqueta}] PDF descargado ({len(pdf_bytes):,} bytes), importando…")
+                if not importacion_exists(fuente_target, filename):
+                    self._import_resumen(pdf_bytes, filename, parser_key, fuente_target, config, log_fn)
+                    importados += 1
+                resumenes.guardar(fuente_target, filename, pdf_bytes, log_fn)
+
+            if importados:
+                log_fn(f"  [{etiqueta}] {importados} resumen(es) nuevos importados")
