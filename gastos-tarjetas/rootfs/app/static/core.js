@@ -346,11 +346,8 @@ function _fmtNum2(n) {
 function _fmtAmountInput(n) {
   return (+n||0).toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:2});
 }
-function _fmtSaldo(n) {
-  const v = +n || 0;
-  const dec = Math.abs(v) >= 10000 ? 0 : 2;
-  return v.toLocaleString("es-AR",{minimumFractionDigits:dec,maximumFractionDigits:dec});
-}
+// Saldos: mismos decimales que el resto de los montos (Config → Interfaz → Decimales)
+function _fmtSaldo(n) { return _fmtNum2(n); }
 // Monto con símbolo: "$ 1.234" / "U$S 1.234" (decimales según Config → Interfaz)
 function _fmtMoney(n, moneda) {
   return `${moneda === "USD" ? "U$S" : "$"} ${_fmtNum2(n)}`;
