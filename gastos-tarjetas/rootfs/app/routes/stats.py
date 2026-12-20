@@ -84,24 +84,18 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
     actual = _periodo_de_fecha(hoy.isoformat())
     if not periodo or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", periodo) or periodo >= actual:
         periodo = actual
-    if periodo == actual:
-        # Bordes del período: los días alrededor de hoy que caen en el mismo período.
-        desde = hoy
-        while _periodo_de_fecha((desde - timedelta(days=1)).isoformat()) == periodo:
-            desde -= timedelta(days=1)
-        hasta = hoy
-        while _periodo_de_fecha((hasta + timedelta(days=1)).isoformat()) == periodo:
-            hasta += timedelta(days=1)
+    from periodos import rango
+    r = rango(periodo)
+    if r:
+        desde, hasta = r
+    elif periodo == actual:
+        # Ciclo apagado: el mes calendario.
+        desde = hoy.replace(day=1)
+        hasta = (desde + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     else:
-        # Período cerrado: los días que caen en él, buscando alrededor de su mes
-        # (el ciclo de cobro corre el inicio hasta 28 días antes).
         y, m = int(periodo[:4]), int(periodo[5:])
-        primero = date(y, m, 1)
-        dias = [primero + timedelta(days=k) for k in range(-35, 35)]
-        dentro = [d for d in dias if _periodo_de_fecha(d.isoformat()) == periodo]
-        if not dentro:
-            dentro = [primero]
-        desde, hasta = min(dentro), max(dentro)
+        desde = date(y, m, 1)
+        hasta = (desde + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     with _conn() as conn:
         row = conn.execute("SELECT MIN(substr(fecha,1,10)) AS f FROM gastos WHERE fecha IS NOT NULL AND fecha != ''").fetchone()
     primera = row["f"] if row and row["f"] else None

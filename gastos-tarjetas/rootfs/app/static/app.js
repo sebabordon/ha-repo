@@ -605,26 +605,72 @@ async function saveDedupConfig() {
 }
 
 // ── Período / Ciclo de cobro ───────────────────────────────────────────────
+// Cada período empieza el día que entró el sueldo (o el día hábil de la regla);
+// la lista de Períodos deja corregir a mano cuándo empieza cada uno (periodos.py).
 function renderPeriodoState() {
   const on = document.getElementById("periodo-activo")?.checked;
-  const body = document.getElementById("periodo-body");
-  if (body) {
-    body.classList.toggle("cfg-apagado", !on);
-  }
-  renderPeriodoPreview();
+  document.getElementById("periodo-body")?.classList.toggle("cfg-apagado", !on);
 }
 
-function renderPeriodoPreview() {
-  const el = document.getElementById("periodo-preview");
-  if (!el) return;
-  const n = parseInt(document.getElementById("periodo-delta")?.value, 10);
-  if (isNaN(n) || n < 0 || n > 28) { el.textContent = ""; return; }
-  if (n === 0) {
-    el.textContent = "Delta 0: equivale al mes calendario (sin desfasaje).";
-    return;
+const _PERIODO_ORIGEN = { sueldo: "entró el sueldo", regla: "día hábil", manual: "a mano" };
+
+function _periodoFila(p, actual) {
+  const fila = document.createElement("label");
+  fila.className = "cfg-fila";
+  const [y, m] = p.mes.split("-").map(Number);
+  let nombre = new Date(y, m - 1, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" }).replace(" de ", " ");
+  nombre = nombre[0].toUpperCase() + nombre.slice(1) + (p.mes === actual ? " (actual)" : "");
+  const hasta = p.fin ? ` → ${_fmtDMY(p.fin)}` : "";
+  fila.innerHTML = `<span class="cfg-fila-txt"><span class="cfg-fila-nombre"></span><span class="cfg-fila-desc"></span></span><span class="cfg-valor"></span>`;
+  fila.querySelector(".cfg-fila-nombre").textContent = nombre;
+  fila.querySelector(".cfg-fila-desc").textContent = `${_fmtDMY(p.inicio)}${hasta} · ${_PERIODO_ORIGEN[p.origen] || p.origen}`;
+  const inp = document.createElement("input");
+  inp.type = "date"; inp.value = p.inicio;
+  inp.setAttribute("aria-label", `Inicio de ${nombre}`);
+  inp.onchange = () => _periodoPoner(p.mes, inp.value);
+  const valor = fila.querySelector(".cfg-valor");
+  valor.append(inp);
+  if (p.origen === "manual") {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-sm simbolo-solo"; b.textContent = "↺";
+    b.title = "Volver a automático"; b.setAttribute("aria-label", `Volver ${nombre} a automático`);
+    b.onclick = e => { e.preventDefault(); _periodoPoner(p.mes, ""); };
+    valor.append(b);
   }
-  el.textContent = `Los últimos ${n} día${n === 1 ? "" : "s"} de cada mes se imputan al período del mes siguiente, `
-    + `de modo que el sueldo que cobrás a fin de mes (y los gastos posteriores) caen en el mes que financian.`;
+  return fila;
+}
+
+async function _periodoPoner(mes, inicio) {
+  const r = await api(`/api/config/periodo/${mes}`, { method: "PUT", json: { inicio } });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    showToast(e.detail || "No se pudo cambiar el período.", "err");
+  }
+  await loadPeriodoConfig();
+  refreshAfterDataChange();
+}
+
+function _renderPeriodos(d) {
+  const box = document.getElementById("periodos-box"), lista = document.getElementById("periodos-lista");
+  if (!box || !lista) return;
+  // Hasta el siguiente al actual, del más nuevo al más viejo; los de hace más de un año, plegados.
+  const ps = (d.periodos || []).filter(p => p.mes <= _mesMas(d.periodo_actual, 1)).reverse();
+  box.hidden = !d.periodo_activo || !ps.length;
+  lista.replaceChildren(...ps.slice(0, 14).map(p => _periodoFila(p, d.periodo_actual)));
+  box.querySelector(".periodos-viejos")?.remove();
+  if (ps.length > 14) {
+    const det = document.createElement("details");
+    det.className = "cfg-plegable periodos-viejos";
+    det.innerHTML = `<summary class="cfg-grupo-tit">Anteriores (${ps.length - 14})</summary><div class="cfg-grupo"></div>`;
+    det.querySelector(".cfg-grupo").append(...ps.slice(14).map(p => _periodoFila(p, d.periodo_actual)));
+    lista.after(det);
+  }
+}
+
+function _mesMas(ym, n) {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 async function loadPeriodoConfig() {
@@ -632,51 +678,35 @@ async function loadPeriodoConfig() {
     const r = await api(`/api/config/periodo`);
     if (!r.ok) return;
     const d = await r.json();
-    const act = document.getElementById("periodo-activo");
-    const delta = document.getElementById("periodo-delta");
-    const ovr = document.getElementById("periodo-overrides");
-    if (act) act.checked = !!d.periodo_activo;
-    if (delta) delta.value = (d.periodo_delta_dias ?? 2);
-    if (ovr) {
-      const lines = Object.entries(d.periodo_overrides || {})
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([k, v]) => `${k} = ${v}`);
-      ovr.value = lines.join("\n");
+    const el = id => document.getElementById(id);
+    if (el("periodo-activo")) el("periodo-activo").checked = !!d.periodo_activo;
+    if (el("periodo-habil")) el("periodo-habil").value = d.periodo_dia_habil ?? 2;
+    if (el("periodo-sueldo-min")) el("periodo-sueldo-min").value = d.periodo_sueldo_minimo ? d.periodo_sueldo_minimo : "";
+    const sel = el("periodo-sueldo-cat");
+    if (sel) {
+      sel.replaceChildren(..._catOptions(d.periodo_sueldo_categoria).slice(1));
+      sel.value = d.periodo_sueldo_categoria || "Sueldo";
     }
     renderPeriodoState();
+    _renderPeriodos(d);
   } catch (e) { console.warn("loadPeriodoConfig:", e); }
 }
 
 async function savePeriodoConfig() {
-  const msgEl = document.getElementById("periodo-save-msg");
-  const activo = !!document.getElementById("periodo-activo")?.checked;
-  const deltaRaw = parseInt(document.getElementById("periodo-delta")?.value, 10);
-  const delta = isNaN(deltaRaw) ? 2 : Math.max(0, Math.min(28, deltaRaw));
-  const raw = (document.getElementById("periodo-overrides")?.value || "").split("\n");
-  const overrides = {};
-  for (const line of raw) {
-    const t = line.trim();
-    if (!t) continue;
-    const m = t.match(/^(\d{4}-\d{2})\s*=\s*(\d{1,2})$/);
-    if (!m) {
-      if (msgEl) { _msgTipo(msgEl, "err"); msgEl.textContent = `Línea inválida: "${t}"`; }
-      return;
-    }
-    overrides[m[1]] = Math.max(0, Math.min(28, parseInt(m[2], 10)));
-  }
-  try {
-    const r = await api(`/api/config/periodo`, {
-      method: "PUT",
-      json: { periodo_activo: activo, periodo_delta_dias: delta, periodo_overrides: overrides },
-    });
-    if (r.ok) {
-      if (msgEl) { _msgTipo(msgEl, "ok"); msgEl.textContent = "Guardado ✓ — recargá para ver los gráficos"; setTimeout(() => { msgEl.textContent = ""; }, 4000); }
-      // Refrescar series y filtros con la nueva agrupación.
-      if (typeof loadMonthlyChart === "function") loadMonthlyChart();
-    } else if (msgEl) {
-      _msgTipo(msgEl, "err"); msgEl.textContent = "Error al guardar";
-    }
-  } catch (e) { console.warn("savePeriodoConfig:", e); }
+  const el = id => document.getElementById(id);
+  const habil = parseInt(el("periodo-habil")?.value, 10);
+  const r = await api(`/api/config/periodo`, {
+    method: "PUT",
+    json: {
+      periodo_activo: !!el("periodo-activo")?.checked,
+      periodo_dia_habil: isNaN(habil) ? 2 : Math.max(1, Math.min(10, habil)),
+      periodo_sueldo_categoria: el("periodo-sueldo-cat")?.value || "Sueldo",
+      periodo_sueldo_minimo: parseFloat(el("periodo-sueldo-min")?.value) || 0,
+    },
+  });
+  if (!r.ok) throw new Error("savePeriodoConfig");
+  await loadPeriodoConfig();
+  refreshAfterDataChange();
 }
 
 // ── Vencimientos / Confirmación de pago ────────────────────────────────────

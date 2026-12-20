@@ -65,6 +65,8 @@ async def on_startup():
     from app_log import setup_db_log_handler
     setup_db_log_handler()
     start_scheduler()  # arranca scrapers programados (no-op si no hay scrapers.yaml)
+    from periodos import precargar_feriados
+    precargar_feriados()  # ciclo de cobro: feriados de ArgentinaDatos, en otro thread
 
 
 # ── Per-user data context middleware ─────────────────────────────────────────

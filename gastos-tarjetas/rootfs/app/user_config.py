@@ -23,11 +23,14 @@ _DEFAULT_CONFIG: dict = {
     "cardholder_usuario": {},
     # Ciclo de cobro (período contable ≠ mes calendario). Inactivo por defecto:
     # cuando está apagado, todos los agregados usan el mes calendario como siempre.
-    # Modelo delta: los últimos `periodo_delta_dias` días de cada mes cuentan
-    # para el período del mes siguiente. Overrides {YYYY-MM: delta} por mes.
+    # Cada período arranca el día del cobro del sueldo (categoría y mínimo de
+    # abajo; 0 = automático, ignora los menores al 20 % del mayor cobro del
+    # período). Si no se detecta, el N-ésimo día hábil antes de fin de mes.
+    # Los inicios (y los puestos a mano) viven en la tabla periodos_cobro.
     "periodo_activo": False,
-    "periodo_delta_dias": 2,
-    "periodo_overrides": {},
+    "periodo_dia_habil": 2,
+    "periodo_sueldo_categoria": "Sueldo",
+    "periodo_sueldo_minimo": 0,
     # Confirmación heurística de pago en el widget de vencimientos. Marca el
     # badge amarillo "pago probable" cuando hay un gasto 'Pago de Tarjeta' cerca
     # del vencimiento que matchea el saldo del resumen, aunque no exista un

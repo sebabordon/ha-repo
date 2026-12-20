@@ -959,13 +959,17 @@
           <div class="cfg-grupo" data-autosave="savePeriodoConfig">
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Usar ciclo de cobro</span></span><input type="checkbox" class="switch" role="switch" id="periodo-activo" onchange="renderPeriodoState()"></label>
             <div id="periodo-body" class="cfg-apagado">
-            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Cobrás</span></span><span class="cfg-valor"><input type="number" id="periodo-delta" min="0" max="28" value="2" oninput="renderPeriodoPreview()"> <span class="cfg-unidad">días antes de fin de mes</span></span></label>
-            <p class="cfg-fila cfg-fila-nota" id="periodo-preview"></p>
-            <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Excepciones</span><span class="cfg-fila-desc">mes del sueldo = días</span></span><textarea id="periodo-overrides" data-chips placeholder="2025-11 = 5" aria-label="Excepciones" hidden></textarea></div>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Categoría del sueldo</span><span class="cfg-fila-desc">el día que entra arranca el período siguiente</span></span><span class="cfg-valor"><select id="periodo-sueldo-cat"></select></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Ignorar cobros menores a</span><span class="cfg-fila-desc">vacío: los de menos del 20 % del sueldo de ese mes</span></span><span class="cfg-valor"><span class="cfg-unidad">$</span> <input type="number" id="periodo-sueldo-min" min="0" step="1000" placeholder="auto"></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Si todavía no entró el sueldo</span><span class="cfg-fila-desc">día hábil contando desde fin de mes, sin feriados · 2 = anteúltimo</span></span><span class="cfg-valor"><input type="number" id="periodo-habil" min="1" max="10" value="2"> <span class="cfg-unidad">º hábil</span></span></label>
             </div>
           </div>
-          <p class="cfg-grupo-pie">Gráficos y presupuesto agrupan por período de cobro en vez de por mes; las listas siguen mostrando la fecha real. En una excepción va el mes en que cobraste: si cobraste el 26-nov y querés que cuente para diciembre, <code>2025-11 = 5</code>.</p>
-          <span class="u-msg-ok" id="periodo-save-msg"></span>
+          <p class="cfg-grupo-pie">Gráficos y presupuesto agrupan por período de cobro en vez de por mes; las listas siguen mostrando la fecha real. Cada período empieza el día que entró el sueldo del mes anterior (si llegó partido, el primer pago); para los que todavía no cobraste, el día hábil de arriba.</p>
+          <div id="periodos-box" hidden>
+            <h3 class="cfg-grupo-tit">Períodos</h3>
+            <div class="cfg-grupo" id="periodos-lista"></div>
+            <p class="cfg-grupo-pie">Si alguno quedó mal, cambiá la fecha en que empieza; ↺ lo vuelve a automático. Los períodos pasados quedan guardados como estaban.</p>
+          </div>
           <h3 class="cfg-grupo-tit">Ingresos</h3>
           <div class="cfg-grupo" data-autosave="saveIngresosConfig">
             <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Categorías que cuentan como ingreso</span></span><textarea id="ingresos-categorias" data-chips data-chips-list="cat-datalist" placeholder="Sueldo" aria-label="Categorías que cuentan como ingreso" hidden></textarea></div>

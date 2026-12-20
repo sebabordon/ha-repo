@@ -1,3 +1,10 @@
+## 2.0.112
+
+- **Ciclo de cobro automático:** cada período empieza el día en que entró el sueldo del mes anterior (la categoría del sueldo se elige en Config → Pagos y período; si llega partido, cuenta el primer pago). Los cobros chicos (ajustes) se ignoran: los de menos de un monto configurable o, si no se pone, menos del 20 % del sueldo de ese mes. Cada cobro va al período cuya fecha esperada le queda más cerca, así el sueldo de diciembre cobrado a mediados de diciembre abre enero.
+- Para los meses en que todavía no entró el sueldo, el período empieza el N-ésimo día hábil antes de fin de mes (2 = anteúltimo), salteando fines de semana y feriados nacionales (bajados de ArgentinaDatos).
+- **Lista de Períodos en Config:** muestra cuándo empieza y termina cada uno y de dónde salió (entró el sueldo, día hábil, a mano). La fecha se puede corregir a mano y ↺ la vuelve a automático. Los períodos pasados quedan guardados (tabla `periodos_cobro`) y no cambian si después cambia la regla.
+- Reemplaza al modelo anterior («los últimos N días del mes» + excepciones `AAAA-MM = días`), que no podía representar un cobro a mitad de mes. Hoy toma los bordes del período directamente de esa lista.
+
 ## 2.0.111
 
 - **«+ Movimiento» de Hoy ya no te lleva a Movimientos:** abre el panel de alta ahí mismo (el mismo que usa el celular) y, al guardar, Hoy se actualiza. El de la pantalla Movimientos sigue agregando la fila en la tabla.

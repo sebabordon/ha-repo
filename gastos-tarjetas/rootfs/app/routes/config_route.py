@@ -200,12 +200,25 @@ def put_resumenes_config(body: dict, request: Request):
 def get_periodo_config(request: Request):
     require_auth(request)
     from db import periodo_actual
-    cfg = read_user_config()
+    from periodos import periodos, _cfg
+    activo, n, cat, minimo = _cfg()
+    lista = []
+    res = periodos() if activo else None
+    if res:
+        from datetime import timedelta
+        labels = sorted(res)
+        for i, L in enumerate(labels):
+            p = res[L]
+            fin = res[labels[i + 1]]["inicio"] - timedelta(days=1) if i + 1 < len(labels) else None
+            lista.append({"mes": L, "inicio": p["inicio"].isoformat(), "origen": p["origen"],
+                          "regla": p["regla"].isoformat(), "fin": fin.isoformat() if fin else None})
     return {
-        "periodo_activo":      bool(cfg.get("periodo_activo", False)),
-        "periodo_delta_dias":  int(cfg.get("periodo_delta_dias", 2) or 2),
-        "periodo_overrides":   cfg.get("periodo_overrides", {}) or {},
-        "periodo_actual":      periodo_actual(),
+        "periodo_activo":           activo,
+        "periodo_dia_habil":        n,
+        "periodo_sueldo_categoria": cat,
+        "periodo_sueldo_minimo":    minimo,
+        "periodo_actual":           periodo_actual(),
+        "periodos":                 lista,
     }
 
 
@@ -215,22 +228,44 @@ def put_periodo_config(body: dict, request: Request):
     cfg = read_user_config()
     if "periodo_activo" in body:
         cfg["periodo_activo"] = bool(body["periodo_activo"])
-    if "periodo_delta_dias" in body:
+    if "periodo_dia_habil" in body:
         try:
-            cfg["periodo_delta_dias"] = max(0, min(28, int(body["periodo_delta_dias"])))
+            cfg["periodo_dia_habil"] = max(1, min(10, int(body["periodo_dia_habil"])))
         except (TypeError, ValueError):
-            raise HTTPException(400, "periodo_delta_dias inválido (0..28)")
-    if "periodo_overrides" in body:
-        ovr: dict = {}
-        for k, v in (body["periodo_overrides"] or {}).items():
-            if not re.match(r"^\d{4}-\d{2}$", str(k)):
-                continue
-            try:
-                ovr[str(k)] = max(0, min(28, int(v)))
-            except (TypeError, ValueError):
-                continue
-        cfg["periodo_overrides"] = ovr
+            raise HTTPException(400, "periodo_dia_habil inválido (1..10)")
+    if "periodo_sueldo_categoria" in body:
+        cfg["periodo_sueldo_categoria"] = str(body["periodo_sueldo_categoria"] or "").strip() or "Sueldo"
+    if "periodo_sueldo_minimo" in body:
+        try:
+            cfg["periodo_sueldo_minimo"] = max(0.0, float(body["periodo_sueldo_minimo"] or 0))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "periodo_sueldo_minimo inválido")
     write_user_config(cfg)
+    return {"ok": True}
+
+
+@router.put("/config/periodo/{mes}")
+def put_periodo_inicio(mes: str, body: dict, request: Request):
+    """Fija a mano el día en que empieza el período `mes` (inicio: YYYY-MM-DD),
+    o lo vuelve a automático (inicio vacío)."""
+    require_auth(request)
+    from datetime import date
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes):
+        raise HTTPException(400, "Período inválido")
+    inicio = (body.get("inicio") or "").strip() or None
+    if inicio:
+        try:
+            d = date.fromisoformat(inicio)
+        except ValueError:
+            raise HTTPException(400, "Fecha inválida")
+        # Tiene que caer cerca del período: entre el mes anterior y el propio.
+        y, m = int(mes[:4]), int(mes[5:])
+        desde = date(y - (m == 1), (m - 2) % 12 + 1, 1)
+        hasta = date(y + (m == 12), m % 12 + 1, 1)
+        if not (desde <= d < hasta):
+            raise HTTPException(400, "La fecha tiene que caer en el mes del período o en el anterior")
+    from periodos import poner_manual
+    poner_manual(mes, inicio)
     return {"ok": True}
 
 

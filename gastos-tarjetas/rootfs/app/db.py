@@ -229,73 +229,24 @@ _CUENTA_SQL = "(tipo_mov IS NULL AND COALESCE(no_cuenta, 0) = 0)"
 # mes calendario. Los listados/detalle SIEMPRE muestran la fecha real: esto
 # solo cambia la expresión de agrupación y el filtro por mes.
 #
-# Modelo: DELTA de días `D` (0..28). "Los últimos D días de cada mes cuentan
-# para el período del mes siguiente". Se implementa corriendo la fecha D días
-# hacia adelante y tomando el mes calendario resultante — así el corte queda
-# siempre relativo al fin de mes (que es como cae el cobro: anteúltimo día
-# hábil), sin casos especiales de febrero/bisiesto. Ej. con D=2, el sueldo del
-# 30 cuenta para el mes siguiente; el 27 se queda en el mes corriente.
-# Overrides {YYYY-MM: delta}: la CLAVE es el mes calendario en que cae el
-# movimiento (el mes del sueldo), no el período destino. Para mandar un sueldo
-# del 26-nov a diciembre va {2025-11: 5} (26+5=1-dic), NO {2025-12: ...}.
-
-def _periodo_cfg() -> tuple[bool, int, dict]:
-    """Lee la config del ciclo de cobro: (activo, delta_dias, overrides)."""
-    try:
-        from user_config import read_user_config
-        cfg = read_user_config()
-    except Exception:
-        return (False, 0, {})
-    activo = bool(cfg.get("periodo_activo", False))
-    try:
-        delta = max(0, min(28, int(cfg.get("periodo_delta_dias", 0) or 0)))
-    except Exception:
-        delta = 0
-    overrides: dict[str, int] = {}
-    for k, v in (cfg.get("periodo_overrides", {}) or {}).items():
-        try:
-            if re.match(r"^\d{4}-\d{2}$", str(k)):
-                overrides[str(k)] = max(0, min(28, int(v)))
-        except Exception:
-            pass
-    return (activo, delta, overrides)
-
+# Cada período empieza el día en que entró el sueldo del mes anterior (o, si
+# no se detecta, el N-ésimo día hábil antes de fin de mes), y el usuario puede
+# fijarlo a mano. Ver periodos.py.
 
 def _mes_sql(col: str = "fecha") -> str:
     """Expresión SQL que mapea una fecha (YYYY-MM-DD en `col`) a su período.
 
-    Con el ciclo inactivo (o delta 0) devuelve el mes calendario
-    (``substr(col,1,7)``), idéntico al histórico. Con el ciclo activo corre la
-    fecha `D` días hacia adelante y toma el mes resultante — los últimos D días
-    de cada mes caen así en el período del mes siguiente. Overrides aplican un
-    delta distinto a un mes calendario puntual.
+    Con el ciclo de cobro apagado es el mes calendario (``substr(col,1,7)``).
+    Prendido, cada período empieza el día del cobro del sueldo (ver periodos.py).
     """
-    activo, D, overrides = _periodo_cfg()
-    if not activo:
-        return f"substr({col},1,7)"
-    default = f"substr(date({col},'+{D} days'),1,7)"
-    whens = []
-    for ym, d in sorted(overrides.items()):
-        if d == D:
-            continue
-        # Para los movimientos del mes calendario `ym` se usa el delta override.
-        whens.append(f"WHEN substr({col},1,7) = '{ym}' "
-                     f"THEN substr(date({col},'+{d} days'),1,7)")
-    if not whens:
-        return default
-    return "CASE " + " ".join(whens) + f" ELSE {default} END"
+    from periodos import mes_sql
+    return mes_sql(col) or f"substr({col},1,7)"
 
 
 def _periodo_de_fecha(fecha: str) -> str:
     """Etiqueta de período (YYYY-MM) para una fecha dada, en Python (espeja _mes_sql)."""
-    activo, D, overrides = _periodo_cfg()
-    ym = fecha[:7]
-    if not activo:
-        return ym
-    d = overrides.get(ym, D)
-    from datetime import date as _date, timedelta as _td
-    shifted = _date.fromisoformat(fecha[:10]) + _td(days=d)
-    return shifted.strftime("%Y-%m")
+    from periodos import periodo_de
+    return periodo_de(fecha)
 
 
 def periodo_actual() -> str:
@@ -514,6 +465,18 @@ def init_db():
                 moneda      TEXT NOT NULL,
                 descripcion TEXT NOT NULL,
                 PRIMARY KEY (fuente, fecha, monto, moneda, descripcion)
+            )
+        """)
+
+        # Ciclo de cobro: inicio de cada período (ver periodos.py). origen:
+        # 'sueldo' (cobro detectado), 'regla' (día hábil) o 'manual' (Config).
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS periodos_cobro (
+                mes         TEXT PRIMARY KEY,
+                inicio      TEXT NOT NULL,
+                origen      TEXT NOT NULL,
+                gasto_id    INTEGER,
+                actualizado TEXT
             )
         """)
 
