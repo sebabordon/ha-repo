@@ -481,8 +481,9 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
         # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
         if "mercadopago" in emitted_fuentes or banco == "mercadopago":
             try:
-                from db import sync_reservas_mp
+                from db import sync_reservas_mp, sync_pagos_tarjeta_mp
                 sync_reservas_mp(inserted_dicts, result.log_lines.append)
+                sync_pagos_tarjeta_mp("tarjeta_mp", result.log_lines.append)
             except Exception as exc:
                 logger.warning("[scheduler] reservas MP: %s", exc)
 
@@ -817,8 +818,9 @@ async def run_instance_now(instance_id: int, data_dir: str | None = None) -> dic
         # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
         if "mercadopago" in emitted_fuentes or banco == "mercadopago":
             try:
-                from db import sync_reservas_mp
+                from db import sync_reservas_mp, sync_pagos_tarjeta_mp
                 sync_reservas_mp(inserted_dicts, result.log_lines.append)
+                sync_pagos_tarjeta_mp("tarjeta_mp", result.log_lines.append)
             except Exception as exc:
                 logger.warning("[scheduler] reservas MP: %s", exc)
 

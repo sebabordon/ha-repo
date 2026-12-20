@@ -4224,6 +4224,68 @@ def ensure_cuenta_tarjeta_mp(fuente: str, nombre: str) -> bool:
     return True
 
 
+def sync_pagos_tarjeta_mp(fuente_tarjeta: str = "tarjeta_mp", log_fn=None) -> int:
+    """
+    Pagos del resumen de la Tarjeta Mercado Pago. MP no los informa como pagos:
+    llegan sólo por el reporte de liquidaciones, como un débito sin descripción
+    («Egreso») en la cuenta MercadoPago. Un «Egreso» es el pago de la tarjeta si
+    su monto es exactamente lo adeudado a esa fecha: la suma de las cuotas hasta
+    algún día anterior al pago (el cierre) menos lo ya pagado. No necesita saber
+    el día de cierre.
+
+    Al detectarlo: el egreso pasa a «Pago Tarjeta MP» / Pago de Tarjeta, se crea
+    la acreditación en la cuenta de la tarjeta y quedan vinculados (como los pagos
+    de BBVA o Amex). Idempotente: un egreso ya vinculado no se vuelve a tocar.
+    Devuelve cuántos pagos marcó.
+    """
+    from itertools import groupby
+    with _conn() as conn:
+        if not conn.execute("SELECT 1 FROM cuentas WHERE fuente=?", (fuente_tarjeta,)).fetchone():
+            return 0
+        cuotas = conn.execute(
+            "SELECT fecha, CAST(monto AS REAL) m FROM gastos WHERE fuente=? AND moneda='ARS' "
+            "AND CAST(monto AS REAL) > 0 ORDER BY fecha", (fuente_tarjeta,)).fetchall()
+        pagos = [(r["fecha"], -float(r["m"])) for r in conn.execute(
+            "SELECT fecha, CAST(monto AS REAL) m FROM gastos WHERE fuente=? AND moneda='ARS' "
+            "AND CAST(monto AS REAL) < 0", (fuente_tarjeta,))]
+        if not cuotas:
+            return 0
+        _vinc = "SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs"
+        cands = conn.execute(
+            f"SELECT id, fecha, CAST(monto AS REAL) m, usuario, descripcion_editada FROM gastos "
+            f"WHERE fuente='mercadopago' AND descripcion='Egreso' AND moneda='ARS' "
+            f"AND CAST(monto AS REAL) > 0 AND fecha > ? AND id NOT IN ({_vinc}) "
+            f"ORDER BY fecha, id", (cuotas[0]["fecha"],)).fetchall()
+        nombre = (conn.execute("SELECT nombre FROM cuentas WHERE fuente=?", (fuente_tarjeta,))
+                  .fetchone()["nombre"] or fuente_tarjeta)
+    # Acumulado de cuotas al final de cada día con compras.
+    acum, tot = [], 0.0
+    for f, grupo in groupby(cuotas, key=lambda r: str(r["fecha"])[:10]):
+        tot += sum(float(r["m"]) for r in grupo)
+        acum.append((f, round(tot, 2)))
+    marcados = 0
+    for c in cands:
+        fecha = str(c["fecha"])[:10]
+        pagado = sum(m for f, m in pagos if str(f)[:10] < fecha)
+        monto = round(float(c["m"]), 2)
+        corte = next((f for f, a in acum if f < fecha and abs(a - pagado - monto) < 0.015), None)
+        if not corte:
+            continue
+        nuevo = insert_movimiento_manual(fuente_tarjeta, fecha, "Pago desde MercadoPago",
+                                         -monto, "ARS", "Pago de Tarjeta", c["usuario"])
+        with _conn() as conn:
+            conn.execute(
+                "UPDATE gastos SET descripcion = CASE WHEN descripcion_editada IS NULL "
+                "THEN ? ELSE descripcion END WHERE id=?", (f"Pago {nombre}", c["id"]))
+        mark_transfers([(int(c["id"]), nuevo)], "Pago de Tarjeta")
+        pagos.append((fecha, monto))
+        marcados += 1
+        if log_fn:
+            log_fn(f"{nombre}: el egreso del {fecha} por ${monto:,.2f} es el pago del resumen "
+                   f"(compras hasta el {corte}) → marcado como Pago de Tarjeta")
+    return marcados
+
+
 def sync_reservas_mp(inserted: list, log_fn=None) -> None:
     """
     Cuentas de las Reservas de MercadoPago («Reserva Guita», …), una por
