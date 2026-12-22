@@ -181,6 +181,10 @@ Ninguna ocupa alto arriba: las barras fijas se pegan debajo de `--navbar-h`, sin
   "⏳ Pagado, a confirmar", "✓ Pagado" y "Ver en Pagos →" (si ya está a confirmar: "✓ Pagado"
   y "↺ Volver a pendiente"). Los "a confirmar" siguen en la lista con el chip amarillo
   `.estado-informado` en lugar de la fecha en rojo y la fila `.hoy-pagar-informado`.
+  El aviso push de un pago abre esa misma hoja (`/?pago=ID` → `_abrirOpcionesPago`).
+- **Número en el ícono** (`_ponerBadge`): pagos y tarjetas de "Para pagar" sin pagar dentro
+  de los días de Config → Avisos; los "a confirmar" no cuentan. Lo cuenta siempre el
+  servidor (`contar_pagos_pendientes`).
 
 ## Barra de solapas abajo (celular, ≤640px)
 - Cinco lugares: **Hoy · Gastos · Pagos · Presup · Más**. Las solapas con `.tab-en-mas`

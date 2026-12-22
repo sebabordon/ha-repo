@@ -385,6 +385,7 @@ def get_venc_notif_config(request: Request):
         "venc_notif_activo":     bool(cfg.get("venc_notif_activo", False)),
         "venc_notif_dias_antes": list(cfg.get("venc_notif_dias_antes", [3, 1])),
         "venc_notif_hora":       int(cfg.get("venc_notif_hora", 9) or 9),
+        "badge_dias":            int(cfg.get("badge_dias", 30)),
     }
 
 
@@ -409,6 +410,11 @@ def put_venc_notif_config(body: dict, request: Request):
             cfg["venc_notif_hora"] = max(0, min(23, int(body["venc_notif_hora"])))
         except (TypeError, ValueError):
             raise HTTPException(400, "venc_notif_hora inválido (0..23)")
+    if "badge_dias" in body:
+        try:
+            cfg["badge_dias"] = max(0, min(120, int(body["badge_dias"])))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "badge_dias inválido (0..120)")
     write_user_config(cfg)
     return {"ok": True}
 

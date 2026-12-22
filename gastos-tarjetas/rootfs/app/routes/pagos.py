@@ -28,8 +28,9 @@ def get_vencimientos_proximos(request: Request, dias: int = 30):
     """Pendientes (tarjetas + pagos manuales) a vencer en los próximos N días,
     más los ya vencidos sin pagar. Alimenta la lista de la home."""
     require_auth(request)
-    from db import list_vencimientos_proximos
-    return {"items": list_vencimientos_proximos(max(0, min(int(dias), 120)))}
+    from db import list_vencimientos_proximos, contar_pagos_pendientes
+    return {"items": list_vencimientos_proximos(max(0, min(int(dias), 120))),
+            "pendientes": contar_pagos_pendientes()}   # número del ícono de la app
 
 
 @router.get("/pagos")

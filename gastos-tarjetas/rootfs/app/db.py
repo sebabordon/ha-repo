@@ -2319,6 +2319,19 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
     return items
 
 
+def contar_pagos_pendientes() -> int:
+    """Número del ícono de la app: lo que "Para pagar" muestra sin pagar dentro de
+    `badge_dias` (Config → Avisos). Lo marcado "Pagado, a confirmar" no cuenta."""
+    from user_config import read_user_config
+    try:
+        dias = int(read_user_config().get("badge_dias", 30))
+    except (TypeError, ValueError):
+        dias = 30
+    if dias <= 0:
+        return 0
+    return sum(1 for it in list_vencimientos_proximos(dias) if not it.get("informado"))
+
+
 # ── Dividir un movimiento en partes ────────────────────────────────────────
 # El movimiento (tabla `gastos`) queda intacto: saldos, duplicados, conciliación
 # y transferencias lo siguen viendo entero. Las partes solo reparten su monto

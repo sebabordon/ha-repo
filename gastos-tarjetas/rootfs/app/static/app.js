@@ -1277,6 +1277,13 @@ function _urlB64ToUint8Array(base64) {
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
 
+// Número en el ícono de la app instalada: pagos pendientes (lo cuenta el servidor,
+// Config → Avisos). En iPhone hace falta el permiso de notificaciones.
+function _ponerBadge(n) {
+  if (!navigator.setAppBadge || !Number.isInteger(n)) return;
+  (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { /* sin permiso o sin instalar */ });
+}
+
 async function refreshPushState() {
   const val = document.getElementById("push-status-val");
   if (!val) return;
@@ -1306,6 +1313,7 @@ async function enablePush() {
     });
     if (!r.ok) throw new Error("subscribe falló");
     showToast("Notificaciones activadas");
+    loadVencProximos();   // con el permiso dado ya se puede poner el número del ícono
   } catch (e) {
     console.warn("enablePush:", e);
     const detail = e && (e.message || e.name) ? `${e.name || ""}: ${e.message || e}` : String(e);
@@ -1374,6 +1382,8 @@ async function loadVencNotifConfig() {
     if (a) a.checked = !!c.venc_notif_activo;
     if (d) d.value = (c.venc_notif_dias_antes || []).join(",");
     if (h) h.value = (c.venc_notif_hora ?? 9);
+    const b = document.getElementById("badge-dias");
+    if (b) b.value = (c.badge_dias ?? 30);
   } catch (_) {}
 }
 
@@ -1385,6 +1395,8 @@ async function saveVencNotifConfig(silencioso) {
     venc_notif_dias_antes: dias,
     venc_notif_hora:       parseInt(document.getElementById("venc-notif-hora")?.value, 10),
   };
+  const badge = parseInt(document.getElementById("badge-dias")?.value, 10);
+  if (!Number.isNaN(badge)) body.badge_dias = badge;   // vacío: queda el que estaba
   try {
     const r = await api(`/api/config/venc-notif`, {
       method: "PUT",
@@ -1392,6 +1404,7 @@ async function saveVencNotifConfig(silencioso) {
     });
     if (!silencioso || !r.ok) showToast(r.ok ? "Aviso de vencimientos guardado" : "Error al guardar", r.ok ? "ok" : "err");
     if (!r.ok) throw new Error("venc-notif");
+    loadVencProximos();   // actualiza el número del ícono
   } catch (_) { showToast("Error al guardar", "err"); }
 }
 
@@ -1814,6 +1827,7 @@ if (_logoutLink) {
     e.preventDefault();
     const dest = _logoutLink.href;  // ya viene con el prefijo de ingress
     _borrarCacheHoy();
+    _ponerBadge(0);
     try {
       if (window.caches) {
         const keys = await caches.keys();
@@ -6326,7 +6340,7 @@ async function _loadVencProximos() {
   const aviso = getUiPref("dias_pronto");
   try {
     await _apiConCache(`/api/vencimientos-proximos?dias=${Math.max(horizonte, aviso, 1)}`,
-                       d => _renderVencProximos(horizonte, d.items || []));
+                       d => { _renderVencProximos(horizonte, d.items || []); _ponerBadge(d.pendientes); });
   } catch (_) { /* sin red: queda lo que había */ }
 }
 function _renderVencProximos(horizonte, items) {
@@ -9552,6 +9566,35 @@ function _renderHoyIngresos(d, box, head, titulo, mes, el) {
   _hoyDesgloseUsd(d, box, el);
 }
 
+// Hoja con las opciones de un pago manual pendiente ("Para pagar" y el aviso push).
+function _abrirOpcionesPago(id, nombre, informado, origen) {
+  _abrirHoja("hoja-hoy-pago", nombre, [
+    ...(informado
+      ? [{ label: "✓ Pagado (ya lo vi en el banco)", onClick: () => markPagoPaid(id) },
+         { label: "↺ Volver a pendiente", onClick: () => reabrirPago(id) }]
+      : [{ label: "⏳ Pagado, a confirmar", onClick: () => informarPago(id) },
+         { label: "✓ Pagado", onClick: () => markPagoPaid(id) }]),
+    { label: "Ver en Pagos →", onClick: () => document.querySelector('.tab[data-tab="cuotas"]')?.click() },
+  ], origen);
+}
+
+// Tocar el aviso push de un pago abre la app en "/?pago=ID": se muestran sus opciones.
+// El parámetro se saca de la dirección para que recargar no las vuelva a abrir.
+async function _abrirPagoDeAviso() {
+  const u = new URL(location.href);
+  const id = Number(u.searchParams.get("pago"));
+  if (!id) return;
+  u.searchParams.delete("pago");
+  history.replaceState(history.state, "", u);
+  try {
+    const r = await api("/api/pagos?estado=pendiente");
+    if (!r.ok) throw new Error();
+    const p = ((await r.json()).pagos || []).find(x => x.id === id);
+    if (!p) return showToast("Ese pago ya no está pendiente");
+    _abrirOpcionesPago(p.id, p.descripcion || "Pago", p.pagado_informado, null);
+  } catch (_) { showToast("No se pudo abrir el pago", "err"); }
+}
+
 // "Para pagar": lo más urgente de los vencimientos próximos (tarjetas y pagos
 // manuales). Lo llama _loadVencProximos con la misma lista.
 // "Para pagar": lo pendiente por fecha. Cerrada muestra los 3 primeros; "Y N más ▾"
@@ -9603,14 +9646,7 @@ function _renderHoyPagar(items, horizonte) {
       // Tocar un pago abre sus opciones: marcarlo pagado (o "a confirmar") sin ir a Pagos
       row.tabIndex = 0;
       row.setAttribute("role", "button");
-      const abrir = () => _abrirHoja("hoja-hoy-pago", nombre, [
-        ...(it.informado
-          ? [{ label: "✓ Pagado (ya lo vi en el banco)", onClick: () => markPagoPaid(it.id) },
-             { label: "↺ Volver a pendiente", onClick: () => reabrirPago(it.id) }]
-          : [{ label: "⏳ Pagado, a confirmar", onClick: () => informarPago(it.id) },
-             { label: "✓ Pagado", onClick: () => markPagoPaid(it.id) }]),
-        { label: "Ver en Pagos →", onClick: () => document.querySelector('.tab[data-tab="cuotas"]')?.click() },
-      ], row);
+      const abrir = () => _abrirOpcionesPago(it.id, nombre, it.informado, row);
       row.onclick = abrir;
       row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } };
     }
@@ -10814,3 +10850,5 @@ document.addEventListener("keydown", e => {
   const n = Number(e.key);
   if (n >= 1 && n <= _ATAJOS_SOLAPAS.length) { e.preventDefault(); _irASolapa(_ATAJOS_SOLAPAS[n - 1]); }
 });
+
+_abrirPagoDeAviso();

@@ -1,3 +1,9 @@
+## 2.0.115
+
+- **Tocar el aviso de un pago por vencer abre ese pago:** antes solo abría Hoy. Ahora aparecen directo sus opciones («Pagado, a confirmar», «Pagado», «Ver en Pagos»). iOS no admite botones dentro de la notificación, así que son dos toques. Si el pago ya no está pendiente, lo dice. Los avisos de tarjetas siguen abriendo Hoy.
+- **Número en el ícono de la app:** cuántos pagos y tarjetas sin pagar vencen en los próximos 30 días, más los vencidos; los marcados «a confirmar» no cuentan. Los días se cambian en Config → Avisos (0 = sin número). Se actualiza al usar la app y con cada aviso push. En iPhone necesita la app en la pantalla de inicio y las notificaciones permitidas.
+- Sin conexión, abrir la app desde un aviso usa la copia guardada en vez de fallar.
+
 ## 2.0.114
 
 - Se borró el filtro cruzado de Gráficos que quedó sin uso desde la 2.0.113 (el aviso «categoría ×» arriba de los gráficos, el gris de las porciones no elegidas y la vista de subcategorías de la torta).

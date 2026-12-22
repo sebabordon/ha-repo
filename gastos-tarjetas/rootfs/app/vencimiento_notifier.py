@@ -77,7 +77,7 @@ def notify_current_user(force: bool = False) -> int:
         return 0  # sin dispositivos suscriptos, nada que mandar
 
     from db import (list_vencimientos, list_pagos, venc_notif_already_sent,
-                    venc_notif_mark_sent, _conn)
+                    venc_notif_mark_sent, contar_pagos_pendientes, _conn)
 
     # Último resumen por fuente (mayor fecha_venc).
     latest: dict[str, dict] = {}
@@ -89,6 +89,7 @@ def notify_current_user(force: bool = False) -> int:
             latest[f] = v
 
     today = now_art.date()
+    pendientes = contar_pagos_pendientes()   # número del ícono de la app
     sent = 0
     dead_all: list[str] = []
 
@@ -120,7 +121,7 @@ def notify_current_user(force: bool = False) -> int:
         body = (f"Saldo a pagar ~ {_fmt_monto(monto)}".strip()
                 if monto else "Vencimiento impago")
 
-        ok, dead = send_push(subs, title, body, "/")
+        ok, dead = send_push(subs, title, body, "/", pendientes)
         dead_all.extend(dead)
         if ok:
             if not force:
@@ -156,7 +157,8 @@ def notify_current_user(force: bool = False) -> int:
             title = f"💰 {desc} vence en {days} días"
         monto = p.get("monto")
         body = (_fmt_monto(monto, p.get("moneda", "ARS")) if monto else "Pago pendiente")
-        ok, dead = send_push(subs, title, body, "/")
+        # Tocar el aviso abre este pago con sus opciones (_abrirPagoDeAviso, app.js)
+        ok, dead = send_push(subs, title, body, f"/?pago={p['id']}", pendientes)
         dead_all.extend(dead)
         if ok:
             if not force:

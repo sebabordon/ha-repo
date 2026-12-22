@@ -40,7 +40,7 @@ self.addEventListener("fetch", e => {
   } else {
     // Navigation (/, /manifest.json, etc.): network-first
     e.respondWith(
-      fetch(e.request).catch(() => caches.match(e.request))
+      fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true }))   // "/?pago=N" sin red = "/"
     );
   }
 });
@@ -51,6 +51,9 @@ self.addEventListener("push", e => {
   try { data = e.data ? e.data.json() : {}; }
   catch (_) { data = { body: e.data ? e.data.text() : "" }; }
   const title = data.title || "SnapBudget";
+  // Número del ícono: pagos pendientes (el que manda el servidor con cada aviso)
+  if (Number.isInteger(data.pendientes) && self.navigator.setAppBadge)
+    e.waitUntil(self.navigator.setAppBadge(data.pendientes).catch(() => {}));
   e.waitUntil(self.registration.showNotification(title, {
     body:  data.body || "",
     icon:  "/static/icono-sb.png",

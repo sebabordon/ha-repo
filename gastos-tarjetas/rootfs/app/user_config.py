@@ -61,6 +61,9 @@ _DEFAULT_CONFIG: dict = {
     "venc_notif_activo": False,
     "venc_notif_dias_antes": [3, 1],
     "venc_notif_hora": 9,
+    # Número en el ícono de la app: pagos y tarjetas sin pagar que vencen dentro de
+    # estos días (más los vencidos). 0 = sin número.
+    "badge_dias": 30,
     # Patrones (substring, case-insensitive) que identifican un crédito de tarjeta
     # como PAGO / acreditación / percepción / ajuste — es decir, algo que NO es un
     # gasto del período. Se aplican SOLO a movimientos con monto < 0: si la

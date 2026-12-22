@@ -160,17 +160,22 @@ def _clear_subscriptions() -> int:
 
 # ── Envío ─────────────────────────────────────────────────────────────────────
 
-def send_push(subscriptions: list[dict], title: str, body: str, url: str = "/") -> tuple[int, list[str]]:
+def send_push(subscriptions: list[dict], title: str, body: str, url: str = "/",
+              pendientes: int | None = None) -> tuple[int, list[str]]:
     """
     Envía un push a cada suscripción dada. Función pura (recibe las subs
     explícitas), para poder correr en un threadpool sin depender del ContextVar
     de userctx. Devuelve (enviados_ok, endpoints_muertos) — los muertos (404/410)
-    los borra el llamador, que sí tiene contexto.
+    los borra el llamador, que sí tiene contexto. `pendientes` actualiza el número
+    del ícono de la app (None = no tocarlo).
     """
     from pywebpush import webpush, WebPushException
     from py_vapid import Vapid01
     v = get_vapid()
-    payload = json.dumps({"title": title, "body": body, "url": url})
+    datos = {"title": title, "body": body, "url": url}
+    if pendientes is not None:
+        datos["pendientes"] = pendientes
+    payload = json.dumps(datos)
     ok = 0
     dead: list[str] = []
     for sub in subscriptions:
@@ -235,9 +240,10 @@ async def push_test(request: Request):
     subs = list_subscriptions()                       # leído en contexto del request
     if not subs:
         raise HTTPException(400, "No hay suscripciones activas en este dispositivo.")
+    from db import contar_pagos_pendientes
     ok, dead = await run_in_threadpool(
         send_push, subs, "SnapBudget",
-        "🔔 Notificaciones activadas correctamente.", "/",
+        "🔔 Notificaciones activadas correctamente.", "/", contar_pagos_pendientes(),
     )
     for ep in dead:
         _remove_subscription(ep)                        # borrado en contexto

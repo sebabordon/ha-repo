@@ -1180,8 +1180,9 @@
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Avisarme de tarjetas y pagos por vencer</span></span><input type="checkbox" class="switch" role="switch" id="venc-notif-activo"></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Días antes</span><span class="cfg-fila-desc">separados por coma · 0 = el mismo día</span></span><span class="cfg-valor"><input type="text" id="venc-notif-dias" class="cfg-texto cfg-texto-corto" placeholder="3,1" inputmode="decimal"></span></label>
             <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Hora</span></span><span class="cfg-valor"><input type="number" id="venc-notif-hora" min="0" max="23" step="1"> <span class="cfg-unidad">h</span></span></label>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Número en el ícono</span><span class="cfg-fila-desc">pagos pendientes que vencen en estos días · 0 = sin número</span></span><span class="cfg-valor"><input type="number" id="badge-dias" min="0" max="120" step="1"> <span class="cfg-unidad">días</span></span></label>
           </div>
-          <p class="cfg-grupo-pie">Un solo aviso por día cubre las tarjetas impagas y los pagos manuales pendientes.</p>
+          <p class="cfg-grupo-pie">Un solo aviso por día cubre las tarjetas impagas y los pagos manuales pendientes. Tocar el aviso de un pago abre sus opciones para marcarlo pagado.</p>
           <div class="cfg-acciones"><button id="btn-test-venc-notif" class="btn btn-sm">▶ Probar aviso ahora</button></div>
       </div>
 
