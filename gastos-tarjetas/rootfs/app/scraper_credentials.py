@@ -353,7 +353,13 @@ BANKS: dict[str, dict] = {
                 "required": False,
                 "hint":     "Loguea la estructura del primer movimiento recibido. Útil para verificar la integración en el primer run.",
             },
-            *[f for f in _WEBDRIVER_REMOTO_CAMPOS if f["key"] != "webdriver_headless"],
+            *[
+                {**f, "hint": "Para no depender de la Mac: si Cloudflare bloquea la conexión directa, "
+                              "el add-on abre su propio Chrome y reintenta desde ahí. Solo aplica con "
+                              "la URL del WebDriver remoto vacía."}
+                if f["key"] == "chrome_local_aparte" else f
+                for f in _WEBDRIVER_REMOTO_CAMPOS if f["key"] != "webdriver_headless"
+            ],
         ],
     },
 }

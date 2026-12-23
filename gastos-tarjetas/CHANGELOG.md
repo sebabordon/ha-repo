@@ -1,3 +1,7 @@
+## 2.0.116
+
+- **Cocos puede usar el Chrome del add-on, sin la Mac:** con «Chrome local abierto aparte» tildado y la URL del WebDriver remoto vacía, si Cloudflare bloquea la conexión directa se reintenta desde ese Chrome. Antes la casilla aparecía pero Cocos la ignoraba.
+
 ## 2.0.115
 
 - **Tocar el aviso de un pago por vencer abre ese pago:** antes solo abría Hoy. Ahora aparecen directo sus opciones («Pagado, a confirmar», «Pagado», «Ver en Pagos»). iOS no admite botones dentro de la notificación, así que son dos toques. Si el pago ya no está pendiente, lo dice. Los avisos de tarjetas siguen abriendo Hoy.

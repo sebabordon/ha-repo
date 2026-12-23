@@ -2,8 +2,9 @@
 Scraper Cocos Capital — API REST.
 
 REST puro (sin UI). Autenticación JWT (Supabase GoTrue) con 2FA TOTP y refresh automático.
-Camino 1: cloudscraper. Camino 2 (si Cloudflare da 403 y hay WebDriver remoto configurado):
-las mismas llamadas se ejecutan con fetch() dentro de un Chrome real en app.cocos.capital
+Camino 1: cloudscraper. Camino 2 (si Cloudflare da 403 y hay un Chrome configurado, sea
+el WebDriver remoto o el "Chrome local abierto aparte" del add-on): las mismas llamadas
+se ejecutan con fetch() dentro de ese Chrome en app.cocos.capital
 (`_BrowserHttp`), como hace la propia app. No resuelve captchas.
 
 Cómo obtener el TOTP secret:
@@ -85,9 +86,14 @@ class CocosScraper(BaseScraper):
             upsert_scraper_status(self.fuente, estado="error", error_msg=err)
             return ScraperResult(fuente=self.fuente, error=err)
 
-        # WebDriver remoto opcional (fallback si Cloudflare bloquea el REST directo)
+        # Chrome opcional (fallback si Cloudflare bloquea el REST directo): WebDriver
+        # remoto si hay URL; si no, el Chrome local abierto aparte si está tildado.
         self._remote_url      = (config.get("webdriver_remote_url") or "").strip()
         self._remote_profile  = (config.get("webdriver_profile_dir") or "").strip()
+        self._remote_attach   = (config.get("webdriver_attach") or "").strip() if self._remote_url else ""
+        self._local_attach    = str(config.get("chrome_local_aparte", "")).strip().lower() in (
+            "1", "true", "on", "yes", "sí", "si",
+        )
         # Siempre headful: probado en la grid, en headless Cloudflare bloquea los fetch a
         # auth/api.cocos.capital ("Failed to fetch"); con ventana (fuera de pantalla) responde normal.
         self._remote_headless = False
@@ -98,9 +104,9 @@ class CocosScraper(BaseScraper):
     def _run_sync(self, config: dict, now_iso: str) -> ScraperResult:
         """
         Camino 1 (rápido): REST directo con cloudscraper.
-        Camino 2 (fallback): si Cloudflare responde 403/"Just a moment" y hay WebDriver
-        remoto configurado, las MISMAS llamadas REST se ejecutan con fetch() desde
-        dentro de un Chrome real que cargó app.cocos.capital (así las hace la propia
+        Camino 2 (fallback): si Cloudflare responde 403/"Just a moment" y hay un Chrome
+        configurado (remoto o local), las MISMAS llamadas REST se ejecutan con fetch()
+        desde dentro de ese Chrome, ya cargado en app.cocos.capital (así las hace la propia
         app). No se evade ningún desafío: si Cloudflare muestra un captcha, falla.
         """
         log: list[str] = []
@@ -119,9 +125,11 @@ class CocosScraper(BaseScraper):
             try:
                 return self._do_run(session, config, now_iso, log, _l)
             except Exception as exc:
-                if not (self._remote_url and _is_cloudflare_block(str(exc))):
+                hay_chrome = self._remote_url or self._local_attach
+                if not (hay_chrome and _is_cloudflare_block(str(exc))):
                     raise
-                _l("Cloudflare bloqueó el REST directo — reintento desde Chrome real (WebDriver remoto)…")
+                donde = "WebDriver remoto" if self._remote_url else "Chrome local del add-on"
+                _l(f"Cloudflare bloqueó el REST directo — reintento desde Chrome real ({donde})…")
 
             driver = self._create_driver()
             try:
@@ -129,10 +137,7 @@ class CocosScraper(BaseScraper):
                 http.open_app(self.login_origin, _l)
                 return self._do_run(http, config, now_iso, log, _l)
             finally:
-                try:
-                    driver.quit()
-                except Exception:
-                    pass
+                self._close_driver(driver)   # cierra también el Chrome local y su Xvfb
         except Exception as exc:
             err = str(exc)
             _l(f"ERROR: {err}")
