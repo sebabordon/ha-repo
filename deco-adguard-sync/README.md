@@ -46,7 +46,7 @@ The sync runs once on startup, then automatically every `sync_interval_minutes` 
 | `pihole_exempt_group` | Pi-hole group for `parental_exempt` devices (no parental lists) | `Adultos` |
 | `pihole_unfiltered_group` | Pi-hole group (no lists) for `unfiltered_devices` | `Unfiltered` |
 | `pihole_local_dns` | Write each device to Pi-hole `dns.hosts` (names + reverse DNS) | `true` |
-| `pihole_dns_suffix` | Domain suffix for those records | `example.com` |
+| `pihole_dns_suffix` | Domain suffix for those records | empty |
 | `adguard_enabled` | Sync to AdGuard Home (turn off for Pi-hole only) | `true` |
 | `uptime_kuma_enabled` | Create Uptime Kuma ping monitors (also needs `uptime_kuma_url`) | `false` |
 | `uptime_kuma_url` | Uptime Kuma URL | `http://10.0.2.232:3001` |

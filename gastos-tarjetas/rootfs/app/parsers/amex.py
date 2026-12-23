@@ -33,14 +33,14 @@ _SKIP_DESC = re.compile(
     re.IGNORECASE,
 )
 # Amount words start at x0 ≥ 490.  AMEX right-aligns amounts in a column that
-# ends at ~542pt.  Larger amounts (e.g. "1.567.891,23" — 12 chars) start at
+# ends at ~542pt.  Larger amounts (e.g. "1.234.567,89" — 12 chars) start at
 # ~495pt; smaller ones at ~502pt.  Description reference numbers stay below
 # x0 ≈ 240pt so 490 is a safe boundary.
 _AMOUNT_X = 490.0
 
 # Matches DD/MM/YY or DD/MM/YYYY date tokens in the AMEX header
 _AMEX_DATE_RE  = re.compile(r"\b(\d{2})/(\d{2})/(\d{2,4})\b")
-# "- + = 1.912.345,67 01/06/26" — captures amount and optional date (próximo venc)
+# "- + = 1.234.567,89 01/06/26" — captures amount and optional date (próximo venc)
 _AMEX_SALDO_RE = re.compile(r"-\s+\+\s+=\s+([\d.,]+)(?:\s+(\d{2}/\d{2}/\d{2,4}))?")
 _AMEX_DATE2_RE = re.compile(r"\b(\d{2})/(\d{2})/(\d{2,4})\b")
 
@@ -53,7 +53,7 @@ def _detect_fact_venc_amex(pdf) -> tuple[Optional[_date], Optional[_date]]:
     (Facturación), the SECOND is the due date (Vencimiento).
 
     Example header row : 'Titular  Número de Cuenta  Facturación  Vencimiento'
-    Example data row   : 'TITULAR ... 3700-000000-00000  28/04/26  06/05/26'
+    Example data row   : 'NOMBRE ... 3700-000000-00000  28/04/26  06/05/26'
     Note: there may be an intermediate line ('Argentina') between header and data.
     """
     def _mk(t) -> Optional[_date]:
@@ -87,9 +87,9 @@ def _detect_totals_amex(pdf) -> tuple[Optional["Decimal"], Optional["Decimal"], 
     USD: same pattern a few lines later             (second occurrence = USD section)
 
     Example:
-      '- + = 1.912.345,67 01/06/26'   → ARS saldo + próximo venc = 01/06/26
+      '- + = 1.234.567,89 01/06/26'   → ARS saldo + próximo venc = 01/06/26
       '- + = cargos recibidos ...'     → (no amount here for USD)
-      '1.345,67 28 de Abril 2026'      → USD saldo is on the NEXT line after the '- + =' line
+      '1.234,56 28 de Abril 2026'      → USD saldo is on the NEXT line after the '- + =' line
     """
     from parsers.utils import parse_ar_amount
     for page in pdf.pages[:2]:

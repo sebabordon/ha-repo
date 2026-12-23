@@ -62,7 +62,7 @@ configuration:
     description: "Write every device to Pi-hole local DNS (names + reverse DNS). Manual records are never touched."
   pihole_dns_suffix:
     name: "Pi-hole · DNS suffix"
-    description: "Domain suffix for those records, e.g. example.com → pc-sala.example.com. Empty = bare names."
+    description: "Domain suffix for those records, e.g. home.example.com → pc-sala.home.example.com. Empty = bare names."
   uptime_kuma_enabled:
     name: "Uptime Kuma · Enabled"
     description: "Create a ping monitor per device in Uptime Kuma. Monitors you made by hand are never touched."

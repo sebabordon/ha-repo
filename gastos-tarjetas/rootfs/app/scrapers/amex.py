@@ -1027,7 +1027,7 @@ class AmexScraper(BaseScraper):
                     if "U$S" in line or "U$" in line:
                         saldo_usd = abs(self._parse_usd_amount(line))
                     elif "$" in line:
-                        # Handles both '$1.912.345,67' and '-$112,34'
+                        # Handles both '$1.234.567,89' and '-$112,34'
                         saldo_ars = abs(self.parse_amount(line))
             else:
                 _l(f"[{nombre}] ⚠ No se encontró td#colOSBalance (saldo)")
@@ -1758,7 +1758,7 @@ class AmexScraper(BaseScraper):
 
         El portal usa la notación argentina 'U$S' (no 'US$'):
           'U$S 20,00'      →  20.0
-          'U$S 1.345,67'   →  5469.31
+          'U$S 1.234,56'   →  1234.56
           'U$S 178,91'     →  178.91
         """
         if not text:

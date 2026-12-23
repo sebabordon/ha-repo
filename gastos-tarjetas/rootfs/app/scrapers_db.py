@@ -377,7 +377,7 @@ _GENERIC_PREFIXES = (
 
 def _parse_ar_amount(s) -> Optional[float]:
     """
-    Parsea un monto/saldo en formato AR ('178.912,34', '-189.123,45', '700,28')
+    Parsea un monto/saldo en formato AR ('123.456,78', '-1.234,56', '100,00')
     a float. Devuelve None si no es parseable o está vacío.
 
     Usado para dedup por saldo corriente real: en modo filtro_fecha_api=False BBVA
@@ -772,7 +772,7 @@ def insert_movimientos_raw(
             # ingreso del mismo monto el mismo día por saldo.  Con saldo real este
             # heurístico NO debe correr porque colapsa pares legítimos (una extracción
             # y una transferencia entrante del mismo importe son movimientos distintos).
-            # Ej legacy: -120.000 (pago en cajero) y +120.000 (acreditación/reversión).
+            # Ej legacy: -1.000 (pago en cajero) y +1.000 (acreditación/reversión).
             if not existing and not scraper_uid and not saldo_in:
                 monto_float = float(monto) if monto else 0.0
                 monto_opuesto = -monto_float
@@ -882,7 +882,7 @@ def insert_movimientos_raw(
             # Cross-run: descripción específica que reemplaza una genérica existente.
             # Solo actuamos si el monto aparece exactamente una vez en esa fecha
             # (unicidad), para no fusionar dos movimientos distintos del mismo importe
-            # el mismo día (p.ej. dos retiros de cajero de $120.000).
+            # el mismo día (p.ej. dos retiros de cajero de $1.000).
             # Nota: BBVA devuelve saldo=0 en todos los movimientos, por lo que no
             # podemos usar el saldo corriente como discriminador adicional.
             if not existing and not scraper_uid and not _is_generic(desc, _eff_descs, _eff_prefixes):
@@ -1317,8 +1317,7 @@ def append_resumen_credit_adjustments(
 
     if result["ars"] is not None or result["usd"] is not None:
         # Registrar la categoría sintética en la tabla managed para que aparezca
-        # en la solapa Categorías (ver migración categorias_creditos_tarjeta_v1
-        # en db.py para el backfill de gastos ya existentes).
+        # en la solapa Categorías.
         with _conn() as conn:
             conn.execute(
                 "INSERT OR IGNORE INTO categorias (nombre) VALUES ('Créditos tarjeta')"

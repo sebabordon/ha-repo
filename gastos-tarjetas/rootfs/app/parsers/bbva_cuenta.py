@@ -348,7 +348,7 @@ class BBVACuentaParser(BaseParser):
 # pesos y la caja en euros. Cada cuenta es una sección de «Movimientos en cuentas»
 # que abre con su encabezado («CA U$S 000-000000/0 (Caja de Ahorros) - A consumidor
 # final») y cierra con «TOTAL MOVIMIENTOS». Cada fila de movimiento, en texto:
-#   29/09 100 TRANSFERENCIA INMEDIATA COE 00000000000 12.345,67 11.234,56
+#   29/09 100 TRANSFERENCIA INMEDIATA COE 00000000000 1.000,00 2.000,00
 #   fecha origen concepto…                            importe   saldo
 # El importe viene con signo (negativo = débito), igual que en la cuenta en pesos.
 

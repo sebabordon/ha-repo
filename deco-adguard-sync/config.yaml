@@ -12,7 +12,7 @@ description: >
   for more than stale_days is removed from AdGuard. Devices listed in
   parental_exempt get Parental Control turned off on every sync, and
   devices in unfiltered_devices get every AdGuard block turned off.
-version: "1.11.0"
+version: "1.11.1"
 slug: "deco-adguard-sync"
 init: false
 arch:
@@ -49,7 +49,7 @@ options:
   pihole_exempt_group: "Adultos"
   pihole_unfiltered_group: "Unfiltered"
   pihole_local_dns: true
-  pihole_dns_suffix: "example.com"
+  pihole_dns_suffix: ""
   # --- Uptime Kuma ---
   uptime_kuma_enabled: false
   uptime_kuma_url: ""

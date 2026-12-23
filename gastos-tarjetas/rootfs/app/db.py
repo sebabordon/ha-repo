@@ -57,7 +57,7 @@ def _get_db_lock(path: str) -> threading.RLock:
             _db_locks[path] = lock
         return lock
 
-# After the sign-normalization migration (v0.2.35), ALL sources use the same
+# ALL sources use the same
 # convention: positive monto = egreso (money going out), negative = ingreso.
 # This expression returns the absolute egreso amount for a row, or 0 for income.
 _EGRESO_EXPR = "CASE WHEN CAST(monto AS REAL) > 0 THEN CAST(monto AS REAL) ELSE 0 END"
@@ -106,7 +106,7 @@ _CC_FUENTES = frozenset(("amex", "bbva_mc", "bbva_visa", "galicia_mc"))
 
 # Tarjetas con resumen PDF: además de la fusión configurable (ver
 # find_pdf_scraper_pairs), al importar del scraper se descarta con ±5 días lo que
-# el PDF ya cubre (ver reconcile_scraper_vs_pdf). Las cuentas NO entran en esa
+# el PDF ya cubre (ver find_pdf_gasto_for). Las cuentas NO entran en esa
 # regla: repiten montos entre días y se perderían movimientos reales.
 _PDF_SCRAPER_FUENTES = ("amex", "bbva_mc", "bbva_visa")
 # Ventana de fechas (±días) para emparejar un gasto del scraper con el del PDF;
@@ -118,8 +118,7 @@ def find_pdf_gasto_for(conn, fuente: str, moneda: str, monto, fecha: str,
                        desc: str = "", exclude_ids=()):
     """
     Devuelve el gasto de PDF (archivo_origen no scraper/manual) que cubre un
-    consumo del scraper, o None. Usa la conexión recibida (sirve dentro de
-    migraciones). Un gasto-PDF ya conciliado con otro movimiento raw
+    consumo del scraper, o None. Usa la conexión recibida. Un gasto-PDF ya conciliado con otro movimiento raw
     (estado='matched') cuenta como consumido: así N compras idénticas no
     absorben una compra legítima extra.
     """
@@ -163,54 +162,8 @@ def find_pdf_gasto_for(conn, fuente: str, moneda: str, monto, fecha: str,
     return best
 
 
-def reconcile_scraper_vs_pdf(conn, fuentes=_PDF_SCRAPER_FUENTES, log=None) -> int:
-    """
-    Limpieza: elimina gastos del scraper que ya están cubiertos por un gasto
-    de PDF (el resumen es la fuente autoritativa). Empareja uno-a-uno, hereda
-    categoría manual y deja el movimiento raw como 'matched' apuntando al PDF.
-    Usa solo `conn`. Devuelve cuántos gastos del scraper borró.
-    """
-    removed = 0
-    used_pdf: set[int] = set()
-    for fuente in fuentes:
-        scr = conn.execute(
-            """SELECT id, fecha, monto, moneda, descripcion, categoria, categoria_fuente
-               FROM gastos WHERE fuente=? AND archivo_origen='scraper'
-               ORDER BY fecha, id""",
-            (fuente,),
-        ).fetchall()
-        for s in scr:
-            pdf = find_pdf_gasto_for(conn, fuente, s["moneda"], s["monto"], s["fecha"],
-                                     s["descripcion"], exclude_ids=used_pdf)
-            if not pdf:
-                continue
-            used_pdf.add(pdf["id"])
-            if s["categoria"] and (
-                (s["categoria_fuente"] == "manual" and pdf["categoria_fuente"] != "manual")
-                or (s["categoria_fuente"] != "manual" and not pdf["categoria"])
-            ):
-                conn.execute(
-                    "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                    (s["categoria"], s["categoria_fuente"], pdf["id"]),
-                )
-            conn.execute(
-                "UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
-                (pdf["id"], s["id"]),
-            )
-            mover_partes(conn, s["id"], pdf["id"])
-            conn.execute("DELETE FROM gastos WHERE id=?", (s["id"],))
-            removed += 1
-            if log is not None:
-                log.append(
-                    f"[reconcile_pdf_scraper] {fuente} {s['fecha']} {s['monto']} "
-                    f"{(s['descripcion'] or '')[:40]!r}: gasto scraper id={s['id']} "
-                    f"→ PDF id={pdf['id']}"
-                )
-    return removed
-
-
 # Categorías que, por nombre, son de un tipo de movimiento (sembradas por la
-# migración tipo_movimiento_v1 en la tabla categoria_tipo).
+# base (tipo_movimiento_v1) en la tabla categoria_tipo).
 _CATEGORIA_TIPO_INICIAL = {
     "Transferencia": "transferencia",
     "Transferencia Intercuentas": "transferencia",
@@ -285,7 +238,7 @@ def init_db():
     # Mensajes de las migraciones que se loguean recién al cerrar la transacción:
     # el DBLogHandler escribe en app_log con OTRA conexión, que mientras esta
     # transacción tiene el lock de escritura espera los 15s de busy_timeout por
-    # cada logger.info() (ver resumen_credit_adjust_backfill_v1, v1.2.85).
+    # cada logger.info().
     deferred_logs: list[str] = []
     with _conn() as conn:
         # WAL: lecturas concurrentes con una escritura sin bloquearse mutuamente.
@@ -572,6 +525,43 @@ def init_db():
             conn.execute("ALTER TABLE cuentas ADD COLUMN color TEXT")
         if "short_name" not in ccols:
             conn.execute("ALTER TABLE cuentas ADD COLUMN short_name TEXT")
+        # scraper_instances: cada cuenta auto-alimentada apunta a una instancia con sus
+        # credenciales, schedule y estado (puede haber varias del mismo banco).
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS scraper_instances (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                banco TEXT NOT NULL,
+                nombre TEXT NOT NULL,
+                config TEXT NOT NULL,
+                config_encrypted INTEGER DEFAULT 0,
+                schedule TEXT,
+                enabled INTEGER DEFAULT 1,
+                ultimo_run TEXT,
+                ultimo_ok TEXT,
+                estado TEXT DEFAULT 'idle',
+                error_msg TEXT,
+                saldo_ars REAL,
+                saldo_usd REAL,
+                movimientos_nuevos INTEGER DEFAULT 0,
+                last_log TEXT,
+                created_at TEXT DEFAULT (datetime('now')),
+                updated_at TEXT DEFAULT (datetime('now'))
+            )
+        """)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_scraper_instances_banco "
+            "ON scraper_instances(banco)"
+        )
+        if "scraper_instance_id" not in ccols:
+            conn.execute(
+                "ALTER TABLE cuentas ADD COLUMN scraper_instance_id INTEGER "
+                "REFERENCES scraper_instances(id)"
+            )
+        if "scraper_product_key" not in ccols:
+            conn.execute("ALTER TABLE cuentas ADD COLUMN scraper_product_key TEXT")
+        # parser_type: qué parser usa la cuenta para sus PDF.
+        if "parser_type" not in ccols:
+            conn.execute("ALTER TABLE cuentas ADD COLUMN parser_type TEXT")
         if _cuentas_nueva:
             conn.execute(
                 "INSERT OR IGNORE INTO cuentas (fuente,nombre,saldo,moneda,activa,auto_saldo,tipo,cuenta_tipo,orden) "
@@ -698,360 +688,12 @@ def init_db():
 
 
 def _run_migrations(conn, deferred_logs: list | None = None):
-    """Apply any pending one-time DB migrations in order."""
+    """
+    Pasos que corren una sola vez por base: datos iniciales y cifrado de
+    credenciales.  Acá NO van correcciones de datos de una instalación puntual
+    (ver CLAUDE.md); los cambios de esquema van en init_db().
+    """
     done = {r[0] for r in conn.execute("SELECT name FROM db_migrations").fetchall()}
-
-    if "normalize_signs_v1" not in done:
-        # v0.2.35: unify sign convention — positive monto = egreso for ALL sources.
-        # Before this migration, non-CC sources (bbva_cuenta, mercadopago, manual_*)
-        # used negative = egreso. Flip their signs so all sources are consistent.
-        cc_list = "','".join(_CC_FUENTES)
-        conn.execute(f"""
-            UPDATE gastos
-            SET monto = CAST(-CAST(monto AS REAL) AS TEXT)
-            WHERE fuente NOT IN ('{cc_list}')
-              AND CAST(monto AS REAL) != 0
-        """)
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('normalize_signs_v1')")
-
-    if "presupuesto_vigencia_v1" not in done:
-        # Presupuesto effective-dated. Sembramos las tablas legacy
-        # (presupuestos / presupuestos_usuario) en desde_mes='0000-00' —un
-        # centinela base <= a cualquier 'YYYY-MM'— para que TODO el histórico
-        # existente resuelva al valor actual (cero cambio de comportamiento el
-        # día 1). A partir de acá, editar un mes crea/actualiza su propia vigencia
-        # sin tocar la historia anterior.
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS presupuesto_vigencia (
-                categoria TEXT NOT NULL, desde_mes TEXT NOT NULL,
-                monto_mensual REAL, moneda TEXT DEFAULT 'ARS',
-                PRIMARY KEY (categoria, desde_mes)
-            )
-        """)
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS presupuesto_usuario_vigencia (
-                usuario TEXT NOT NULL, desde_mes TEXT NOT NULL,
-                monto_mensual REAL, moneda TEXT DEFAULT 'ARS',
-                PRIMARY KEY (usuario, desde_mes)
-            )
-        """)
-        conn.execute("""
-            INSERT OR IGNORE INTO presupuesto_vigencia (categoria, desde_mes, monto_mensual, moneda)
-            SELECT categoria, '0000-00', monto_mensual, moneda FROM presupuestos
-        """)
-        conn.execute("""
-            INSERT OR IGNORE INTO presupuesto_usuario_vigencia (usuario, desde_mes, monto_mensual, moneda)
-            SELECT usuario, '0000-00', monto_mensual, moneda FROM presupuestos_usuario
-        """)
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('presupuesto_vigencia_v1')")
-
-    if "quick_form_archivo_origen_v1" not in done:
-        # v0.3.12: gastos insertados por el formulario rápido (/quick) quedaban con
-        # archivo_origen='scraper' (antes del fix). Los identificamos via movimientos_raw
-        # que tienen raw_data con 'manual_quick' y gasto_id vinculado.
-        conn.execute("""
-            UPDATE gastos SET archivo_origen = 'manual'
-            WHERE id IN (
-                SELECT gasto_id FROM movimientos_raw
-                WHERE raw_data LIKE '%manual_quick%'
-                  AND gasto_id IS NOT NULL
-            )
-        """)
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('quick_form_archivo_origen_v1')")
-
-    if "fix_importaciones_cantidad_v1" not in done:
-        # v0.2.43: SELECT changes() after executemany() returns 1 (last row only).
-        # Recalculate cantidad for all import batches from actual gastos counts.
-        conn.execute("""
-            UPDATE importaciones
-            SET cantidad = (
-                SELECT COUNT(*) FROM gastos WHERE gastos.import_id = importaciones.id
-            )
-        """)
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('fix_importaciones_cantidad_v1')")
-
-    if "dedup_scraper_gastos_v1" not in done:
-        # v0.3.61: bug en v0.3.55→0.3.57 dejó duplicados en `gastos` cuando un
-        # scraper corría dos veces (las filas atascadas en movimientos_raw con
-        # estado='new' por el mismatch banco/fuente se reimportaban junto con
-        # las nuevas).  Encontrar gastos con la misma (fuente, fecha, monto,
-        # descripcion, moneda) que provengan del scraper (archivo_origen='scraper')
-        # y mantener sólo el de menor id; del resto, borrar el gasto y eliminar
-        # la fila vinculada en movimientos_raw.
-        dups = conn.execute("""
-            SELECT fuente, fecha, monto, descripcion, moneda,
-                   GROUP_CONCAT(id, ',') AS ids
-            FROM gastos
-            WHERE archivo_origen = 'scraper'
-            GROUP BY fuente, fecha, CAST(monto AS REAL), descripcion, moneda
-            HAVING COUNT(*) > 1
-        """).fetchall()
-        deleted = 0
-        for row in dups:
-            ids = [int(x) for x in str(row[5]).split(",") if x]
-            ids.sort()
-            keep, drop = ids[0], ids[1:]
-            for did in drop:
-                conn.execute("DELETE FROM gastos WHERE id=?", (did,))
-                conn.execute(
-                    "DELETE FROM movimientos_raw WHERE gasto_id=?", (did,)
-                )
-                deleted += 1
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_scraper_gastos_v1')")
-
-    if "dedup_bbva_same_saldo_v1" not in done:
-        # v0.5.40: BBVA API returns the same transaction with two different
-        # `concepto` values (e.g. "Transferencia inmediata" + "DB TRF INM COE
-        # Nro:XXXXXX").  Both passed the previous dedup (different description).
-        # Strategy: for cuenta sources, group by (fuente, fecha, monto, moneda);
-        # when count > 1 keep the most informative entry (description has digits
-        # → specific ref number) or the categorized one; preserve any user-set
-        # category; delete the rest.
-        _GENERIC = {"TRANSFERENCIA", "Transferencia inmediata", "Transferencia",
-                    "Movimiento BBVA", "MOVIMIENTO BBVA", "PAGO"}
-        dup_rows = conn.execute("""
-            SELECT fuente, fecha, CAST(monto AS REAL) AS m, moneda,
-                   GROUP_CONCAT(id, ',')          AS ids,
-                   GROUP_CONCAT(COALESCE(categoria,''), ',') AS cats,
-                   GROUP_CONCAT(COALESCE(categoria_fuente,''), ',') AS cat_srcs,
-                   GROUP_CONCAT(descripcion, '||') AS descs
-            FROM gastos
-            WHERE fuente NOT IN ('amex','bbva_mc','bbva_visa','galicia_mc')
-              AND archivo_origen = 'scraper'
-            GROUP BY fuente, fecha, CAST(monto AS REAL), moneda
-            HAVING COUNT(*) > 1
-        """).fetchall()
-        dedup_deleted = 0
-        for row in dup_rows:
-            ids       = [int(x) for x in str(row["ids"]).split(",") if x]
-            cats      = str(row["cats"]).split(",")
-            cat_srcs  = str(row["cat_srcs"]).split(",")
-            descs     = str(row["descs"]).split("||")
-            if len(ids) < 2:
-                continue
-            entries = list(zip(ids, cats, cat_srcs, descs))
-
-            def _score(e):
-                _, cat, cat_src, desc = e
-                # "DB TRF INM COE Nro:…" / "TRANSF DEBITO Nro:…" are BBVA
-                # temporary descriptions replaced after a few days by the stable
-                # name ("Transferencia inmediata", "TRANSFERENCIA").  Penalise
-                # them so the stable description wins and is what persists in DB.
-                is_temp = (
-                    desc.startswith("DB TRF") or
-                    desc.startswith("TRANSF DEBITO") or
-                    "Nro:" in desc
-                )
-                return (
-                    2 if cat_src == "user" else 0,  # user-set category always wins
-                    1 if cat else 0,                 # then any category
-                    0 if is_temp else 1,             # prefer stable description
-                    -e[0],                           # lower id as tiebreaker
-                )
-
-            entries.sort(key=_score, reverse=True)
-            keep_id, keep_cat, keep_src, keep_desc = entries[0]
-            # If keep has no category but a deleted entry has one, transfer it
-            if not keep_cat:
-                for _, d_cat, d_src, _ in entries[1:]:
-                    if d_cat:
-                        conn.execute(
-                            "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                            (d_cat, d_src, keep_id),
-                        )
-                        break
-            del_ids = [e[0] for e in entries[1:]]
-            ph = ",".join("?" * len(del_ids))
-            conn.execute(f"DELETE FROM gastos WHERE id IN ({ph})", del_ids)
-            for did in del_ids:
-                conn.execute("DELETE FROM movimientos_raw WHERE gasto_id=?", (did,))
-            dedup_deleted += len(del_ids)
-        logger.info(f"[dedup_bbva_same_saldo_v1] eliminados {dedup_deleted} gastos duplicados de cuenta")
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_bbva_same_saldo_v1')")
-
-    if "dedup_bbva_desc_normalize_v1" not in done:
-        # v0.5.41: the v1 migration kept the description with digits ("DB TRF INM
-        # COE Nro:XXXXXX") over the generic one ("Transferencia inmediata"),
-        # creating inconsistency with older movements.  Re-run dedup keeping the
-        # LOWER id (first imported) instead — no digit preference.
-        # Also rename any leftover "DB TRF INM COE*" / "TRANSF DEBITO Nro:*"
-        # descriptions on bbva_cuenta back to their generic form if a matching
-        # (same fuente, fecha, monto) entry with a generic description was deleted.
-        # Since we can't recover deleted rows, we just fix remaining orphan
-        # specific-description entries that have no generic sibling.
-        import re as _re
-        _SPECIFIC_PAT = _re.compile(
-            r"^(DB TRF INM COE|TRANSF DEBITO|DB TRF|TRANSFERENCIA INMEDIATA COE)\s+\w",
-            _re.IGNORECASE,
-        )
-        _GENERIC_MAP = {
-            r"^DB TRF INM COE\b":   "Transferencia inmediata",
-            r"^TRANSF DEBITO\b":    "Transferencia inmediata",
-        }
-        rows = conn.execute(
-            "SELECT id, descripcion FROM gastos "
-            "WHERE fuente = 'bbva_cuenta' AND archivo_origen = 'scraper'"
-        ).fetchall()
-        for r in rows:
-            desc = r["descripcion"] or ""
-            for pat, replacement in _GENERIC_MAP.items():
-                if _re.match(pat, desc, _re.IGNORECASE):
-                    conn.execute(
-                        "UPDATE gastos SET descripcion=? WHERE id=?",
-                        (replacement, r["id"]),
-                    )
-                    break
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_bbva_desc_normalize_v1')")
-
-    if "scraper_instances_v1" not in done:
-        # v0.4.0: refactor multi-instancia.  Cada cuenta auto-fed apunta a una
-        # `scraper_instance` que tiene su propio set de credenciales/config y
-        # status.  Esto permite múltiples instancias del mismo banco (ej. BBVA
-        # personal + BBVA empresa) — fase preparatoria para multi-cuenta UI.
-        import os as _os
-        import json as _json
-        try:
-            from scraper_crypto import encrypt_str
-        except Exception:
-            encrypt_str = lambda s: (s, False)
-
-        # 1. Crear tabla scraper_instances
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS scraper_instances (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                banco TEXT NOT NULL,
-                nombre TEXT NOT NULL,
-                config TEXT NOT NULL,
-                config_encrypted INTEGER DEFAULT 0,
-                schedule TEXT,
-                enabled INTEGER DEFAULT 1,
-                ultimo_run TEXT,
-                ultimo_ok TEXT,
-                estado TEXT DEFAULT 'idle',
-                error_msg TEXT,
-                saldo_ars REAL,
-                saldo_usd REAL,
-                movimientos_nuevos INTEGER DEFAULT 0,
-                last_log TEXT,
-                created_at TEXT DEFAULT (datetime('now')),
-                updated_at TEXT DEFAULT (datetime('now'))
-            )
-        """)
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_scraper_instances_banco "
-            "ON scraper_instances(banco)"
-        )
-
-        # 2. Agregar columnas a cuentas
-        ccols = {r[1] for r in conn.execute("PRAGMA table_info(cuentas)").fetchall()}
-        if "scraper_instance_id" not in ccols:
-            conn.execute(
-                "ALTER TABLE cuentas ADD COLUMN scraper_instance_id INTEGER "
-                "REFERENCES scraper_instances(id)"
-            )
-        if "scraper_product_key" not in ccols:
-            conn.execute("ALTER TABLE cuentas ADD COLUMN scraper_product_key TEXT")
-
-        # 3. Migración de scraper_credentials.json + scraper_status → instancias
-        # Mapping banco → (cuenta_fuente_default, product_key_default, nombre_label)
-        _BANCO_DEFAULTS = {
-            "bbva":        ("bbva_cuenta", "ARS",  "BBVA"),
-            "amex":        ("amex",        "main", "AMEX"),
-            "galicia":     ("galicia_mc",  "main", "Galicia"),
-            "mercadopago": ("mercadopago", "main", "MercadoPago"),
-        }
-        # data_dir: el directorio del archivo de DB es el data_dir del usuario
-        try:
-            db_path_now = get_db_path()
-            data_dir = _os.path.dirname(db_path_now)
-        except Exception:
-            data_dir = _os.environ.get("DATA_DIR", "/data")
-
-        creds_path = _os.path.join(data_dir, "scraper_credentials.json")
-        existing_creds: dict = {}
-        if _os.path.exists(creds_path):
-            try:
-                with open(creds_path) as _f:
-                    existing_creds = _json.load(_f) or {}
-            except Exception as _exc:
-                # No falla la migración si el JSON está corrupto
-                existing_creds = {}
-
-        instances_created = 0
-        for banco, bank_creds in existing_creds.items():
-            if banco not in _BANCO_DEFAULTS:
-                continue
-            cuenta_fuente, product_key, banco_label = _BANCO_DEFAULTS[banco]
-            nombre = f"{banco_label} default"
-            enabled = 1 if bank_creds.get("enabled") else 0
-            schedule = bank_creds.get("schedule")
-
-            # Status desde scraper_status (si existe)
-            status = conn.execute(
-                "SELECT * FROM scraper_status WHERE fuente=?", (banco,)
-            ).fetchone()
-
-            # Encriptar config (no-op si no hay key configurada)
-            config_json = _json.dumps(bank_creds, ensure_ascii=False)
-            config_data, is_enc = encrypt_str(config_json)
-
-            cur = conn.execute(
-                """INSERT INTO scraper_instances
-                   (banco, nombre, config, config_encrypted, schedule, enabled,
-                    ultimo_run, ultimo_ok, estado, error_msg,
-                    saldo_ars, saldo_usd, movimientos_nuevos, last_log)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    banco, nombre, config_data, 1 if is_enc else 0,
-                    schedule, enabled,
-                    status["ultimo_run"]   if status else None,
-                    status["ultimo_ok"]    if status else None,
-                    status["estado"]       if status else 'idle',
-                    status["error_msg"]    if status else None,
-                    status["saldo_ars"]    if status else None,
-                    status["saldo_usd"]    if status else None,
-                    status["movimientos_nuevos"] if status else 0,
-                    (status["last_log"] if status and "last_log" in status.keys() else None),
-                )
-            )
-            instance_id = cur.lastrowid
-            instances_created += 1
-
-            # Linkear la cuenta default del banco a esta instancia
-            conn.execute(
-                "UPDATE cuentas SET scraper_instance_id=?, scraper_product_key=? "
-                "WHERE fuente=?",
-                (instance_id, product_key, cuenta_fuente)
-            )
-        logger.info(
-            "Migración scraper_instances_v1: %d instancias creadas desde %s",
-            instances_created, creds_path,
-        )
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('scraper_instances_v1')")
-
-    if "cuentas_parser_type_v1" not in done:
-        # v0.4.4: cada cuenta puede declarar QUÉ parser usar para sus PDF imports.
-        # Antes, el `fuente` de la cuenta ERA el key del parser hardcoded.  Ahora
-        # cuentas con slugs custom pueden mapearse al parser del banco (ej. una
-        # cuenta "bbva_pesos_personal" usa el parser "bbva_cuenta").
-        ccols = {r[1] for r in conn.execute("PRAGMA table_info(cuentas)").fetchall()}
-        if "parser_type" not in ccols:
-            conn.execute("ALTER TABLE cuentas ADD COLUMN parser_type TEXT")
-        # Backfill: para las cuentas pre-existentes cuyo fuente matchea un parser
-        # conocido, copiar fuente → parser_type.
-        try:
-            from parsers import PARSERS as _PARSERS_MAP
-            known_parsers = list(_PARSERS_MAP.keys())
-        except Exception:
-            known_parsers = [
-                "amex","bbva_mc","bbva_visa","bbva_cuenta","galicia_mc","mercadopago",
-            ]
-        for p in known_parsers:
-            conn.execute(
-                "UPDATE cuentas SET parser_type=? WHERE fuente=? AND parser_type IS NULL",
-                (p, p),
-            )
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('cuentas_parser_type_v1')")
 
     if "categorias_seed_v1" not in done:
         # v0.5.68: populate categorias table from rules.yaml on first run.
@@ -1094,345 +736,6 @@ def _run_migrations(conn, deferred_logs: list | None = None):
             pass
         conn.execute("INSERT INTO db_migrations (name) VALUES ('categorias_seed_v1')")
 
-    if "fix_orphaned_movimientos_raw_v1" not in done:
-        # v0.5.61: delete_all_gastos no actualizaba movimientos_raw, dejando
-        # registros con estado='imported'/'matched' apuntando a gasto_id
-        # inexistentes.  El scraper los detectaba pero el dedup los bloqueaba
-        # (ya estaban en movimientos_raw) y auto_import no los procesaba
-        # (no estaban en 'unmatched').  Resetear los huérfanos a 'unmatched'
-        # para que el próximo run del scraper los re-importe.
-        conn.execute("""
-            UPDATE movimientos_raw SET estado='unmatched', gasto_id=NULL
-            WHERE estado IN ('imported', 'matched')
-              AND gasto_id IS NOT NULL
-              AND gasto_id NOT IN (SELECT id FROM gastos)
-        """)
-        fixed = conn.execute("SELECT changes()").fetchone()[0]
-        if fixed:
-            import logging as _log
-            _log.getLogger(__name__).info(
-                "[fix_orphaned_movimientos_raw_v1] %d registro(s) reseteados a 'unmatched'", fixed
-            )
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('fix_orphaned_movimientos_raw_v1')")
-
-    if "scraper_schedule_interval_v1" not in done:
-        # v0.8.32: el scheduler pasa de "1 vez al día a HH:MM" a "cada N horas".
-        # Convertir los schedules legacy (formato "HH:MM") de todas las instancias
-        # al default por intervalo (every:4h).  Las que ya estén en formato
-        # "every:Nh" se respetan.
-        try:
-            conn.execute(
-                "UPDATE scraper_instances SET schedule='every:4h' "
-                "WHERE schedule IS NULL OR schedule NOT LIKE 'every:%'"
-            )
-            migrated = conn.execute("SELECT changes()").fetchone()[0]
-            if migrated:
-                import logging as _log
-                _log.getLogger(__name__).info(
-                    "[scraper_schedule_interval_v1] %d instancia(s) migradas a every:4h",
-                    migrated,
-                )
-        except Exception:
-            pass  # tabla aún no existe en instalaciones muy viejas
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('scraper_schedule_interval_v1')")
-
-    if "dedup_bbva_saldo_v1" not in done:
-        # v0.8.35: limpieza one-shot de duplicados BBVA preexistentes.
-        # Antes del fix de dedup por saldo real, dos errores generaban filas
-        # duplicadas: el enriquecimiento de descripción (sufijo de detalleservicio,
-        # ej. "— COMERCIO EJEMPLO") que rompía el match por descripción, y re-inserciones
-        # por cambios de descripción/fecha.  Acá agrupamos las filas BBVA por
-        # (fuente, moneda, monto, saldo-corriente-real): un saldo idéntico ⇒ es el
-        # MISMO movimiento.  Dejamos una sola fila por grupo (la de descripción más
-        # específica, prefiriendo la ya importada), borrando las copias y sus gastos
-        # vinculados.  Preserva categoría y descripción editada si la copia las tenía.
-        try:
-            import json as _json
-
-            def _ar(s):
-                if s is None:
-                    return None
-                if isinstance(s, (int, float)):
-                    return float(s)
-                s = str(s).strip()
-                if not s:
-                    return None
-                s = s.replace(".", "").replace(",", ".")
-                try:
-                    return float(s)
-                except ValueError:
-                    return None
-
-            _rows = conn.execute(
-                """SELECT id, fuente, fecha, moneda, monto, descripcion, gasto_id, raw_data
-                   FROM movimientos_raw WHERE fuente LIKE '%bbva%'"""
-            ).fetchall()
-
-            # Clave incluye la FECHA: el saldo no es globalmente único (la cuenta
-            # puede volver al mismo saldo en otra fecha), así que solo agrupamos
-            # como duplicados los registros de la MISMA fecha + monto + saldo.
-            _clusters: dict = {}
-            for _r in _rows:
-                try:
-                    _rd = _json.loads(_r["raw_data"]) if _r["raw_data"] else {}
-                except Exception:
-                    _rd = {}
-                if _rd.get("manual_quick"):
-                    continue
-                _saldo = _ar(_rd.get("saldo"))
-                _monto = _ar(_r["monto"])
-                if _saldo in (None, 0.0) or _monto is None:
-                    continue
-                _key = (_r["fuente"], _r["fecha"], _r["moneda"], round(_monto, 2), round(_saldo, 2))
-                _clusters.setdefault(_key, []).append(_r)
-
-            _removed = 0
-            for _grp in _clusters.values():
-                if len(_grp) < 2:
-                    continue
-                # keeper: prefiere la fila ya importada, luego la descripción más
-                # larga (enriquecida/estable), desempate por id más bajo (más estable).
-                _keeper = max(
-                    _grp,
-                    key=lambda r: (1 if r["gasto_id"] else 0, len(r["descripcion"] or ""), -r["id"]),
-                )
-                _keeper_g = None
-                if _keeper["gasto_id"]:
-                    _keeper_g = conn.execute(
-                        "SELECT id, categoria, categoria_fuente, descripcion_editada "
-                        "FROM gastos WHERE id=?",
-                        (_keeper["gasto_id"],),
-                    ).fetchone()
-
-                for _v in _grp:
-                    if _v["id"] == _keeper["id"]:
-                        continue
-                    if _v["gasto_id"]:
-                        _vg = conn.execute(
-                            "SELECT categoria, categoria_fuente, descripcion_editada "
-                            "FROM gastos WHERE id=?",
-                            (_v["gasto_id"],),
-                        ).fetchone()
-                        # preservar trabajo manual en el keeper si éste no lo tiene
-                        if _keeper_g and _vg:
-                            if (not _keeper_g["categoria"]) and _vg["categoria"]:
-                                conn.execute(
-                                    "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                                    (_vg["categoria"], _vg["categoria_fuente"], _keeper_g["id"]),
-                                )
-                            if (not _keeper_g["descripcion_editada"]) and _vg["descripcion_editada"]:
-                                conn.execute(
-                                    "UPDATE gastos SET descripcion_editada=? WHERE id=?",
-                                    (_vg["descripcion_editada"], _keeper_g["id"]),
-                                )
-                        conn.execute("DELETE FROM gastos WHERE id=?", (_v["gasto_id"],))
-                        conn.execute(
-                            "DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?",
-                            (_v["gasto_id"], _v["gasto_id"]),
-                        )
-                    conn.execute("DELETE FROM movimientos_raw WHERE id=?", (_v["id"],))
-                    _removed += 1
-
-            if _removed:
-                import logging as _log
-                _log.getLogger(__name__).info(
-                    "[dedup_bbva_saldo_v1] %d fila(s) duplicada(s) BBVA eliminadas", _removed
-                )
-        except Exception as _e:
-            import logging as _log
-            _log.getLogger(__name__).warning(
-                "[dedup_bbva_saldo_v1] no se pudo limpiar duplicados: %s", _e
-            )
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_bbva_saldo_v1')")
-
-    if "categorias_creditos_tarjeta_v1" not in done:
-        # "Créditos tarjeta" es una categoría sintética que append_resumen_credit_
-        # adjustments() (scrapers_db.py) asigna directo por código a los renglones
-        # de ajuste "Créditos del resumen" — nunca pasó por rules.yaml ni por la
-        # tabla categorias, así que quedaba invisible en la solapa Categorías
-        # aunque ya existieran gastos con esa categoría. La registramos acá para
-        # los gastos existentes; de acá en más la registra el propio código que
-        # la asigna (ver scrapers_db.py).
-        conn.execute(
-            "INSERT OR IGNORE INTO categorias (nombre) "
-            "SELECT DISTINCT categoria FROM gastos WHERE categoria = 'Créditos tarjeta'"
-        )
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('categorias_creditos_tarjeta_v1')")
-
-    if "dedup_scraper_gastos_v2" not in done:
-        # v1.2.75: dedup_scraper_gastos_v1 (v0.3.61) fue una limpieza de una sola
-        # vez — no evita que se sigan acumulando duplicados si insert_movimientos_raw
-        # falla en deduplicar en producción. Caso real detectado: un retiro de
-        # $100.000 de bbva_cuenta se reimportó 11 veces entre jul-ago 2026 pese a
-        # que la lógica de dedup por saldo, probada de forma aislada con los mismos
-        # datos reales, sí funciona (causa raíz de la falla en producción no
-        # identificada — posible carrera del scheduler). Repite la limpieza exacta
-        # para lo acumulado desde entonces, y además cubre el caso "la descripción
-        # cambió de mayúsculas o le agregaron un sufijo" (mismo bug corregido en
-        # ingesta para bbva_mc/visa en v1.2.73, ver scrapers_db.py) para gastos ya
-        # importados antes de ese fix. Conserva la fila más informativa; si algún
-        # duplicado tiene categoría y la que se conserva no, la hereda.
-        _total_dedup_v2 = 0
-
-        # 1) Duplicados exactos (misma fuente/fecha/monto/moneda/descripcion).
-        _exact_dups = conn.execute("""
-            SELECT fuente, fecha, monto, descripcion, moneda,
-                   GROUP_CONCAT(id, ',')                           AS ids,
-                   GROUP_CONCAT(COALESCE(categoria,''), ',')       AS cats,
-                   GROUP_CONCAT(COALESCE(categoria_fuente,''), ',') AS cat_srcs
-            FROM gastos
-            WHERE archivo_origen = 'scraper'
-            GROUP BY fuente, fecha, CAST(monto AS REAL), descripcion, moneda
-            HAVING COUNT(*) > 1
-        """).fetchall()
-        for row in _exact_dups:
-            ids      = sorted(int(x) for x in str(row["ids"]).split(",") if x)
-            cats     = str(row["cats"]).split(",")
-            cat_srcs = str(row["cat_srcs"]).split(",")
-            triples  = list(zip(sorted(ids), cats, cat_srcs))
-            keep_id  = ids[0]
-            del_ids  = ids[1:]
-            keep_cat = next(c for i, c, _ in triples if i == keep_id)
-            if not keep_cat:
-                for i, c, cs in triples:
-                    if i != keep_id and c:
-                        conn.execute(
-                            "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                            (c, cs or None, keep_id),
-                        )
-                        break
-            for did in del_ids:
-                conn.execute("DELETE FROM gastos WHERE id=?", (did,))
-                conn.execute("DELETE FROM movimientos_raw WHERE gasto_id=?", (did,))
-                _total_dedup_v2 += 1
-
-        # 2) Misma fuente/fecha/monto/moneda, descripción distinta pero cada una
-        #    es prefijo (case-insensitive) de la más larga del grupo — el mismo
-        #    heurístico de scrapers_db.py aplicado retroactivamente. Si CUALQUIER
-        #    miembro del grupo no encaja como prefijo, no se toca el grupo entero
-        #    (podrían ser transacciones distintas que coinciden en importe/fecha).
-        _rows = conn.execute("""
-            SELECT id, fuente, fecha, monto, moneda, descripcion,
-                   COALESCE(categoria,'') AS categoria,
-                   COALESCE(categoria_fuente,'') AS categoria_fuente
-            FROM gastos
-            WHERE archivo_origen = 'scraper'
-        """).fetchall()
-        _groups: dict = {}
-        for r in _rows:
-            try:
-                monto_key = round(float(r["monto"]), 2)
-            except (TypeError, ValueError):
-                continue
-            key = (r["fuente"], r["fecha"], monto_key, r["moneda"])
-            _groups.setdefault(key, []).append(r)
-        for members in _groups.values():
-            if len(members) < 2:
-                continue
-            descs = {(m["descripcion"] or "").strip() for m in members}
-            if len(descs) <= 1:
-                continue  # ya cubierto por el paso 1
-            champion   = max(members, key=lambda m: len(m["descripcion"] or ""))
-            champ_desc = (champion["descripcion"] or "").strip().upper()
-            if not champ_desc:
-                continue
-            if not all(
-                (m["descripcion"] or "").strip().upper() and
-                champ_desc.startswith((m["descripcion"] or "").strip().upper())
-                for m in members
-            ):
-                continue
-            keep_id = champion["id"]
-            del_ids = [m["id"] for m in members if m["id"] != keep_id]
-            if not champion["categoria"]:
-                for m in members:
-                    if m["id"] != keep_id and m["categoria"]:
-                        conn.execute(
-                            "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
-                            (m["categoria"], m["categoria_fuente"] or None, keep_id),
-                        )
-                        break
-            for did in del_ids:
-                conn.execute("DELETE FROM gastos WHERE id=?", (did,))
-                conn.execute("DELETE FROM movimientos_raw WHERE gasto_id=?", (did,))
-                _total_dedup_v2 += 1
-
-        if _total_dedup_v2:
-            logger.info(f"[dedup_scraper_gastos_v2] eliminados {_total_dedup_v2} gastos duplicados de scraper")
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_scraper_gastos_v2')")
-
-    if "resumen_credit_adjust_backfill_v1" not in done:
-        # v1.2.83: la auto-descarga de resúmenes AMEX (scrapers/amex.py) no llamaba a
-        # append_resumen_credit_adjustments() como sí lo hacen la subida manual y el
-        # scraper BBVA, así que el neto del widget de vencimientos no cerraba con el
-        # SALDO ACTUAL del PDF (caso real: $1.567.891 vs $1.456.789,12 del resumen —
-        # créditos RG 5617 que AMEX ya descontó pero el neto excluye). Backfill del
-        # renglón sintético "Créditos del resumen" para las importaciones ya hechas,
-        # con la misma definición de neto y el mismo criterio (solo delta negativo,
-        # solo si la importación todavía no tiene un ajuste en esa moneda).
-        _imps = conn.execute(
-            "SELECT id, fuente, archivo, mes_resumen, fecha_venc, total_ars, total_usd "
-            "FROM importaciones WHERE total_ars IS NOT NULL OR total_usd IS NOT NULL"
-        ).fetchall()
-        _n_adj = 0
-        for _imp in _imps:
-            _imp_id, _fuente, _archivo, _mes, _venc, _t_ars, _t_usd = tuple(_imp)
-            _rows = conn.execute(
-                "SELECT descripcion, monto, moneda, usuario, tc_ars FROM gastos WHERE import_id=?",
-                (_imp_id,),
-            ).fetchall()
-            if not _rows:
-                continue
-            _fecha = (_mes + "-01") if _mes else str(_venc or "")
-            for _mon, _stmt in (("ARS", _t_ars), ("USD", _t_usd)):
-                if _stmt is None:
-                    continue
-                _cur = [r for r in _rows if r[2] == _mon]
-                if any((r[0] or "") == "Créditos del resumen" for r in _cur):
-                    continue
-                _net = 0.0
-                for r in _cur:
-                    try:
-                        _m = float(r[1])
-                    except (TypeError, ValueError):
-                        continue
-                    if _mon == "ARS" and "5617" in (r[0] or "").upper() and _m < 0:
-                        continue
-                    _net += _m
-                _delta = round(float(_stmt) - _net, 2)
-                if _delta >= -0.5:
-                    continue
-                _usuario = next((r[3] for r in _rows if r[3]), None)
-                _tc      = next((r[4] for r in _cur if r[4]), None) if _mon == "USD" else None
-                conn.execute(
-                    "INSERT INTO gastos (fecha, descripcion, monto, moneda, fuente, categoria, "
-                    "categoria_fuente, archivo_origen, usuario, import_id, tc_ars) "
-                    "VALUES (?, 'Créditos del resumen', ?, ?, ?, 'Créditos tarjeta', 'auto', ?, ?, ?, ?)",
-                    (_fecha, str(_delta), _mon, _fuente, _archivo or _fuente, _usuario, _imp_id, _tc),
-                )
-                _n_adj += 1
-                if deferred_logs is not None:
-                    deferred_logs.append(
-                        f"[resumen_credit_adjust_backfill_v1] import {_imp_id} ({_fuente} {_venc}) "
-                        f"{_mon}: ajuste {_delta:.2f}"
-                    )
-        if _n_adj:
-            conn.execute("INSERT OR IGNORE INTO categorias (nombre) VALUES ('Créditos tarjeta')")
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('resumen_credit_adjust_backfill_v1')")
-
-    if "dedup_pdf_vs_scraper_v1" not in done:
-        # v1.2.86: duplicados PDF↔scraper en AMEX/BBVA tarjetas. La conciliación
-        # (consolidate_scraper_duplicates) solo corría al importar el PDF; si el
-        # scraper traía el consumo después, o estaba aún 'unmatched', quedaban
-        # ambos gastos. Limpia lo acumulado (el fix de raíz está en
-        # scrapers_db.auto_import_unmatched). Logs diferidos: ver 1.2.85.
-        _logs: list[str] = []
-        _n = reconcile_scraper_vs_pdf(conn, log=_logs)
-        if deferred_logs is not None:
-            deferred_logs.extend(_logs)
-            deferred_logs.append(f"[dedup_pdf_vs_scraper_v1] eliminados {_n} gastos de scraper duplicados del PDF")
-        conn.execute("INSERT INTO db_migrations (name) VALUES ('dedup_pdf_vs_scraper_v1')")
-
     if "encrypt_scraper_configs_v1" not in done:
         # Las instancias creadas sin scraper_encryption_key quedaron con las
         # credenciales en texto plano en la DB. Ahora siempre hay clave
@@ -1454,103 +757,10 @@ def _run_migrations(conn, deferred_logs: list | None = None):
             pass  # tabla scraper_instances aún no existe: corre en la próxima
 
     if "tipo_movimiento_v1" not in done:
-        # «Especial» deja de ser una propiedad de la categoría: ahora el movimiento tiene
-        # un tipo (transferencia / pago de tarjeta) o la marca «No cuenta en mi flujo».
-        # Regla de oro: los totales no cambian. Se calcula lo que excluía el esquema viejo,
-        # se traduce y se verifica que la suma por mes y moneda coincida.
-        try:
-            for _n, _t in _CATEGORIA_TIPO_INICIAL.items():
-                conn.execute("INSERT OR IGNORE INTO categoria_tipo (nombre, tipo) VALUES (?,?)", (_n, _t))
-            # 1) qué excluía el esquema viejo (marca en la categoría + sus descendientes,
-            #    builtin configurable y reglas con `especial`)
-            _viejos = {r[0] for r in conn.execute("SELECT nombre FROM categorias WHERE especial = 1").fetchall()}
-            _viejos |= {"Transferencia", "Transferencia Intercuentas", "Pago de Tarjeta"}
-            try:
-                from user_config import read_user_config, config_default
-                _cfgn = read_user_config().get("categorias_especiales_builtin")
-                if _cfgn is None:
-                    _cfgn = config_default("categorias_especiales_builtin")
-                _viejos |= {str(n).strip() for n in (_cfgn or []) if str(n).strip()}
-            except Exception:
-                pass
-            try:
-                with open(get_rules_file()) as _f:
-                    _viejos |= {r["categoria"] for r in (yaml.safe_load(_f) or {}).get("reglas", [])
-                                if r.get("especial") and r.get("categoria")}
-            except Exception:
-                pass
-            _hijos: dict = {}
-            for _r in conn.execute("SELECT c.nombre, p.nombre FROM categorias c JOIN categorias p ON p.id = c.parent").fetchall():
-                _hijos.setdefault(_r[1], []).append(_r[0])
-            _pila = list(_viejos)
-            while _pila:
-                for _h in _hijos.get(_pila.pop(), []):
-                    if _h not in _viejos:
-                        _viejos.add(_h); _pila.append(_h)
-            _ph = ",".join("?" * len(_viejos))
-            _excl_viejo = f"(categoria IS NULL OR categoria NOT IN ({_ph}))"
-            _antes = {(r[0], r[1]): round(float(r[2] or 0), 2) for r in conn.execute(
-                f"SELECT {_mes_sql()}, moneda, SUM(CAST(monto AS REAL)) FROM gastos_lineas "
-                f"WHERE {_excl_viejo} GROUP BY 1, 2", list(_viejos)).fetchall()}
-            # 2) traducir
-            conn.execute("UPDATE gastos SET tipo_mov = (SELECT tipo FROM categoria_tipo WHERE nombre = gastos.categoria)")
-            _sin_tipo = [n for n in _viejos if n not in _CATEGORIA_TIPO_INICIAL]
-            if _sin_tipo:
-                conn.execute(
-                    f"UPDATE gastos SET no_cuenta = 1 WHERE tipo_mov IS NULL AND categoria IN ({','.join('?' * len(_sin_tipo))})",
-                    _sin_tipo)
-            # 3) verificar
-            _despues = {(r[0], r[1]): round(float(r[2] or 0), 2) for r in conn.execute(
-                f"SELECT {_mes_sql()}, moneda, SUM(CAST(monto AS REAL)) FROM gastos_lineas "
-                f"WHERE {_CUENTA_SQL} GROUP BY 1, 2").fetchall()}
-            _dif = [(k, _antes.get(k, 0), _despues.get(k, 0)) for k in set(_antes) | set(_despues)
-                    if abs(_antes.get(k, 0) - _despues.get(k, 0)) > 0.05]
-            if _dif:
-                deferred_logs.append(f"[tipo_movimiento_v1] ATENCIÓN: {len(_dif)} meses cambian de total: {sorted(_dif)[:5]}")
-            else:
-                deferred_logs.append(f"[tipo_movimiento_v1] migrado sin cambios en los totales ({len(_antes)} meses/monedas)")
-            conn.execute("INSERT INTO db_migrations (name) VALUES ('tipo_movimiento_v1')")
-        except sqlite3.OperationalError as _e:
-            deferred_logs.append(f"[tipo_movimiento_v1] pendiente: {_e}")
-
-    if "saldos_manuales_v1" not in done:
-        # Borrar un movimiento desde Movimientos no recalculaba el saldo de las cuentas
-        # manuales, ni soltaba su vínculo de transferencia: se saneó acá una vez.
-        try:
-            conn.execute("DELETE FROM transfer_pairs WHERE id_out NOT IN (SELECT id FROM gastos) "
-                         "OR id_in NOT IN (SELECT id FROM gastos)")
-            for _c in conn.execute("SELECT fuente, moneda FROM cuentas WHERE tipo='manual'").fetchall():
-                _t = conn.execute("SELECT ROUND(SUM(CAST(monto AS REAL)),2) FROM gastos WHERE fuente=?", (_c[0],)).fetchone()[0]
-                conn.execute(f"UPDATE cuentas SET {'saldo_usd' if (_c[1] or 'ARS') == 'USD' else 'saldo'}=? WHERE fuente=?",
-                             (-float(_t or 0), _c[0]))
-            conn.execute("INSERT INTO db_migrations (name) VALUES ('saldos_manuales_v1')")
-        except sqlite3.OperationalError as _e:
-            deferred_logs.append(f"[saldos_manuales_v1] pendiente: {_e}")
-
-    if "cocos_duplicados_fuente_v1" not in done:
-        # Una corrida sin cuenta vinculada guardó movimientos en la fuente "cocos" y
-        # las siguientes los volvieron a cargar en la cuenta. Se borra la copia suelta
-        # solo si el mismo id de Cocos está en otra fuente.
-        try:
-            _tid = ("CASE WHEN json_valid({0}.raw_data) "
-                    "THEN json_extract({0}.raw_data, '$.transaction_id') END")
-            _dups = conn.execute(
-                "SELECT r.id, r.gasto_id FROM movimientos_raw r "
-                "WHERE r.fuente = 'cocos' "
-                "AND NOT EXISTS (SELECT 1 FROM cuentas WHERE fuente = 'cocos') "
-                f"AND ({_tid.format('r')}) GLOB 'cm_*' "
-                "AND EXISTS (SELECT 1 FROM movimientos_raw o WHERE o.fuente <> 'cocos' "
-                f"AND ({_tid.format('o')}) = ({_tid.format('r')}))").fetchall()
-            for _raw_id, _gasto_id in _dups:
-                conn.execute("DELETE FROM movimientos_raw WHERE id=?", (_raw_id,))
-                if _gasto_id:
-                    conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (_gasto_id, _gasto_id))
-                    conn.execute("DELETE FROM gastos WHERE id=? AND fuente='cocos'", (_gasto_id,))
-            if _dups:
-                deferred_logs.append(f"[cocos_duplicados_fuente_v1] {len(_dups)} movimientos repetidos borrados")
-            conn.execute("INSERT INTO db_migrations (name) VALUES ('cocos_duplicados_fuente_v1')")
-        except sqlite3.OperationalError as _e:
-            deferred_logs.append(f"[cocos_duplicados_fuente_v1] pendiente: {_e}")
+        # Qué categorías iniciales son transferencia o pago de tarjeta.
+        for _n, _t in _CATEGORIA_TIPO_INICIAL.items():
+            conn.execute("INSERT OR IGNORE INTO categoria_tipo (nombre, tipo) VALUES (?,?)", (_n, _t))
+        conn.execute("INSERT INTO db_migrations (name) VALUES ('tipo_movimiento_v1')")
 
     # app_log table — creada directamente con el conn existente para evitar
     # el conflicto de lock que ocurriría si abriéramos una segunda conexión
@@ -3123,7 +2333,7 @@ def heredar_del_scraper(conn, scraper_id: int, pdf_id: int) -> None:
 def merge_pdf_scraper_pair(scraper_id: int, pdf_id: int) -> bool:
     """Fusiona un par confirmado: gana el gasto del PDF (hereda categoría manual
     del scraper si corresponde), el raw del scraper queda 'matched' al PDF y se
-    borra el gasto del scraper. Misma semántica que reconcile_scraper_vs_pdf."""
+    borra el gasto del scraper."""
     with _conn() as conn:
         s = conn.execute("SELECT * FROM gastos WHERE id=? AND archivo_origen='scraper'",
                          (scraper_id,)).fetchone()
@@ -3241,7 +2451,7 @@ def get_ignored_duplicate_groups() -> list[dict]:
 def monthly_summary(excluir_especiales: bool = True) -> list[dict]:
     """
     Returns month-by-month ARS totals.
-    After the normalize_signs_v1 migration: positive monto = egreso for ALL sources.
+    positive monto = egreso for ALL sources.
     Special categories (Transferencia, Transferencia Intercuentas, user-defined) are
     excluded by default.
     """
@@ -4651,7 +3861,7 @@ def update_cuenta_parser(fuente: str, parser_type: Optional[str]) -> bool:
 def recalc_cuenta_saldo(fuente: str):
     """Recompute saldo for a manual account from the sum of its movements.
 
-    After the normalize_signs_v1 migration, positive monto = egreso.
+    positive monto = egreso.
     Balance = income - expenses = -SUM(monto).
     """
     with _conn() as conn:

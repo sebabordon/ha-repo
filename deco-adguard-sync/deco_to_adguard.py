@@ -1415,7 +1415,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pihole-local-dns", action="store_true",
                         help="Cargar 'IP nombre.sufijo' de cada dispositivo en dns.hosts de Pi-hole (nombres + DNS inverso)")
     parser.add_argument("--pihole-dns-suffix", default="",
-                        help="Sufijo de dominio para los registros DNS locales (ej. example.com)")
+                        help="Sufijo de dominio para los registros DNS locales (ej. home.example.com)")
     parser.add_argument("--pihole-exempt-group", default="Adultos",
                         help="Grupo de Pi-hole (sin listas parentales) donde van los dispositivos de --parental-exempt-json")
     parser.add_argument("--pihole-unfiltered-group", default="Unfiltered",

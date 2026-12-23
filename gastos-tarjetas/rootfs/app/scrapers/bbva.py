@@ -1099,7 +1099,7 @@ class BbvaScraper(BaseScraper):
             # Cuando BBVA devuelve saldo=0,00 para todos los movimientos (que es
             # lo que hace en esta cuenta), la clave (fecha, abs_importe, 0.0) colisiona
             # entre un egreso y un ingreso del mismo monto el mismo día — p.ej.
-            # un DEBITO DEBIN de $1.456.789 y un CR TRF INM COE de $1.456.789 en
+            # un DEBITO DEBIN de $1.000 y un CR TRF INM COE de $1.000 en
             # la misma fecha quedan con la misma clave y el segundo se descarta.
             if saldo_val is not None and saldo_val != 0.0:
                 _key = (fecha, round(importe_abs, 2), round(saldo_val, 2))

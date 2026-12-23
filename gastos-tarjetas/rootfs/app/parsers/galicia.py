@@ -73,7 +73,7 @@ _COMISION_RE         = re.compile(r"COMISION\s+MANT\s+DE\s+CTA\s+([\d\.]+,\d+)",
 _IVA_RE              = re.compile(r"I\.V\.A\.\s+[\d,]+%\s+([\d\.]+,\d+)", re.IGNORECASE)
 _INTERES_FINANC_RE   = re.compile(r"INTERESES\s+DE\s+FINANCIACION\s+([\d\.]+,\d+)", re.IGNORECASE)
 _INTERES_PUNITOR_RE  = re.compile(r"INTERESES\s+PUNITORIOS\s+([\d\.]+,\d+)", re.IGNORECASE)
-# TOTAL A PAGAR line: "TOTAL A PAGAR 191.234,56 0,00"
+# TOTAL A PAGAR line: "TOTAL A PAGAR 100.000,00 0,00"
 _TOTAL_PAGAR_RE = re.compile(r"TOTAL\s+A\s+PAGAR\s+([\d\.]+,\d+)(?:\s+([\d\.]+,\d+))?", re.IGNORECASE)
 
 

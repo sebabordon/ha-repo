@@ -84,7 +84,7 @@ def _detect_vencimiento_bbva(pdf) -> tuple[Optional[date], Optional[date], Optio
     Returns (fecha_cierre, fecha_venc, saldo_ars, saldo_usd).
 
     Example header : 'CIERRE ACTUAL VENCIMIENTO ACTUAL SALDO ACTUAL $ SALDO ACTUAL U$S ...'
-    Example data   : '21-May-26 03-Jun-26 189.123,45 156,78 145.678,91'
+    Example data   : '21-May-26 03-Jun-26 100.000,00 100,00 50.000,00'
                        idx 0      idx 1    idx 2       idx 3   idx 4
 
     fecha_cierre (dates[0]) is also used as stmt_date for installment date

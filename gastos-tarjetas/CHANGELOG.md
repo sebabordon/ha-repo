@@ -1,3 +1,9 @@
+## 2.0.121
+
+- **Se quitaron del código las correcciones de datos viejos** (signos, duplicados, saldos y similares). Las bases que ya pasaron por la 2.0.120 no cambian; un backup anterior que se restaure ya no se corrige solo.
+- Las tablas y columnas que creaban esas migraciones ahora se crean al iniciar la base. Se mantienen las categorías iniciales y el cifrado de credenciales.
+- Los ejemplos en comentarios usan datos inventados.
+
 ## 2.0.120
 
 - **Cocos ya no duplica movimientos al cambiar de cuenta:** se reconocen por el id de Cocos aunque se hayan guardado con otra cuenta.

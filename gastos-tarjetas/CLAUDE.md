@@ -87,6 +87,18 @@ Examples of things that must NOT stay hardcoded:
 - Any numerical threshold used in matching/dedup logic
 - Any flag that changes scraper behaviour
 
+## No data migrations, no personal data (MANDATORY)
+
+The repository is public.
+
+- **No data migrations in code.** Cleaning or fixing the data of a particular
+  installation is done outside the repo (from the UI, or with an untracked
+  script on the database). `init_db()` may create tables and columns and seed
+  the initial data of a new database.
+- **No personal data** anywhere in the repo (code, comments, docs, changelog,
+  examples): no names, account or card numbers, tax ids, domains, device names
+  or real amounts. Use obviously made-up values.
+
 ## Security
 
 - NEVER commit anything inside `samples/` — those files contain real personal
@@ -104,7 +116,7 @@ esperar su OK **antes** de implementarlo; después se agrega al catálogo.
 ## Code conventions
 
 - Sign convention: `monto > 0` = egreso (money out), `monto < 0` = ingreso.
-  This applies to ALL sources after the `normalize_signs_v1` migration.
+  This applies to ALL sources.
 - CC parsers (amex, bbva_mc, bbva_visa, galicia_mc) return positive = expense
   already; non-CC parsers need the sign flipped in `upload.py`.
 - `_CC_FUENTES` in `db.py` is the authoritative list of credit-card sources.
