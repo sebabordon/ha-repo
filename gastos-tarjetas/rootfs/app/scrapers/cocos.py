@@ -46,6 +46,7 @@ except ImportError:
     _HAS_PYOTP = False
 
 from .base import BaseScraper, MovimientoRaw, ScraperResult
+from db import get_cuenta_saldo
 from scrapers_db import upsert_scraper_status
 
 logger = logging.getLogger(__name__)
@@ -165,7 +166,20 @@ class CocosScraper(BaseScraper):
         movimientos, saldo_ars = self._fetch_movements_sync(
             session, api_hdrs, since_date, today_art, default_usuario, _l, debug_log
         )
-        saldos = {"cocos": {"saldo_ars": saldo_ars, "saldo_usd": None}}
+        # El saldo va a la cuenta vinculada (puede no llamarse "cocos") y solo en ARS:
+        # mandar saldo_usd=None borraría el saldo en dólares de la cuenta.
+        saldos: dict = {}
+        if saldo_ars is not None:
+            cuentas = config.get("__cuentas__") or []
+            cuenta  = next((c for c in cuentas if (c.get("moneda") or "").upper() == "ARS"),
+                           cuentas[0] if cuentas else {})
+            fuente  = cuenta.get("fuente") or self.fuente
+            saldos  = {fuente: {"saldo_ars": saldo_ars}}
+            self._persist_saldos(saldos)
+            if get_cuenta_saldo(fuente) is None:
+                _l(f"  [!] Saldo no guardado: la cuenta '{fuente}' no existe o no tiene saldo automático")
+            else:
+                _l(f"Saldo guardado en la cuenta '{fuente}': ARS ${saldo_ars:,.2f}")
 
         upsert_scraper_status(
             self.fuente,

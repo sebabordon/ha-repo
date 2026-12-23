@@ -1,3 +1,7 @@
+## 2.0.118
+
+- **El saldo de Cocos se actualiza en la cuenta:** el scraper lo leía pero no lo guardaba. Ahora lo escribe en la cuenta vinculada (con saldo automático activado) y el log dice en cuál quedó.
+
 ## 2.0.117
 
 - **Cocos no pierde la cuenta al renovar la sesión:** cuando el token vencía y se renovaba, esa corrida consultaba los movimientos sin número de cuenta.
