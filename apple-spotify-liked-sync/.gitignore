@@ -7,3 +7,8 @@ venv/
 source/
 __pycache__/
 *.pyc
+
+# datos de la biblioteca de cada uno
+add_to_library.html
+missing_from_spotify.txt
+not_in_apple_library.txt

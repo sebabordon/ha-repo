@@ -1,3 +1,7 @@
+## 2.0.122
+
+- Sin cambios de funcionamiento. Se quitaron del repositorio y de su historial datos personales que habían quedado en ejemplos, textos de ayuda y notas.
+
 ## 2.0.121
 
 - **Se quitaron del código las correcciones de datos viejos** (signos, duplicados, saldos y similares). Las bases que ya pasaron por la 2.0.120 no cambian; un backup anterior que se restaure ya no se corrige solo.
