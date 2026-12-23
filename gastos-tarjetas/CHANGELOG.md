@@ -1,3 +1,10 @@
+## 2.0.120
+
+- **Cocos ya no duplica movimientos al cambiar de cuenta:** se reconocen por el id de Cocos aunque se hayan guardado con otra cuenta.
+- **Limpieza de una sola vez:** se borran las copias que habían quedado sueltas en la fuente «cocos» cuando el mismo movimiento ya estaba en la cuenta.
+- **Cada movimiento va a la cuenta de su moneda** (la de pesos si no hay otra); antes iba a la primera vinculada, que podía ser la de dólares.
+- Si el scraper no tiene ninguna cuenta vinculada, no importa movimientos y lo dice en el log.
+
 ## 2.0.119
 
 - **Tirar para actualizar en todas las solapas:** antes solo andaba en Hoy. Ahora también en Movimientos (incluidas Transferencias y Duplicados, y arrancando sobre una fila), Pagos, Presupuesto y Gráficos. Config queda afuera.

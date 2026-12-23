@@ -166,6 +166,11 @@ class CocosScraper(BaseScraper):
         movimientos, saldo_ars = self._fetch_movements_sync(
             session, api_hdrs, since_date, today_art, default_usuario, _l, debug_log
         )
+        # Sin cuenta vinculada no hay dónde guardarlos: antes quedaban en una fuente
+        # "cocos" suelta y al vincular la cuenta se volvían a cargar.
+        if "__cuentas__" in config and not config["__cuentas__"]:
+            _l("  [!] No hay ninguna cuenta vinculada a este scraper: no se importan movimientos")
+            movimientos = []
         # El saldo va a la cuenta vinculada (puede no llamarse "cocos") y solo en ARS:
         # mandar saldo_usd=None borraría el saldo en dólares de la cuenta.
         saldos: dict = {}

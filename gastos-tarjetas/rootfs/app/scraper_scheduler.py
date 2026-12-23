@@ -279,7 +279,13 @@ def _remap_movimientos_to_cuentas(movimientos, cuentas: list[dict],
         return movimientos
     # Single-product: cualquier cuenta mapeada (típicamente solo una)
     target_fuente = cuentas[0].get("fuente") if cuentas else None
-    if not target_fuente or target_fuente == default_fuente:
+    # Cocos tiene una cuenta por moneda: cada movimiento va a la de la suya (la de
+    # pesos si no hay). El resto de estos scrapers usa una sola cuenta.
+    por_moneda = {}
+    if banco == "cocos":
+        por_moneda = {(c.get("moneda") or "ARS").upper(): c.get("fuente") for c in cuentas}
+        target_fuente = por_moneda.get("ARS") or target_fuente
+    if not target_fuente or (target_fuente == default_fuente and not por_moneda):
         return movimientos
     # Re-construir cada MovimientoRaw con la nueva fuente
     from scrapers.base import MovimientoRaw
@@ -287,7 +293,7 @@ def _remap_movimientos_to_cuentas(movimientos, cuentas: list[dict],
     for m in movimientos:
         if m.fuente == default_fuente:
             remapped.append(MovimientoRaw(
-                fuente=target_fuente, fecha=m.fecha, descripcion=m.descripcion,
+                fuente=por_moneda.get(m.moneda) or target_fuente, fecha=m.fecha, descripcion=m.descripcion,
                 monto=m.monto, moneda=m.moneda, fecha_proceso=m.fecha_proceso,
                 tarjeta=m.tarjeta, raw_data=m.raw_data,
             ))

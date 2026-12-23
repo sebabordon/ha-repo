@@ -1527,6 +1527,31 @@ def _run_migrations(conn, deferred_logs: list | None = None):
         except sqlite3.OperationalError as _e:
             deferred_logs.append(f"[saldos_manuales_v1] pendiente: {_e}")
 
+    if "cocos_duplicados_fuente_v1" not in done:
+        # Una corrida sin cuenta vinculada guardó movimientos en la fuente "cocos" y
+        # las siguientes los volvieron a cargar en la cuenta. Se borra la copia suelta
+        # solo si el mismo id de Cocos está en otra fuente.
+        try:
+            _tid = ("CASE WHEN json_valid({0}.raw_data) "
+                    "THEN json_extract({0}.raw_data, '$.transaction_id') END")
+            _dups = conn.execute(
+                "SELECT r.id, r.gasto_id FROM movimientos_raw r "
+                "WHERE r.fuente = 'cocos' "
+                "AND NOT EXISTS (SELECT 1 FROM cuentas WHERE fuente = 'cocos') "
+                f"AND ({_tid.format('r')}) GLOB 'cm_*' "
+                "AND EXISTS (SELECT 1 FROM movimientos_raw o WHERE o.fuente <> 'cocos' "
+                f"AND ({_tid.format('o')}) = ({_tid.format('r')}))").fetchall()
+            for _raw_id, _gasto_id in _dups:
+                conn.execute("DELETE FROM movimientos_raw WHERE id=?", (_raw_id,))
+                if _gasto_id:
+                    conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (_gasto_id, _gasto_id))
+                    conn.execute("DELETE FROM gastos WHERE id=? AND fuente='cocos'", (_gasto_id,))
+            if _dups:
+                deferred_logs.append(f"[cocos_duplicados_fuente_v1] {len(_dups)} movimientos repetidos borrados")
+            conn.execute("INSERT INTO db_migrations (name) VALUES ('cocos_duplicados_fuente_v1')")
+        except sqlite3.OperationalError as _e:
+            deferred_logs.append(f"[cocos_duplicados_fuente_v1] pendiente: {_e}")
+
     # app_log table — creada directamente con el conn existente para evitar
     # el conflicto de lock que ocurriría si abriéramos una segunda conexión
     # mientras _run_migrations ya tiene una transacción activa.

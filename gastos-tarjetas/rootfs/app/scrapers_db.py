@@ -542,6 +542,22 @@ def _buscar_autorizado(conn, fuente: str, fecha: str, moneda: str, monto: str,
     return None
 
 
+def _buscar_uid_cocos(conn, fuente: str, fecha: str, uid: str):
+    """
+    El mismo movimiento de Cocos, aunque se haya guardado con otra cuenta.
+
+    El id "cm_" es único en Cocos: vale en cualquier fuente y fecha.  "tk_" y
+    "syn_" se buscan el mismo día, en la cuenta y en "cocos" (la fuente que
+    quedaba cuando la instancia corría sin cuenta vinculada).
+    """
+    sql = ("SELECT id FROM movimientos_raw WHERE CASE WHEN json_valid(raw_data) "
+           "THEN json_extract(raw_data, '$.transaction_id') END = ?")
+    if uid.startswith("cm_"):
+        return conn.execute(sql + " LIMIT 1", (uid,)).fetchone()
+    return conn.execute(sql + " AND fecha = ? AND fuente IN (?, 'cocos') LIMIT 1",
+                        (uid, fecha, fuente)).fetchone()
+
+
 def _buscar_gemelo_cocos(conn, fuente: str, fecha: str, moneda: str, monto: str,
                          desc: str, uid: str):
     """
@@ -560,7 +576,8 @@ def _buscar_gemelo_cocos(conn, fuente: str, fecha: str, moneda: str, monto: str,
         return None
     rows = conn.execute(
         """SELECT id, fecha, gasto_id, raw_data FROM movimientos_raw
-           WHERE fuente = ? AND moneda = ? AND CAST(monto AS REAL) = CAST(? AS REAL)
+           WHERE fuente IN (?, 'cocos') AND moneda = ?
+             AND CAST(monto AS REAL) = CAST(? AS REAL)
              AND fecha BETWEEN ? AND ?
            ORDER BY ABS(julianday(fecha) - julianday(?)), id""",
         (fuente, moneda, monto, (dia - timedelta(days=3)).isoformat(),
@@ -652,7 +669,13 @@ def insert_movimientos_raw(
 
             existing = None
             existing_check_name = None  # trackear cuál check encontró el existing
-            if scraper_uid:
+            es_cocos = bool(scraper_uid and scraper_uid[0] == "transaction_id"
+                            and scraper_uid[1].startswith(("syn_", "cm_", "tk_")))
+            if es_cocos:
+                existing = _buscar_uid_cocos(conn, fuente, fecha, scraper_uid[1])
+                if existing:
+                    existing_check_name = "cocos_uid"
+            if scraper_uid and not existing:
                 # Buscar por scraper UID dentro de raw_data.
                 # IMPORTANTE: Filtrar también por fecha, porque algunos UIDs son genéricos
                 # (ej. numero_operacion="00001") y pueden repetirse en múltiples días.
@@ -690,8 +713,7 @@ def insert_movimientos_raw(
                         existing_check_name = "scraper_uid_edge_case"
 
             # Cocos: el mismo movimiento con id provisorio y con id real.
-            if (not existing and scraper_uid and scraper_uid[0] == "transaction_id"
-                    and scraper_uid[1].startswith(("syn_", "cm_", "tk_"))):
+            if not existing and es_cocos:
                 existing = _buscar_gemelo_cocos(
                     conn, fuente, fecha, moneda, monto, desc, scraper_uid[1])
                 if existing:
