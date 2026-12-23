@@ -489,7 +489,7 @@ Solo `transform` y `opacity` (nada que toque el layout). Curva `--e-ios` (`cubic
 - Hojas y paneles del celular: suben desde abajo (.42 s), se cierran arrastrando la manija hacia abajo.
 - Alertas y paneles centrados: fundido + escala .92→1 (.3 s). Avisos: bajan desde arriba (.45 s).
 - Hoy: cifra que cuenta y barra que se llena, una sola vez por período/base (.9 s). Solapas: fundido + 8 px.
-- Tirar para actualizar: solo Hoy, celular.
+- Tirar para actualizar: todas las solapas menos Config, celular.
 - La salida de un diálogo es un «fantasma» (`_fantasma` en `core.js`). `prefers-reduced-motion` anula todo.
 - No se promete vibración (iOS PWA no la tiene).
 

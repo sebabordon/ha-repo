@@ -3476,9 +3476,9 @@ html.fondo-trabado body { overflow: visible; }
 /* Mientras se arrastra, sin transiciones ni animaciones de entrada */
 .arrastrando, .arrastrando * { transition: none !important; animation: none !important; }
 
-/* Tirar para actualizar (Hoy, celular) */
-#tab-resumen { transition: transform .35s var(--e-ios); }
-#tab-resumen.arrastrando { transition: none; }
+/* Tirar para actualizar (celular) */
+.tab-content { transition: transform .35s var(--e-ios); }
+.tab-content.tirando { transition: none; }
 .ptr { position: fixed; top: calc(46px + env(safe-area-inset-top)); left: 0; right: 0; height: 56px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; pointer-events: none; opacity: 0; color: var(--text-muted); font-size: var(--fs-sm); }
 .ptr-rueda { width: 20px; height: 20px; border: 2.5px solid var(--c-border-strong); border-top-color: var(--c-info); border-radius: 50%; }
 .ptr.girando .ptr-rueda { animation: saldo-chip-refresh-spin .8s linear infinite; }

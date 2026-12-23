@@ -1,4 +1,9 @@
-## 2.0.118
+## 2.0.119
+
+- **Tirar para actualizar en todas las solapas:** antes solo andaba en Hoy. Ahora también en Movimientos (incluidas Transferencias y Duplicados, y arrancando sobre una fila), Pagos, Presupuesto y Gráficos. Config queda afuera.
+- **Recargar la página (Ctrl-R / ⌘R) deja la solapa abierta** en vez de volver a Hoy. Abrir la app de nuevo sigue arrancando en Hoy.
+- La versión interna de la app había quedado en 2.0.115; como versiona la copia local de los archivos, se alineó con la del add-on.
+
 
 - **El saldo de Cocos se actualiza en la cuenta:** el scraper lo leía pero no lo guardaba. Ahora lo escribe en la cuenta vinculada (con saldo automático activado) y el log dice en cuál quedó.
 

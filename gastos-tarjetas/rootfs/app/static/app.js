@@ -275,6 +275,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
     document.querySelectorAll(".tab-content").forEach(s => s.classList.remove("active"));
     tab.classList.add("active");
+    sessionStorage.setItem("solapa", tab.dataset.tab);
     _tabMas.classList.toggle("active", tab.classList.contains("tab-en-mas"));
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add("active");
     _navPantalla();
@@ -10850,5 +10851,13 @@ document.addEventListener("keydown", e => {
   const n = Number(e.key);
   if (n >= 1 && n <= _ATAJOS_SOLAPAS.length) { e.preventDefault(); _irASolapa(_ATAJOS_SOLAPAS[n - 1]); }
 });
+
+// Recargar la página (⌘R / Ctrl-R) deja la solapa que estaba abierta. Abrir la app
+// de nuevo o llegar desde un aviso arranca en Hoy, como siempre.
+(() => {
+  if (performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
+  const id = sessionStorage.getItem("solapa");
+  if (id && id !== "resumen") _irASolapa(id);
+})();
 
 _abrirPagoDeAviso();

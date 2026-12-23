@@ -1034,13 +1034,32 @@ window._fantasma = _fantasma;
   document.addEventListener("touchcancel", fin, { passive: true });
 })();
 
-// Tirar para actualizar (solo Hoy, celular): arrastrar hacia abajo desde arriba de
-// todo refresca la tarjeta, los saldos y los vencimientos, lo mismo que al volver a
-// la solapa. La PWA de iOS no trae este gesto de fábrica.
+// Tirar para actualizar (celular): arrastrar hacia abajo desde arriba de todo vuelve
+// a pedir los datos de la solapa abierta. Config queda afuera (son formularios).
+// La PWA de iOS no trae este gesto de fábrica.
 (() => {
   const UMBRAL = 70;
   let d = null, ind = null, ocupado = false;
-  const hoyActiva = () => document.getElementById("tab-resumen")?.classList.contains("active");
+  // Qué se vuelve a pedir en cada solapa (las funciones viven en app.js).
+  const CARGAS = {
+    "tab-resumen": () => [loadHoy(), loadAyer(), loadSaldos(), loadVencimientos(), loadHoyCategorizar()],
+    "tab-gastos": () => {
+      const sub = document.querySelector(".gtab.active")?.dataset.gtab;
+      if (sub === "transferencias") return [loadTransferWorkspace()];
+      if (sub === "duplicados") return [loadDuplicates()];
+      return [loadGastos()];
+    },
+    "tab-cuotas": () => [loadCuotas(), loadPagos(), loadVencProximos()],
+    "tab-presupuesto": () => [loadTcConfig(), loadPresupuesto(), loadPresupuestoUsuario()],
+    "tab-graficos": () => [loadCharts(), loadBudgetChart(), loadMonthlyChart()],
+  };
+  const solapaActiva = () => document.querySelector(".tab-content.active");
+  // Dentro de una lista con scroll propio ya bajada, el dedo hacia abajo la sube.
+  const enListaBajada = el => {
+    for (; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return true;
+    return false;
+  };
+  let sec = null;   // solapa que se está arrastrando
   const indicador = () => {
     if (ind) return ind;
     ind = document.createElement("div");
@@ -1049,12 +1068,13 @@ window._fantasma = _fantasma;
     document.body.appendChild(ind);
     return ind;
   };
-  const alto = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ptr-top")) || 0;
   document.addEventListener("touchstart", e => {
     d = null;
-    if (ocupado || e.touches.length !== 1 || !hoyActiva() || window.scrollY > 0) return;
+    if (ocupado || e.touches.length !== 1 || !CARGAS[solapaActiva()?.id] || window.scrollY > 0) return;
     if (document.documentElement.classList.contains("fondo-trabado")) return;
-    if (e.target.closest("input, select, textarea, .gm-frente, .modal-overlay, .modal-backdrop, canvas")) return;
+    if (e.target.closest("input, select, textarea, .modal-overlay, .modal-backdrop, canvas")) return;
+    if (enListaBajada(e.target)) return;
+    sec = solapaActiva();
     const t = e.touches[0];
     d = { x0: t.clientX, y0: t.clientY, dy: 0, activo: false };
   }, { passive: true });
@@ -1063,15 +1083,17 @@ window._fantasma = _fantasma;
     const t = e.touches[0];
     const dy = t.clientY - d.y0;
     if (!d.activo) {
-      if (Math.abs(t.clientX - d.x0) > 12 || dy < -4 || window.scrollY > 0) { d = null; return; }
-      if (dy < 8) return;
+      const dx = Math.abs(t.clientX - d.x0);
+      if (dy < -4 || window.scrollY > 0) { d = null; return; }
+      if (dx < 8 && dy < 8) return;
+      // Mismo criterio que deslizar una fila: si va más de costado que hacia abajo, no es un tirón.
+      if (dx >= dy) { d = null; return; }
       d.activo = true;
       indicador();
     }
     e.preventDefault();
     d.dy = dy * .5;
-    const sec = document.getElementById("tab-resumen");
-    sec.classList.add("arrastrando"); sec.style.transform = `translateY(${d.dy}px)`;
+    sec.classList.add("tirando"); sec.style.transform = `translateY(${d.dy}px)`;
     ind.style.opacity = String(Math.min(1, d.dy / UMBRAL));
     ind.querySelector(".ptr-rueda").style.transform = `rotate(${d.dy * 4}deg)`;
     ind.querySelector(".ptr-txt").textContent = d.dy >= UMBRAL ? "Soltá para actualizar" : "Tirá para actualizar";
@@ -1079,8 +1101,7 @@ window._fantasma = _fantasma;
   const fin = async () => {
     if (!d || !d.activo) { d = null; return; }
     const { dy } = d; d = null;
-    const sec = document.getElementById("tab-resumen");
-    sec.classList.remove("arrastrando");
+    sec.classList.remove("tirando");
     void sec.offsetWidth;
     if (dy >= UMBRAL && !ocupado) {
       ocupado = true;
@@ -1088,14 +1109,13 @@ window._fantasma = _fantasma;
       ind.classList.add("girando");
       ind.querySelector(".ptr-txt").textContent = "Actualizando…";
       try {
-        await Promise.allSettled([loadHoy(), loadAyer(), loadSaldos(), loadVencimientos?.(), loadHoyCategorizar()]);
+        await Promise.allSettled(CARGAS[sec.id]());
       } catch (_) { /* cada carga ya avisa sus errores */ }
       ind.classList.remove("girando");
       ocupado = false;
     }
     sec.style.transform = "";
     ind.style.opacity = "0";
-    setTimeout(() => { if (!ocupado) sec.classList.remove("arrastrando"); }, 400);
   };
   document.addEventListener("touchend", fin, { passive: true });
   document.addEventListener("touchcancel", fin, { passive: true });
