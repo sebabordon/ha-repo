@@ -197,7 +197,8 @@ class CocosScraper(BaseScraper):
                 if exp.tzinfo is None:
                     exp = exp.replace(tzinfo=timezone.utc)
                 if datetime.now(timezone.utc) + timedelta(minutes=5) >= exp:
-                    return {"refresh_token": data.get("refresh_token")}
+                    return {"refresh_token": data.get("refresh_token"),
+                            "account_id":    data.get("account_id")}
             return data
         except Exception as exc:
             logger.warning("[cocos] Error leyendo sesión: %s", exc)
@@ -250,7 +251,8 @@ class CocosScraper(BaseScraper):
                 )
                 if resp.status_code == 200:
                     data = resp.json()
-                    account_id = saved.get("account_id") or ""
+                    account_id = (saved.get("account_id")
+                                  or self._fetch_account_id_sync(session, data["access_token"], log_fn))
                     self._save_session(data, account_id)
                     log_fn("Token Cocos refrescado OK")
                     return data["access_token"], account_id

@@ -1,3 +1,8 @@
+## 2.0.117
+
+- **Cocos no pierde la cuenta al renovar la sesión:** cuando el token vencía y se renovaba, esa corrida consultaba los movimientos sin número de cuenta.
+- **«Borrar sesión» vuelve a funcionar:** daba error con todos los scrapers, y en Cocos, InvertirOnline y BBVA Tarjetas además rechazaba el banco.
+
 ## 2.0.116
 
 - **Cocos puede usar el Chrome del add-on, sin la Mac:** con «Chrome local abierto aparte» tildado y la URL del WebDriver remoto vacía, si Cloudflare bloquea la conexión directa se reintenta desde ese Chrome. Antes la casilla aparecía pero Cocos la ignoraba.

@@ -501,13 +501,13 @@ async def banco_totp(banco: str, body: TotpRequest, request: Request):
 def delete_session(banco: str, request: Request):
     """Elimina la sesión guardada de un banco (fuerza re-login en el próximo run)."""
     require_auth(request)
-    valid = ("amex", "bbva", "galicia", "mercadopago")
-    if banco not in valid:
-        raise HTTPException(400, f"Banco inválido. Opciones: {valid}")
+    from scraper_scheduler import _SCRAPER_CLASSES
+    if banco not in _SCRAPER_CLASSES:
+        raise HTTPException(400, f"Banco inválido. Opciones: {sorted(_SCRAPER_CLASSES)}")
 
     import os
-    from scrapers.base import _SESSIONS_DIR
-    session_path = os.path.join(_SESSIONS_DIR, f"{banco}.json")
+    from scrapers.base import _sessions_dir
+    session_path = os.path.join(_sessions_dir(), f"{banco}.json")   # la del usuario logueado
     if os.path.exists(session_path):
         os.remove(session_path)
         return {"ok": True, "message": f"Sesión de {banco} eliminada."}
