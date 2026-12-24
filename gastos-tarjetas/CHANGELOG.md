@@ -1,3 +1,7 @@
+## 2.0.128
+
+- **«+ Movimiento»** viene con la cuenta de efectivo ya elegida (la de Config), y al cambiar la moneda pasa a la de efectivo de esa moneda.
+
 ## 2.0.127
 
 - **Extracción que pasa a ser un gasto:** al cambiarle la categoría, se borra la entrada que se había creado en efectivo (o en la otra cuenta) y no se vuelve a convertir sola.

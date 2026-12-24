@@ -4106,8 +4106,14 @@ let _nuevoRow = null;   // fila en carga (sobrevive a los re-render de la tabla)
 const _hoyLocal = () => new Date().toLocaleDateString("sv");   // YYYY-MM-DD, hora local
 
 async function _traerCuentasManuales() {
-  const cuentas = await (await api(`/api/cuentas`)).json();
-  return cuentas.filter(c => c.tipo === "manual" && !c.archivada);
+  const [cuentas, cfg] = await Promise.all([
+    api(`/api/cuentas`).then(r => r.json()),
+    api(`/api/config/efectivo`).then(r => r.json()).catch(() => ({})),
+  ]);
+  const manuales = cuentas.filter(c => c.tipo === "manual" && !c.archivada);
+  // Cuenta de efectivo por moneda (la de Config, o la única que haya).
+  manuales.efectivo = { ARS: cfg.efectivo_efectivo_ars || "", USD: cfg.efectivo_efectivo_usd || "" };
+  return manuales;
 }
 
 function _llenarCuentas(sel, selMoneda, cuentas) {
@@ -4117,7 +4123,16 @@ function _llenarCuentas(sel, selMoneda, cuentas) {
     const moneda = sel.options[sel.selectedIndex]?.dataset.moneda;
     if (moneda && moneda !== "MULTI") selMoneda.value = moneda;
   };
-  if (cuentas.length === 1) { sel.value = cuentas[0].fuente; sel.onchange(); }
+  // Preseleccionada la de efectivo; al cambiar de moneda la sigue, salvo que se
+  // haya elegido otra cuenta.
+  const efectivo = cuentas.efectivo || {};
+  const tiene = f => !!f && cuentas.some(c => c.fuente === f);
+  selMoneda.onchange = () => {
+    const eraEfectivo = Object.values(efectivo).includes(sel.value);
+    if (eraEfectivo && tiene(efectivo[selMoneda.value])) sel.value = efectivo[selMoneda.value];
+  };
+  const inicial = cuentas.length === 1 ? cuentas[0].fuente : efectivo[selMoneda.value];
+  if (tiene(inicial)) { sel.value = inicial; sel.onchange(); }
 }
 
 async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }) {
