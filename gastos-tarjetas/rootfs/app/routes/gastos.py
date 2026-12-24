@@ -464,7 +464,7 @@ def patch_categoria(gasto_id: int, body: dict, request: Request):
     require_auth(request)
     categoria = body.get("categoria", "")
     gasto = get_gasto(gasto_id)
-    update_categoria(gasto_id, categoria)
+    punta_borrada = update_categoria(gasto_id, categoria)
     # Return suggestion so the frontend can prompt the user before adding to rules
     sugerencia = _keyword_suggestion(gasto["descripcion"]) if (categoria and gasto) else None
     if sugerencia:
@@ -474,7 +474,8 @@ def patch_categoria(gasto_id: int, body: dict, request: Request):
                                if unicodedata.category(c) != "Mn")
         if _n(gasto["descripcion"]) in {_n(x) for x in (read_user_config().get("sugerencia_excluir") or [])}:
             sugerencia = None
-    return {"ok": True, "sugerencia_keyword": sugerencia, "categoria": categoria}
+    return {"ok": True, "sugerencia_keyword": sugerencia, "categoria": categoria,
+            "punta_borrada": punta_borrada}
 
 
 @router.patch("/gastos/{gasto_id}/fecha")

@@ -298,6 +298,20 @@ async def upload_cuenta(fuente: str, request: Request,
     )
 
 
+async def _categorizar_nuevo(descripcion: str, monto: float, fuente: str):
+    """Categoría para un movimiento cargado sin ella: reglas y, con la IA automática
+    activada, historial e IA. Nunca impide guardarlo."""
+    try:
+        from ai_categorizer import _cfg
+        from categorizer import categorize, categorize_by_rules
+        if _cfg()["auto"]:
+            return await categorize(descripcion, monto=monto, fuente=fuente)
+        cat = categorize_by_rules(descripcion, monto=monto, fuente=fuente)
+        return cat, "regla" if cat else None
+    except Exception:
+        return None, None
+
+
 @router.get("/cuentas/{fuente}/movimientos")
 def get_movs(fuente: str, request: Request):
     require_auth(request)
@@ -305,7 +319,7 @@ def get_movs(fuente: str, request: Request):
 
 
 @router.post("/cuentas/{fuente}/movimientos")
-def post_mov(fuente: str, body: dict, request: Request):
+async def post_mov(fuente: str, body: dict, request: Request):
     require_auth(request)
     fecha       = (body.get("fecha") or "").strip()
     descripcion = (body.get("descripcion") or "").strip()
@@ -319,7 +333,11 @@ def post_mov(fuente: str, body: dict, request: Request):
     except ValueError:
         raise HTTPException(400, "monto inválido")
     usuario     = (body.get("usuario") or "").strip() or None
-    new_id = insert_movimiento_manual(fuente, fecha, descripcion, monto, moneda, categoria, usuario)
+    origen = "manual"
+    if not categoria:
+        categoria, origen = await _categorizar_nuevo(descripcion, monto, fuente)
+    new_id = insert_movimiento_manual(fuente, fecha, descripcion, monto, moneda, categoria, usuario,
+                                      categoria_fuente=origen)
     return {"ok": True, "id": new_id}
 
 

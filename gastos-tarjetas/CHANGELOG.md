@@ -1,3 +1,8 @@
+## 2.0.127
+
+- **Extracción que pasa a ser un gasto:** al cambiarle la categoría, se borra la entrada que se había creado en efectivo (o en la otra cuenta) y no se vuelve a convertir sola.
+- **«+ Movimiento» sin categoría** ahora aplica las reglas y, con la categorización automática activada, el historial y la IA.
+
 ## 2.0.126
 
 - El ↺ de Cuentas y Tarjetas sigue girando mientras el scraper corre, aunque se cambie de solapa o se refresquen los datos. Si varias cuentas usan el mismo scraper, giran todas.

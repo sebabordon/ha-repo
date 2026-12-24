@@ -3940,6 +3940,10 @@ async function guardarCategoria(id, categoria, opts = {}) {
     // Gráficos y Hoy: NO loadGastos (perdería ediciones en curso de otras filas).
     _refrescarTrasCategorizar();
     const data = await res.json();
+    if (data.punta_borrada) {   // dejó de ser transferencia: cambió otra cuenta
+      showToast(`Se quitó la entrada que había en ${data.punta_borrada}`, "ok", 4000);
+      loadSaldos(); loadGastos();
+    }
     if (data.sugerencia_keyword && data.categoria && opts.recordar !== false) {
       const kw      = data.sugerencia_keyword.split(/\s+/).slice(0, 3).join(" ").toLowerCase();
       const kwWords = kw.split(/\s+/);

@@ -1857,6 +1857,7 @@ def buscar_puntas(desde: Optional[str] = None) -> list[dict]:
                 WHERE c.cuenta_tipo = 'bank' AND COALESCE(g.no_cuenta, 0) = 0
                   AND COALESCE(g.tipo_mov, '') != 'pago_tarjeta'
                   AND g.id NOT IN (SELECT id_out FROM transfer_pairs UNION SELECT id_in FROM transfer_pairs)
+                  AND g.id NOT IN (SELECT gasto_id FROM extracciones_ignoradas)
                   AND (? IS NULL OR g.fecha >= ?)
                 ORDER BY g.fecha DESC""", (desde, desde)).fetchall()
     for c in ctas:
@@ -2759,7 +2760,31 @@ def list_categorias() -> list[str]:
     return [r[0] for r in rows]
 
 
-def update_categoria(gasto_id: int, categoria: str):
+def _soltar_punta_sin_transferencia(gasto_id: int) -> Optional[str]:
+    """Un movimiento que deja de ser transferencia (p. ej. una extracción que se gastó
+    entera) no puede conservar la entrada creada en la otra cuenta: la borra y lo saca de
+    la conversión automática para que no vuelva. Devuelve el nombre de esa cuenta."""
+    g = get_gasto(gasto_id)
+    if not g or not g.get("categoria") or g.get("tipo_mov") in ("transferencia", "pago_tarjeta"):
+        return None
+    with _conn() as conn:
+        otra = conn.execute(
+            """SELECT o.id, c.nombre FROM transfer_pairs tp
+                 JOIN gastos o ON o.id = CASE WHEN tp.id_out = ? THEN tp.id_in ELSE tp.id_out END
+                 LEFT JOIN cuentas c ON c.fuente = o.fuente
+                WHERE (tp.id_out = ? OR tp.id_in = ?) AND o.archivo_origen = 'manual'
+                  AND (o.descripcion LIKE 'Extracción %' OR o.descripcion LIKE 'Transferencia desde %'
+                       OR o.descripcion LIKE 'Transferencia hacia %')""",
+            (gasto_id, gasto_id, gasto_id)).fetchone()
+    if not otra:
+        return None
+    ignorar_extracciones([gasto_id])
+    delete_gasto_any(otra["id"])
+    return otra["nombre"]
+
+
+def update_categoria(gasto_id: int, categoria: str) -> Optional[str]:
+    """Devuelve el nombre de la cuenta si al recategorizar se borró la otra punta."""
     # Empty category → clear categoria_fuente so rules can re-apply
     cf = "manual" if categoria and categoria.strip() else None
     with _conn() as conn:
@@ -2767,6 +2792,7 @@ def update_categoria(gasto_id: int, categoria: str):
             "UPDATE gastos SET categoria = ?, categoria_fuente = ? WHERE id = ?",
             (categoria or None, cf, gasto_id),
         )
+    return _soltar_punta_sin_transferencia(gasto_id)
 
 
 def update_gasto_fecha(gasto_id: int, fecha: str):
@@ -3965,6 +3991,7 @@ def get_movimientos_cuenta(fuente: str) -> list[dict]:
 def insert_movimiento_manual(
     fuente: str, fecha: str, descripcion: str,
     monto: float, moneda: str, categoria: str = None, usuario: str = None,
+    categoria_fuente: str = "manual",
 ) -> int:
     with _conn() as conn:
         conn.execute(
@@ -3972,7 +3999,7 @@ def insert_movimiento_manual(
             "(fecha,descripcion,monto,moneda,fuente,categoria,categoria_fuente,archivo_origen,usuario) "
             "VALUES (?,?,?,?,?,?,?,?,?)",
             (fecha, descripcion.strip(), str(monto), moneda, fuente,
-             categoria or None, "manual" if categoria else None, "manual", usuario or None),
+             categoria or None, categoria_fuente if categoria else None, "manual", usuario or None),
         )
         new_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
     recalc_cuenta_saldo(fuente)
