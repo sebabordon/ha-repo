@@ -220,6 +220,8 @@ def _apply_tarjeta_consumo(
     "Pagos" pero descuenta de los Cargos) reduce el consumo, mientras que el pago
     del resumen y las devoluciones de percepción no lo tocan.
     """
+    contados: list = []
+
     def _consumo(moneda: str) -> float:
         total = 0.0
         for m in movimientos:
@@ -228,12 +230,13 @@ def _apply_tarjeta_consumo(
             if m.monto < 0 and _es_pago_credito(m.descripcion, pago_patrones):
                 continue  # pago/acreditación/percepción/ajuste → no es consumo
             total += m.monto
+            contados.append([str(m.fecha), round(m.monto, 2), moneda, m.descripcion])
         return round(total, 2)
 
     movs = [m for m in movimientos if m.fuente == fuente]
     ars  = _consumo("ARS")
     usd  = _consumo("USD")
-    set_fn(fuente, ars, usd)
+    set_fn(fuente, ars, usd, movs=contados)
     log_lines.append(
         f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} "
         f"({len(movs)} mov. del período abierto; reintegros restados, pagos ignorados)"
@@ -466,7 +469,7 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
         for fuente in emitted_fuentes | set(result.consumos):
             if fuente in _cc_fuentes and fuente in result.consumos:
                 ars, usd = result.consumos[fuente]
-                set_tarjeta_consumo(fuente, ars, usd)
+                set_tarjeta_consumo(fuente, ars, usd, movs=result.consumo_movs.get(fuente))
                 result.log_lines.append(
                     f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
                 )
@@ -820,7 +823,7 @@ async def run_instance_now(instance_id: int, data_dir: str | None = None) -> dic
         for fuente in emitted_fuentes | set(result.consumos):
             if fuente in _cc_fuentes and fuente in result.consumos:
                 ars, usd = result.consumos[fuente]
-                set_tarjeta_consumo(fuente, ars, usd)
+                set_tarjeta_consumo(fuente, ars, usd, movs=result.consumo_movs.get(fuente))
                 result.log_lines.append(
                     f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
                 )

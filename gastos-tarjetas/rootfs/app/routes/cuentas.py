@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form
 from auth import require_auth
 from uploads import leer_subida, TOPE_RESUMEN
 from db import (
-    get_cuentas, update_cuenta, rename_cuenta,
+    get_cuentas, get_tarjeta_movs, update_cuenta, rename_cuenta,
     create_cuenta_manual, create_cuenta_auto, delete_cuenta_manual,
     delete_cuenta_any, count_gastos_cuenta, update_cuenta_parser,
     get_movimientos_cuenta, insert_movimiento_manual, delete_movimiento_manual,
@@ -17,6 +17,13 @@ router = APIRouter()
 def list_cuentas(request: Request):
     require_auth(request)
     return get_cuentas()
+
+
+@router.get("/cuentas/{fuente}/tarjeta-movs")
+def tarjeta_movs(fuente: str, request: Request, moneda: Optional[str] = None,
+                 resumen: Optional[int] = None):
+    require_auth(request)
+    return get_tarjeta_movs(fuente, moneda or None, resumen)
 
 
 @router.post("/cuentas/reorder")

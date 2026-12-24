@@ -185,6 +185,7 @@ class MercadoPagoScraper(BaseScraper):
                 saldos      = saldos,
                 log_lines   = log,
                 consumos    = {_TARJETA_MP_FUENTE: tmp_consumo} if tmp_consumo else {},
+                consumo_movs = {_TARJETA_MP_FUENTE: self.tarjeta_movs} if tmp_consumo else {},
             )
             upsert_scraper_status(
                 self.fuente,
@@ -719,6 +720,7 @@ class MercadoPagoScraper(BaseScraper):
         inicio = _inicio_periodo_tarjeta(today, cierre_cfg)
         nuevos: list = []
         consumo = 0.0
+        self.tarjeta_movs = []          # cuotas que forman el consumo abierto
         for p in payments:
             fecha_compra = (p.get("date_created") or "")[:10]
             try:
@@ -741,6 +743,11 @@ class MercadoPagoScraper(BaseScraper):
                 monto_i = cuota if i < n else round(total - cuota * (n - 1), 2)
                 if fecha_i > inicio:
                     consumo += monto_i
+                    self.tarjeta_movs.append([
+                        fecha_i.isoformat(), round(monto_i, 2),
+                        "USD" if p.get("currency_id") == "USD" else "ARS",
+                        f"{base} CUOTA {i:02d}/{n:02d}" if n > 1 else base,
+                    ])
                 uid = f"{p.get('id')}_c{i}"
                 if uid in existing_ids:
                     continue

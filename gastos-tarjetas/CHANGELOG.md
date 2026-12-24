@@ -1,3 +1,8 @@
+## 2.0.125
+
+- **En Tarjetas, el monto tocado abre justo los movimientos que lo forman:** los del resumen (monto a pagar) o los del consumo del período abierto, en la moneda tocada.
+- El detalle del consumo se guarda en cada actualización de la tarjeta: hasta la primera después de instalar, se abre la cuenta entera y lo avisa.
+
 ## 2.0.124
 
 - En Cuentas y Tarjetas, el monto tocado filtra también por su moneda: U$S muestra los movimientos en dólares y $ los de pesos.

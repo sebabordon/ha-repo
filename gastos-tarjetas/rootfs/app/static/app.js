@@ -6065,6 +6065,7 @@ async function loadVencimientos() {
   }
 }
 
+const _resumenTarjeta = {};   // último resumen de cada tarjeta, para abrir sus movimientos
 function renderVencimientos(items) {
   const widget = document.getElementById("vencimientos-widget");
   items = items || [];
@@ -6201,7 +6202,8 @@ function renderVencimientos(items) {
       usdSum > 0 ? _saldoChipMonto(usdSum, "USD") : "",
     ].filter(Boolean).join(" · ");
     vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, probable: !v.pago_confirmado && !!v.pago_probable, chipMonto, fullCard,
-                               fechaStr, proxVenc: v.proximo_venc };
+                               fechaStr, proxVenc: v.proximo_venc, id: v.id, ids: v.ids };
+    _resumenTarjeta[v.fuente] = vencByFuente[v.fuente];
   });
 
   // ── Render: una tarjeta por cuenta CC, mostrando SIEMPRE el consumo en vivo ──
@@ -6280,12 +6282,13 @@ function renderVencimientos(items) {
 
     // Los montos llevan a los movimientos; el nombre (y el resto de la tarjeta) abre el resumen.
     const verMovs = `Ver los movimientos de ${escHtml(nombre)}`;
-    const aMovs = html => `<button type="button" class="venc-ver" onclick="event.stopPropagation();_verCuenta('${fuente}',_monedaTocada(event))" title="${verMovs}">${html}</button>`;
+    const aMovs = (html, resumen) => `<button type="button" class="venc-ver" onclick="event.stopPropagation();_verTarjeta('${fuente}',_monedaTocada(event),${resumen ? "true" : "false"})" title="${verMovs}">${html}</button>`;
     // Impaga: el monto grande es lo que hay que pagar; el consumo va abajo.
-    const consumo = ars > 0 || usd > 0 || (v && v.chipMonto) ? aMovs(montoHtml) : montoHtml;
+    // Sin consumo scrappeado el monto de abajo es el del resumen.
+    const consumo = ars > 0 || usd > 0 || (v && v.chipMonto) ? aMovs(montoHtml, !(ars > 0 || usd > 0)) : montoHtml;
     let cuerpo;
     if (impaga && v.chipMonto) {
-      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${aMovs(v.chipMonto)}</span><span>${v.fechaStr}</span></span>
+      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${aMovs(v.chipMonto, true)}</span><span>${v.fechaStr}</span></span>
         <span class="hs-card-sub">Consumo del período abierto ${consumo}</span>`;
     } else {
       // «Próx. venc.» siempre en su propia línea: antes iba a continuación del consumo y
@@ -9748,6 +9751,27 @@ function _verSinCategoria() {
   _renderSubChips();
   _syncChipsRapidos();
   loadGastos();
+}
+
+// Movimientos que forman un monto de una tarjeta: los del último resumen o los del
+// consumo del período abierto.
+async function _verTarjeta(fuente, moneda, delResumen) {
+  const r = delResumen ? _resumenTarjeta[fuente] : null;
+  let d = { ids: r?.ids || null, faltan: 0 };   // la tarjeta MP trae sus ids
+  if (!d.ids) {
+    const p = new URLSearchParams();
+    if (moneda) p.set("moneda", moneda);
+    if (r?.id) p.set("resumen", r.id);
+    try { d = await (await api(`/api/cuentas/${encodeURIComponent(fuente)}/tarjeta-movs?${p}`)).json(); }
+    catch (e) { showToast("✗ " + e.message, "err"); return; }
+  }
+  if (!d.ids) {
+    showToast("El detalle del consumo se arma en la próxima actualización de la tarjeta");
+    _verCuenta(fuente, moneda);
+    return;
+  }
+  if (d.faltan) showToast(`${d.faltan} consumo(s) de la tarjeta todavía no están en Movimientos`);
+  _verMovimientos(d.ids, `${delResumen ? "del resumen" : "del consumo abierto"} de ${_cuentaNombre(fuente)}`);
 }
 
 // Movimientos con solo estos ids (y ningún otro filtro), desde una fila de Hoy.

@@ -562,6 +562,9 @@ def init_db():
         # parser_type: qué parser usa la cuenta para sus PDF.
         if "parser_type" not in ccols:
             conn.execute("ALTER TABLE cuentas ADD COLUMN parser_type TEXT")
+        # consumo_movs: qué movimientos sumó el scraper en el consumo del período abierto.
+        if "consumo_movs" not in ccols:
+            conn.execute("ALTER TABLE cuentas ADD COLUMN consumo_movs TEXT")
         if _cuentas_nueva:
             conn.execute(
                 "INSERT OR IGNORE INTO cuentas (fuente,nombre,saldo,moneda,activa,auto_saldo,tipo,cuenta_tipo,orden) "
@@ -1473,6 +1476,9 @@ def _vencimiento_tarjeta_mp(fuente: str = "tarjeta_mp") -> Optional[dict]:
             "WHERE fuente=? AND moneda='ARS' AND CAST(monto AS REAL) > 0 "
             "AND fecha > ? AND fecha <= ?", (fuente, previo.isoformat(), cierre.isoformat()),
         ).fetchone()[0]
+        ids = [r["id"] for r in conn.execute(
+            "SELECT id FROM gastos WHERE fuente=? AND moneda='ARS' AND CAST(monto AS REAL) > 0 "
+            "AND fecha > ? AND fecha <= ?", (fuente, previo.isoformat(), cierre.isoformat()))]
         pagado = conn.execute(
             "SELECT COALESCE(-SUM(CAST(monto AS REAL)), 0) FROM gastos "
             "WHERE fuente=? AND moneda='ARS' AND CAST(monto AS REAL) < 0 AND fecha > ?",
@@ -1488,6 +1494,7 @@ def _vencimiento_tarjeta_mp(fuente: str = "tarjeta_mp") -> Optional[dict]:
         "proximo_cierre": prox_c.isoformat(),
         "proximo_venc": _venc_despues(prox_c).isoformat(),
         "sum_ars": total, "sum_usd": 0, "net_ars": total, "net_usd": 0, "rg5617_ars": 0,
+        "ids": ids,
         "pago_confirmado": 1 if pagado >= total - 0.5 else 0,
         "pago_probable": 0,
     }
@@ -3396,7 +3403,10 @@ def get_cuentas() -> list[dict]:
             "ORDER BY CASE WHEN c.orden IS NULL THEN 1 ELSE 0 END, c.orden, "
             "         c.activa DESC, c.fuente"
         ).fetchall()
-    return [dict(r) for r in rows]
+    cuentas = [dict(r) for r in rows]
+    for c in cuentas:
+        c.pop("consumo_movs", None)   # solo para get_tarjeta_movs
+    return cuentas
 
 
 def set_cuenta_archivada(fuente: str, archivada: bool) -> Optional[dict]:
@@ -3505,7 +3515,8 @@ def upsert_cuenta_saldo(fuente: str, saldo: float, moneda: str = "ARS", fecha: s
         )
 
 
-def set_tarjeta_consumo(fuente: str, ars: float, usd: float, fecha: str = None) -> None:
+def set_tarjeta_consumo(fuente: str, ars: float, usd: float, fecha: str = None,
+                        movs: list = None) -> None:
     """Guarda el consumo del período abierto de una tarjeta de crédito.
 
     Para las cuentas `cuenta_tipo='credit_card'` reutilizamos las columnas
@@ -3515,14 +3526,74 @@ def set_tarjeta_consumo(fuente: str, ars: float, usd: float, fecha: str = None) 
     tarjetas vienen con `auto_saldo=0` y aún así queremos pisar su consumo.
     El guard por `cuenta_tipo='credit_card'` evita tocar cuentas bancarias.
     """
+    import json
     from datetime import date
     fecha = fecha or str(date.today())
+    # movs: [[fecha, monto, moneda, descripcion]]. Sin lista se borra la anterior,
+    # para no mostrar movimientos que no corresponden al total nuevo.
+    detalle = None if movs is None else json.dumps(movs, ensure_ascii=False)
     with _conn() as conn:
         conn.execute(
-            "UPDATE cuentas SET saldo=?, saldo_usd=?, fecha_actualizacion=? "
+            "UPDATE cuentas SET saldo=?, saldo_usd=?, fecha_actualizacion=?, consumo_movs=? "
             "WHERE fuente=? AND cuenta_tipo='credit_card'",
-            (round(ars, 2), round(usd, 2), fecha, fuente),
+            (round(ars, 2), round(usd, 2), fecha, detalle, fuente),
         )
+
+
+def get_tarjeta_movs(fuente: str, moneda: str = None, resumen: int = None) -> dict:
+    """
+    Ids de los movimientos que forman un monto de la tarjeta: el de un resumen
+    importado (`resumen` = import_id) o el consumo del período abierto.
+    Devuelve {"ids": [...], "faltan": n}; ids=None si todavía no hay detalle del
+    consumo (lo guarda la próxima corrida del scraper).
+    """
+    import json
+    from datetime import date
+    with _conn() as conn:
+        if resumen is not None:
+            # Mismas filas que el neto del resumen (sin las devoluciones RG 5617).
+            rows = conn.execute(
+                "SELECT id FROM gastos WHERE import_id=? AND fuente=? AND (? IS NULL OR moneda=?) "
+                "AND NOT (UPPER(descripcion) LIKE '%5617%' AND CAST(monto AS REAL) < 0)",
+                (resumen, fuente, moneda, moneda)).fetchall()
+            return {"ids": [r["id"] for r in rows], "faltan": 0}
+        cta = conn.execute("SELECT consumo_movs FROM cuentas WHERE fuente=?", (fuente,)).fetchone()
+        if not cta or cta["consumo_movs"] is None:
+            return {"ids": None, "faltan": 0}
+        movs = [m for m in json.loads(cta["consumo_movs"]) if not moneda or m[2] == moneda]
+        libres = [dict(r) for r in conn.execute(
+            "SELECT id, fecha, monto, moneda, descripcion, import_id FROM gastos WHERE fuente=?",
+            (fuente,))]
+
+    def _dias(a, b):
+        try:
+            return abs((date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])).days)
+        except ValueError:
+            return 9999
+
+    def _desc(t):
+        return " ".join((t or "").upper().split())
+
+    ids, faltan = [], 0
+    # Primero las coincidencias exactas de todos, para que una aproximada no se las quite.
+    pendientes = list(movs)
+    for tolerancia in (0, 7):
+        resto = []
+        for fecha, monto, mon, desc in pendientes:
+            cand = [g for g in libres
+                    if g["moneda"] == mon and abs(float(g["monto"]) - monto) < 0.005
+                    and (_dias(g["fecha"], fecha) <= tolerancia
+                         or (tolerancia and not g["import_id"] and _desc(g["descripcion"]) == _desc(desc)))]
+            if not cand:
+                resto.append((fecha, monto, mon, desc))
+                continue
+            g = min(cand, key=lambda g: (bool(g["import_id"]), _desc(g["descripcion"]) != _desc(desc),
+                                         _dias(g["fecha"], fecha)))
+            libres.remove(g)
+            ids.append(g["id"])
+        pendientes = resto
+    faltan = len(pendientes)
+    return {"ids": ids, "faltan": faltan}
 
 
 def get_credit_card_fuentes() -> set:

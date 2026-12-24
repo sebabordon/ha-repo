@@ -123,6 +123,8 @@ class ScraperResult:
     # tarjeta: {fuente: (ars, usd)}. Si está, el scheduler lo usa en vez de
     # sumar result.movimientos (que para estas fuentes trae solo lo nuevo).
     consumos:        dict = field(default_factory=dict)
+    # Para las fuentes de `consumos`: [[fecha, monto, moneda, descripcion]] que suman ese total.
+    consumo_movs:    dict = field(default_factory=dict)
 
 
 # ── Clase base ─────────────────────────────────────────────────────────────────
