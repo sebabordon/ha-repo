@@ -5845,7 +5845,7 @@ function renderSaldos(cuentas) {
         ${refreshBtn}
         <div class="saldo-chip-btn${scrapeCls}">
           <button type="button" class="saldo-chip-name" onclick="toggleSaldoEdit('${c.fuente}')" title="${escHtml(fechaTitle)} — tocá para editar el saldo${escHtml(scrapeTtl)}">${_cuentaIcono(c)?.outerHTML || ""}${escHtml(c.nombre)}</button>
-          <button type="button" class="saldo-chip-monto" onclick="_verCuenta('${c.fuente}')" title="Ver los movimientos de ${escHtml(c.nombre)}">${montoHtml}</button>
+          <button type="button" class="saldo-chip-monto" onclick="_verCuenta('${c.fuente}',_monedaTocada(event))" title="Ver los movimientos de ${escHtml(c.nombre)}">${montoHtml}</button>
         </div>
         <div class="saldo-edit-row" id="saldo-edit-${c.fuente}" style="display:none">
           <span class="saldo-edit-info${scrape === "err" || scrape === "warn" ? " mal" : ""}">${escHtml(fechaTitle)}${escHtml(scrapeTtl)}</span>
@@ -6280,7 +6280,7 @@ function renderVencimientos(items) {
 
     // Los montos llevan a los movimientos; el nombre (y el resto de la tarjeta) abre el resumen.
     const verMovs = `Ver los movimientos de ${escHtml(nombre)}`;
-    const aMovs = html => `<button type="button" class="venc-ver" onclick="event.stopPropagation();_verCuenta('${fuente}')" title="${verMovs}">${html}</button>`;
+    const aMovs = html => `<button type="button" class="venc-ver" onclick="event.stopPropagation();_verCuenta('${fuente}',_monedaTocada(event))" title="${verMovs}">${html}</button>`;
     // Impaga: el monto grande es lo que hay que pagar; el consumo va abajo.
     const consumo = ars > 0 || usd > 0 || (v && v.chipMonto) ? aMovs(montoHtml) : montoHtml;
     let cuerpo;
@@ -9769,14 +9769,20 @@ function _verMovimientos(ids, etiqueta) {
   loadGastos();
 }
 
-// Movimientos de una cuenta (y ningún otro filtro), desde la tarjeta Cuentas de Hoy.
-function _verCuenta(fuente) {
+// Moneda del monto que se tocó ("" si no fue sobre uno, p. ej. con el teclado).
+function _monedaTocada(e) {
+  return e.target.closest(".usd-val") ? "USD" : e.target.closest(".ars-val") ? "ARS" : "";
+}
+
+// Movimientos de una cuenta (y ningún otro filtro salvo la moneda), desde Cuentas y Tarjetas de Hoy.
+function _verCuenta(fuente, moneda = "") {
   ["filter-fuente", "filter-usuario", "filter-mes", "filter-moneda", "filter-import",
    "filter-desc", "filter-tipo", "gm-q"].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = "";
   });
   const sel = document.getElementById("filter-fuente");
   if (sel) sel.value = fuente;
+  document.getElementById("filter-moneda").value = moneda;
   _selectedCats.clear();
   _sinCat = false;
   _gastosIdsFiltro = null;

@@ -1,3 +1,7 @@
+## 2.0.124
+
+- En Cuentas y Tarjetas, el monto tocado filtra también por su moneda: U$S muestra los movimientos en dólares y $ los de pesos.
+
 ## 2.0.123
 
 - **Cuentas y Tarjetas responden igual:** tocar el monto (ARS o USD) lleva a los movimientos de esa cuenta; tocar el nombre abre su panel (editar el saldo en Cuentas, ver el resumen en Tarjetas). En Cuentas los dos toques quedan intercambiados.

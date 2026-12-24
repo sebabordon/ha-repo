@@ -236,7 +236,7 @@ al girar no se vea un óvalo) y el ícono es un SVG (`_REFRESH_SVG`), no el cara
 `.saldo-chip-btn` (que ahí es un `div`).
 
 **Toques en Cuentas y Tarjetas (la misma regla en las dos):** el **monto** (ARS o
-USD) lleva a Movimientos filtrado por esa cuenta (`_verCuenta`) y el **nombre**
+USD) lleva a Movimientos filtrado por esa cuenta y esa moneda (`_verCuenta`) y el **nombre**
 abre su panel: la edición del saldo en Cuentas (`toggleSaldoEdit`), el resumen en
 Tarjetas (`toggleVencDetail`; ahí abre también el resto de la tarjeta). El
 `.venc-chip` es un `div` con botones adentro (`.venc-chip-name`, `.venc-ver`).
