@@ -11,6 +11,10 @@ When the add-on starts, it launches a CUPS daemon inside a container with access
 
 The add-on stores all printer configuration, PPD files, and logs in `/data/cups` so settings persist across restarts and updates.
 
+## Administration
+
+Printing needs no password. Administering printers and queues (`/admin`) asks for the `admin_username` and `admin_password` add-on options, over HTTPS with a self-signed certificate: open `https://<your-ha-ip>:631/admin` and accept the browser warning. Change the default password (`admin`).
+
 ## Note on USB printer drivers
 
 GDI/host-based printers like the Xerox Phaser 3020 require proprietary ARM binaries from the manufacturer. On aarch64 hosts these binaries may have compatibility limitations due to the 32-bit ARM requirement of the official Xerox ULD driver.

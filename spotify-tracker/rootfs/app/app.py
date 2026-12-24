@@ -3,8 +3,12 @@ import json
 import sqlite3
 import logging
 import base64
+import hmac
+import secrets
+import time
 from datetime import datetime, date
 from functools import wraps
+from urllib.parse import urlsplit
 from flask import Flask, render_template, redirect, request, session, url_for, jsonify, Response
 import spotipy
 from spotipy.oauth2 import SpotifyOAuth, SpotifyOauthError
@@ -30,15 +34,24 @@ CLIENT_SECRET = os.environ.get("SPOTIFY_CLIENT_SECRET", "")
 SCAN_DAY = os.environ.get("SCAN_DAY", "sunday")
 SCAN_HOUR = int(os.environ.get("SCAN_HOUR", "0"))
 INGRESS_ENTRY = os.environ.get("INGRESS_ENTRY", "")
-AUTH_USER = os.environ.get("AUTH_USER", "")
-AUTH_PASS = os.environ.get("AUTH_PASS", "")
+
+
+def _opcion(nombre):
+    # bashio::config devuelve el texto "null" para una opción opcional ausente:
+    # tomarlo como credencial dejaría entrar con null/null.
+    valor = os.environ.get(nombre, "")
+    return "" if valor == "null" else valor
+
+
+AUTH_USER = _opcion("AUTH_USER")
+AUTH_PASS = _opcion("AUTH_PASS")
 
 # ─── SSO/OIDC (authentik) ───────────────────────────────────────────────────
 # Convive con el login local (AUTH_USER/AUTH_PASS): si SSO_ENABLED, se agrega
 # el botón "Iniciar sesión con SSO" en /login. LOCAL_LOGIN_DISABLED apaga por
-# completo el login local (form + el bypass histórico de "sin credenciales
-# configuradas = acceso libre") — solo tiene efecto si SSO está configurado,
-# para no dejar la app sin ninguna forma de entrar por una config a medias.
+# completo el login local — solo tiene efecto si SSO está configurado, para no
+# dejar la app sin ninguna forma de entrar por una config a medias.
+# Sin usuario y contraseña ni SSO no entra nadie: /login explica qué configurar.
 OIDC_ENABLED = os.environ.get("OIDC_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "").strip().rstrip("/")
 OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "").strip()
@@ -47,6 +60,7 @@ SSO_ENABLED = bool(OIDC_ENABLED and OIDC_ISSUER and OIDC_CLIENT_ID and OIDC_CLIE
 
 _disable_local_login_raw = os.environ.get("DISABLE_LOCAL_LOGIN", "false").strip().lower() in ("1", "true", "yes")
 LOCAL_LOGIN_DISABLED = bool(_disable_local_login_raw and SSO_ENABLED)
+LOCAL_LOGIN_ENABLED = bool(AUTH_USER and AUTH_PASS and not LOCAL_LOGIN_DISABLED)
 
 sso_oauth = None
 if SSO_ENABLED:
@@ -72,12 +86,43 @@ SCOPE = "user-library-read user-library-modify user-read-private"
 def auth_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not LOCAL_LOGIN_DISABLED and not AUTH_USER and not AUTH_PASS:
-            return f(*args, **kwargs)
         if not session.get("logged_in"):
             return redirect(url_for("login_page", next=request.path))
         return f(*args, **kwargs)
     return decorated
+
+def _destino_seguro(destino):
+    """Solo rutas propias: evita que ?next= redirija a otro sitio."""
+    destino = destino or "/"
+    # Los navegadores leen "\\" como "/" e ignoran tabs y saltos de línea.
+    if "\\" in destino or any(ord(c) < 32 for c in destino):
+        return "/"
+    partes = urlsplit(destino)
+    if partes.scheme or partes.netloc or not destino.startswith("/") or destino.startswith("//"):
+        return "/"
+    return destino
+
+
+# `state` de OAuth pendientes (state → vencimiento). Van en el servidor y no en
+# la cookie porque Spotify puede volver por un host distinto al que usa el
+# navegador (el de redirect_uri), donde la cookie de sesión no viaja.
+_OAUTH_STATE_TTL = 600
+_oauth_states = {}
+
+
+def _nuevo_oauth_state():
+    ahora = time.time()
+    for viejo, vence in list(_oauth_states.items()):
+        if vence < ahora:
+            _oauth_states.pop(viejo, None)
+    state = secrets.token_urlsafe(32)
+    _oauth_states[state] = ahora + _OAUTH_STATE_TTL
+    return state
+
+
+def _consumir_oauth_state(state):
+    return _oauth_states.pop(state, 0) >= time.time()
+
 
 DAY_MAP = {
     "monday": "mon", "tuesday": "tue", "wednesday": "wed",
@@ -328,32 +373,34 @@ def index():
 @auth_required
 def login():
     oauth = get_sp_oauth()
-    auth_url = oauth.get_authorize_url()
+    auth_url = oauth.get_authorize_url(state=_nuevo_oauth_state())
     return redirect(auth_url)
 
 @app.route("/login", methods=["GET", "POST"])
 def login_page():
-    if not LOCAL_LOGIN_DISABLED and not AUTH_USER and not AUTH_PASS:
-        return redirect(url_for("index"))
     error = None
-    next_url = request.args.get("next", "/")
-    if not LOCAL_LOGIN_DISABLED and request.method == "POST":
-        if request.form.get("username") == AUTH_USER and request.form.get("password") == AUTH_PASS:
+    next_url = _destino_seguro(request.args.get("next"))
+    if LOCAL_LOGIN_ENABLED and request.method == "POST":
+        usuario_ok = hmac.compare_digest(request.form.get("username", "").encode(), AUTH_USER.encode())
+        clave_ok = hmac.compare_digest(request.form.get("password", "").encode(), AUTH_PASS.encode())
+        if usuario_ok and clave_ok:
             session["logged_in"] = True
             return redirect(next_url)
         error = "Invalid credentials"
     elif request.args.get("error") == "sso":
         error = "No se pudo completar el login con SSO."
+    elif not LOCAL_LOGIN_ENABLED and not SSO_ENABLED:
+        error = "Acceso sin configurar: cargá auth_user y auth_pass (o SSO) en la configuración del add-on y reinicialo."
     return render_template(
         "login.html", error=error, next_url=next_url,
-        sso_enabled=SSO_ENABLED, local_login_disabled=LOCAL_LOGIN_DISABLED,
+        sso_enabled=SSO_ENABLED, local_login_enabled=LOCAL_LOGIN_ENABLED,
     )
 
 @app.route("/auth/sso/login")
 def sso_login():
     if not SSO_ENABLED:
         return redirect(url_for("login_page"))
-    session["sso_next"] = request.args.get("next", "/")
+    session["sso_next"] = _destino_seguro(request.args.get("next"))
     redirect_uri = f"{_external_base()}/auth/sso/callback"
     return sso_oauth.authentik.authorize_redirect(redirect_uri)
 
@@ -379,6 +426,10 @@ def logout():
 
 @app.route("/callback")
 def callback():
+    # Sin auth_required (ver _oauth_states): el state solo se obtiene desde
+    # /spotify-login, que sí exige sesión, y sirve una única vez.
+    if not _consumir_oauth_state(request.args.get("state", "")):
+        return "Authorization expired or invalid. Start again from the app.", 400
     code = request.args.get("code")
     if not code:
         return "Authorization failed.", 400

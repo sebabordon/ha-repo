@@ -42,6 +42,16 @@ scan_day: "sunday"   # day of the week to auto-scan
 scan_hour: 0         # hour (0–23) to run the scan
 ```
 
+The web interface requires a login. Set a username and password (or configure SSO
+with the `oidc_*` options):
+
+```yaml
+auth_user: "your_user"
+auth_pass: "your_password"
+```
+
+Without either one, nobody can get in.
+
 Save and **Start** the add-on.
 
 ---
