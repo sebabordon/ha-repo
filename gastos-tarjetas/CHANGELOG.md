@@ -1,3 +1,7 @@
+## 2.0.123
+
+- **Cuentas y Tarjetas responden igual:** tocar el monto (ARS o USD) lleva a los movimientos de esa cuenta; tocar el nombre abre su panel (editar el saldo en Cuentas, ver el resumen en Tarjetas). En Cuentas los dos toques quedan intercambiados.
+
 ## 2.0.122
 
 - Sin cambios de funcionamiento. Se quitaron del repositorio y de su historial datos personales que habían quedado en ejemplos, textos de ayuda y notas.

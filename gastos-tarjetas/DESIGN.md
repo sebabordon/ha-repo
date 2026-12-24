@@ -218,7 +218,7 @@ o el chip; dentro de `.hs-card` ese elemento no lleva borde.
 
 ## Refresh manual sobre un chip (icono-solo, esquina superior)
 Cuando una acción puntual (forzar un scraper) necesita vivir sobre un chip que
-ya es clickeable para otra cosa (ej. `saldo-chip-btn` abre edición de saldo), no
+ya es clickeable para otra cosa (ej. la tarjeta abre el resumen), no
 se anida un `<button>` dentro de otro botón. En vez de eso:
 - El contenedor del chip (`.saldo-chip`) es `position: relative`.
 - El botón de acción (`.saldo-chip-refresh`, icono ↺ solo — ver vocabulario de
@@ -233,9 +233,13 @@ widget de saldos); manual no aplica, su saldo sale de movimientos, no de scraper
 En la tarjeta Cuentas de Hoy el ↺ es un círculo de 32px (ancho = alto, para que
 al girar no se vea un óvalo) y el ícono es un SVG (`_REFRESH_SVG`), no el caracter
 ↺, para que gire sobre su centro y la fila tiene dos botones sin caja dentro de
-`.saldo-chip-btn` (que ahí es un `div`): el **nombre** lleva a Movimientos
-filtrado por esa cuenta (`_verCuenta`) y el **saldo** abre su edición
-(`toggleSaldoEdit`).
+`.saldo-chip-btn` (que ahí es un `div`).
+
+**Toques en Cuentas y Tarjetas (la misma regla en las dos):** el **monto** (ARS o
+USD) lleva a Movimientos filtrado por esa cuenta (`_verCuenta`) y el **nombre**
+abre su panel: la edición del saldo en Cuentas (`toggleSaldoEdit`), el resumen en
+Tarjetas (`toggleVencDetail`; ahí abre también el resto de la tarjeta). El
+`.venc-chip` es un `div` con botones adentro (`.venc-chip-name`, `.venc-ver`).
 
 ## Colores
 Variables CSS en `:root` (configurables en Config → UI): `--color-ars`,

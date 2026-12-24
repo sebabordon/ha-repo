@@ -1078,6 +1078,9 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
 .saldo-chip-btn.scrape-err,
 .venc-chip.scrape-err  { border-right: 5px solid var(--c-danger); }
 .saldo-chip-btn.scrape-run,
+.venc-chip { cursor: pointer; }
+/* Montos de una tarjeta: botón dentro del texto, con un poco más de área de toque */
+.venc-chip .venc-ver { padding: .25rem .3rem; margin: -.25rem -.3rem; }
 .venc-chip.scrape-run  { border-right: 5px solid var(--c-info); animation: scrape-pulse 1.2s ease-in-out infinite; }
 @keyframes scrape-pulse { 0%,100% { border-right-color:var(--c-info); } 50% { border-right-color:#93c5fd; } }
 .venc-detail { margin-top: .45rem; }
@@ -2263,7 +2266,7 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hs-card .saldo-chip:not(:has(> .saldo-chip-refresh)) > .saldo-chip-btn { margin-right: calc(32px + .25rem); }
 /* Fila de una cuenta: el nombre lleva a sus movimientos y el saldo abre la edición.
    Los dos son botones sin caja (se ven como hoy); :where() para no pisar sus estilos. */
-:where(.saldo-chip-btn) > :where(button) { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+:where(.saldo-chip-btn) > :where(button), :where(.venc-chip) :where(button) { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .hs-card .saldo-chip-btn > .saldo-chip-name { flex: 1; min-width: 0; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs-card .saldo-chip-btn > .saldo-chip-monto { align-self: stretch; padding-left: .5rem; }
 /* Actualizar: círculo de 32px (antes 32×20, y al girar se veía un óvalo) */

@@ -5844,8 +5844,8 @@ function renderSaldos(cuentas) {
       <div class="saldo-chip" id="saldo-card-${c.fuente}">
         ${refreshBtn}
         <div class="saldo-chip-btn${scrapeCls}">
-          <button type="button" class="saldo-chip-name" onclick="_verCuenta('${c.fuente}')" title="Ver los movimientos de ${escHtml(c.nombre)}">${_cuentaIcono(c)?.outerHTML || ""}${escHtml(c.nombre)}</button>
-          <button type="button" class="saldo-chip-monto" onclick="toggleSaldoEdit('${c.fuente}')" title="${escHtml(fechaTitle)} — tocá para editar el saldo${escHtml(scrapeTtl)}">${montoHtml}</button>
+          <button type="button" class="saldo-chip-name" onclick="toggleSaldoEdit('${c.fuente}')" title="${escHtml(fechaTitle)} — tocá para editar el saldo${escHtml(scrapeTtl)}">${_cuentaIcono(c)?.outerHTML || ""}${escHtml(c.nombre)}</button>
+          <button type="button" class="saldo-chip-monto" onclick="_verCuenta('${c.fuente}')" title="Ver los movimientos de ${escHtml(c.nombre)}">${montoHtml}</button>
         </div>
         <div class="saldo-edit-row" id="saldo-edit-${c.fuente}" style="display:none">
           <span class="saldo-edit-info${scrape === "err" || scrape === "warn" ? " mal" : ""}">${escHtml(fechaTitle)}${escHtml(scrapeTtl)}</span>
@@ -6278,11 +6278,14 @@ function renderVencimientos(items) {
     else if (v && v.pagada) badge = `<span class="venc-chip-badge paid">✓ Pagada</span>`;
     else if (v) badge = `<span class="venc-chip-badge ${v.cls}">${escHtml(v.diasTxt)}</span>`;
 
+    // Los montos llevan a los movimientos; el nombre (y el resto de la tarjeta) abre el resumen.
+    const verMovs = `Ver los movimientos de ${escHtml(nombre)}`;
+    const aMovs = html => `<button type="button" class="venc-ver" onclick="event.stopPropagation();_verCuenta('${fuente}')" title="${verMovs}">${html}</button>`;
     // Impaga: el monto grande es lo que hay que pagar; el consumo va abajo.
-    const consumo = montoHtml;
+    const consumo = ars > 0 || usd > 0 || (v && v.chipMonto) ? aMovs(montoHtml) : montoHtml;
     let cuerpo;
     if (impaga && v.chipMonto) {
-      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${v.chipMonto}</span><span>${v.fechaStr}</span></span>
+      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${aMovs(v.chipMonto)}</span><span>${v.fechaStr}</span></span>
         <span class="hs-card-sub">Consumo del período abierto ${consumo}</span>`;
     } else {
       // «Próx. venc.» siempre en su propia línea: antes iba a continuación del consumo y
@@ -6313,13 +6316,12 @@ function renderVencimientos(items) {
     return `
     <div class="venc-chipwrap">
       ${refreshBtn}
-      <button class="venc-chip ${stateCls}${scrapeCls}" onclick="toggleVencDetail('${fuente}')"
-              title="${escHtml(ttl)}">
+      <div class="venc-chip ${stateCls}${scrapeCls}" data-fuente="${fuente}" title="${escHtml(ttl)}">
         <span class="venc-chip-head">
-          <span class="venc-chip-name">💳 ${escHtml(nombre)}</span>${badge}
+          <button type="button" class="venc-chip-name" aria-expanded="false" aria-controls="venc-detail-${fuente}">💳 ${escHtml(nombre)}</button>${badge}
         </span>
         ${cuerpo}
-      </button>
+      </div>
       <div class="venc-detail" id="venc-detail-${fuente}" style="display:none">${detail}</div>
     </div>`;
   }).join("");
@@ -6374,8 +6376,16 @@ function _renderHomeAlerts(items) {
 function toggleVencDetail(fuente) {
   const d = document.getElementById(`venc-detail-${fuente}`);
   if (!d) return;
-  d.style.display = d.style.display === "none" ? "" : "none";
+  const abrir = d.style.display === "none";
+  d.style.display = abrir ? "" : "none";
+  d.parentElement.querySelector(".venc-chip-name")?.setAttribute("aria-expanded", String(abrir));
 }
+
+// Tocar la tarjeta (nombre incluido) abre o cierra el resumen; los montos frenan el evento.
+document.getElementById("vencimientos-widget").addEventListener("click", e => {
+  const chip = e.target.closest(".venc-chip[data-fuente]");
+  if (chip) toggleVencDetail(chip.dataset.fuente);
+});
 
 loadVencimientos();
 
