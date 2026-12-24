@@ -1,3 +1,7 @@
+## 2.0.126
+
+- El ↺ de Cuentas y Tarjetas sigue girando mientras el scraper corre, aunque se cambie de solapa o se refresquen los datos. Si varias cuentas usan el mismo scraper, giran todas.
+
 ## 2.0.125
 
 - **En Tarjetas, el monto tocado abre justo los movimientos que lo forman:** los del resumen (monto a pagar) o los del consumo del período abierto, en la moneda tocada.

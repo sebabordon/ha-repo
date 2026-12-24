@@ -5836,8 +5836,7 @@ function renderSaldos(cuentas) {
     // (sin ir a Config → Cuentas). Manual no aplica: su saldo sale de movimientos.
     const canForceRun = (c.tipo || "auto") !== "manual" && !!c.scraper_estado_inst;
     const refreshBtn = canForceRun
-      ? `<button class="saldo-chip-refresh" title="Forzar actualización ahora"
-           onclick="event.stopPropagation();runCuentaFromChip('${c.fuente}',${c.scraper_estado_inst},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
+      ? _botonActualizar(c.fuente, c.scraper_estado_inst)
       : "";
 
     return `
@@ -5871,19 +5870,36 @@ function renderSaldos(cuentas) {
 // (.running) rote sobre su centro (el caracter ↺ no queda centrado en la línea).
 const _REFRESH_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4v4.5h4.5"/></svg>`;
 
+// Instancias de scraper lanzadas desde esta página que todavía no terminaron.
+// Los widgets se redibujan (cambio de solapa, refresco de datos), así que el
+// giro del ↺ no puede vivir solo en el botón que se tocó.
+const _corriendo = new Set();
+
+function _botonActualizar(fuente, instanceId) {
+  const corre = _corriendo.has(instanceId);
+  return `<button class="saldo-chip-refresh${corre ? " running" : ""}" data-inst="${instanceId}"${corre ? " disabled" : ""} title="Forzar actualización ahora"
+           onclick="event.stopPropagation();runCuentaFromChip('${fuente}',${instanceId})" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`;
+}
+
+// Una misma instancia puede alimentar varias cuentas: giran todos sus botones.
+function _marcarCorriendo(instanceId, corre) {
+  if (corre) _corriendo.add(instanceId);
+  else _corriendo.delete(instanceId);
+  document.querySelectorAll(`.saldo-chip-refresh[data-inst="${instanceId}"]`).forEach(b => {
+    b.disabled = corre;
+    b.classList.toggle("running", corre);
+  });
+}
+
 // Fuerza el scraper de una cuenta desde el chip de saldos (sin pasar por
 // Config → Cuentas). Comparte el fetch+toast con runCuentaInstance.
-async function runCuentaFromChip(fuente, instanceId, btnEl) {
-  if (btnEl.disabled) return;
-  btnEl.disabled = true;
-  btnEl.classList.add("running");
+async function runCuentaFromChip(fuente, instanceId) {
+  if (_corriendo.has(instanceId)) return;
   try {
     await _runScraperInstanceAndToast(instanceId);
   } catch (e) {
     showToast("✗ " + e.message, "err");
   } finally {
-    btnEl.disabled = false;
-    btnEl.classList.remove("running");
     refreshAfterDataChange();
   }
 }
@@ -6312,8 +6328,7 @@ function renderVencimientos(items) {
     // pueden forzar un refresh desde el chip (ver DESIGN.md).
     const canForceRun = cuenta && (cuenta.tipo || "auto") !== "manual" && !!cuenta.scraper_estado_inst;
     const refreshBtn = canForceRun
-      ? `<button class="saldo-chip-refresh" title="Forzar actualización ahora"
-           onclick="event.stopPropagation();runCuentaFromChip('${fuente}',${cuenta.scraper_estado_inst},this)" aria-label="Forzar actualización ahora">${_REFRESH_SVG}</button>`
+      ? _botonActualizar(fuente, cuenta.scraper_estado_inst)
       : "";
 
     return `
@@ -8202,12 +8217,17 @@ async function saveCuentaInstanciaCampos() {
 // Dispara /run de una instancia de scraper y muestra el toast de resultado.
 // Compartido por el botón "▶ Ejecutar ahora" (Config → Cuentas) y el ↺ del chip.
 async function _runScraperInstanceAndToast(instanceId) {
-  const res = await api(`/api/scraper-instances/${instanceId}/run`, { method: "POST" });
-  const data = await res.json().catch(() => ({}));
-  if (!data.ok) throw new Error(data.error || "Error");
-  const imp = data.auto_imported ?? 0;
-  showToast(`✓ ${data.movimientos || 0} movimientos · ${imp} importados a Gastos`, "ok");
-  return data;
+  _marcarCorriendo(instanceId, true);
+  try {
+    const res = await api(`/api/scraper-instances/${instanceId}/run`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (!data.ok) throw new Error(data.error || "Error");
+    const imp = data.auto_imported ?? 0;
+    showToast(`✓ ${data.movimientos || 0} movimientos · ${imp} importados a Gastos`, "ok");
+    return data;
+  } finally {
+    _marcarCorriendo(instanceId, false);
+  }
 }
 
 async function runCuentaInstance(fuente, instanceId) {
