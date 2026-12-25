@@ -1,3 +1,7 @@
+## 2.1.3
+
+- **Resumen de Movimientos:** egresos e ingresos alineados por moneda; lo que no suma (transferencias, pagos de tarjeta, «no cuenta») se ve tocando el ⓘ.
+
 ## 2.1.2
 
 - Al entrar al campo de categoría el texto queda seleccionado: se tipea directo, sin borrar antes.

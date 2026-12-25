@@ -3075,38 +3075,55 @@ function _renderGastos() {
   _renderMoreGastos();
 }
 
-// Totales de la lista filtrada. En celular van en dos columnas; en escritorio, en una línea.
+// Totales de la lista filtrada: egresos e ingresos alineados (en PC, una columna por
+// moneda; en celular, una columna para cada uno). Lo que no suma va detrás del ⓘ.
 function _renderResumenGastos(n, egARS, inARS, egUSD, inUSD, neutros) {
   const el = document.getElementById("gastos-summary");
   const monedas = [["ARS", egARS, inARS], ["USD", egUSD, inUSD]].filter(([, eg, ing]) => eg || ing);
   const nTxt = `${n} movimiento${n === 1 ? "" : "s"}${_gastosIdsFiltro ? " " + _gastosIdsFiltro.etiqueta : ""}`;
+  const eg = (v, mon) => `<span class="monto egreso">${v ? _fmtMoney(v, mon) : "—"}</span>`;
+  const ing = (v, mon) => `<span class="monto ingreso">${v ? "+" + _fmtMoney(v, mon) : "—"}</span>`;
+  let totales = "";
   if (_mqCelular.matches) {
-    el.innerHTML = `<div class="gs-n">${escHtml(nTxt)}</div><div class="gs-totales">
-      <span class="gs-lbl">Egresos</span><span class="gs-lbl">Ingresos</span>` +
-      monedas.map(([mon, eg, ing]) =>
-        `<span class="monto egreso">${eg ? _fmtMoney(eg, mon) : "—"}</span>
-         <span class="monto ingreso">${ing ? "+" + _fmtMoney(ing, mon) : "—"}</span>`).join("") + "</div>" +
-      (_textoNeutros(neutros) ? `<div class="gs-neutros">${escHtml(_textoNeutros(neutros))}</div>` : "");
-    return;
+    totales = `<div class="gs-totales"><span class="gs-lbl">Egresos</span><span class="gs-lbl">Ingresos</span>` +
+      monedas.map(([mon, e, i]) => eg(e, mon) + ing(i, mon)).join("") + "</div>";
+  } else if (monedas.length) {
+    totales = `<div class="gs-totales" style="grid-template-columns:repeat(${monedas.length + 1},auto)">` +
+      `<span class="gs-lbl">Egresos</span>${monedas.map(([mon, e]) => eg(e, mon)).join("")}` +
+      `<span class="gs-lbl">Ingresos</span>${monedas.map(([mon, , i]) => ing(i, mon)).join("")}</div>`;
   }
-  let texto = nTxt;
-  monedas.forEach(([mon, eg, ing]) => {
-    if (eg)  texto += ` — Egresos ${_fmtMoney(eg, mon)}`;
-    if (ing) texto += ` · Ingresos +${_fmtMoney(ing, mon)}`;
-  });
-  const extra = _textoNeutros(neutros);
-  el.textContent = extra ? `${texto} — ${extra}` : texto;
+  const hayExcluidos = neutros && (neutros.n || neutros.noCuenta);
+  el.innerHTML = `<div class="gs-n">${escHtml(nTxt)}${hayExcluidos
+    ? `<button type="button" class="gs-info" aria-label="Qué no suma en los totales" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg></button>`
+    : ""}</div>${totales}`;
+  const boton = el.querySelector(".gs-info");
+  if (boton) boton.onclick = () => _verNoSuman(neutros, boton);
 }
-// «4 transferencias por $ 1.630.000 no suman ni restan · 1 marcado «no cuenta»»
-function _textoNeutros(n) {
-  if (!n || (!n.n && !n.noCuenta)) return "";
-  const partes = [];
-  if (n.n) {
-    const montos = ["ARS", "USD"].filter(m => n[m]).map(m => _fmtMoney(n[m], m)).join(" y ");
-    partes.push(`${n.n} transferencia${n.n === 1 ? "" : "s"} o pago${n.n === 1 ? "" : "s"} de tarjeta por ${montos} no suman ni restan`);
-  }
-  if (n.noCuenta) partes.push(`${n.noCuenta} marcado${n.noCuenta === 1 ? "" : "s"} «no cuenta»`);
-  return partes.join(" · ");
+// «No suman ni restan»: globo en escritorio (clic afuera o Esc lo cierran) y hoja en celular.
+function _verNoSuman(n, boton) {
+  const filas = document.createElement("div"); filas.className = "gs-detalle";
+  const fila = (texto, montos = []) => {
+    const d = document.createElement("div");
+    const t = document.createElement("span"); t.textContent = texto;
+    const m = document.createElement("span"); m.className = "gs-detalle-montos"; m.textContent = montos.join("\n");   // una moneda por línea
+    d.append(t, m); filas.appendChild(d);
+  };
+  if (n.n) fila(`${n.n} transferencia${n.n === 1 ? "" : "s"} y pago${n.n === 1 ? "" : "s"} de tarjeta`,
+                ["ARS", "USD"].filter(m => n[m]).map(m => _fmtMoney(n[m], m)));
+  if (n.noCuenta) fila(`${n.noCuenta} marcado${n.noCuenta === 1 ? "" : "s"} «no cuenta»`);
+  if (_mqCelular.matches) { _abrirPanel("no-suman", "No suman ni restan", filas, [], boton); return; }
+  document.getElementById("gs-globo")?.remove();
+  const globo = document.createElement("div");
+  globo.id = "gs-globo"; globo.className = "gs-globo"; globo.popover = "auto";
+  globo.setAttribute("role", "dialog"); globo.setAttribute("aria-label", "No suman ni restan");
+  const h = document.createElement("strong"); h.textContent = "No suman ni restan";
+  globo.append(h, filas);
+  document.body.appendChild(globo);
+  globo.addEventListener("toggle", e => { if (e.newState === "closed") globo.remove(); });
+  globo.showPopover();
+  const r = boton.getBoundingClientRect();
+  globo.style.top = `${r.bottom + 6}px`;
+  globo.style.left = `${Math.max(12, Math.min(r.left - 16, innerWidth - globo.offsetWidth - 12))}px`;
 }
 
 const GASTOS_PAGE = 100;

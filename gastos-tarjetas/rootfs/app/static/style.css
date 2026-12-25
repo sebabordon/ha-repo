@@ -358,7 +358,18 @@ a.btn { text-decoration: none; }
 
 /* ── Gastos summary ──────────────────────────────────────────────────────────*/
 
-#gastos-summary { color: var(--c-text-3); font-size: var(--fs-md); }
+#gastos-summary { color: var(--c-text-3); font-size: var(--fs-md); display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.gs-n { display: flex; align-items: center; gap: .25rem; }
+.gs-totales { display: grid; gap: .1rem 1rem; align-items: baseline; }
+.gs-totales .monto { text-align: right; font-weight: 600; }
+.gs-lbl { font-size: var(--fs-sm); color: var(--text-muted); }
+.gs-info { position: relative; display: inline-flex; background: none; border: 0; padding: 4px; border-radius: 50%; cursor: pointer; color: var(--color-accent); }
+.gs-info::after { content: ""; position: absolute; inset: -8px; }
+.gs-info svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.gs-globo { position: fixed; inset: auto; margin: 0; max-width: min(26rem, calc(100vw - 24px)); padding: .75rem 1rem; background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: var(--fs-md); }
+.gs-detalle { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }
+.gs-detalle > div { display: flex; justify-content: space-between; gap: 1.5rem; }
+.gs-detalle-montos { font-variant-numeric: tabular-nums; text-align: right; white-space: pre; }
 .gastos-acciones { display: flex; gap: .5rem; }
 
 /* ── Table ───────────────────────────────────────────────────────────────────*/
@@ -2629,9 +2640,10 @@ input.switch:checked::after { transform: translateX(20px); }
 @media (max-width: 640px) {
   #gastos-summary, .gastos-acciones { align-self: stretch; }
   .gastos-acciones .btn { flex: 1; }
+  #gastos-summary { display: block; }
   .gs-n { font-size: var(--fs-sm); color: var(--text-muted); margin-bottom: .2rem; }
-  .gs-totales { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .75rem; }
-  .gs-totales .monto { text-align: left; font-weight: 600; }
+  .gs-totales { grid-template-columns: 1fr 1fr; gap: .1rem .75rem; }
+  .gs-totales .monto { text-align: left; }
   .gs-lbl { font-size: var(--fs-xs); color: var(--text-muted); }
 
   /* Buscador arriba; fuentes y personas; meses, moneda y flujo; opciones */
@@ -3506,7 +3518,6 @@ tr.mov-sinpar .gm-desc, tr.mov-sinpar .desc-display { color: var(--c-warn-text, 
 tr.mov-nocuenta { opacity: .6; }
 tr.mov-nocuenta .gm-monto, tr.mov-nocuenta .col-amount { text-decoration: line-through; }
 .mov-tag { display: inline-block; margin-left: .35rem; padding: .05rem .45rem; border-radius: var(--r-pill); background: var(--c-surface-3); color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; vertical-align: 1px; white-space: nowrap; }
-.gs-neutros { margin-top: .35rem; font-size: var(--fs-xs); color: var(--text-muted); }
 
 /* ── Ícono de cuenta (imagen o emoji): saldos, filas de transferencia, Config → Cuentas ── */
 .cta-ico { display: inline-grid; place-items: center; flex: none; width: 1.15em; height: 1.15em; margin-right: .3em; border-radius: 5px; overflow: hidden; vertical-align: -.2em; line-height: 1; }
