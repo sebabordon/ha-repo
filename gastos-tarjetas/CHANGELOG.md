@@ -1,3 +1,7 @@
+## 2.1.1
+
+- La lista de categorías en PC y iPad muestra los íconos, como en iPhone.
+
 ## 2.1.0
 
 - **Avisos nuevos:** lo que sale bien aparece en una cápsula abajo; lo que falla, en una alerta (con «Reintentar» al actualizar una cuenta); un dato faltante se marca junto al campo.

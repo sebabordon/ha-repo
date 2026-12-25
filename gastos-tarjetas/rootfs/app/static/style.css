@@ -440,12 +440,13 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
 /* ── Category autocomplete floating dropdown ─────────────────────────────────*/
 .cat-ac {
   position: absolute;
+  min-height: 0;
   background: var(--c-surface);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--r-sm);
   box-shadow: 0 4px 14px rgba(0,0,0,.13);
   z-index: 600;
-  max-height: 220px;
+  max-height: 300px;
   overflow-y: auto;
   font-size: var(--fs-md);
 }
@@ -454,6 +455,8 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
   cursor: pointer;
   white-space: nowrap;
 }
+.cat-ac-item { display: flex; align-items: center; gap: .5rem; }
+.cat-ac-item .cat-tile { flex: none; width: 24px; height: 24px; font-size: var(--fs-sm); }
 .cat-ac-item.active { background: var(--c-surface-3); }
 @media (any-hover: hover) { .cat-ac-item:hover { background: var(--c-surface-3); } }
 .btn-dirty { background: var(--c-warn); color: #fff; border-color: transparent; }

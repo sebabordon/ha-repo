@@ -3848,6 +3848,9 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null, volver = nu
       }>${t.depth ? "└ " : ""}${escHtml(t.name)}</div>`
     ).join("");
 
+    // Mismos cuadritos que la hoja de iPhone.
+    acEl.querySelectorAll(".cat-ac-item").forEach(it => it.prepend(_catTile(it.dataset.val)));
+
     // Float below the input, wide enough to show full names
     const rect = input.getBoundingClientRect();
     acEl.style.top      = (rect.bottom + window.scrollY) + "px";
