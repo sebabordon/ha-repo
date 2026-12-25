@@ -1,3 +1,7 @@
+## 2.1.2
+
+- Al entrar al campo de categoría el texto queda seleccionado: se tipea directo, sin borrar antes.
+
 ## 2.1.1
 
 - La lista de categorías en PC y iPad muestra los íconos, como en iPhone.

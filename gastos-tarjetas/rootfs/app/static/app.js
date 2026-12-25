@@ -3917,7 +3917,19 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null, volver = nu
     _marcar(Math.max(0, Math.min(items.length - 1, acIdx + delta)));
   }
 
-  input.addEventListener("focus", () => { input.select(); _showAC(true); });
+  // Al entrar queda todo seleccionado: lo que se tipea reemplaza. El mouseup del mismo
+  // clic lo soltaba, y Safari ignora un select() hecho durante el foco.
+  let recienEnfocado = false;
+  input.addEventListener("focus", () => {
+    recienEnfocado = true;
+    input.select();
+    const antes = input.value;
+    setTimeout(() => {
+      if (document.activeElement === input && input.value === antes) input.setSelectionRange(0, antes.length);
+    });
+    _showAC(true);
+  });
+  input.addEventListener("mouseup", e => { if (recienEnfocado) e.preventDefault(); recienEnfocado = false; });
   input.addEventListener("input", () => { _notifyChange(); _showAC(); });
   input.addEventListener("blur",  () => {
     const c = exacta(input.value);   // «farmácia» → «Farmacia»
