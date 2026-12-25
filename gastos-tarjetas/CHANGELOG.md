@@ -1,3 +1,7 @@
+## 2.0.129
+
+- **Campo de categoría (PC y iPad):** al tipear queda marcada la mejor coincidencia, también si es una subcategoría, y Enter o Tab la eligen. No distingue acentos. Al entrar al campo se ve el árbol completo con la actual marcada.
+
 ## 2.0.128
 
 - **«+ Movimiento»** viene con la cuenta de efectivo ya elegida (la de Config), y al cambiar la moneda pasa a la de efectivo de esa moneda.

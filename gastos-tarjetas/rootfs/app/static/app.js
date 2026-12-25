@@ -3744,6 +3744,29 @@ function _gastoRowBase(g) {
 function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
   let acEl  = null;
   let acIdx = -1;
+  // Contador en la propia función: hay llamadas al cargar, antes de cualquier `let` de acá.
+  const acId = "cat-ac-" + (_setupCatAC.seq = (_setupCatAC.seq || 0) + 1);
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("autocomplete", "off");
+
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const exacta = v => _catList.find(c => norm(c) === norm(v));
+
+  // Marca una opción (la que eligen Enter y Tab) y la deja a la vista.
+  function _marcar(i) {
+    const items = acEl.querySelectorAll(".cat-ac-item");
+    acIdx = i;
+    items.forEach((el, j) => {
+      el.classList.toggle("active", j === i);
+      el.setAttribute("aria-selected", String(j === i));
+    });
+    if (items[i]) {
+      input.setAttribute("aria-activedescendant", items[i].id);
+      items[i].scrollIntoView({ block: "nearest" });
+    }
+  }
 
   function _notifyChange() {
     const changed = input.value !== origCat;
@@ -3751,9 +3774,10 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
     if (saveBtn) saveBtn.classList.toggle("btn-dirty", changed);
   }
 
-  function _showAC() {
+  // todas = recién enfocado: el árbol entero, con la categoría actual marcada.
+  function _showAC(todas = false) {
     _hideAC();
-    const q    = (input.value || "").toLowerCase();
+    const q    = todas ? "" : norm(input.value);
     const tree = _orderedCatTree();
     let matches;
     if (!q) {
@@ -3766,8 +3790,7 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
       const keep = new Set();
       tree.forEach(t => {
         const par = _catParentOf[t.name];
-        if (t.name.toLowerCase().includes(q) ||
-            (par && par.toLowerCase().includes(q))) {
+        if (norm(t.name).includes(q) || (par && norm(par).includes(q))) {
           keep.add(t.name);
         }
       });
@@ -3783,8 +3806,10 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
 
     acEl = document.createElement("div");
     acEl.className = "cat-ac";
+    acEl.id = acId;
+    acEl.setAttribute("role", "listbox");
     acEl.innerHTML = matches.map((t, i) =>
-      `<div class="cat-ac-item${t.depth ? " cat-ac-child" : ""}" data-i="${i}" data-val="${escHtml(t.name)}"${
+      `<div class="cat-ac-item${t.depth ? " cat-ac-child" : ""}" role="option" id="${acId}-${i}" data-i="${i}" data-val="${escHtml(t.name)}"${
         t.depth ? ' style="padding-left:1.6rem"' : ""
       }>${t.depth ? "└ " : ""}${escHtml(t.name)}</div>`
     ).join("");
@@ -3796,6 +3821,24 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
     acEl.style.minWidth = Math.max(rect.width, 220) + "px";
     document.body.appendChild(acEl);
     acIdx = -1;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-controls", acId);
+    // La mejor coincidencia queda marcada: la que empieza así, después la que tiene
+    // una palabra que empieza así, después la que lo contiene (no la madre que solo
+    // está para que se vea el árbol).
+    const nombres = matches.map(t => norm(t.name));
+    let mejor = -1;
+    if (q) {
+      for (const prueba of [n => n === q, n => n.startsWith(q),
+                            n => n.split(/\W+/).some(w => w.startsWith(q)), n => n.includes(q)]) {
+        mejor = nombres.findIndex(prueba);
+        if (mejor >= 0) break;
+      }
+      if (mejor < 0) mejor = 0;
+    } else if (todas && input.value) {
+      mejor = nombres.indexOf(norm(input.value));
+    }
+    if (mejor >= 0) _marcar(mejor);
 
     // Clic en la scrollbar/borde del dropdown (target === contenedor, no un item):
     // evitar que el input pierda foco, si no el blur lo cierra al arrastrar la barra.
@@ -3806,8 +3849,7 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
     acEl.querySelectorAll(".cat-ac-item").forEach(item => {
       item.addEventListener("mousedown", e => {
         e.preventDefault();           // keep input focused
-        input.value = item.dataset.val;
-        _notifyChange();
+        _elegir(item.dataset.val);
         _hideAC();
       });
     });
@@ -3816,20 +3858,33 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
   function _hideAC() {
     if (acEl) { acEl.remove(); acEl = null; }
     acIdx = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  function _elegir(valor) {
+    input.value = valor;
+    _notifyChange();
+  }
+  function _elegirMarcada() {
+    const item = acEl?.querySelectorAll(".cat-ac-item")[acIdx];
+    if (item) _elegir(item.dataset.val);
   }
 
   function _highlight(delta) {
     if (!acEl) return;
     const items = acEl.querySelectorAll(".cat-ac-item");
     if (!items.length) return;
-    acIdx = Math.max(0, Math.min(items.length - 1, acIdx + delta));
-    items.forEach((el, i) => el.classList.toggle("active", i === acIdx));
-    items[acIdx].scrollIntoView({ block: "nearest" });
+    _marcar(Math.max(0, Math.min(items.length - 1, acIdx + delta)));
   }
 
-  input.addEventListener("focus", _showAC);
+  input.addEventListener("focus", () => { input.select(); _showAC(true); });
   input.addEventListener("input", () => { _notifyChange(); _showAC(); });
-  input.addEventListener("blur",  () => setTimeout(_hideAC, 160));
+  input.addEventListener("blur",  () => {
+    const c = exacta(input.value);   // «farmácia» → «Farmacia»
+    if (c && c !== input.value) _elegir(c);
+    setTimeout(_hideAC, 160);
+  });
 
   input.addEventListener("keydown", e => {
     if (e.key === "Escape") {
@@ -3840,15 +3895,15 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
       input.blur();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (acEl && acIdx >= 0) {
-        const item = acEl.querySelectorAll(".cat-ac-item")[acIdx];
-        if (item) { input.value = item.dataset.val; _notifyChange(); }
-      }
+      _elegirMarcada();
       _hideAC();
       if (gastoId !== null) saveCategoria(gastoId, saveBtn);
+    } else if (e.key === "Tab") {
+      _elegirMarcada();   // sin preventDefault: el foco sigue al campo siguiente
+      _hideAC();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      if (!acEl) _showAC();
+      if (!acEl) _showAC(true);
       else _highlight(1);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
