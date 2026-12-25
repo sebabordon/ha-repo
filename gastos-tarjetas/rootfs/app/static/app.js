@@ -1708,7 +1708,8 @@ async function savePago() {
   const f = _pagoForm();
   const desc  = f.desc.value.trim();
   const fecha = f.fecha.value;
-  if (!desc || !fecha) return showToast("Completá descripción y fecha", "err");
+  if (!desc) return errorCampo(document.getElementById("pago-desc"), "Escribí una descripción.");
+  if (!fecha) return errorCampo(document.getElementById("pago-fecha"), "Elegí la fecha.");
   const body = {
     descripcion:       desc,
     monto:             f.monto.value.trim() ? _parseMonto(f.monto.value) : null,
@@ -2344,7 +2345,7 @@ function closeChartModal() {
 
 async function saveChartModal() {
   const nombre = document.getElementById("cm-nombre").value.trim();
-  if (!nombre) { showToast("Ingresá un nombre para el chart", "err"); return; }
+  if (!nombre) { errorCampo(document.getElementById("cm-nombre"), "Ingresá un nombre para el gráfico."); return; }
   const filtros = {};
   const mes      = document.getElementById("cm-mes").value;
   const fuente   = document.getElementById("cm-fuente").value;
@@ -3424,7 +3425,7 @@ function _elegirCategoria(g, tr) {
       glyph: o.value ? _catTile(o.value) : null,
       onClick: async () => {
         if (o.value === (g.categoria || "")) return;
-        if (!await guardarCategoria(g.id, o.value)) return;
+        if (!await guardarCategoria(g.id, o.value, { previa: g.categoria || "" })) return;
         g.categoria = o.value;
         tr.replaceWith(_gastoRow(g));
       },
@@ -3598,6 +3599,38 @@ function _gpCatCambio() {
 }
 document.getElementById("gp-cat").addEventListener("change", _gpCatCambio);
 
+// Con mouse y teclado, la categoría del panel es el mismo campo con búsqueda de la
+// tabla: la lista nativa no salta a las subcategorías al tipear. El <select> queda
+// oculto con el valor, que es lo que lee el resto del panel.
+function _selectConBuscador(sel) {
+  const inp = document.createElement("input");
+  inp.type = "text"; inp.id = sel.id + "-buscar"; inp.className = "cat-input";
+  inp.placeholder = "Sin categoría";
+  sel.hidden = true; sel.after(inp);
+  const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  Object.defineProperty(sel, "value", {
+    get: () => d.get.call(sel),
+    set: v => { d.set.call(sel, v); inp.value = d.get.call(sel); inp._quitarError?.(); },
+  });
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const pasar = () => {
+    const o = [...sel.options].find(o => norm(o.value) === norm(inp.value));
+    if (!o || o.value === sel.value) return;
+    d.set.call(sel, o.value);
+    sel.dispatchEvent(new Event("change"));
+  };
+  inp.addEventListener("input", pasar);
+  inp.addEventListener("change", pasar);
+  _setupCatAC(inp, "", null, null, () => sel.value);
+}
+// Lo tipeado que no es ninguna categoría no se guarda: se avisa en el campo.
+function _catPanelValida() {
+  const inp = document.getElementById("gp-cat-buscar"), v = inp?.value.trim();
+  if (!v || _catList.includes(v)) return true;
+  errorCampo(inp, `«${v}» no existe. Elegila de la lista o creala en Config → Categorías.`);
+  return false;
+}
+
 // iPhone/iPad: las listas largas (categoría, persona y cuenta del panel; cuentas y
 // personas de Filtros) se eligen en una hoja con buscador en vez de la ruedita.
 if (matchMedia("(pointer: coarse)").matches) {
@@ -3606,7 +3639,7 @@ if (matchMedia("(pointer: coarse)").matches) {
   _selectComoHoja(document.getElementById("gp-cuenta"), { titulo: "Cuenta" });
   _selectComoHoja(document.getElementById("filter-fuente"), { titulo: "Cuentas" });
   _selectComoHoja(document.getElementById("filter-usuario"), { titulo: "Personas" });
-}
+} else _selectConBuscador(document.getElementById("gp-cat"));
 
 function closeGastoPanel() {
   _hideDialog("gasto-panel");
@@ -3614,13 +3647,13 @@ function closeGastoPanel() {
 }
 
 async function saveGastoPanel() {
-  if (!_panel) return;
+  if (!_panel || !_catPanelValida()) return;
   const val = id => document.getElementById(id).value.trim();
   if (_panel.nuevo) {
     const ok = await _guardarNuevo({
       fuente: val("gp-cuenta"), fecha: val("gp-fecha"), desc: val("gp-desc"), tipo: val("gp-tipo"),
       importe: val("gp-importe"), moneda: val("gp-moneda"), categoria: val("gp-cat"), usuario: val("gp-persona"),
-    });
+    }, Object.fromEntries(["cuenta:fuente", "fecha:fecha", "desc:desc", "importe:importe"].map(p => p.split(":")).map(([id, k]) => [k, document.getElementById("gp-" + id)])));
     if (ok) { closeGastoPanel(); refreshAfterDataChange(); }
     return;
   }
@@ -3638,7 +3671,7 @@ async function saveGastoPanel() {
   if (persona !== (g.usuario || "")) pedidos.push(patch("usuario", { usuario: persona }).then(r => { if (r.ok) g.usuario = persona; return r.ok; }));
   const oks = await Promise.all(pedidos);
   if (cat !== (g.categoria || "")) {
-    const ok = await guardarCategoria(g.id, cat, { recordar: !!cat && document.getElementById("gp-recordar").checked });
+    const ok = await guardarCategoria(g.id, cat, { previa: g.categoria || "", recordar: !!cat && document.getElementById("gp-recordar").checked });
     if (ok) g.categoria = cat;
     oks.push(ok);
   }
@@ -3741,7 +3774,7 @@ function _gastoRowBase(g) {
 // ── Gastos-table category autocomplete ───────────────────────────────────────
 // Custom floating dropdown so full category names are always readable,
 // and Escape always cancels (restores the original value).
-function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
+function _setupCatAC(input, origCat, saveBtn = null, gastoId = null, volver = null) {
   let acEl  = null;
   let acIdx = -1;
   // Contador en la propia función: hay llamadas al cargar, antes de cualquier `let` de acá.
@@ -3787,10 +3820,11 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
       // tipear el parent (ej. "transporte") aparecen sus subcategorías aunque no
       // recuerdes el nombre exacto. Además se conserva el parent de cualquier hijo
       // mantenido para que el árbol siga legible.
+      // «combustible gas» también vale: cada palabra en la madre o en la hija.
       const keep = new Set();
       tree.forEach(t => {
-        const par = _catParentOf[t.name];
-        if (norm(t.name).includes(q) || (par && norm(par).includes(q))) {
+        const junto = norm(`${_catParentOf[t.name] || ""} ${t.name}`);
+        if (q.split(/\s+/).every(w => junto.includes(w))) {
           keep.add(t.name);
         }
       });
@@ -3829,8 +3863,9 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
     const nombres = matches.map(t => norm(t.name));
     let mejor = -1;
     if (q) {
-      for (const prueba of [n => n === q, n => n.startsWith(q),
-                            n => n.split(/\W+/).some(w => w.startsWith(q)), n => n.includes(q)]) {
+      const u = q.split(/\s+/).pop();
+      for (const prueba of [n => n === q, n => n === u, n => n.startsWith(u),
+                            n => n.split(/\W+/).some(w => w.startsWith(u)), n => n.includes(u)]) {
         mejor = nombres.findIndex(prueba);
         if (mejor >= 0) break;
       }
@@ -3865,6 +3900,7 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
   function _elegir(valor) {
     input.value = valor;
     _notifyChange();
+    input.dispatchEvent(new Event("change"));
   }
   function _elegirMarcada() {
     const item = acEl?.querySelectorAll(".cat-ac-item")[acIdx];
@@ -3888,11 +3924,14 @@ function _setupCatAC(input, origCat, saveBtn = null, gastoId = null) {
 
   input.addEventListener("keydown", e => {
     if (e.key === "Escape") {
+      // En un panel, sin lista abierta, Escape es del panel.
+      if (volver && !acEl) return;
       e.preventDefault();
-      input.value = origCat;          // always undo the edit
+      e.stopPropagation();
+      input.value = volver ? volver() : origCat;   // always undo the edit
       _notifyChange();
       _hideAC();
-      input.blur();
+      if (!volver) input.blur();
     } else if (e.key === "Enter") {
       e.preventDefault();
       _elegirMarcada();
@@ -3960,8 +3999,7 @@ async function saveCategoria(id, btn) {
   // No crear categorías nuevas desde la grilla: el valor debe estar vacío
   // (limpiar) o coincidir con una categoría existente.
   if (val && !_catList.includes(val)) {
-    showToast(`La categoría "${val}" no existe. Elegila de la lista o creala en Config → Categorías.`, "err", 3500);
-    input.focus();
+    errorCampo(input, `«${val}» no existe. Elegila de la lista o creala en Config → Categorías.`);
     return;
   }
   const ok = await guardarCategoria(id, input.value);
@@ -3987,6 +4025,8 @@ function _refrescarTrasCategorizar() {
 // opts.recordar: true = aprender la regla sin preguntar; false = no proponerla;
 // sin indicar = preguntar (aviso con el keyword editable).
 async function guardarCategoria(id, categoria, opts = {}) {
+  const g0 = _gastosData.find(x => x.id === id);
+  const previa = opts.previa ?? (g0 ? g0.categoria || "" : undefined);
   const res = await api(`/api/gastos/${id}/categoria`, {
     method:"PATCH",
     json: {categoria},
@@ -3999,6 +4039,13 @@ async function guardarCategoria(id, categoria, opts = {}) {
       showToast(`Se quitó la entrada que había en ${data.punta_borrada}`, "ok", 4000);
       loadSaldos(); loadGastos();
     }
+    // Deshacer vuelve a la categoría anterior (no si además se tocó otra cuenta).
+    const deshacer = previa === undefined || previa === categoria || data.punta_borrada ? [] : [{ label: "Deshacer", onClick: async () => {
+      const r = await api(`/api/gastos/${id}/categoria`, { method: "PATCH", json: { categoria: previa || "" } });
+      if (r.ok) refreshAfterDataChange(); else showToast("No se pudo deshacer.", "err");
+    } }];
+    const aviso = (texto, mas = []) => showToast(texto, "ok", 4000, { acciones: [...deshacer, ...mas] });
+    if (!data.punta_borrada) aviso(data.categoria ? `Categoría: ${data.categoria}` : "Sin categoría");
     if (data.sugerencia_keyword && data.categoria && opts.recordar !== false) {
       const kw      = data.sugerencia_keyword.split(/\s+/).slice(0, 3).join(" ").toLowerCase();
       const kwWords = kw.split(/\s+/);
@@ -4016,7 +4063,7 @@ async function guardarCategoria(id, categoria, opts = {}) {
       }
 
       if (alreadyInTarget) {
-        showToast(`keyword ya registrado en "${escHtml(data.categoria)}"`, "ok", 2500);
+        aviso(`Categoría: ${data.categoria} · ya la recordaba`);
       } else if (conflictRule) {
         showConfirm(
           `¿Mover "${conflictKeyword}" a "${data.categoria}"?`,
@@ -4031,13 +4078,14 @@ async function guardarCategoria(id, categoria, opts = {}) {
           });
           const ld = await lr.json().catch(() => ({}));
           const n = ld.categorizados || 0;
-          showToast(`✓ "${kw2}" agregado a ${data.categoria}` +
-                    (n ? ` · ${n} gastos sin categoría actualizados` : ""), "ok", 3000);
+          aviso(`Recordado «${kw2}» en ${data.categoria}` +
+                (n ? ` · ${n} sin categoría actualizados` : ""));
           _fetchRules();
           if (n) { try { loadGastos(); } catch (_) {} _refrescarTrasCategorizar(); }
         };
         if (opts.recordar === true) await aprender(kw);
-        else showLearnPrompt(kw, data.categoria, aprender);
+        else if (!data.punta_borrada) aviso(`Categoría: ${data.categoria}`,
+          [{ label: "Recordar…", onClick: () => showLearnPrompt(kw, data.categoria, aprender) }]);
       }
     }
   }
@@ -4190,10 +4238,13 @@ function _llenarCuentas(sel, selMoneda, cuentas) {
   if (tiene(inicial)) { sel.value = inicial; sel.onchange(); }
 }
 
-async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }) {
+async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }, campos = {}) {
   const abs = Math.abs(_parseMonto(importe));
-  if (!fuente) { showToast("Elegí una cuenta.", "err"); return false; }
-  if (!fecha || !desc || !(abs > 0)) { showToast("Completá fecha, descripción y monto.", "err"); return false; }
+  const mal = !fuente ? [campos.fuente, "Elegí una cuenta."]
+    : !fecha ? [campos.fecha, "Elegí la fecha."]
+    : !desc ? [campos.desc, "Escribí una descripción."]
+    : !(abs > 0) ? [campos.importe, "Ingresá un monto mayor que cero."] : null;
+  if (mal) { errorCampo(...mal); return false; }
   const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/movimientos`, {
     method: "POST",
     // positivo = egreso, negativo = ingreso
@@ -4236,7 +4287,7 @@ function _abrirFilaNueva(cuentas) {
       fuente: q(".nv-cuenta").value, fecha: q(".fecha-input").value, desc: q(".nv-desc").value.trim(),
       tipo: q(".nv-tipo").value, importe: q(".nv-monto").value, moneda: q(".nv-moneda").value,
       categoria: q(".cat-input").value.trim(), usuario: q(".nv-persona").value,
-    });
+    }, { fuente: q(".nv-cuenta"), fecha: q(".fecha-input"), desc: q(".nv-desc"), importe: q(".nv-monto") });
     if (ok) { _cerrarFilaNueva(); refreshAfterDataChange(); }
   };
   q(".nv-ok").onclick = guardar;
@@ -5972,7 +6023,8 @@ async function runCuentaFromChip(fuente, instanceId) {
   try {
     await _runScraperInstanceAndToast(instanceId);
   } catch (e) {
-    showToast("✗ " + e.message, "err");
+    showToast(e.message, "err", 0, { titulo: `No se pudo actualizar ${_cuentaByFuente(fuente)?.nombre || fuente}`,
+      reintentar: () => runCuentaFromChip(fuente, instanceId) });
   } finally {
     refreshAfterDataChange();
   }
@@ -7206,7 +7258,7 @@ document.getElementById("btn-add-presup-u-row").addEventListener("click", () => 
     [_campoPanel("Nombre de la persona", nombre), _campoPanel("Presupuesto mensual", monto)],
     [{ label: "💾 Agregar", primary: true, onClick: cerrar => {
       const name = nombre.value.trim();
-      if (!name) { showToast("Poné un nombre.", "err", 2500); nombre.focus(); return; }
+      if (!name) { errorCampo(nombre, "Poné un nombre."); return; }
       if (!_presupUItems.find(it => it.usuario === name)) {
         const val = parseFloat(monto.value.replace(/\./g, "").replace(",", ".")) || 0;
         _presupUItems.push({ usuario: name, monto_mensual: val, moneda: "ARS" });
@@ -8310,7 +8362,8 @@ async function runCuentaInstance(fuente, instanceId) {
   try {
     await _runScraperInstanceAndToast(instanceId);
   } catch (e) {
-    showToast("✗ " + e.message, "err");
+    showToast(e.message, "err", 0, { titulo: `No se pudo actualizar ${_cuentaByFuente(fuente)?.nombre || fuente}`,
+      reintentar: () => runCuentaInstance(fuente, instanceId) });
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "▶ Ejecutar ahora"; }
     refreshAfterDataChange();
@@ -8483,12 +8536,13 @@ async function moveCuenta(fuente, dir) {
 
 // Archivar: la cuenta sale de Hoy, de los totales y de los selectores y su scraper se pausa
 // (si ya no le queda otra cuenta activa); los movimientos se conservan. Es reversible.
-async function archivarCuenta(fuente, archivada) {
+async function archivarCuenta(fuente, archivada, esDeshacer = false) {
   const r = await api(`/api/cuentas/${encodeURIComponent(fuente)}/archivar`, { method: "POST", json: { archivada } });
   if (!r.ok) { showToast("No se pudo " + (archivada ? "archivar" : "desarchivar") + " la cuenta", "err"); return; }
   const j = await r.json();
   const extra = j.scraper === "pausado" ? ": su scraper quedó pausado" : j.scraper === "reanudado" ? ": su scraper se reanudó" : "";
-  showToast((archivada ? "Cuenta archivada" : "Cuenta desarchivada") + extra, "ok", 3500);
+  showToast((archivada ? "Cuenta archivada" : "Cuenta desarchivada") + extra, "ok", 4000,
+    esDeshacer ? {} : { acciones: [{ label: "Deshacer", onClick: () => archivarCuenta(fuente, !archivada, true) }] });
   await loadSaldos(); await loadCuentas();
   if (typeof refreshAfterDataChange === "function") refreshAfterDataChange();
 }
@@ -8656,7 +8710,7 @@ async function submitCreateCuenta() {
   const moneda   = document.getElementById("cc-moneda")?.value || "ARS";
   const scrSel   = document.getElementById("cc-scraper")?.value || "";
 
-  if (!nombre) { showToast("Ingresá un nombre", "err"); return; }
+  if (!nombre) { errorCampo(document.getElementById("cc-nombre"), "Ingresá un nombre."); return; }
 
   // Mapeo UI tipo → backend
   //   manual  → tipo=manual
@@ -8905,7 +8959,7 @@ async function saveNewUsuario() {
   const n = (document.getElementById("nuevo-usuario-input")?.value || "").trim();
   if (!n) { renderUsuarios(); return; }
   if ((_usuariosConfig.usuarios || []).includes(n)) {
-    showToast("Ya existe esa persona.", "err"); return;
+    errorCampo(document.getElementById("nuevo-usuario-input"), "Ya existe esa persona."); return;
   }
   _usuariosConfig.usuarios = [...(_usuariosConfig.usuarios || []), n];
   await _saveUsuariosConfig();
@@ -8942,7 +8996,7 @@ async function saveRenameUsuario(i) {
   const oldName = _usuariosConfig.usuarios[i];
   if (!newName || newName === oldName) { renderUsuarios(); return; }
   if ((_usuariosConfig.usuarios || []).some((u, j) => j !== i && u === newName)) {
-    showToast("Ya existe esa persona.", "err"); return;
+    errorCampo(inp, "Ya existe esa persona."); return;
   }
   _usuariosConfig.usuarios[i] = newName;
   // Propagate rename into fuente_usuario map
@@ -10303,9 +10357,9 @@ function _panelCategoria(idx, origen) {
 
   const guardar = async cerrar => {
     const nom = nombre.value.trim();
-    if (!nom) { showToast("Poné un nombre.", "err", 2500); nombre.focus(); return; }
+    if (!nom) { errorCampo(nombre, "Poné un nombre."); return; }
     if (_categoriasManaged.some((x, i) => i !== idx && x.nombre === nom)) {
-      showToast(`Ya existe "${nom}".`, "err", 3000); nombre.focus(); return;
+      errorCampo(nombre, `Ya existe «${nom}».`); return;
     }
     if (!nueva && nom !== viejo) {
       const res = await api(`/api/categorias/rename`, { method: "POST", json: { old: viejo, new: nom } });

@@ -108,16 +108,72 @@ function escHtml(s) {
 // crean y se quitan. En todos, clic en el fondo o Esc cierran el de más arriba
 // llamando a su función de cierre (que además limpia su estado).
 const _dlgStack = [];
-function showToast(msg, type = "ok", duration = 3500) {
+// Avisos, según DESIGN.md «Aviso y confirmación»:
+//  · salió bien / aviso → cápsula abajo, que se va sola (extra.acciones: Deshacer…)
+//  · falló algo         → alerta que hay que cerrar (extra.reintentar, extra.titulo)
+//  · falta un dato      → errorCampo(), junto al campo
+const _ICONO_AVISO = {
+  ok:   '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  warn: '<path d="M12 7v6M12 17v.2"/>',
+  info: '<path d="M12 11v6M12 7v.2"/>',
+};
+function showToast(msg, type = "ok", duration = 3500, extra = {}) {
+  const texto = String(msg).replace(/^[✓✗❌]\s*/u, "");
+  if (type === "err" && window.askConfirm) return _alertaError(texto, extra);
   const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">${escHtml(msg)}</span>
-    <button class="toast-close" onclick="this.closest('.toast').classList.remove('show')">✕</button>`;
+  const acciones = extra.acciones || [];
+  el.innerHTML = `<svg class="toast-icono" viewBox="0 0 24 24" aria-hidden="true">${_ICONO_AVISO[type] || _ICONO_AVISO.info}</svg>
+    <span class="toast-msg">${escHtml(texto)}</span>`;
+  acciones.forEach(a => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "toast-accion"; b.textContent = a.label;
+    b.onclick = e => { e.stopPropagation(); _ocultarToast(el); a.onClick(); };
+    el.appendChild(b);
+  });
   el.className = `toast toast-${type} show`;
-  // VoiceOver: los errores interrumpen (alert); el resto espera su turno (status).
-  el.setAttribute("role", type === "err" ? "alert" : "status");
-  el.setAttribute("aria-live", type === "err" ? "assertive" : "polite");
+  el.setAttribute("role", "status");
+  el.setAttribute("aria-live", "polite");
   clearTimeout(el._t); clearTimeout(el._s);
-  if (duration > 0) el._t = setTimeout(() => _ocultarToast(el), duration);
+  const ms = acciones.length ? Math.max(duration, 8000) : duration || 3500;
+  const esperar = () => { clearTimeout(el._t); el._t = setTimeout(() => _ocultarToast(el), ms); };
+  esperar();
+  el.onclick = () => _ocultarToast(el);
+  // Con botones no se va mientras se los está por usar.
+  el.onmouseenter = el.onfocusin = acciones.length ? () => clearTimeout(el._t) : null;
+  el.onmouseleave = el.onfocusout = acciones.length ? esperar : null;
+}
+const _erroresAbiertos = new Set();
+function _alertaError(texto, { reintentar, titulo } = {}) {
+  if (_erroresAbiertos.has(texto)) return;   // el mismo error no se apila
+  _erroresAbiertos.add(texto);
+  const corto = !titulo && texto.length <= 60;
+  askConfirm(corto ? "" : texto, {
+    title: titulo || (corto ? texto : "No se pudo completar"),
+    confirmLabel: reintentar ? "Reintentar" : "Entendido",
+    cancelLabel: "Ahora no", unico: !reintentar,
+  }).then(si => { _erroresAbiertos.delete(texto); if (si && reintentar) reintentar(); });
+}
+// Dato que falta o está mal: el mensaje va debajo del campo y se va al corregirlo.
+function errorCampo(campo, msg) {
+  if (!campo) return showToast(msg, "warn");
+  campo._quitarError?.();
+  const p = document.createElement("span");
+  p.className = "campo-error"; p.id = "err-" + (errorCampo.seq = (errorCampo.seq || 0) + 1);
+  p.setAttribute("role", "alert"); p.textContent = msg;
+  const tras = campo.closest("label") || campo;
+  tras === campo ? campo.after(p) : tras.appendChild(p);
+  campo.setAttribute("aria-invalid", "true");
+  campo.setAttribute("aria-describedby", p.id);
+  campo._quitarError = () => {
+    p.remove(); campo.removeAttribute("aria-invalid"); campo.removeAttribute("aria-describedby");
+    campo.removeEventListener("input", campo._quitarError);
+    campo.removeEventListener("change", campo._quitarError);
+    campo._quitarError = null;
+  };
+  campo.addEventListener("input", campo._quitarError);
+  campo.addEventListener("change", campo._quitarError);
+  campo.focus({ preventScroll: true });
+  p.scrollIntoView({ block: "nearest" });
 }
 // Sale con la misma curva con que entró (el aviso baja y se va hacia arriba).
 function _ocultarToast(el) {
@@ -297,6 +353,9 @@ function _abrirHoja(id, titulo, items, origen, onClose) {
       hoja.querySelectorAll(".hoja-item").forEach(b => { const ok = !q || norm(b.textContent).includes(q); b.hidden = !ok; if (ok) n++; });
       vacio.hidden = n > 0;
     });
+    hoja.addEventListener("keydown", e => {
+      if (e.target !== inp && e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) inp.focus();
+    });
     inp.addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); hoja.querySelector(".hoja-item:not([hidden])")?.click(); }
     });
@@ -314,21 +373,19 @@ function showConfirm(titulo, onConfirm, opts = {}) {
   // Devuelve si se confirmó (para quien necesite deshacer algo al cancelar).
   return askConfirm(mensaje, { title: titulo, ...resto }).then(ok => { if (ok) onConfirm(); return !!ok; });
 }
+// «Recordar» (desde la cápsula al categorizar): panel con la palabra editable.
 function showLearnPrompt(keyword, categoria, onConfirm) {
-  const el = document.getElementById("toast");
-  el.innerHTML = `<span class="toast-msg">¿Agregar keyword a "<strong>${escHtml(categoria)}</strong>"?</span>
-    <input id="t-inp" type="text" value="${escHtml(keyword)}" style="max-width:180px">
-    <button class="btn btn-sm btn-primary" id="t-ok">Agregar</button>
-    <button class="btn btn-sm" onclick="document.getElementById('toast').classList.remove('show')">No</button>`;
-  el.className = "toast toast-info show";
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 12000);
-  const inp = document.getElementById("t-inp");
-  const ok  = () => { const v = inp.value.trim(); el.classList.remove("show"); if (v) onConfirm(v); };
-  document.getElementById("t-ok").onclick = ok;
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); if (e.key === "Escape") el.classList.remove("show"); });
-  // En celular no enfocar solo: abriría el teclado y taparía la lista
-  if (!_mqCelular.matches) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  const inp = document.createElement("input");
+  inp.type = "text"; inp.value = keyword;
+  const agregar = cerrar => {
+    const v = inp.value.trim();
+    if (!v) return errorCampo(inp, "Escribí la palabra a recordar.");
+    cerrar(); onConfirm(v);
+  };
+  const panel = _abrirPanel("recordar-panel", "Recordar categoría",
+    [_campoPanel(`Cuando aparezca esta palabra, usar «${categoria}»`, inp)],
+    [{ label: "Agregar", primary: true, onClick: agregar }]);
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); agregar(panel.cerrar); } });
 }
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && _dlgStack.length) _dlgStack[_dlgStack.length - 1].onClose();

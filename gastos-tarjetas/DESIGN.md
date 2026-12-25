@@ -59,7 +59,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Quitar en fila | `.btn.btn-action.btn-quitar` (con `aria-label`) | borrar una fila de tabla en escritorio; rojo solo al pasar o enfocar | 44 | sm |
 | Mensaje de estado | `_msgTipo(el, "ok"/"err"/"")` → `.u-msg-ok` / `.u-msg-err` / `.u-msg` | resultado de una acción junto al botón; nunca `style.color` | | sm |
 | Campos de panel | `.gp-body label` | etiqueta arriba, campo a todo el ancho | 44 | sm / md |
-| Aviso y confirmación | `showToast`, `showConfirm`, `showLearnPrompt` | mensajes arriba. **Pedir un dato (agregar algo) no va en el aviso de arriba: se usa el panel de edición** (`_abrirPanel` + `_campoPanel`, acción principal «💾 …»), con la lista como `<select>` dentro del panel. `showPrompt` y `showSelectPrompt` se eliminaron | 44 | md |
+| Aviso y confirmación | `showToast(msg, tipo, ms, {acciones, reintentar, titulo})`, `errorCampo(campo, msg)`, `showConfirm`, `showLearnPrompt` | **Salió bien / aviso** (`ok`, `warn`, `info`): cápsula abajo que se va sola, con «Deshacer» cuando la acción se puede revertir. **Falló algo** (`err`): alerta que hay que cerrar; «Reintentar» si se puede repetir. **Dato que falta o está mal:** `errorCampo`, debajo del campo, nunca un aviso. Pedir un dato usa el panel (`_abrirPanel` + `_campoPanel`) | 44 | md |
 | Tabla / lista | `table.stack`, `_listRow` | ver "Tablas y listas" | | |
 | Fila de alta | `.fila-nueva` | alta en escritorio | | sm |
 | Lista + detalle | `.cuentas-md` > `.cuentas-lista` (`.cuenta-fila` > `.cf-abrir`) + `.cuentas-detalle` | Config → Cuentas: lista a la izquierda y detalle al lado desde 1200px; más angosto el detalle reemplaza a la lista y "← Cuentas" vuelve | 44 | |
@@ -492,7 +492,7 @@ para esto, aunque el motor no esté todavía:
 
 Solo `transform` y `opacity` (nada que toque el layout). Curva `--e-ios` (`cubic-bezier(.32,.72,0,1)`).
 - Hojas y paneles del celular: suben desde abajo (.42 s), se cierran arrastrando la manija hacia abajo.
-- Alertas y paneles centrados: fundido + escala .92→1 (.3 s). Avisos: bajan desde arriba (.45 s).
+- Alertas y paneles centrados: fundido + escala .92→1 (.3 s). Avisos: suben desde abajo (.45 s).
 - Hoy: cifra que cuenta y barra que se llena, una sola vez por período/base (.9 s). Solapas: fundido + 8 px.
 - Tirar para actualizar: todas las solapas menos Config, celular.
 - La salida de un diálogo es un «fantasma» (`_fantasma` en `core.js`). `prefers-reduced-motion` anula todo.

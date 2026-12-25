@@ -12,33 +12,37 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 
 
 
-/* ── Toast / notification bar ────────────────────────────────────────────────*/
+/* ── Aviso: cápsula abajo (DESIGN.md «Aviso y confirmación») ─────────────────*/
 
 .toast {
   display: none;
   position: fixed;
-  top: 52px;
-  left: 0; right: 0;
-  z-index: 300;
-  padding: .65rem 1.5rem;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 16px);
+  z-index: 600;
+  width: max-content; max-width: min(34rem, calc(100vw - 24px));
+  min-height: 44px; box-sizing: border-box;
+  padding: .3rem .6rem .3rem 1rem;
   font-size: var(--fs-md);
-  border-bottom: 2px solid transparent;
-  align-items: center;
-  gap: .75rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  background: var(--c-surface); color: var(--c-text);
+  border: 1px solid var(--c-border-strong); border-radius: 22px;
+  align-items: center; gap: .6rem;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18);
 }
 .toast.show   { display: flex; }
-.toast-ok     { background: var(--c-ok-bg); color: var(--text-ok); border-color: #6ee7b7; }
-.toast-err    { background: var(--c-danger-bg); color: var(--c-danger-text); border-color: var(--c-danger-border); }
-.toast-info   { background: var(--c-info-bg); color: var(--c-info-strong); border-color: #93c5fd; }
-.toast-warn   { background: var(--c-warn-bg); color: var(--c-warn-text); border-color: #fcd34d; }
-.toast-msg    { flex: 1; }
-.toast-close  {
-  background: none; border: none; cursor: pointer;
-  font-size: var(--fs-lg); opacity: .5; padding: 0 .2rem; line-height: 1;
+.toast-icono  { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.toast-ok   .toast-icono { color: var(--text-ok); }
+.toast-warn .toast-icono { color: var(--c-warn-text); }
+.toast-info .toast-icono { color: var(--c-info-strong); }
+.toast-msg    { flex: 1; min-width: 0; padding-right: .4rem; }
+.toast-accion {
+  flex: none; background: none; border: 0; cursor: pointer;
+  min-height: 36px; padding: 0 .6rem; border-radius: 18px;
+  font: inherit; font-weight: 600; color: var(--color-accent);
 }
-@media (any-hover: hover) { .toast-close:hover { opacity: 1; } }
-.toast input[type=text] { border: 1px solid var(--c-border-strong); min-width: 180px; }
+@media (any-hover: hover) { .toast-accion:hover { background: var(--c-surface-3); } }
+.campo-error { display: block; flex-basis: 100%; margin-top: .25rem; font-size: var(--fs-sm); color: var(--c-danger-text); white-space: normal; }
+[aria-invalid="true"] { border-color: var(--c-danger-border) !important; }
 
 /* ── Navbar ──────────────────────────────────────────────────────────────────*/
 
@@ -1294,7 +1298,6 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
   .navbar { padding: 0 .75rem; height: 46px; }
   .brand  { font-size: var(--fs-md); }
   .nav-right { gap: .6rem; }
-  .toast  { top: 46px; }
 
   .container {
     margin: .75rem auto;
@@ -2551,6 +2554,8 @@ table th.col-num, table td.col-num, td.monto { text-align: right; font-variant-n
 .gp-body { display: flex; flex-direction: column; gap: .75rem; }
 .gp-body label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--text-muted); }
 .gp-body :is(input, select) { width: 100%; min-width: 0; height: var(--tap); padding: 0 .6rem; font-size: var(--fs-md); border: 1px solid var(--c-border-strong); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text); }
+.gp-body .cat-input { width: 100%; min-height: 44px; box-sizing: border-box; padding: .5rem .75rem; border-radius: var(--r-md); font: inherit; font-size: var(--fs-md); color: var(--c-text); background: var(--c-surface); }
+.gp-body .cat-input.dirty { border-color: var(--c-border-strong); }
 .gp-body input[type="date"] { -webkit-appearance: none; appearance: none; }
 /* Qué hace la acción de una zona (antes solo en el title del botón) */
 .tw-zone-hint { margin: 0; padding: .2rem .6rem .4rem; font-size: var(--fs-xs); color: var(--text-muted); }
@@ -2604,9 +2609,6 @@ input.switch:checked::after { transform: translateX(20px); }
 
 /* En celular los avisos con campo y botones se acomodan en dos renglones */
 @media (max-width: 640px) {
-  .toast { flex-wrap: wrap; }
-  .toast .toast-msg { flex: 1 0 100%; }
-  .toast input, .toast select { flex: 1 1 0; min-width: 0; max-width: none !important; }
 }
 
 /* ── Movimientos en celular: buscador fijo + chips rápidos ─────────────────── */
@@ -3454,8 +3456,8 @@ html.fondo-trabado body { overflow: visible; }
 @keyframes mov-hoja-out  { to   { transform: translateY(100%); } }
 @keyframes mov-caja-in   { from { opacity: 0; transform: scale(.92); } }
 @keyframes mov-caja-out  { to   { opacity: 0; transform: scale(.96); } }
-@keyframes mov-aviso-in  { from { opacity: 0; transform: translateY(-100%); } }
-@keyframes mov-aviso-out { to   { opacity: 0; transform: translateY(-100%); } }
+@keyframes mov-aviso-in  { from { opacity: 0; transform: translate(-50%, 1rem); } }
+@keyframes mov-aviso-out { to   { opacity: 0; transform: translate(-50%, 1rem); } }
 @keyframes mov-sube      { from { opacity: 0; transform: translateY(8px); } }
 @keyframes mov-barra     { from { width: 0; } }
 

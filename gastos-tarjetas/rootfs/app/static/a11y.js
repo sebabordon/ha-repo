@@ -155,7 +155,7 @@
   //   → true si confirma, false si cancela / Esc / clic afuera.
   window.askConfirm = function askConfirm(message, opts = {}) {
     const { title = "Confirmar", confirmLabel = "✓ Confirmar",
-            cancelLabel = "❌ Cancelar", danger = false } = opts;
+            cancelLabel = "❌ Cancelar", danger = false, unico = false } = opts;
     return new Promise(resolve => {
       const prev = document.activeElement;
       const uid = "confirm-" + Date.now();
@@ -183,7 +183,7 @@
       bYes.type = "button";
       bYes.className = "btn " + (danger ? "btn-danger" : "btn-primary");
       bYes.textContent = sinEmoji(confirmLabel);
-      foot.append(bNo, bYes);
+      foot.append(...(unico ? [bYes] : [bNo, bYes]));
       box.append(h, p, foot);
       ov.appendChild(box);
       document.body.appendChild(ov);

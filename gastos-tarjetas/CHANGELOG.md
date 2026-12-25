@@ -1,3 +1,9 @@
+## 2.1.0
+
+- **Avisos nuevos:** lo que sale bien aparece en una cápsula abajo; lo que falla, en una alerta (con «Reintentar» al actualizar una cuenta); un dato faltante se marca junto al campo.
+- **Deshacer** al categorizar y al archivar una cuenta. «Recordar…» abre un panel con la palabra, en vez de la franja de arriba.
+- **Categoría en el editor de movimiento (PC):** se puede tipear para buscar, incluidas las subcategorías («gas» o «combustible gas»). En iPad con teclado, tipear en la hoja escribe en el buscador.
+
 ## 2.0.129
 
 - **Campo de categoría (PC y iPad):** al tipear queda marcada la mejor coincidencia, también si es una subcategoría, y Enter o Tab la eligen. No distingue acentos. Al entrar al campo se ve el árbol completo con la actual marcada.
