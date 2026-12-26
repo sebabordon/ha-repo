@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.12.0
+- The add-on now uses the host network (`host_network: true`), so it can reach a Pi-hole add-on on the same Home Assistant without a password: set `pihole_host` to `http://127.0.0.1:31415` and leave `pihole_pass` empty
+
 ## 1.11.1
 - The examples in the help texts use placeholder names, and `pihole_dns_suffix` now defaults to empty. Saved options are not changed.
 

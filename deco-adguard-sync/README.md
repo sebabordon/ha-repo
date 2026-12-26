@@ -41,8 +41,8 @@ The sync runs once on startup, then automatically every `sync_interval_minutes` 
 | `agh_user` | AdGuard Home username | `admin` |
 | `agh_pass` | AdGuard Home password | — |
 | `pihole_enabled` | Sync to Pi-hole (also needs `pihole_host`) | `true` |
-| `pihole_host` | Pi-hole v6 hostname, IP or URL; empty disables Pi-hole sync | `10.0.2.5` or `http://10.0.2.5:8080` |
-| `pihole_pass` | Pi-hole web/API password | — |
+| `pihole_host` | Pi-hole v6 hostname, IP or URL; empty disables Pi-hole sync. Pi-hole add-on on the same Home Assistant: `http://127.0.0.1:31415` | `10.0.2.5` or `http://10.0.2.5:8080` |
+| `pihole_pass` | Pi-hole web/API password; empty with `127.0.0.1:31415` | — |
 | `pihole_exempt_group` | Pi-hole group for `parental_exempt` devices (no parental lists) | `Adultos` |
 | `pihole_unfiltered_group` | Pi-hole group (no lists) for `unfiltered_devices` | `Unfiltered` |
 | `pihole_local_dns` | Write each device to Pi-hole `dns.hosts` (names + reverse DNS) | `true` |

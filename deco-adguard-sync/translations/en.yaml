@@ -47,10 +47,10 @@ configuration:
     description: "Sync devices to Pi-hole v6 as clients (also needs the host)."
   pihole_host:
     name: "Pi-hole · Host"
-    description: "Pi-hole v6 hostname, IP or URL, e.g. 10.0.2.5 or http://10.0.2.5:8080"
+    description: "Pi-hole v6 hostname, IP or URL, e.g. 10.0.2.5 or http://10.0.2.5:8080. Pi-hole add-on on this same Home Assistant: http://127.0.0.1:31415"
   pihole_pass:
     name: "Pi-hole · Password"
-    description: "Pi-hole web/API password"
+    description: "Pi-hole web/API password. Empty for the Pi-hole add-on on this same Home Assistant via 127.0.0.1:31415"
   pihole_exempt_group:
     name: "Pi-hole · Exempt group"
     description: "Group for parental-exempt devices: attach normal ad lists, not the adult ones. Created if missing."
