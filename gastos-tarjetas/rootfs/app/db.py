@@ -3988,6 +3988,16 @@ def get_movimientos_cuenta(fuente: str) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def set_categoria_si_vacia(gasto_id: int, categoria: str, categoria_fuente: str):
+    """Categoría automática, sin pisar una que ya se haya puesto."""
+    with _conn() as conn:
+        conn.execute(
+            "UPDATE gastos SET categoria = ?, categoria_fuente = ? "
+            "WHERE id = ? AND (categoria IS NULL OR categoria = '')",
+            (categoria, categoria_fuente, gasto_id),
+        )
+
+
 def insert_movimiento_manual(
     fuente: str, fecha: str, descripcion: str,
     monto: float, moneda: str, categoria: str = None, usuario: str = None,

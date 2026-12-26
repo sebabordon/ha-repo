@@ -1,3 +1,8 @@
+## 2.1.4
+
+- **Guardar un movimiento ya no queda mudo ni duplica:** si el servidor tardaba o la conexión se cortaba, el panel quedaba abierto sin aviso y cada toque en «Guardar» creaba otro movimiento. Ahora el botón dice «Guardando…» y no responde hasta terminar, un corte o una demora de más de 20 s se avisa, y reintentar no duplica.
+- **El alta responde enseguida:** las reglas se aplican al momento; el historial y la IA categorizan después de guardar (la categoría aparece al actualizar).
+
 ## 2.1.3
 
 - **Resumen de Movimientos:** egresos e ingresos alineados por moneda; lo que no suma (transferencias, pagos de tarjeta, «no cuenta») se ve tocando el ⓘ.

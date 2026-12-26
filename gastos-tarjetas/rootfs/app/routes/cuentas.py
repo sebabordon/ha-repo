@@ -1,5 +1,9 @@
+import asyncio
+import logging
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, UploadFile, File, Form
+from ai_categorizer import _cfg
+from categorizer import categorize_by_rules
 from auth import require_auth
 from uploads import leer_subida, TOPE_RESUMEN
 from db import (
@@ -8,9 +12,11 @@ from db import (
     delete_cuenta_any, count_gastos_cuenta, update_cuenta_parser,
     get_movimientos_cuenta, insert_movimiento_manual, delete_movimiento_manual,
     split_iol_multi_to_ars, reorder_cuentas, set_cuenta_archivada,
+    set_categoria_si_vacia,
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.get("/cuentas")
@@ -298,18 +304,20 @@ async def upload_cuenta(fuente: str, request: Request,
     )
 
 
-async def _categorizar_nuevo(descripcion: str, monto: float, fuente: str):
-    """Categoría para un movimiento cargado sin ella: reglas y, con la IA automática
-    activada, historial e IA. Nunca impide guardarlo."""
+def _categorizar_despues(gasto_id: int, descripcion: str, monto: float, fuente: str):
+    """Historial e IA para un alta que ninguna regla categorizó. Corre después de
+    responder, en otro hilo: la IA puede tardar y no tiene que frenar el guardado."""
     try:
-        from ai_categorizer import _cfg
-        from categorizer import categorize, categorize_by_rules
-        if _cfg()["auto"]:
-            return await categorize(descripcion, monto=monto, fuente=fuente)
-        cat = categorize_by_rules(descripcion, monto=monto, fuente=fuente)
-        return cat, "regla" if cat else None
+        from categorizer import categorize
+        cat, origen = asyncio.run(categorize(descripcion, monto=monto, fuente=fuente))
+        if cat:
+            set_categoria_si_vacia(gasto_id, cat, origen)
     except Exception:
-        return None, None
+        logger.warning("No se pudo categorizar el movimiento %s", gasto_id, exc_info=True)
+
+
+# Altas ya hechas (clave del formulario + datos → id), para que un reintento no duplique.
+_altas: dict[tuple, int] = {}
 
 
 @router.get("/cuentas/{fuente}/movimientos")
@@ -319,8 +327,8 @@ def get_movs(fuente: str, request: Request):
 
 
 @router.post("/cuentas/{fuente}/movimientos")
-async def post_mov(fuente: str, body: dict, request: Request):
-    require_auth(request)
+async def post_mov(fuente: str, body: dict, request: Request, tareas: BackgroundTasks):
+    user = require_auth(request)
     fecha       = (body.get("fecha") or "").strip()
     descripcion = (body.get("descripcion") or "").strip()
     monto_raw   = body.get("monto")
@@ -333,11 +341,22 @@ async def post_mov(fuente: str, body: dict, request: Request):
     except ValueError:
         raise HTTPException(400, "monto inválido")
     usuario     = (body.get("usuario") or "").strip() or None
+    clave = body.get("clave")
+    alta = (user.get("email"), clave, fuente, fecha, descripcion, monto, moneda, categoria, usuario)
+    if clave and alta in _altas:
+        return {"ok": True, "id": _altas[alta]}
     origen = "manual"
     if not categoria:
-        categoria, origen = await _categorizar_nuevo(descripcion, monto, fuente)
+        categoria = categorize_by_rules(descripcion, monto=monto, fuente=fuente)
+        origen = "regla"
     new_id = insert_movimiento_manual(fuente, fecha, descripcion, monto, moneda, categoria, usuario,
                                       categoria_fuente=origen)
+    if clave:
+        _altas[alta] = new_id
+        while len(_altas) > 200:
+            del _altas[next(iter(_altas))]
+    if not categoria and _cfg()["auto"]:
+        tareas.add_task(_categorizar_despues, new_id, descripcion, monto, fuente)
     return {"ok": True, "id": new_id}
 
 

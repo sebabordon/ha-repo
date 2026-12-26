@@ -3663,15 +3663,40 @@ function closeGastoPanel() {
   _panel = null;
 }
 
-async function saveGastoPanel() {
+// Un guardado a la vez: mientras viaja, los botones dicen «Guardando…» y no responden,
+// y un corte de red avisa en vez de quedar mudo.
+let _guardando = false;
+async function _conGuardando(botones, fn) {
+  if (_guardando) return;
+  _guardando = true;
+  const antes = [...botones].map(b => [b, b.innerHTML]);
+  antes.forEach(([b]) => { b.disabled = true; if (b.textContent.trim().length > 1) b.textContent = "Guardando…"; });
+  try { await fn(); }
+  catch (e) {
+    console.warn("guardar:", e);
+    showToast("No se pudo confirmar el guardado: revisá la conexión y volvé a guardar.", "err");
+  } finally {
+    _guardando = false;
+    antes.forEach(([b, html]) => { b.disabled = false; b.innerHTML = html; });
+  }
+}
+// Identifica un alta: si se reintenta la misma, el servidor no la duplica.
+const _claveAlta = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+function saveGastoPanel() {
+  return _conGuardando(document.querySelectorAll("#gasto-panel .hdr-der, #gasto-panel .gp-footer .btn-primary"), _guardarPanel);
+}
+
+async function _guardarPanel() {
   if (!_panel || !_catPanelValida()) return;
+  const panel = _panel;
   const val = id => document.getElementById(id).value.trim();
   if (_panel.nuevo) {
     const ok = await _guardarNuevo({
-      fuente: val("gp-cuenta"), fecha: val("gp-fecha"), desc: val("gp-desc"), tipo: val("gp-tipo"),
+      clave: panel.clave, fuente: val("gp-cuenta"), fecha: val("gp-fecha"), desc: val("gp-desc"), tipo: val("gp-tipo"),
       importe: val("gp-importe"), moneda: val("gp-moneda"), categoria: val("gp-cat"), usuario: val("gp-persona"),
     }, Object.fromEntries(["cuenta:fuente", "fecha:fecha", "desc:desc", "importe:importe"].map(p => p.split(":")).map(([id, k]) => [k, document.getElementById("gp-" + id)])));
-    if (ok) { closeGastoPanel(); refreshAfterDataChange(); }
+    if (ok) { if (_panel === panel) closeGastoPanel(); refreshAfterDataChange(); }
     return;
   }
   const { g, tr } = _panel;
@@ -4270,7 +4295,7 @@ function _llenarCuentas(sel, selMoneda, cuentas) {
   if (tiene(inicial)) { sel.value = inicial; sel.onchange(); }
 }
 
-async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }, campos = {}) {
+async function _guardarNuevo({ clave, fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }, campos = {}) {
   const abs = Math.abs(_parseMonto(importe));
   const mal = !fuente ? [campos.fuente, "Elegí una cuenta."]
     : !fecha ? [campos.fecha, "Elegí la fecha."]
@@ -4279,8 +4304,9 @@ async function _guardarNuevo({ fuente, fecha, desc, tipo, importe, moneda, categ
   if (mal) { errorCampo(...mal); return false; }
   const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/movimientos`, {
     method: "POST",
+    signal: AbortSignal.timeout(20000),
     // positivo = egreso, negativo = ingreso
-    json: { fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
+    json: { clave, fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
             categoria: categoria || null, usuario: usuario || null },
   });
   if (!res.ok) { showToast("Error al guardar.", "err"); return false; }
@@ -4296,6 +4322,7 @@ function _cerrarFilaNueva() {
 function _abrirFilaNueva(cuentas) {
   const tr = document.createElement("tr");
   tr.className = "fila-nueva";
+  const clave = _claveAlta();
   tr.innerHTML = `
     <td class="col-date"><input class="fecha-input" type="date" aria-label="Fecha" value="${_hoyLocal()}"></td>
     <td><input class="nv-desc" type="text" aria-label="Descripción" placeholder="Descripción"></td>
@@ -4314,14 +4341,14 @@ function _abrirFilaNueva(cuentas) {
   const q = c => tr.querySelector(c);
   _llenarCuentas(q(".nv-cuenta"), q(".nv-moneda"), cuentas);
   _setupCatAC(q(".cat-input"), "");
-  const guardar = async () => {
+  const guardar = () => _conGuardando([q(".nv-ok")], async () => {
     const ok = await _guardarNuevo({
-      fuente: q(".nv-cuenta").value, fecha: q(".fecha-input").value, desc: q(".nv-desc").value.trim(),
+      clave, fuente: q(".nv-cuenta").value, fecha: q(".fecha-input").value, desc: q(".nv-desc").value.trim(),
       tipo: q(".nv-tipo").value, importe: q(".nv-monto").value, moneda: q(".nv-moneda").value,
       categoria: q(".cat-input").value.trim(), usuario: q(".nv-persona").value,
     }, { fuente: q(".nv-cuenta"), fecha: q(".fecha-input"), desc: q(".nv-desc"), importe: q(".nv-monto") });
-    if (ok) { _cerrarFilaNueva(); refreshAfterDataChange(); }
-  };
+    if (ok) { if (_nuevoRow === tr) _cerrarFilaNueva(); refreshAfterDataChange(); }
+  });
   q(".nv-ok").onclick = guardar;
   q(".nv-no").onclick = _cerrarFilaNueva;
   tr.addEventListener("keydown", e => {
@@ -4341,7 +4368,7 @@ function _modoPanel(nuevo) {
 }
 
 function _abrirPanelNuevo(cuentas) {
-  _panel = { nuevo: true };
+  _panel = { nuevo: true, clave: _claveAlta() };
   const el = id => document.getElementById(id);
   _modoPanel(true);
   el("gp-monto").textContent = "Nuevo movimiento";
