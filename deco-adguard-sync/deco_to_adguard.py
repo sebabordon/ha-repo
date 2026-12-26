@@ -1480,7 +1480,11 @@ def main() -> None:
     use_ph = not args.no_upload and bool(args.pihole_host)
     pihole_pass = None
     if use_ph:
-        pihole_pass = args.pihole_pass or getpass.getpass("[?] Contrasena de Pi-hole: ")
+        # Vacio es valido: el add-on de Pi-hole no tiene password en 127.0.0.1.
+        # Solo se pregunta a mano; dentro del add-on no hay terminal.
+        pihole_pass = args.pihole_pass
+        if not pihole_pass and sys.stdin.isatty():
+            pihole_pass = getpass.getpass("[?] Contrasena de Pi-hole: ")
     use_kuma = not args.no_upload and bool(args.kuma_url)
     kuma_pass = None
     if use_kuma:

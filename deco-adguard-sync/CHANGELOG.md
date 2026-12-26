@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.12.1
+- An empty `pihole_pass` no longer crashes the add-on (it tried to prompt for the password)
+
 ## 1.12.0
 - The add-on now uses the host network (`host_network: true`), so it can reach a Pi-hole add-on on the same Home Assistant without a password: set `pihole_host` to `http://127.0.0.1:31415` and leave `pihole_pass` empty
 
