@@ -1,3 +1,7 @@
+## 2.2.1
+
+- **Extracción categorizada del lado del efectivo:** si se le ponía categoría a la entrada creada en efectivo, quedaba como un ingreso (en positivo). Ahora la categoría pasa al movimiento del banco, que queda como gasto, y la entrada se borra; igual que al categorizar el lado del banco.
+
 ## 2.2.0
 
 - **Cargar movimientos sin conexión:** si el alta no llega al servidor, queda en el equipo, arriba de Movimientos con la marca «Pendiente», y se envía sola cuando vuelve la conexión (con la app abierta). No se duplica aunque se haya llegado a recibir. Editar y borrar siguen necesitando conexión.

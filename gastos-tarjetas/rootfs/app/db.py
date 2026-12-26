@@ -2764,25 +2764,42 @@ def list_categorias() -> list[str]:
 
 def _soltar_punta_sin_transferencia(gasto_id: int) -> Optional[str]:
     """Un movimiento que deja de ser transferencia (p. ej. una extracción que se gastó
-    entera) no puede conservar la entrada creada en la otra cuenta: la borra y lo saca de
-    la conversión automática para que no vuelva. Devuelve el nombre de esa cuenta."""
+    entera) no puede conservar la entrada creada en la otra cuenta. Se puede categorizar
+    cualquiera de las dos puntas: queda el movimiento original (con la categoría), se borra
+    la entrada creada y el original sale de la conversión automática para que no vuelva.
+    Devuelve el nombre de la cuenta de la entrada borrada."""
     g = get_gasto(gasto_id)
     if not g or not g.get("categoria") or g.get("tipo_mov") in ("transferencia", "pago_tarjeta"):
         return None
     with _conn() as conn:
-        otra = conn.execute(
-            """SELECT o.id, c.nombre FROM transfer_pairs tp
+        fila = conn.execute(
+            """SELECT o.id, o.archivo_origen, o.descripcion, o.fuente FROM transfer_pairs tp
                  JOIN gastos o ON o.id = CASE WHEN tp.id_out = ? THEN tp.id_in ELSE tp.id_out END
-                 LEFT JOIN cuentas c ON c.fuente = o.fuente
-                WHERE (tp.id_out = ? OR tp.id_in = ?) AND o.archivo_origen = 'manual'
-                  AND (o.descripcion LIKE 'Extracción %' OR o.descripcion LIKE 'Transferencia desde %'
-                       OR o.descripcion LIKE 'Transferencia hacia %')""",
+                WHERE (tp.id_out = ? OR tp.id_in = ?)""",
             (gasto_id, gasto_id, gasto_id)).fetchone()
-    if not otra:
+    if not fila:
         return None
-    ignorar_extracciones([gasto_id])
-    delete_gasto_any(otra["id"])
-    return otra["nombre"]
+
+    def creada(m):
+        return m["archivo_origen"] == "manual" and str(m["descripcion"]).startswith(
+            ("Extracción ", "Transferencia desde ", "Transferencia hacia "))
+
+    otra = dict(fila)
+    if creada(otra):
+        original_id, entrada = gasto_id, otra
+    elif creada(g):
+        # Se categorizó la entrada creada: la categoría es del movimiento original.
+        original_id, entrada = otra["id"], g
+        with _conn() as conn:
+            conn.execute("UPDATE gastos SET categoria=?, categoria_fuente='manual' WHERE id=?",
+                         (g["categoria"], original_id))
+    else:
+        return None
+    with _conn() as conn:
+        c = conn.execute("SELECT nombre FROM cuentas WHERE fuente=?", (entrada["fuente"],)).fetchone()
+    ignorar_extracciones([original_id])
+    delete_gasto_any(entrada["id"])
+    return c["nombre"] if c else None
 
 
 def update_categoria(gasto_id: int, categoria: str) -> Optional[str]:
