@@ -3583,7 +3583,7 @@ function openGastoPanel(g, tr) {
     dst.disabled = !!actual && !ops.some(c => c.fuente === actual);   // la otra punta viene de un resumen: no se mueve
   }
   // Lo cargado a mano no tiene resumen que lo respalde: se le puede corregir el monto.
-  _panel.montoEditable = ao === "manual" && !g.partes && !g.par && !g.tipo_mov;
+  _panel.montoEditable = ao === "manual" && !g.partes && !g.vinculado && !g.tipo_mov;
   if (_panel.montoEditable) {
     document.querySelector("#gasto-panel .gp-importe").style.display = "";
     el("gp-moneda").parentElement.style.display = "none";
@@ -3737,8 +3737,11 @@ async function _guardarPanel() {
   if (cambioFecha) pedidos.push(patch("fecha", { fecha }).then(r => { if (r.ok) g.fecha = fecha; return r.ok; }));
   if (persona !== (g.usuario || "")) pedidos.push(patch("usuario", { usuario: persona }).then(r => { if (r.ok) g.usuario = persona; return r.ok; }));
   const oks = await Promise.all(pedidos);
-  if (cat !== (g.categoria || "")) {
-    const ok = await guardarCategoria(g.id, cat, { previa: g.categoria || "", recordar: !!cat && document.getElementById("gp-recordar").checked });
+  const cambioCat = cat !== (g.categoria || "");
+  // Vinculado pero ya sin ser transferencia: quedó la entrada creada en la otra cuenta.
+  // Guardar reenvía la categoría para que el servidor lo acomode.
+  if (cambioCat || (cat && g.vinculado && !g.tipo_mov)) {
+    const ok = await guardarCategoria(g.id, cat, { previa: g.categoria || "", recordar: cambioCat && !!cat && document.getElementById("gp-recordar").checked });
     if (ok) g.categoria = cat;
     oks.push(ok);
   }

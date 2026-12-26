@@ -1,3 +1,8 @@
+## 2.2.2
+
+- **Una extracción que ya había quedado en positivo** se arregla abriéndola y tocando «Guardar».
+- «Editar» ya no ofrece cambiar el monto de un movimiento vinculado con otro (antes lo mostraba y después lo rechazaba).
+
 ## 2.2.1
 
 - **Extracción categorizada del lado del efectivo:** si se le ponía categoría a la entrada creada en efectivo, quedaba como un ingreso (en positivo). Ahora la categoría pasa al movimiento del banco, que queda como gasto, y la entrada se borra; igual que al categorizar el lado del banco.

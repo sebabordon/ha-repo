@@ -1736,6 +1736,11 @@ def _agregar_par_transferencia(conn, gastos: list[dict]) -> None:
     """A cada movimiento de tipo transferencia/pago de tarjeta que tiene su otra punta
     vinculada (tabla transfer_pairs) le agrega `par` = {id, fuente, monto, moneda, fecha},
     para mostrar la transferencia en una sola fila «origen → destino»."""
+    # `vinculado`: tiene otra punta, aunque ya no sea de tipo transferencia.
+    unidos = {i for r in conn.execute("SELECT id_out, id_in FROM transfer_pairs") for i in r}
+    for g in gastos:
+        if g["id"] in unidos:
+            g["vinculado"] = True
     ids = [int(g["id"]) for g in gastos if g.get("tipo_mov")]
     if not ids:
         return
