@@ -334,6 +334,8 @@ def init_db():
                 import_id INTEGER
             )
         """)
+        # Altas ya recibidas (clave que pone el navegador): un reenvío no duplica.
+        conn.execute("CREATE TABLE IF NOT EXISTS altas (clave TEXT PRIMARY KEY, gasto_id INTEGER NOT NULL)")
         gcols = {r[1] for r in conn.execute("PRAGMA table_info(gastos)").fetchall()}
         if "usuario" not in gcols:
             conn.execute("ALTER TABLE gastos ADD COLUMN usuario TEXT")
@@ -3998,10 +4000,34 @@ def set_categoria_si_vacia(gasto_id: int, categoria: str, categoria_fuente: str)
         )
 
 
+def alta_previa(clave: str) -> Optional[int]:
+    with _conn() as conn:
+        row = conn.execute("SELECT gasto_id FROM altas WHERE clave=?", (clave,)).fetchone()
+    return row[0] if row else None
+
+
+def update_monto_manual(gasto_id: int, monto: float) -> Optional[str]:
+    """Cambia el monto (con signo) de un movimiento cargado a mano. Devuelve por qué
+    no se puede, o None si se cambió."""
+    with _conn() as conn:
+        g = conn.execute("SELECT fuente, archivo_origen, tipo_mov FROM gastos WHERE id=?",
+                         (gasto_id,)).fetchone()
+        if not g or g["archivo_origen"] != "manual":
+            return "Solo se puede cambiar el monto de lo cargado a mano."
+        if g["tipo_mov"] or conn.execute("SELECT 1 FROM transfer_pairs WHERE id_out=? OR id_in=?",
+                                         (gasto_id, gasto_id)).fetchone():
+            return "Es parte de una transferencia o un pago: desvinculalo primero."
+        if conn.execute("SELECT 1 FROM gasto_partes WHERE gasto_id=?", (gasto_id,)).fetchone():
+            return "Está dividido en partes: quitá la división primero."
+        conn.execute("UPDATE gastos SET monto=? WHERE id=?", (str(monto), gasto_id))
+    recalc_cuenta_saldo(g["fuente"])
+    return None
+
+
 def insert_movimiento_manual(
     fuente: str, fecha: str, descripcion: str,
     monto: float, moneda: str, categoria: str = None, usuario: str = None,
-    categoria_fuente: str = "manual",
+    categoria_fuente: str = "manual", clave: Optional[str] = None,
 ) -> int:
     with _conn() as conn:
         conn.execute(
@@ -4012,6 +4038,8 @@ def insert_movimiento_manual(
              categoria or None, categoria_fuente if categoria else None, "manual", usuario or None),
         )
         new_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+        if clave:
+            conn.execute("INSERT INTO altas (clave, gasto_id) VALUES (?,?)", (clave, new_id))
     recalc_cuenta_saldo(fuente)
     return new_id
 

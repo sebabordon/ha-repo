@@ -57,7 +57,7 @@ function api(path, opts = {}) {
     let p = _enCurso.get(path);
     if (!p) {
       _fetchPendientes++;
-      p = fetch(BASE + path).finally(() => { _fetchPendientes--; if (_enCurso.get(path) === p) _enCurso.delete(path); });
+      p = _leer(path).finally(() => { _fetchPendientes--; if (_enCurso.get(path) === p) _enCurso.delete(path); });
       _enCurso.set(path, p);
     }
     return p.then(r => r.clone());
@@ -66,6 +66,24 @@ function api(path, opts = {}) {
   return fetch(BASE + path, init).finally(() => { _fetchPendientes--; });
 }
 const _enCurso = new Map();
+
+// Lo que necesita el formulario de alta se guarda para poder cargar un movimiento
+// sin conexión. Con copia guardada, no se espera más de 8 s al servidor.
+const _SIN_RED = new Set(["/api/cuentas", "/api/config/efectivo", "/api/config/usuarios",
+  "/api/categorias", "/api/categorias/hierarchy", "/api/categorias/emojis"]);
+function _leer(path) {
+  if (!_SIN_RED.has(path) || !window.USER_KEY) return fetch(BASE + path);
+  const clave = `offline:${window.USER_KEY}:${path}`;
+  let copia = null;
+  try { copia = localStorage.getItem(clave); } catch { /* sin almacenamiento */ }
+  return fetch(BASE + path, copia ? { signal: AbortSignal.timeout(8000) } : {}).then(async r => {
+    if (r.ok) { try { localStorage.setItem(clave, await r.clone().text()); } catch { /* lleno */ } }
+    return r;
+  }, e => {
+    if (copia) return new Response(copia, { headers: { "Content-Type": "application/json" } });
+    throw e;
+  });
+}
 
 // Lo último que mostró Hoy queda guardado en el navegador (por usuario: la clave
 // lleva USER_KEY, que pone el servidor). Al abrir la app se dibuja al instante y se
@@ -93,7 +111,7 @@ async function _apiConCache(path, render) {
 // Al salir se borra lo guardado (la próxima persona en el navegador no lo ve).
 function _borrarCacheHoy() {
   try {
-    Object.keys(localStorage).filter(k => k.startsWith("hoy-cache:")).forEach(k => localStorage.removeItem(k));
+    Object.keys(localStorage).filter(k => k.startsWith("hoy-cache:") || k.startsWith("offline:")).forEach(k => localStorage.removeItem(k));
   } catch { /* sin almacenamiento */ }
 }
 
@@ -1104,7 +1122,7 @@ window._fantasma = _fantasma;
       const sub = document.querySelector(".gtab.active")?.dataset.gtab;
       if (sub === "transferencias") return [loadTransferWorkspace()];
       if (sub === "duplicados") return [loadDuplicates()];
-      return [loadGastos()];
+      return [_enviarPendientes(), loadGastos()];
     },
     "tab-cuotas": () => [loadCuotas(), loadPagos(), loadVencProximos()],
     "tab-presupuesto": () => [loadTcConfig(), loadPresupuesto(), loadPresupuestoUsuario()],

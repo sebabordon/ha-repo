@@ -12,7 +12,7 @@ from db import (
     delete_cuenta_any, count_gastos_cuenta, update_cuenta_parser,
     get_movimientos_cuenta, insert_movimiento_manual, delete_movimiento_manual,
     split_iol_multi_to_ars, reorder_cuentas, set_cuenta_archivada,
-    set_categoria_si_vacia,
+    set_categoria_si_vacia, alta_previa,
 )
 
 router = APIRouter()
@@ -316,10 +316,6 @@ def _categorizar_despues(gasto_id: int, descripcion: str, monto: float, fuente: 
         logger.warning("No se pudo categorizar el movimiento %s", gasto_id, exc_info=True)
 
 
-# Altas ya hechas (clave del formulario + datos → id), para que un reintento no duplique.
-_altas: dict[tuple, int] = {}
-
-
 @router.get("/cuentas/{fuente}/movimientos")
 def get_movs(fuente: str, request: Request):
     require_auth(request)
@@ -328,7 +324,7 @@ def get_movs(fuente: str, request: Request):
 
 @router.post("/cuentas/{fuente}/movimientos")
 async def post_mov(fuente: str, body: dict, request: Request, tareas: BackgroundTasks):
-    user = require_auth(request)
+    require_auth(request)
     fecha       = (body.get("fecha") or "").strip()
     descripcion = (body.get("descripcion") or "").strip()
     monto_raw   = body.get("monto")
@@ -342,19 +338,16 @@ async def post_mov(fuente: str, body: dict, request: Request, tareas: Background
         raise HTTPException(400, "monto inválido")
     usuario     = (body.get("usuario") or "").strip() or None
     clave = body.get("clave")
-    alta = (user.get("email"), clave, fuente, fecha, descripcion, monto, moneda, categoria, usuario)
-    if clave and alta in _altas:
-        return {"ok": True, "id": _altas[alta]}
+    # Sin ningún await hasta el insert: dos envíos de la misma clave no se cruzan.
+    previa = alta_previa(clave) if clave else None
+    if previa is not None:
+        return {"ok": True, "id": previa}
     origen = "manual"
     if not categoria:
         categoria = categorize_by_rules(descripcion, monto=monto, fuente=fuente)
         origen = "regla"
     new_id = insert_movimiento_manual(fuente, fecha, descripcion, monto, moneda, categoria, usuario,
-                                      categoria_fuente=origen)
-    if clave:
-        _altas[alta] = new_id
-        while len(_altas) > 200:
-            del _altas[next(iter(_altas))]
+                                      categoria_fuente=origen, clave=clave)
     if not categoria and _cfg()["auto"]:
         tareas.add_task(_categorizar_despues, new_id, descripcion, monto, fuente)
     return {"ok": True, "id": new_id}

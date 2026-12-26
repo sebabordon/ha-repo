@@ -14,7 +14,7 @@ from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extra
                 detect_transfers, detect_card_payments, mark_transfers,
                 get_transfer_candidates, get_existing_transfer_pairs, unmark_transfers,
                 ignore_transfer_pair, unignore_transfer_pair, get_ignored_transfer_pairs,
-                update_categoria, update_usuario, update_gasto_fecha,
+                update_categoria, update_usuario, update_gasto_fecha, update_monto_manual,
                 update_descripcion_editada,
                 delete_all_gastos, get_gasto, delete_gasto_manual,
                 delete_gasto_any,
@@ -476,6 +476,23 @@ def patch_categoria(gasto_id: int, body: dict, request: Request):
             sugerencia = None
     return {"ok": True, "sugerencia_keyword": sugerencia, "categoria": categoria,
             "punta_borrada": punta_borrada}
+
+
+@router.patch("/gastos/{gasto_id}/monto")
+def patch_monto(gasto_id: int, body: dict, request: Request):
+    require_auth(request)
+    from fastapi import HTTPException
+    try:
+        monto = abs(float(body.get("monto")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "monto inválido")
+    if not 0 < monto < float("inf"):
+        raise HTTPException(400, "monto inválido")
+    # positivo = egreso, negativo = ingreso
+    error = update_monto_manual(gasto_id, -monto if body.get("tipo") == "ingreso" else monto)
+    if error:
+        raise HTTPException(409, error)
+    return {"ok": True}
 
 
 @router.patch("/gastos/{gasto_id}/fecha")

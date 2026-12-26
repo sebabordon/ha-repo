@@ -1854,7 +1854,11 @@ if (_logoutLink) {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map(r => r.unregister()));
       }
-      try { localStorage.clear(); } catch (_) {}
+      try {
+        const sinEnviar = Object.entries(localStorage).filter(([k]) => k.startsWith("altas-pendientes:"));
+        localStorage.clear();
+        sinEnviar.forEach(([k, v]) => localStorage.setItem(k, v));
+      } catch (_) {}
     } catch (_) {
       /* best-effort — igual navegamos al logout */
     }
@@ -3578,6 +3582,14 @@ function openGastoPanel(g, tr) {
     dst.value = actual;
     dst.disabled = !!actual && !ops.some(c => c.fuente === actual);   // la otra punta viene de un resumen: no se mueve
   }
+  // Lo cargado a mano no tiene resumen que lo respalde: se le puede corregir el monto.
+  _panel.montoEditable = ao === "manual" && !g.partes && !g.par && !g.tipo_mov;
+  if (_panel.montoEditable) {
+    document.querySelector("#gasto-panel .gp-importe").style.display = "";
+    el("gp-moneda").parentElement.style.display = "none";
+    el("gp-tipo").value = _isEgreso(g.monto) ? "egreso" : "ingreso";
+    el("gp-importe").value = String(Math.abs(parseFloat(g.monto))).replace(".", ",");
+  }
   _gpCatCambio();
   _showDialog("gasto-panel", closeGastoPanel);
 }
@@ -3696,7 +3708,8 @@ async function _guardarPanel() {
       clave: panel.clave, fuente: val("gp-cuenta"), fecha: val("gp-fecha"), desc: val("gp-desc"), tipo: val("gp-tipo"),
       importe: val("gp-importe"), moneda: val("gp-moneda"), categoria: val("gp-cat"), usuario: val("gp-persona"),
     }, Object.fromEntries(["cuenta:fuente", "fecha:fecha", "desc:desc", "importe:importe"].map(p => p.split(":")).map(([id, k]) => [k, document.getElementById("gp-" + id)])));
-    if (ok) { if (_panel === panel) closeGastoPanel(); refreshAfterDataChange(); }
+    if (ok && _panel === panel) closeGastoPanel();
+    if (ok === "enviado") refreshAfterDataChange();
     return;
   }
   const { g, tr } = _panel;
@@ -3708,6 +3721,18 @@ async function _guardarPanel() {
   const fecha = val("gp-fecha"), persona = val("gp-persona"), cat = document.getElementById("gp-cat").value;
   const cambioFecha = !!fecha && fecha !== String(g.fecha).slice(0, 10);
   const pedidos = [];
+  let cambioMonto = false;
+  if (panel.montoEditable) {
+    const abs = Math.abs(_parseMonto(val("gp-importe")));
+    if (!(abs > 0)) return errorCampo(document.getElementById("gp-importe"), "Ingresá un monto mayor que cero.");
+    const nuevo = val("gp-tipo") === "ingreso" ? -abs : abs;
+    if (nuevo !== parseFloat(g.monto)) {
+      const r = await api(`/api/gastos/${g.id}/monto`, { method: "PATCH", json: { monto: abs, tipo: val("gp-tipo") } });
+      if (!r.ok) { const e = await r.json().catch(() => ({})); return showToast(e.detail || "No se pudo cambiar el monto.", "err"); }
+      g.monto = String(nuevo);
+      cambioMonto = true;
+    }
+  }
   if (override !== (g.descripcion_editada || "")) pedidos.push(patch("descripcion", { descripcion_editada: override }).then(r => { if (r.ok) g.descripcion_editada = override; return r.ok; }));
   if (cambioFecha) pedidos.push(patch("fecha", { fecha }).then(r => { if (r.ok) g.fecha = fecha; return r.ok; }));
   if (persona !== (g.usuario || "")) pedidos.push(patch("usuario", { usuario: persona }).then(r => { if (r.ok) g.usuario = persona; return r.ok; }));
@@ -3732,7 +3757,7 @@ async function _guardarPanel() {
   }
   if (oks.includes(false)) { showToast("No se pudo guardar todo.", "err"); return; }
   closeGastoPanel();
-  if (cambioDst) { await loadSaldos(); await loadGastos(); refreshAfterDataChange(); return; }
+  if (cambioDst || cambioMonto) { await loadSaldos(); await loadGastos(); refreshAfterDataChange(); return; }
   if (cambioNC) { await loadGastos(); refreshAfterDataChange(); return; }   // los totales cambian
   if (!tr) { refreshAfterDataChange(); return; }   // abierto desde Hoy, sin fila de tabla
   if (cambioFecha) { refreshAfterDataChange(); return; }   // Hoy, gráficos y saldos también dependen de la fecha
@@ -4295,6 +4320,7 @@ function _llenarCuentas(sel, selMoneda, cuentas) {
   if (tiene(inicial)) { sel.value = inicial; sel.onchange(); }
 }
 
+// Devuelve "enviado", "pendiente" (quedó en este equipo) o false.
 async function _guardarNuevo({ clave, fuente, fecha, desc, tipo, importe, moneda, categoria, usuario }, campos = {}) {
   const abs = Math.abs(_parseMonto(importe));
   const mal = !fuente ? [campos.fuente, "Elegí una cuenta."]
@@ -4302,17 +4328,82 @@ async function _guardarNuevo({ clave, fuente, fecha, desc, tipo, importe, moneda
     : !desc ? [campos.desc, "Escribí una descripción."]
     : !(abs > 0) ? [campos.importe, "Ingresá un monto mayor que cero."] : null;
   if (mal) { errorCampo(...mal); return false; }
-  const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/movimientos`, {
-    method: "POST",
-    signal: AbortSignal.timeout(20000),
-    // positivo = egreso, negativo = ingreso
-    json: { clave, fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
-            categoria: categoria || null, usuario: usuario || null },
-  });
-  if (!res.ok) { showToast("Error al guardar.", "err"); return false; }
-  showToast("Movimiento guardado.", "ok", 1800);
+  // positivo = egreso, negativo = ingreso
+  const alta = { fuente, datos: { clave, fecha, descripcion: desc, monto: tipo === "egreso" ? abs : -abs, moneda,
+                                  categoria: categoria || null, usuario: usuario || null } };
+  const r = await _enviarAlta(alta);
+  if (r === "ok") { showToast("Movimiento guardado.", "ok", 1800); return "enviado"; }
+  if (r === "rechazado") { showToast("Error al guardar.", "err"); return false; }
+  const cola = _leerCola().filter(x => x.datos.clave !== clave);
+  if (!_escribirCola([...cola, alta])) { showToast("Sin conexión y no se pudo guardar en este equipo.", "err"); return false; }
+  showToast("Sin conexión: queda pendiente y se envía solo.", "warn", 4500);
+  return "pendiente";
+}
+
+// ── Altas sin conexión ──────────────────────────────────────────────────────
+// Lo que no llegó al servidor queda en este equipo y se reenvía con la app abierta.
+// La clave de cada alta evita que se duplique si en realidad había llegado.
+const _COLA = `altas-pendientes:${window.USER_KEY || ""}`;
+function _leerCola() {
+  try { return JSON.parse(localStorage.getItem(_COLA) || "[]"); } catch { return []; }
+}
+function _escribirCola(cola) {
+  try { localStorage.setItem(_COLA, JSON.stringify(cola)); } catch { return false; }
+  _pintarPendientes();
   return true;
 }
+// "ok" · "rechazado" (el servidor no lo acepta) · "despues" (sin red, sesión vencida, caído)
+async function _enviarAlta({ fuente, datos }) {
+  try {
+    const res = await api(`/api/cuentas/${encodeURIComponent(fuente)}/movimientos`,
+      { method: "POST", json: datos, signal: AbortSignal.timeout(20000) });
+    if (res.ok) return (await res.json()).ok ? "ok" : "despues";
+    return [400, 404, 422].includes(res.status) ? "rechazado" : "despues";
+  } catch (_) { return "despues"; }
+}
+let _enviandoCola = false;
+async function _enviarPendientes() {
+  if (_enviandoCola) return;
+  _enviandoCola = true;
+  let enviados = 0;
+  try {
+    for (const alta of _leerCola().filter(x => !x.rechazado)) {
+      const r = await _enviarAlta(alta);
+      if (r === "despues") break;
+      // Se relee: mientras viajaba pudo cargarse o descartarse otro.
+      const cola = _leerCola(), i = cola.findIndex(x => x.datos.clave === alta.datos.clave);
+      if (i < 0) continue;
+      if (r === "ok") { cola.splice(i, 1); enviados++; } else cola[i].rechazado = true;
+      _escribirCola(cola);
+    }
+  } finally { _enviandoCola = false; }
+  if (!enviados) return;
+  showToast(enviados === 1 ? "Se envió el movimiento pendiente." : `Se enviaron ${enviados} movimientos pendientes.`, "ok");
+  refreshAfterDataChange();
+}
+function _pintarPendientes() {
+  const caja = document.getElementById("pendientes-envio");
+  if (!caja) return;
+  const cola = _leerCola();
+  caja.hidden = !cola.length;
+  caja.replaceChildren(...cola.map(({ datos, rechazado }) => {
+    const fila = document.createElement("div");
+    fila.className = "pendiente-fila";
+    fila.innerHTML = `<span class="pendiente-desc">${escHtml(datos.descripcion)}<small>${_fmtDMY(datos.fecha)}</small></span>
+      <span class="estado-chip ${rechazado ? "estado-vencido" : "estado-pend"}">${rechazado ? "Rechazado" : "Pendiente"}</span>
+      <span class="pendiente-monto">${datos.monto < 0 ? "+" : ""}${_fmtMoney(Math.abs(datos.monto), datos.moneda)}</span>
+      <button type="button" class="btn btn-sm" aria-label="Descartar">🗑</button>`;
+    fila.querySelector("button").onclick = async () => {
+      if (!await askConfirm(`«${datos.descripcion}» todavía no se envió y se va a perder.`,
+        { title: "¿Descartar el movimiento?", confirmLabel: "Descartar", cancelLabel: "Cancelar" })) return;
+      _escribirCola(_leerCola().filter(x => x.datos.clave !== datos.clave));
+    };
+    return fila;
+  }));
+}
+window.addEventListener("online", _enviarPendientes);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) _enviarPendientes(); });
+setInterval(() => { if (!document.hidden && _leerCola().length) _enviarPendientes(); }, 30000);
 
 function _cerrarFilaNueva() {
   _nuevoRow?.remove();
@@ -4347,7 +4438,8 @@ function _abrirFilaNueva(cuentas) {
       tipo: q(".nv-tipo").value, importe: q(".nv-monto").value, moneda: q(".nv-moneda").value,
       categoria: q(".cat-input").value.trim(), usuario: q(".nv-persona").value,
     }, { fuente: q(".nv-cuenta"), fecha: q(".fecha-input"), desc: q(".nv-desc"), importe: q(".nv-monto") });
-    if (ok) { if (_nuevoRow === tr) _cerrarFilaNueva(); refreshAfterDataChange(); }
+    if (ok && _nuevoRow === tr) _cerrarFilaNueva();
+    if (ok === "enviado") refreshAfterDataChange();
   });
   q(".nv-ok").onclick = guardar;
   q(".nv-no").onclick = _cerrarFilaNueva;
@@ -4371,6 +4463,7 @@ function _abrirPanelNuevo(cuentas) {
   _panel = { nuevo: true, clave: _claveAlta() };
   const el = id => document.getElementById(id);
   _modoPanel(true);
+  el("gp-moneda").parentElement.style.display = "";
   el("gp-monto").textContent = "Nuevo movimiento";
   el("gp-desc").value = ""; el("gp-desc").placeholder = "";
   el("gp-importe").value = ""; el("gp-tipo").value = "egreso"; el("gp-moneda").value = "ARS";
@@ -11101,6 +11194,9 @@ document.addEventListener("keydown", e => {
 
 // Recargar la página (⌘R / Ctrl-R) deja la solapa que estaba abierta. Abrir la app
 // de nuevo o llegar desde un aviso arranca en Hoy, como siempre.
+_pintarPendientes();
+_enviarPendientes();
+
 (() => {
   if (performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
   const id = sessionStorage.getItem("solapa");

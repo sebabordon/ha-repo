@@ -34,13 +34,21 @@ self.addEventListener("fetch", e => {
           caches.open(CACHE).then(c => c.put(e.request, res.clone()));
           return res;
         });
-        return cached || fresh;
+        // Sin red, sirve la copia aunque sea con otro "?v=".
+        return cached || fresh.catch(() => caches.match(e.request, { ignoreSearch: true }));
       })
     );
   } else {
     // Navigation (/, /manifest.json, etc.): network-first
     e.respondWith(
-      fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true }))   // "/?pago=N" sin red = "/"
+      fetch(e.request).then(res => {
+        // La página al día queda guardada para abrir sin conexión (no el login).
+        if (url.pathname === "/" && res.ok && !res.redirected) {
+          const copia = res.clone();
+          caches.open(CACHE).then(c => c.put("/", copia));
+        }
+        return res;
+      }).catch(() => caches.match(e.request, { ignoreSearch: true }))   // "/?pago=N" sin red = "/"
     );
   }
 });

@@ -1,3 +1,8 @@
+## 2.2.0
+
+- **Cargar movimientos sin conexión:** si el alta no llega al servidor, queda en el equipo, arriba de Movimientos con la marca «Pendiente», y se envía sola cuando vuelve la conexión (con la app abierta). No se duplica aunque se haya llegado a recibir. Editar y borrar siguen necesitando conexión.
+- **Se puede corregir el monto de lo cargado a mano** (y si es egreso o ingreso), desde «Editar». No en transferencias, pagos ni movimientos divididos.
+
 ## 2.1.4
 
 - **Guardar un movimiento ya no queda mudo ni duplica:** si el servidor tardaba o la conexión se cortaba, el panel quedaba abierto sin aviso y cada toque en «Guardar» creaba otro movimiento. Ahora el botón dice «Guardando…» y no responde hasta terminar, un corte o una demora de más de 20 s se avisa, y reintentar no duplica.
