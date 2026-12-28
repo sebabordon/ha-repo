@@ -1,3 +1,10 @@
+## 2.2.10
+
+- **Extracciones que se cargaban dos veces:** el banco informa primero «BANELCO Nro:009999» y días después «OPERACION EN EFECTIVO … OP9999», con otra fecha. Ahora, con el mismo importe y número de operación, el scraper las reconoce como un solo movimiento. Vale para las descripciones de «Empiezan con» que terminan en «Nro:…».
+- **Config → Importación → Descripciones genéricas → Unir por número de operación:** plazo máximo entre una versión y otra (10 días; 0 = no unir).
+- No corrige movimientos que ya estén duplicados.
+
+
 ## 2.2.9
 
 - **Log en vivo** (Config → Log): el interruptor «Auto (30s)» ahora se llama «En vivo» y cada 3 segundos trae solo las entradas nuevas, sin redibujar la tabla: lo que se está leyendo queda en su lugar. Solo pide con el log a la vista; al salir de la sección o dejar la app en segundo plano se frena y sigue al volver.

@@ -558,6 +558,7 @@ async function loadDedupConfig() {
     if (pEl) pEl.value = (d.dedup_prefijos || []).join("\n");
     if (eEl) eEl.value = (d.dedup_exactos  || []).join("\n");
     if (cEl) cEl.value = (d.tarjeta_consumo_pago_patrones || []).join("\n");
+    const nd = document.getElementById("dedup-numero-dias"); if (nd && d.dedup_numero_dias != null) nd.value = d.dedup_numero_dias;
     const a = document.getElementById("dedup-pdf-auto");   if (a) a.checked = !!d.dedup_pdf_scraper_auto;
     const di = document.getElementById("dedup-pdf-dias");  if (di && d.dedup_pdf_scraper_dias != null) di.value = d.dedup_pdf_scraper_dias;
     const t = document.getElementById("dedup-pdf-tol");    if (t && d.dedup_pdf_scraper_tol != null) t.value = d.dedup_pdf_scraper_tol;
@@ -590,6 +591,7 @@ async function saveDedupConfig() {
     const r = await api(`/api/config/dedup`, {
       method: "PUT",
       json: { dedup_prefijos: prefijos, dedup_exactos: exactos,
+                             dedup_numero_dias: document.getElementById("dedup-numero-dias")?.value ?? "",
                              tarjeta_consumo_pago_patrones: patrones,
                              dedup_pdf_scraper_auto: !!document.getElementById("dedup-pdf-auto")?.checked,
                              dedup_pdf_scraper_dias: document.getElementById("dedup-pdf-dias")?.value || 0,

@@ -911,6 +911,7 @@
           <div class="cfg-grupo" data-autosave="saveDedupConfig">
             <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Empiezan con</span></span><textarea id="dedup-prefijos" data-chips placeholder="BANELCO Nro:" aria-label="Empiezan con" hidden></textarea></div>
             <div class="cfg-fila cfg-fila-lista"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Iguales a</span></span><textarea id="dedup-exactos" data-chips placeholder="TRANSFERENCIA" aria-label="Iguales a" hidden></textarea></div>
+            <label class="cfg-fila"><span class="cfg-fila-txt"><span class="cfg-fila-nombre">Unir por número de operación</span><span class="cfg-fila-desc">«Nro:» con «OP» del mismo importe; 0 = no unir</span></span><span class="cfg-valor"><input type="number" id="dedup-numero-dias" min="0" max="31" step="1"> <span class="cfg-unidad">días</span></span></label>
           </div>
           <p class="cfg-grupo-pie">Si llega un movimiento con una de estas descripciones y ya hay otro igual con una descripción más específica (mismo monto y fecha), se fusionan en vez de duplicarse.</p>
           <h3 class="cfg-grupo-tit">Créditos de tarjeta que no son consumo</h3>

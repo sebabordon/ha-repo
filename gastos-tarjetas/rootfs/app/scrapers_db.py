@@ -398,6 +398,41 @@ def _parse_ar_amount(s) -> Optional[float]:
         return None
 
 
+# El banco informa primero «… Nro:009999» (provisoria, prefijo de «Empiezan con») y
+# días después la definitiva, que trae el mismo número como «OP9999».
+_NRO_PROVISORIO = re.compile(r"Nro:\s*(\d+)\s*$", re.IGNORECASE)
+_NRO_DEFINITIVO = re.compile(r"\bOP\s?(\d+)\b")
+
+
+def _numero_de_operacion(desc: str, prefixes: tuple) -> tuple[Optional[int], bool]:
+    """(número, es_provisoria) según la descripción; (None, False) si no trae."""
+    if _is_generic(desc, frozenset(), prefixes):
+        m = _NRO_PROVISORIO.search(desc or "")
+        return (int(m.group(1)) or None, True) if m else (None, False)
+    m = _NRO_DEFINITIVO.search(desc or "")
+    return (int(m.group(1)) or None, False) if m else (None, False)
+
+
+def _buscar_por_numero(conn, fuente, fecha, moneda, monto, desc, prefixes, dias, usados):
+    """La otra versión (provisoria o definitiva) de un movimiento: misma cuenta, mismo
+    importe y mismo número de operación, a `dias` de distancia como mucho."""
+    numero, provisoria = _numero_de_operacion(desc, prefixes)
+    if not numero or dias <= 0:
+        return None
+    filas = conn.execute(
+        """SELECT id, descripcion, fecha FROM movimientos_raw
+           WHERE fuente = ? AND moneda = ? AND CAST(monto AS REAL) = CAST(? AS REAL)
+             AND ABS(julianday(fecha) - julianday(?)) <= ?
+           ORDER BY ABS(julianday(fecha) - julianday(?)), id""",
+        (fuente, moneda, monto, fecha, dias, fecha),
+    ).fetchall()
+    for f in filas:
+        otro, otra_provisoria = _numero_de_operacion(f["descripcion"], prefixes)
+        if otro == numero and otra_provisoria != provisoria and f["id"] not in usados:
+            return f
+    return None
+
+
 def _load_dedup_config() -> tuple[frozenset, tuple]:
     """
     Carga los sets de dedup desde user_config.json.
@@ -691,6 +726,11 @@ def insert_movimientos_raw(
     # Evita que N transacciones idénticas (mismo día, monto, descripción sin
     # timestamp) collapsen todas al mismo registro vía fallback_descriptor.
     _used_raw_ids: set[int] = set()
+    _usados_numero: set[int] = set()
+    from user_config import read_user_config, config_default
+    _dias_numero = read_user_config().get("dedup_numero_dias")
+    if _dias_numero is None:
+        _dias_numero = config_default("dedup_numero_dias")
     # Identificadores que vienen en esta tanda (ver _buscar_refechado_cocos).
     en_tanda = {str(m["raw_data"].get("transaction_id")) for m in movimientos
                 if isinstance(m.get("raw_data"), dict)}
@@ -764,6 +804,17 @@ def insert_movimientos_raw(
                     conn, fuente, fecha, moneda, monto, desc, scraper_uid[1])
                 if existing:
                     existing_check_name = "cocos_provisorio"
+            # Provisoria → definitiva con el mismo número de operación (BANELCO/OP).
+            if not existing and not scraper_uid:
+                existing = _buscar_por_numero(conn, fuente, fecha, moneda, monto, desc,
+                                              _eff_prefixes, _dias_numero, _usados_numero)
+                if existing:
+                    existing_check_name = "numero_operacion"
+                    _usados_numero.add(existing["id"])
+                    if not _is_generic(desc, _eff_descs, _eff_prefixes):
+                        conn.execute("UPDATE movimientos_raw SET descripcion = ?, fecha = ? WHERE id = ?",
+                                     (desc, fecha, existing["id"]))
+
             if not existing and es_cocos and scraper_uid[1].startswith("syn_"):
                 existing = _buscar_refechado_cocos(
                     conn, fuente, fecha, moneda, monto, scraper_uid[1], en_tanda)
@@ -1072,7 +1123,7 @@ def insert_movimientos_raw(
             # run, descartarlo — permite que N transacciones idénticas sin
             # timestamp (p.ej. 4 pagos iguales el mismo día) generen N filas
             # en vez de colapsar sobre el mismo registro.
-            if existing:
+            if existing and existing_check_name != "numero_operacion":
                 try:
                     _chk_id = existing['id']
                 except (KeyError, TypeError):

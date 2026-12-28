@@ -137,6 +137,7 @@ def get_dedup_config(request: Request):
     return {
         "dedup_prefijos": list(cfg.get("dedup_prefijos", list(_GENERIC_PREFIXES))),
         "dedup_exactos":  list(cfg.get("dedup_exactos",  sorted(_GENERIC_DESCS))),
+        "dedup_numero_dias": cfg.get("dedup_numero_dias", config_default("dedup_numero_dias")),
         "tarjeta_consumo_pago_patrones": list(cfg.get("tarjeta_consumo_pago_patrones", _pago_def)),
         **{k: (cfg.get(k) if cfg.get(k) is not None else config_default(k))
            for k in ("dedup_pdf_scraper_auto", "dedup_pdf_scraper_dias", "dedup_pdf_scraper_tol")},
@@ -156,6 +157,11 @@ def put_dedup_config(body: dict, request: Request):
         cfg["tarjeta_consumo_pago_patrones"] = [
             s.strip() for s in body["tarjeta_consumo_pago_patrones"] if str(s).strip()
         ]
+    if "dedup_numero_dias" in body:
+        try:
+            cfg["dedup_numero_dias"] = max(0, min(31, int(body["dedup_numero_dias"])))
+        except (TypeError, ValueError):
+            pass
     if "dedup_pdf_scraper_auto" in body:
         cfg["dedup_pdf_scraper_auto"] = bool(body["dedup_pdf_scraper_auto"])
     if "dedup_pdf_scraper_excluir" in body:

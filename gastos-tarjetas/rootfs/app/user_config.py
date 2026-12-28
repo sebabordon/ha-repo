@@ -87,6 +87,7 @@ _DEFAULT_CONFIG: dict = {
         "Responde solo con la categoría, sin explicación."
     ),
     # ── Fusión automática de duplicados PDF↔scraper (Config → Importación) ───
+    "dedup_numero_dias": 10,            # provisoria→definitiva con igual número de operación (0 = no unir)
     "dedup_pdf_scraper_auto": True,
     "dedup_pdf_scraper_dias": 0,        # ventana ±días (0 = misma fecha)
     "dedup_pdf_scraper_tol": 0.0,       # tolerancia de monto (0 = mismo monto al centavo)
