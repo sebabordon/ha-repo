@@ -1,3 +1,9 @@
+## 2.2.7
+
+- **Celular:** «Movimientos» ya no se corta en la barra de abajo.
+- **Gráficos:** en «Presupuesto vs Real» los nombres de categoría se inclinan cuando no entran, en vez de pisarse.
+- **Íconos de cuenta:** si la imagen no carga (p. ej. tras restaurar solo la base) se muestra el emoji o la inicial, no una imagen rota.
+
 ## 2.2.6
 
 - **El menú ⋯ de Pagos ya no queda cortado:** se abría dentro de la tabla y en las últimas filas había que desplazarla para llegar a «Borrar». Ahora flota por encima, se abre hacia arriba cuando abajo no entra y se cierra al desplazar la página.

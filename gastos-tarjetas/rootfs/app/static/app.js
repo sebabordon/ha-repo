@@ -6293,6 +6293,18 @@ function _cuentaIcono(c, extra = "") {
   s.setAttribute("aria-hidden", "true");
   return s;
 }
+// Si la imagen de una cuenta no carga (archivo que falta, p. ej. tras restaurar
+// solo la base) va lo mismo que sin imagen: el emoji o la inicial, no un roto.
+document.addEventListener("error", e => {
+  const img = e.target;
+  const m = img?.tagName === "IMG" && /\/api\/cuentas\/([^/]+)\/icono/.exec(img.src);
+  const caja = m && img.closest(".cta-ico, .fte-ico");
+  if (!caja) return;
+  const fuente = decodeURIComponent(m[1]), c = _cuentaData(fuente);
+  caja.classList.add(c?.icono_emoji ? "em" : "ini");
+  caja.textContent = c?.icono_emoji || (_cuentaShortName(fuente) || "?").trim().charAt(0).toUpperCase();
+  if (!c?.icono_emoji && c?.color) caja.style.background = c.color;
+}, true);
 // Nombre completo de la cuenta, para líneas de texto y listas (el corto queda para chips angostos).
 function _cuentaNombre(fuente) {
   const c = (_widgetCuentas || []).find(x => x.fuente === fuente);
@@ -10374,7 +10386,7 @@ function _drawBudgetChart() {
         tooltip: { callbacks: { label: _tipSerie, footer: _TIP_VER } },
       },
       scales: {
-        x: { ticks: { maxRotation: 0, autoSkip: false, callback: _tickRenglones } },
+        x: { ticks: { maxRotation: 90, autoSkip: false, callback: _tickRenglones } },   // se inclinan si no entran
         y: { ticks: { callback: _tickK } },
       },
     },

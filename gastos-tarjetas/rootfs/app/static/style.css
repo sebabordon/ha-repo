@@ -2092,7 +2092,7 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
   body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   .tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr));   /* «Movimientos» entra entero */
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     padding: 0 max(.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(.25rem, env(safe-area-inset-left));
     background: var(--c-surface); border-top: 1px solid var(--c-border); box-shadow: none;
@@ -3523,6 +3523,7 @@ tr.mov-nocuenta .gm-monto, tr.mov-nocuenta .col-amount { text-decoration: line-t
 .cta-ico { display: inline-grid; place-items: center; flex: none; width: 1.15em; height: 1.15em; margin-right: .3em; border-radius: 5px; overflow: hidden; vertical-align: -.2em; line-height: 1; }
 .cta-ico img { width: 100%; height: 100%; object-fit: contain; }
 .cta-ico.em { font-size: .95em; background: var(--c-surface-3); }
+.cta-ico.ini { font-size: .7em; font-weight: 700; color: #fff; background: var(--c-text-2); }   /* imagen que no cargó */
 .cta-ico.grande { width: 34px; height: 34px; margin: 0; border-radius: 9px; font-size: 1.1rem; }
 
 /* ── Volver (estilo iOS): «‹ Hoy» arriba del título cuando se llega desde otra pantalla ── */
