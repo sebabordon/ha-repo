@@ -1,3 +1,7 @@
+## 2.2.3
+
+- **Sugerencias de transferencias:** con dos salidas del mismo monto, se proponía la más nueva aunque hubiera otra del mismo día que la entrada. Ahora gana la fecha más cercana y, a igual distancia, la que sale antes de entrar.
+
 ## 2.2.2
 
 - **Una extracción que ya había quedado en positivo** se arregla abriéndola y tocando «Guardar».

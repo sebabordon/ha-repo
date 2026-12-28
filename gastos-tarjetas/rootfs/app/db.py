@@ -2537,7 +2537,12 @@ def _detect_transfer_pairs(
             rows.append({"id_out": a["id"], "fecha_out": a["fecha"], "desc_out": a["descripcion"],
                          "monto_out": a["monto"], "fuente_out": a["fuente"],
                          "id_in": b["id"], "fecha_in": b["fecha"], "desc_in": b["descripcion"],
-                         "monto_in": b["monto"], "fuente_in": b["fuente"]})
+                         "monto_in": b["monto"], "fuente_in": b["fuente"],
+                         # primero la fecha más cercana; a igual distancia, la que sale antes de entrar
+                         "_cerca": (abs(da - db_), da > db_)})
+    # Se reparte por cercanía y no por orden de lista: si no, la salida más nueva se queda
+    # con la entrada aunque haya otra del mismo día.
+    rows.sort(key=lambda r: r.pop("_cerca"))
     seen: set = set()
     seen_out: set = set()
     seen_in: set = set()
@@ -2552,6 +2557,7 @@ def _detect_transfer_pairs(
         seen_out.add(r["id_out"])
         seen_in.add(r["id_in"])
         result.append(dict(r))
+    result.sort(key=lambda r: str(r["fecha_out"]), reverse=True)
     return result
 
 
