@@ -1467,6 +1467,8 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
     import re
     from datetime import datetime, timedelta
 
+    from db import misma_cuota
+
     _CUOTA_RE = re.compile(r"\b(\d{1,2}/\d{1,3})\b")
 
     if not pdf_records:
@@ -1511,18 +1513,22 @@ def consolidate_scraper_duplicates(fuente: str, pdf_records: list[dict]) -> int:
 
             # Gastos con archivo_origen='scraper' que matcheen la misma transacción
             scraper_candidates = conn.execute(
-                """SELECT g.id AS gasto_id, g.descripcion, g.categoria,
+                """SELECT g.id AS gasto_id, g.fecha, g.descripcion, g.categoria,
                           g.categoria_fuente, m.id AS raw_id
                    FROM gastos g
                    JOIN movimientos_raw m ON m.gasto_id = g.id
                    WHERE g.fuente=? AND g.moneda=?
                      AND ABS(CAST(g.monto AS REAL) - ?) < 0.02
-                     AND g.fecha BETWEEN ? AND ?
+                     AND g.fecha <= ?
                      AND g.archivo_origen = 'scraper'
                      AND m.estado = 'imported'
                      AND g.id != ?""",
-                (fuente, moneda, monto, date_from, date_to, pdf_gasto_id),
+                (fuente, moneda, monto, date_to, pdf_gasto_id),
             ).fetchall()
+            scraper_candidates = [
+                sc for sc in scraper_candidates
+                if str(sc["fecha"])[:10] >= date_from
+                or misma_cuota(sc["descripcion"], sc["fecha"], pdf_desc_raw, rec["fecha"])]
 
             # Elegir el mejor candidato: descartar cuota distinta y, entre los que
             # quedan, el de mayor similitud de descripción (desempate, no gate).

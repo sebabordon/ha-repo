@@ -1,3 +1,8 @@
+## 2.2.11
+
+- **Cuotas de Amex cargadas dos veces:** el scraper fecha todas las cuotas el día de la compra («CUOTA 02/06 DE <total>») y el PDF en el cierre de cada resumen, así que quedaban a semanas de distancia y no se unificaban. Ahora, con el mismo comercio, cuota N/M e importe, se reconocen como un solo consumo al importar el PDF, al importar del scraper y en la fusión PDF↔scraper. Las que ya estaban duplicadas se fusionan en la próxima fusión automática, o desde Duplicados.
+- **Previsión de pagos:** el «DE <total>» ya no cuenta como parte del nombre del comercio, por lo que esas compras no se suman dos veces. El mes de la próxima cuota se calcula desde las filas del PDF; si solo hay filas del scraper de Amex, la cuota N cae N-1 meses después de la compra.
+
 ## 2.2.10
 
 - **Extracciones que se cargaban dos veces:** el banco informa primero «BANELCO Nro:009999» y días después «OPERACION EN EFECTIVO … OP9999», con otra fecha. Ahora, con el mismo importe y número de operación, el scraper las reconoce como un solo movimiento. Vale para las descripciones de «Empiezan con» que terminan en «Nro:…».

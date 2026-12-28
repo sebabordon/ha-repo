@@ -19,7 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, Query, Request
 
 from auth import require_auth
-from db import list_gastos, list_pagos
+from db import CUOTA_DESC_RE, list_gastos, list_pagos
 
 router = APIRouter()
 
@@ -30,8 +30,7 @@ _FRAC_CAP  = re.compile(r'(?<![/\d])(\d{1,2})/(\d{2,3})(?![/\d])')
 # Date ranges like "04/26 - 03/27" that must NOT be misread as installments
 _DATE_RANGE_RE = re.compile(r'\d{1,2}/\d{2,4}\s*[-–]\s*\d{1,2}/\d{2,4}')
 
-# Strip versions for normalising the base description
-_CUOTA_STRIP = re.compile(r'\s*\bCUOTA\s+\d{1,3}/\d{1,3}\b\s*', re.IGNORECASE)
+# Strip version for normalising the base description
 _FRAC_STRIP  = re.compile(r'\s*(?<![/\d])\d{1,2}/\d{2,3}(?![/\d])\s*')
 
 
@@ -58,7 +57,7 @@ def _parse_installment(desc: str):
 
 def _base_desc(desc: str) -> str:
     """Elimina el indicador de cuota para obtener la descripción base."""
-    d = _CUOTA_STRIP.sub(' ', desc)
+    d = CUOTA_DESC_RE.sub(' ', desc)   # incluye el «DE <total>» del scraper de Amex
     d = _DATE_RANGE_RE.sub(' ', d)   # remove date ranges before stripping fractions
     d = _FRAC_STRIP.sub(' ', d)
     return ' '.join(d.split())
@@ -93,6 +92,8 @@ def get_cuotas(
     # (o la más reciente en caso de empate).
     groups: dict = {}
     importes: dict = {}
+    # Última cuota de cada grupo con fecha de resumen: (cuota, fecha).
+    anclas: dict = {}
     for g in all_gastos:
         # Use user-edited description if set, falling back to the original
         desc = g.get('descripcion_editada') or g['descripcion']
@@ -110,6 +111,10 @@ def get_cuotas(
             montos.append(monto)
             ref = monto
         key = clave + (ref,)
+
+        marca = CUOTA_DESC_RE.search(desc)
+        if not (marca and marca.group(3)) and cur > anclas.get(key, (0, ''))[0]:
+            anclas[key] = (cur, g['fecha'])
 
         prev = groups.get(key)
         if (prev is None
@@ -134,17 +139,22 @@ def get_cuotas(
     # por_mes: mes -> {mes, total_ars, total_usd, ars_por_fuente, usd_por_fuente}
     por_mes: dict = {}
 
-    for inst in groups.values():
+    for key, inst in groups.items():
         remaining = inst['total_cuotas'] - inst['cuota_actual']
         if remaining <= 0:
             continue
 
         try:
-            bd = date.fromisoformat(inst['fecha_base'])
+            # Mes en que cae la cuota más alta vista: se cuenta desde la última
+            # con fecha de resumen. Si solo hay filas fechadas en la compra
+            # (scraper de Amex), la cuota N cae N-1 meses después.
+            cuota_ancla, fecha_ancla = anclas.get(key, (1, inst['fecha_base']))
+            bd = date.fromisoformat(fecha_ancla)
         except (ValueError, TypeError):
             continue
 
-        base_year, base_month = bd.year, bd.month
+        mes_actual = _add_months(bd.year, bd.month, inst['cuota_actual'] - cuota_ancla)
+        base_year, base_month = int(mes_actual[:4]), int(mes_actual[5:])
 
         proyeccion = []
         for i in range(1, remaining + 1):

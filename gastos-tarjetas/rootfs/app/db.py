@@ -115,6 +115,39 @@ _PDF_SCRAPER_FUENTES = ("amex", "bbva_mc", "bbva_visa")
 _PDF_MATCH_DAYS = 5
 
 
+# Cuota dentro de una descripción. El scraper de Amex agrega el total de la compra
+# («CUOTA 02/06 DE 60.000,00») y fecha todas las cuotas el día de la compra.
+CUOTA_DESC_RE = re.compile(r"\s*\bCUOTA\s+(\d{1,3})/(\d{1,3})\b(\s+DE\s+[\d.]*\d,\d{2})?",
+                           re.IGNORECASE)
+
+
+def misma_cuota(desc_scraper: str, fecha_scraper, desc_pdf: str, fecha_pdf) -> bool:
+    """
+    True si un gasto del scraper y uno del PDF son la misma cuota aunque sus
+    fechas estén lejos: el PDF la fecha en el cierre de cada resumen y el scraper
+    en la compra, así que la distancia crece con el número de cuota. Exige el
+    mismo comercio y la misma cuota N/M; el importe lo compara quien llama.
+    """
+    from datetime import date as _date
+    s = CUOTA_DESC_RE.search(desc_scraper or "")
+    p = CUOTA_DESC_RE.search(desc_pdf or "")
+    if not s or not p:
+        return False
+    n = int(s.group(1))
+    if (n, int(s.group(2))) != (int(p.group(1)), int(p.group(2))):
+        return False
+    base = lambda d: " ".join(CUOTA_DESC_RE.sub(" ", d).lower().split())
+    if base(desc_scraper) != base(desc_pdf):
+        return False
+    try:
+        dias = (_date.fromisoformat(str(fecha_pdf)[:10])
+                - _date.fromisoformat(str(fecha_scraper)[:10])).days
+    except ValueError:
+        return False
+    # La cuota N entra en el resumen N-ésimo desde la compra (cierre mensual).
+    return -_PDF_MATCH_DAYS <= dias <= 31 * n + 10
+
+
 def find_pdf_gasto_for(conn, fuente: str, moneda: str, monto, fecha: str,
                        desc: str = "", exclude_ids=()):
     """
@@ -136,7 +169,7 @@ def find_pdf_gasto_for(conn, fuente: str, moneda: str, monto, fecha: str,
     excl   = list(exclude_ids)
     excl_sql = f" AND g.id NOT IN ({','.join('?' * len(excl))})" if excl else ""
     rows = conn.execute(
-        f"""SELECT g.id, g.descripcion, g.categoria, g.categoria_fuente
+        f"""SELECT g.id, g.fecha, g.descripcion, g.categoria, g.categoria_fuente
             FROM gastos g
             WHERE g.fuente=? AND g.moneda=?
               AND ABS(CAST(g.monto AS REAL) - ?) < 0.02
@@ -146,8 +179,13 @@ def find_pdf_gasto_for(conn, fuente: str, moneda: str, monto, fecha: str,
               AND NOT EXISTS (SELECT 1 FROM movimientos_raw m
                               WHERE m.gasto_id = g.id AND m.estado = 'matched')
               {excl_sql}""",
-        (fuente, moneda, monto_f, d_from, d_to, *excl),
+        (fuente, moneda, monto_f,
+         # Una cuota del PDF puede estar fechada meses después de la compra.
+         d_from, "9999-12-31" if CUOTA_DESC_RE.search(desc or "") else d_to, *excl),
     ).fetchall()
+    rows = [r for r in rows
+            if d_from <= str(r["fecha"])[:10] <= d_to
+            or misma_cuota(desc, fecha, r["descripcion"], r["fecha"])]
     cuota_re = re.compile(r"\b(\d{1,2}/\d{1,3})\b")
     d_low    = (desc or "").lower().strip()
     cuota_s  = cuota_re.search(d_low)
@@ -2297,7 +2335,10 @@ def find_pdf_scraper_pairs(dias: int = 5, tol: float = 0.0,
         cs = cuota_re.search(str(sg["descripcion"] or "").lower())
         for pg in by_key.get((sg["fuente"], sg["moneda"]), []):
             pd_, pm = _d(pg["fecha"]), float(pg["monto"] or 0)
-            if pd_ is None or abs(pm - sm) > tol + 0.005 or abs((pd_ - sd).days) > dias:
+            if pd_ is None or abs(pm - sm) > tol + 0.005:
+                continue
+            if abs((pd_ - sd).days) > dias and not misma_cuota(
+                    sg["descripcion"], sg["fecha"], pg["descripcion"], pg["fecha"]):
                 continue
             cp = cuota_re.search(str(pg["descripcion"] or "").lower())
             if cs and cp and cs.group(1) != cp.group(1):
