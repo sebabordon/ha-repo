@@ -558,6 +558,49 @@ def _buscar_uid_cocos(conn, fuente: str, fecha: str, uid: str):
                         (uid, fecha, fuente)).fetchone()
 
 
+def _buscar_refechado_cocos(conn, fuente: str, fecha: str, moneda: str, monto: str,
+                            uid: str, en_tanda: set):
+    """
+    Una operación todavía sin id (p. ej. una compra sin liquidar) Cocos la vuelve a
+    informar con otra fecha, y el "syn_" armado con la fecha cambia. Es la misma si
+    la cuenta y la cantidad coinciden, la fecha guardada es anterior (hasta 7 días:
+    cubre fin de semana largo) y Cocos ya no devuelve la anterior en esta consulta.
+    Actualiza la fecha y devuelve la fila, o None.
+    """
+    from datetime import date, timedelta
+    try:
+        dia = date.fromisoformat(fecha)
+    except ValueError:
+        return None
+    partes = uid.split("_")            # syn_<cuenta>_<fecha>_<cantidad>
+    rows = conn.execute(
+        """SELECT id, fecha, gasto_id, raw_data FROM movimientos_raw
+           WHERE fuente IN (?, 'cocos') AND moneda = ?
+             AND CAST(monto AS REAL) = CAST(? AS REAL)
+             AND fecha >= ? AND fecha < ?
+           ORDER BY fecha DESC, id""",
+        (fuente, moneda, monto, (dia - timedelta(days=7)).isoformat(), fecha),
+    ).fetchall()
+    for r in rows:
+        try:
+            rd = json.loads(r["raw_data"] or "{}")
+        except ValueError:
+            continue
+        otro = str(rd.get("transaction_id") or "")
+        p = otro.split("_")
+        if not otro.startswith("syn_") or otro in en_tanda or (p[1], p[-1]) != (partes[1], partes[-1]):
+            continue
+        rd["transaction_id"] = uid
+        conn.execute("UPDATE movimientos_raw SET fecha=?, raw_data=? WHERE id=?",
+                     (fecha, json.dumps(rd), r["id"]))
+        if r["gasto_id"]:
+            # La fecha del movimiento sigue a la de Cocos salvo que se la haya cambiado a mano.
+            conn.execute("UPDATE gastos SET fecha=? WHERE id=? AND fecha=?",
+                         (fecha, r["gasto_id"], r["fecha"]))
+        return r
+    return None
+
+
 def _buscar_gemelo_cocos(conn, fuente: str, fecha: str, moneda: str, monto: str,
                          desc: str, uid: str):
     """
@@ -648,6 +691,9 @@ def insert_movimientos_raw(
     # Evita que N transacciones idénticas (mismo día, monto, descripción sin
     # timestamp) collapsen todas al mismo registro vía fallback_descriptor.
     _used_raw_ids: set[int] = set()
+    # Identificadores que vienen en esta tanda (ver _buscar_refechado_cocos).
+    en_tanda = {str(m["raw_data"].get("transaction_id")) for m in movimientos
+                if isinstance(m.get("raw_data"), dict)}
     with _conn() as conn:
         for m in movimientos:
             fuente = m["fuente"]
@@ -718,6 +764,11 @@ def insert_movimientos_raw(
                     conn, fuente, fecha, moneda, monto, desc, scraper_uid[1])
                 if existing:
                     existing_check_name = "cocos_provisorio"
+            if not existing and es_cocos and scraper_uid[1].startswith("syn_"):
+                existing = _buscar_refechado_cocos(
+                    conn, fuente, fecha, moneda, monto, scraper_uid[1], en_tanda)
+                if existing:
+                    existing_check_name = "cocos_refechado"
 
             # Dedup por saldo corriente real (modo filtro_fecha_api=False).
             # BBVA devuelve el saldo RESULTANTE de cada movimiento: para el MISMO

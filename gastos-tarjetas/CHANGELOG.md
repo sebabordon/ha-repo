@@ -1,3 +1,7 @@
+## 2.2.4
+
+- **Cocos no duplica las operaciones que re-fecha:** una operación sin identificador (p. ej. una compra sin liquidar) que Cocos volvía a informar con otra fecha se cargaba de nuevo. Ahora se reconoce y se le actualiza la fecha. Las ya duplicadas no se borran solas.
+
 ## 2.2.3
 
 - **Sugerencias de transferencias:** con dos salidas del mismo monto, se proponía la más nueva aunque hubiera otra del mismo día que la entrada. Ahora gana la fecha más cercana y, a igual distancia, la que sale antes de entrar.
