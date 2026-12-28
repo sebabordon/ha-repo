@@ -805,6 +805,14 @@ async def run_instance_now(instance_id: int, data_dir: str | None = None) -> dic
             for k in ("matched", "unmatched", "errors"):
                 conc_agg[k] += c.get(k, 0)
             auto_imported += auto_import_unmatched(f)
+        try:
+            from db import auto_merge_pdf_scraper_exact
+            await asyncio.to_thread(auto_merge_pdf_scraper_exact)
+            if auto_imported:
+                from ai_categorizer import categorize_pending
+                await asyncio.to_thread(categorize_pending)
+        except Exception as exc:
+            logger.warning("[scheduler] fusión o categorización tras ejecutar: %s", exc)
 
         # Para fuentes sin saldo de API: calcular delta solo sobre movimientos
         # efectivamente insertados (no todos los detectados por el scraper).

@@ -19,6 +19,7 @@ No toca filas con categoria_fuente='manual' ni filas ya procesadas.
 import difflib
 import logging
 import re
+import json
 import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional
@@ -144,6 +145,21 @@ def run_conciliation(fuente: Optional[str] = None) -> dict:
     return {"matched": matched, "unmatched": unmatched, "errors": errors}
 
 
+def _id_banco(raw: dict) -> Optional[str]:
+    """Número de operación que informa el banco, si lo hay."""
+    try:
+        data = json.loads(raw.get("raw_data") or "{}")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    for k in ("numero_operacion", "payment_id", "operation_id", "transaction_id"):
+        v = str(data.get(k) or "")
+        if v and not v.startswith(("syn_", "cm_", "tk_")):
+            return v
+    return None
+
+
 def _conciliar_uno(raw: dict, db_path: str) -> None:
     """Concilia un único movimiento_raw contra la tabla gastos."""
     raw_date  = datetime.fromisoformat(raw["fecha"])
@@ -190,9 +206,9 @@ def _conciliar_uno(raw: dict, db_path: str) -> None:
         conn2 = sqlite3.connect(db_path)
         conn2.row_factory = sqlite3.Row
         try:
-            ignored_match = conn2.execute(
+            ignored_rows = conn2.execute(
                 """
-                SELECT id FROM movimientos_raw
+                SELECT id, raw_data FROM movimientos_raw
                 WHERE fuente  = ?
                   AND moneda  = ?
                   AND ABS(CAST(monto AS REAL) - ?) < 0.02
@@ -208,9 +224,16 @@ def _conciliar_uno(raw: dict, db_path: str) -> None:
                     date_to,
                     raw["id"],
                 ),
-            ).fetchone()
+            ).fetchall()
         finally:
             conn2.close()
+
+        # Dos identificadores distintos son dos movimientos distintos, aunque coincida el
+        # importe. MercadoPago queda como estaba (mismo pago, ids distintos según la API).
+        mio = None if raw["fuente"].startswith(("mercadopago", "mp_")) else _id_banco(raw)
+        ignored_match = next(
+            (r for r in ignored_rows
+             if not (mio and _id_banco(dict(r)) and _id_banco(dict(r)) != mio)), None)
 
         if ignored_match:
             logger.debug(

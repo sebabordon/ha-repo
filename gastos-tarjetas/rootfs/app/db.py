@@ -323,6 +323,9 @@ def init_db():
         # si ese pago vuelve a pendiente, se borra (ver update_pago).
         if "generado_desde" not in pcols:
             conn.execute("ALTER TABLE pagos ADD COLUMN generado_desde INTEGER")
+        # Día del mes de la serie: sin esto un vencimiento del 31 quedaba en 28 para siempre.
+        if "dia_venc" not in pcols:
+            conn.execute("ALTER TABLE pagos ADD COLUMN dia_venc INTEGER")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS gastos (
@@ -403,6 +406,11 @@ def init_db():
                 id_in  INTEGER NOT NULL,
                 PRIMARY KEY (id_out, id_in)
             )
+        """)
+        # Borre quien borre el movimiento, su vínculo de transferencia no queda colgado.
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_gastos_borrar_vinculo AFTER DELETE ON gastos
+            BEGIN DELETE FROM transfer_pairs WHERE id_out = OLD.id OR id_in = OLD.id; END
         """)
 
         # Ignored transfer suggestions — pairs the user dismissed as non-transfers
@@ -872,6 +880,23 @@ def importacion_exists(fuente: str, archivo: str) -> bool:
     return row is not None
 
 
+def nombre_para_resumen(fuente: str, archivo: str, fecha_venc: str | None) -> str | None:
+    """Con qué nombre registrar un resumen cuyo archivo ya figura importado: None si es
+    el mismo. Solo cuando los dos tienen vencimiento y son de meses distintos se sabe que
+    es otro (los bancos repiten el nombre), y se le agrega el mes."""
+    with _conn() as conn:
+        previos = [r[0] for r in conn.execute(
+            "SELECT fecha_venc FROM importaciones WHERE fuente=? AND archivo=?", (fuente, archivo))]
+    if not previos:
+        return archivo
+    mes = str(fecha_venc or "")[:7]
+    if fuente not in _CC_FUENTES or not mes or any(not v or str(v)[:7] == mes for v in previos):
+        return None
+    base, ext = os.path.splitext(archivo)
+    nuevo = f"{base} ({mes}){ext}"
+    return None if importacion_exists(fuente, nuevo) else nuevo
+
+
 def importacion_exists_mes(fuente: str, mes_resumen: str) -> bool:
     """True si ya existe una importación para esta fuente y mes (YYYY-MM)."""
     with _conn() as conn:
@@ -915,24 +940,30 @@ def venc_notif_mark_sent(clave: str) -> None:
 _RECUR_MESES = {"mensual": 1, "bimestral": 2, "trimestral": 3}
 
 
-def _add_months_full_date(iso_date: str, n: int) -> str:
-    """Suma n meses a 'YYYY-MM-DD', clampeando el día al último del mes destino."""
+def _add_months_full_date(iso_date: str, n: int, dia: int | None = None) -> str:
+    """Suma n meses a 'YYYY-MM-DD', clampeando el día al último del mes destino.
+    `dia` = día del mes de la serie, para recuperarlo después de un mes corto."""
     import calendar
     from datetime import date
     d = date.fromisoformat(str(iso_date)[:10])
     total = d.month - 1 + n
     y, m = d.year + total // 12, total % 12 + 1
     last = calendar.monthrange(y, m)[1]
-    return date(y, m, min(d.day, last)).isoformat()
+    return date(y, m, min(dia or d.day, last)).isoformat()
 
 
-def _pago_existe(conn, row, fecha: str) -> bool:
-    """¿Ya hay un pago de la misma serie (descripción+moneda+recurrencia) en esa fecha?"""
-    return conn.execute(
-        "SELECT 1 FROM pagos WHERE descripcion = ? AND moneda = ? AND recurrencia = ? "
-        "AND substr(fecha_vencimiento,1,10) = ? LIMIT 1",
-        (row["descripcion"], row["moneda"], row["recurrencia"], fecha[:10]),
-    ).fetchone() is not None
+def _dia_serie(row) -> int:
+    return row["dia_venc"] or int(str(row["fecha_vencimiento"])[8:10])
+
+
+def _siguiente_pago(conn, row, fecha: str):
+    """El pago que sigue a `row`: el que se generó desde él (aunque después se le haya
+    cambiado la fecha) o, si no, uno de la misma serie en la fecha calculada."""
+    return (conn.execute("SELECT * FROM pagos WHERE generado_desde = ? LIMIT 1", (row["id"],)).fetchone()
+            or conn.execute(
+                "SELECT * FROM pagos WHERE descripcion = ? AND moneda = ? AND recurrencia = ? "
+                "AND substr(fecha_vencimiento,1,10) = ? LIMIT 1",
+                (row["descripcion"], row["moneda"], row["recurrencia"], fecha[:10])).fetchone())
 
 
 def generar_proximos_pagos() -> int:
@@ -954,22 +985,26 @@ def generar_proximos_pagos() -> int:
             meses = _RECUR_MESES.get(row["recurrencia"])
             if not meses:
                 continue
-            cur_fecha, cur = str(row["fecha_vencimiento"])[:10], row
+            cur = row
             for _ in range(36):   # tope de seguridad por si pasaron muchos períodos
-                nueva = _add_months_full_date(cur_fecha, meses)
-                fin = row["fecha_fin"]
+                dia = _dia_serie(cur)
+                nueva = _add_months_full_date(cur["fecha_vencimiento"], meses, dia)
+                fin = cur["fecha_fin"]
                 if fin and nueva > str(fin)[:10]:
                     break
-                if not _pago_existe(conn, row, nueva):
+                sig = _siguiente_pago(conn, cur, nueva)
+                if not sig:
                     conn.execute(
-                        "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
-                        "recurrencia, categoria, fecha_fin, auto_monto) VALUES (?,?,?,?,?,?,?,?)",
-                        (row["descripcion"], row["monto"], row["moneda"], nueva,
-                         row["recurrencia"], row["categoria"], fin, row["auto_monto"]))
+                        "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, recurrencia, "
+                        "categoria, fecha_fin, auto_monto, generado_desde, dia_venc) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (cur["descripcion"], cur["monto"], cur["moneda"], nueva,
+                         cur["recurrencia"], cur["categoria"], fin, cur["auto_monto"], cur["id"], dia))
                     creados += 1
-                if nueva >= hoy:
+                    sig = _siguiente_pago(conn, cur, nueva)
+                if str(sig["fecha_vencimiento"])[:10] >= hoy:
                     break
-                cur_fecha = nueva
+                cur = sig
     return creados
 
 
@@ -1089,6 +1124,10 @@ def update_pago(pago_id: int, fields: dict) -> None:
     with _conn() as conn:
         if fields.get("estado") == "pendiente":
             _borrar_siguiente_generado(conn, pago_id)
+        if fields.get("fecha_vencimiento"):   # fecha cambiada a mano: la serie toma ese día
+            conn.execute("UPDATE pagos SET dia_venc = NULL WHERE id = ? "
+                         "AND substr(fecha_vencimiento,1,10) <> ?",
+                         (pago_id, str(fields["fecha_vencimiento"])[:10]))
         conn.execute(f"UPDATE pagos SET {', '.join(sets)} WHERE id = ?", params)
 
 
@@ -1130,32 +1169,33 @@ def mark_pago_pagado(pago_id: int, regenerate: bool = True) -> dict | None:
         if auto:
             # Monto = el del gasto realmente pagado (si se lo detecta). Así la
             # fila pagada refleja lo que salió y la próxima arranca con ese valor.
-            mt = find_pago_gasto_matches(dict(row))
+            # El movimiento ya confirmado manda; si no hay, el detectado más cercano.
+            g = row["gasto_id"] and conn.execute(
+                "SELECT ABS(monto) AS monto FROM gastos WHERE id = ?", (row["gasto_id"],)).fetchone()
+            mt = [g] if g else find_pago_gasto_matches(dict(row))
             if mt:
                 monto = float(mt[0]["monto"])
                 conn.execute("UPDATE pagos SET monto = ? WHERE id = ?", (monto, pago_id))
         conn.execute("UPDATE pagos SET estado = 'pagado' WHERE id = ?", (pago_id,))
         meses = _RECUR_MESES.get(row["recurrencia"])
         if regenerate and meses:
-            nueva = _add_months_full_date(row["fecha_vencimiento"], meses)
+            dia = _dia_serie(row)
+            nueva = _add_months_full_date(row["fecha_vencimiento"], meses, dia)
             fin = row["fecha_fin"] if "fecha_fin" in row.keys() else None
             if fin and str(nueva)[:10] > str(fin)[:10]:
                 return None  # la próxima caería después de fecha_fin → fin de serie
-            if _pago_existe(conn, row, nueva):
+            sig = _siguiente_pago(conn, row, nueva)
+            if sig:
                 # Ya se había generado sola al vencer el anterior; con
                 # "monto = último pagado" le pasamos el importe realmente pagado.
-                if auto:
-                    conn.execute(
-                        "UPDATE pagos SET monto = ? WHERE descripcion = ? AND moneda = ? "
-                        "AND recurrencia = ? AND substr(fecha_vencimiento,1,10) = ? "
-                        "AND estado = 'pendiente'",
-                        (monto, row["descripcion"], row["moneda"], row["recurrencia"], nueva[:10]))
+                if auto and sig["estado"] == "pendiente":
+                    conn.execute("UPDATE pagos SET monto = ? WHERE id = ?", (monto, sig["id"]))
                 return None
             cur = conn.execute(
                 "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
-                "recurrencia, categoria, fecha_fin, auto_monto, generado_desde) VALUES (?,?,?,?,?,?,?,?,?)",
+                "recurrencia, categoria, fecha_fin, auto_monto, generado_desde, dia_venc) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (row["descripcion"], monto, row["moneda"], nueva,
-                 row["recurrencia"], row["categoria"], fin, 1 if auto else 0, pago_id),
+                 row["recurrencia"], row["categoria"], fin, 1 if auto else 0, pago_id, dia),
             )
             return {"id": cur.lastrowid, "fecha_vencimiento": nueva}
     return None
@@ -2063,6 +2103,28 @@ def set_no_cuenta(ids: list, valor: bool) -> int:
         return cur.rowcount
 
 
+def _sql_punta_creada(a: str) -> str:
+    """Condición SQL: el movimiento `a` es la otra punta que creó la app."""
+    return (f"({a}.archivo_origen = 'manual' AND ({a}.descripcion LIKE 'Extracción %' "
+            f"OR {a}.descripcion LIKE 'Transferencia desde %' OR {a}.descripcion LIKE 'Transferencia hacia %'))")
+
+
+def _borrar_puntas_creadas_de(conn, where: str, params: tuple) -> set:
+    """Antes de borrar los movimientos que cumplen `where`: borra las puntas que la app
+    creó para ellos (si no, quedaban como un ingreso o egreso que nunca existió).
+    Devuelve las cuentas afectadas, para recalcular su saldo."""
+    van = f"SELECT id FROM gastos WHERE {where}"
+    rows = conn.execute(
+        f"""SELECT o.id, o.fuente FROM transfer_pairs tp
+              JOIN gastos x ON x.id IN (tp.id_out, tp.id_in)
+              JOIN gastos o ON o.id IN (tp.id_out, tp.id_in) AND o.id <> x.id
+             WHERE x.id IN ({van}) AND o.id NOT IN ({van})
+               AND {_sql_punta_creada('o')} AND NOT {_sql_punta_creada('x')}""",
+        (*params, *params)).fetchall()
+    conn.executemany("DELETE FROM gastos WHERE id = ?", [(r["id"],) for r in rows])
+    return {r["fuente"] for r in rows}
+
+
 def delete_gasto_manual(gasto_id: int) -> bool:
     """
     Borra un gasto si pertenece a una cuenta manual O si fue ingresado
@@ -2118,11 +2180,10 @@ def delete_gasto_any(gasto_id: int) -> bool:
             conn.execute("DELETE FROM movimientos_raw WHERE gasto_id=?", (gasto_id,))
         except sqlite3.OperationalError:
             pass  # tabla movimientos_raw inexistente (sin scrapers) — nada que borrar
-        # Un vínculo de transferencia no puede quedar apuntando a un movimiento borrado
-        # (la otra punta se vería como ya emparejada).
-        conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (gasto_id, gasto_id))
+        puntas = _borrar_puntas_creadas_de(conn, "id = ?", (gasto_id,))
         conn.execute("DELETE FROM gastos WHERE id=?", (gasto_id,))
-    recalc_cuenta_saldo(row["fuente"])   # cuentas manuales: el saldo sale de sus movimientos
+    for f in puntas | {row["fuente"]}:   # cuentas manuales: el saldo sale de sus movimientos
+        recalc_cuenta_saldo(f)
     return True
 
 
@@ -2333,6 +2394,16 @@ def _backup_antes_de_fusionar_cuentas() -> None:
     logger.info("[dedup-auto] copia previa de la base guardada en %s", destino)
 
 
+def _mover_referencias(conn, viejo: int, nuevo: int) -> None:
+    """Lo que apuntaba al movimiento que se fusiona pasa al que queda."""
+    conn.execute("UPDATE gastos SET no_cuenta = 1 WHERE id = ? AND EXISTS "
+                 "(SELECT 1 FROM gastos WHERE id = ? AND no_cuenta = 1)", (nuevo, viejo))
+    conn.execute("UPDATE pagos SET gasto_id = ? WHERE gasto_id = ?", (nuevo, viejo))
+    conn.execute("UPDATE pagos SET gasto_descartado = ? WHERE gasto_descartado = ?", (nuevo, viejo))
+    conn.execute("UPDATE OR IGNORE extracciones_ignoradas SET gasto_id = ? WHERE gasto_id = ?",
+                 (nuevo, viejo))
+
+
 def heredar_del_scraper(conn, scraper_id: int, pdf_id: int) -> None:
     """
     Pasa al gasto del PDF lo que valga la pena conservar del gasto del scraper que
@@ -2366,6 +2437,7 @@ def heredar_del_scraper(conn, scraper_id: int, pdf_id: int) -> None:
             conn.execute("UPDATE gastos SET categoria=?, categoria_fuente=? WHERE id=?",
                          (s["categoria"], s["categoria_fuente"], pdf_id))
     conn.execute("DELETE FROM transfer_pairs WHERE id_out=? OR id_in=?", (scraper_id, scraper_id))
+    _mover_referencias(conn, scraper_id, pdf_id)
     mover_partes(conn, scraper_id, pdf_id)
 
 
@@ -2441,6 +2513,7 @@ def merge_provisional_pair(provisorio_id: int, liquidado_id: int) -> bool:
                          (a["categoria"], a["categoria_fuente"], liquidado_id))
         conn.execute("UPDATE movimientos_raw SET estado='matched', gasto_id=? WHERE gasto_id=?",
                      (liquidado_id, provisorio_id))
+        _mover_referencias(conn, provisorio_id, liquidado_id)
         mover_partes(conn, provisorio_id, liquidado_id)
         conn.execute("DELETE FROM gastos WHERE id=?", (provisorio_id,))
     return True
@@ -2765,6 +2838,17 @@ def unmark_transfers(ids: list[int]) -> int:
         return 0
     ph = ",".join("?" * len(ids))
     with _conn() as conn:
+        creadas = conn.execute(
+            f"""SELECT c.id, c.fuente, o.id AS original FROM transfer_pairs tp
+                  JOIN gastos c ON c.id IN (tp.id_out, tp.id_in)
+                  JOIN gastos o ON o.id IN (tp.id_out, tp.id_in) AND o.id <> c.id
+                 WHERE (tp.id_out IN ({ph}) OR tp.id_in IN ({ph}))
+                   AND {_sql_punta_creada('c')} AND NOT {_sql_punta_creada('o')}""",
+            ids + ids).fetchall()
+        for r in creadas:   # la punta inventada se va; el original no se vuelve a convertir solo
+            conn.execute("DELETE FROM gastos WHERE id = ?", (r["id"],))
+            conn.execute("INSERT OR IGNORE INTO extracciones_ignoradas (gasto_id) VALUES (?)",
+                         (r["original"],))
         cur = conn.execute(
             f"UPDATE gastos SET categoria=NULL, categoria_fuente=NULL WHERE id IN ({ph})",
             ids,
@@ -2774,7 +2858,10 @@ def unmark_transfers(ids: list[int]) -> int:
             f"DELETE FROM transfer_pairs WHERE id_out IN ({ph}) OR id_in IN ({ph})",
             ids + ids,
         )
-        return cur.rowcount
+        count = cur.rowcount
+    for f in {r["fuente"] for r in creadas}:
+        recalc_cuenta_saldo(f)
+    return count
 
 
 def get_gasto(gasto_id: int) -> Optional[dict]:
@@ -2871,6 +2958,14 @@ def rename_categoria_in_gastos(old: str, new: Optional[str]) -> int:
     new_cf   = "manual" if new_val else None
     old_str  = old.strip()
     with _conn() as conn:
+        ya_existe = new_val and conn.execute(
+            "SELECT 1 FROM categorias WHERE nombre=? UNION SELECT 1 FROM gastos WHERE categoria=?",
+            (new_val, new_val)).fetchone()
+        if new_val and not ya_existe:
+            # El tipo (transferencia / pago de tarjeta) pasa al nombre nuevo ANTES de tocar
+            # los gastos (el trigger lo lee). El viejo se conserva: la app escribe algunos.
+            conn.execute("INSERT OR IGNORE INTO categoria_tipo (nombre, tipo) "
+                         "SELECT ?, tipo FROM categoria_tipo WHERE nombre=?", (new_val, old_str))
         conn.execute(
             "UPDATE gastos SET categoria=?, categoria_fuente=? WHERE categoria=?",
             (new_val, new_cf, old_str),
@@ -2878,10 +2973,34 @@ def rename_categoria_in_gastos(old: str, new: Optional[str]) -> int:
         count = conn.execute("SELECT changes()").fetchone()[0]
         count += conn.execute("UPDATE gasto_partes SET categoria=? WHERE categoria=?",
                               (new_val, old_str)).rowcount
-        if new_val:
-            conn.execute("UPDATE categorias SET nombre=? WHERE nombre=?", (new_val, old_str))
-        else:
+        if not new_val:
             conn.execute("DELETE FROM categorias WHERE nombre=?", (old_str,))
+            return count
+        conn.execute("UPDATE pagos SET categoria=? WHERE categoria=?", (new_val, old_str))
+        # Al unir dos categorías manda lo que ya tenía la de destino.
+        for tabla in ("presupuestos", "presupuesto_vigencia"):
+            conn.execute(f"UPDATE OR IGNORE {tabla} SET categoria=? WHERE categoria=?", (new_val, old_str))
+            conn.execute(f"DELETE FROM {tabla} WHERE categoria=?", (old_str,))
+        destino = conn.execute("SELECT id FROM categorias WHERE nombre=?", (new_val,)).fetchone()
+        if destino:
+            origen = conn.execute("SELECT id FROM categorias WHERE nombre=?", (old_str,)).fetchone()
+            if origen and origen["id"] != destino["id"]:
+                conn.execute("UPDATE categorias SET parent=? WHERE parent=? AND id<>?",
+                             (destino["id"], origen["id"], destino["id"]))
+                conn.execute("UPDATE categorias SET parent=NULL WHERE id=? AND parent=?",
+                             (destino["id"], origen["id"]))
+                conn.execute("DELETE FROM categorias WHERE id=?", (origen["id"],))
+        else:
+            conn.execute("UPDATE categorias SET nombre=? WHERE nombre=?", (new_val, old_str))
+        for r in conn.execute("SELECT id, filtros FROM custom_charts").fetchall():
+            try:
+                filtros = json.loads(r["filtros"] or "{}")
+            except ValueError:
+                continue
+            if filtros.get("categoria") == old_str:
+                filtros["categoria"] = new_val
+                conn.execute("UPDATE custom_charts SET filtros=? WHERE id=?",
+                             (json.dumps(filtros), r["id"]))
         return count
 
 
@@ -2909,6 +3028,8 @@ def _base_where(fuente=None, usuario=None, mes=None, meses=None, extra="", moned
     params = []
     if excluir_especiales and not categoria:  # skip special-exclusion when drilling into a specific cat
         conds.append(_CUENTA_SQL)
+    elif excluir_especiales:  # la categoría especial se muestra, lo marcado «No cuenta» no
+        conds.append("COALESCE(no_cuenta, 0) = 0")
     if moneda:
         conds.insert(0, "moneda = ?"); params.insert(0, moneda)
     if fuente:
@@ -3959,8 +4080,11 @@ def delete_cuenta_manual(fuente: str) -> bool:
         row = conn.execute("SELECT tipo FROM cuentas WHERE fuente=?", (fuente,)).fetchone()
         if not row or row["tipo"] != "manual":
             return False
+        puntas = _borrar_puntas_creadas_de(conn, "fuente = ?", (fuente,))
         conn.execute("DELETE FROM gastos  WHERE fuente=?", (fuente,))
         conn.execute("DELETE FROM cuentas WHERE fuente=?", (fuente,))
+    for f in puntas:
+        recalc_cuenta_saldo(f)
     return True
 
 
@@ -3980,13 +4104,17 @@ def delete_cuenta_any(fuente: str, delete_gastos: bool = True) -> dict:
             return {"deleted": False, "gastos_deleted": 0, "tipo": None}
 
         gastos_count = 0
+        puntas = set()
         if delete_gastos:
+            puntas = _borrar_puntas_creadas_de(conn, "fuente = ?", (fuente,))
             cur = conn.execute("DELETE FROM gastos WHERE fuente=?", (fuente,))
             gastos_count = cur.rowcount
             # También las filas en movimientos_raw (importadas por el scraper)
             conn.execute("DELETE FROM movimientos_raw WHERE fuente=?", (fuente,))
 
         conn.execute("DELETE FROM cuentas WHERE fuente=?", (fuente,))
+    for f in puntas:
+        recalc_cuenta_saldo(f)
     return {"deleted": True, "gastos_deleted": gastos_count, "tipo": row["tipo"]}
 
 
@@ -4098,6 +4226,7 @@ def insert_movimiento_manual(
 
 def delete_movimiento_manual(gasto_id: int, fuente: str) -> bool:
     with _conn() as conn:
+        puntas = _borrar_puntas_creadas_de(conn, "id = ? AND fuente = ?", (gasto_id, fuente))
         conn.execute("DELETE FROM gastos WHERE id=? AND fuente=?", (gasto_id, fuente))
         changed = bool(conn.execute("SELECT changes()").fetchone()[0])
         if changed:
@@ -4123,7 +4252,8 @@ def delete_movimiento_manual(gasto_id: int, fuente: str) -> bool:
                         (raw_row["id"],),
                     )
     if changed:
-        recalc_cuenta_saldo(fuente)
+        for f in puntas | {fuente}:
+            recalc_cuenta_saldo(f)
     return changed
 
 
@@ -4722,6 +4852,7 @@ def stats_forecast_v2(
     meses_futuro: int = 6,
     meses_historico: int = 3,
     exclude_income_cats: list = None,
+    tc_actual: float | None = None,
 ) -> dict:
     """
     Budget-aware forecast:
@@ -4772,9 +4903,10 @@ def stats_forecast_v2(
     # ── Budget ────────────────────────────────────────────────────────────────
     budget_rows = get_presupuestos()
     budget: dict[str, float] = {
-        r["categoria"]: float(r["monto_mensual"])
+        r["categoria"]: float(r["monto_mensual"]) * (tc_actual if r.get("moneda") == "USD" else 1)
         for r in budget_rows
         if r.get("monto_mensual") and float(r["monto_mensual"]) > 0
+        and (r.get("moneda") != "USD" or tc_actual)
     }
 
     # Build parent_of map to walk the hierarchy upward
@@ -4853,6 +4985,11 @@ def stats_forecast_v2(
 
 def delete_all_gastos(fuente: str = None, import_id: int = None) -> int:
     with _conn() as conn:
+        puntas = set()
+        if import_id:
+            puntas = _borrar_puntas_creadas_de(conn, "import_id = ?", (import_id,))
+        elif fuente:
+            puntas = _borrar_puntas_creadas_de(conn, "fuente = ?", (fuente,))
         if import_id:
             conn.execute("DELETE FROM gastos WHERE import_id = ?", (import_id,))
         elif fuente:
@@ -4872,4 +5009,6 @@ def delete_all_gastos(fuente: str = None, import_id: int = None) -> int:
               AND gasto_id IS NOT NULL
               AND gasto_id NOT IN (SELECT id FROM gastos)
         """)
-        return deleted
+    for f in puntas:
+        recalc_cuenta_saldo(f)
+    return deleted

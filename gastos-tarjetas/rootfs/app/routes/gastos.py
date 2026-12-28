@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Query
 from fastapi.responses import StreamingResponse, FileResponse
 
 from auth import require_auth
+from categorizer import renombrar_categoria_en_config
 from db import (list_gastos, set_no_cuenta, buscar_extracciones, convertir_extracciones, buscar_puntas, convertir_puntas, listar_puntas_creadas, deshacer_punta, ignorar_extracciones,
                 set_destino_transferencia, list_categorias, monthly_summary, periodo_actual,
                 detect_transfers, detect_card_payments, mark_transfers,
@@ -106,6 +107,8 @@ def post_rename_categoria(body: dict, request: Request):
     if not old:
         return {"actualizados": 0}
     count = rename_categoria_in_gastos(old, new or None)
+    if new and new != old:
+        renombrar_categoria_en_config(old, new)
     return {"actualizados": count}
 
 

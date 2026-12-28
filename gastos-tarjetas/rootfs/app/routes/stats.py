@@ -89,7 +89,9 @@ def get_forecast(
     require_auth(request)
     excl = [c.strip() for c in exclude_cats.split(",") if c.strip()] if exclude_cats else None
     if modo == "presupuesto":
-        return stats_forecast_v2(meses_futuro=meses, meses_historico=historico, exclude_income_cats=excl)
+        from routes.presupuesto import _get_tc_actual
+        return stats_forecast_v2(meses_futuro=meses, meses_historico=historico,
+                                 exclude_income_cats=excl, tc_actual=_get_tc_actual())
     return stats_forecast(meses_futuro=meses, meses_historico=historico, exclude_income_cats=excl)
 
 

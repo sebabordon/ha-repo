@@ -92,6 +92,7 @@ def get_cuotas(
     # Dentro de cada grupo conservar la fila con la cuota más alta vista
     # (o la más reciente en caso de empate).
     groups: dict = {}
+    importes: dict = {}
     for g in all_gastos:
         # Use user-edited description if set, falling back to the original
         desc = g.get('descripcion_editada') or g['descripcion']
@@ -100,7 +101,15 @@ def get_cuotas(
             continue
         cur, tot = info
         base = _base_desc(desc)
-        key = (base, tot, g['fuente'], g['moneda'], g.get('usuario') or '')
+        # Las cuotas de una compra valen lo mismo (salvo redondeo): otro importe es otra compra.
+        clave = (base, tot, g['fuente'], g['moneda'], g.get('usuario') or '')
+        monto = float(g['monto'])
+        montos = importes.setdefault(clave, [])
+        ref = next((m for m in montos if abs(monto - m) <= max(abs(m) * 0.02, 0.05)), None)
+        if ref is None:
+            montos.append(monto)
+            ref = monto
+        key = clave + (ref,)
 
         prev = groups.get(key)
         if (prev is None

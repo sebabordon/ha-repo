@@ -1269,11 +1269,18 @@ def delete_movimiento_raw(raw_id: int) -> dict:
 
         gasto_id      = row["gasto_id"]
         deleted_gasto = False
+        puntas        = set()
         if row["estado"] == "imported" and gasto_id:
+            from db import _borrar_puntas_creadas_de
+            puntas = _borrar_puntas_creadas_de(conn, "id = ?", (gasto_id,))
             conn.execute("DELETE FROM gastos WHERE id=?", (gasto_id,))
             deleted_gasto = True
 
         conn.execute("DELETE FROM movimientos_raw WHERE id=?", (raw_id,))
+    if deleted_gasto:
+        from db import recalc_cuenta_saldo
+        for f in puntas | {row["fuente"]}:
+            recalc_cuenta_saldo(f)
     return {"deleted_raw": True, "deleted_gasto": deleted_gasto, "gasto_id": gasto_id}
 
 

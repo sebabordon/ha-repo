@@ -203,3 +203,44 @@ async def categorize(descripcion: str, monto: float = 0.0, fuente: str = "") -> 
         if cat:
             return cat, "claude"
     return None, None
+
+
+def renombrar_categoria_en_config(old: str, new: str) -> None:
+    """Lleva el nombre nuevo a las reglas (rules.yaml) y a las listas de Config."""
+    path = get_rules_file()
+    try:
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+    except (FileNotFoundError, yaml.YAMLError):
+        data = {}
+    reglas = data.get("reglas") or []
+    mias = [r for r in reglas if r.get("categoria") == old]
+    if mias:
+        destino = next((r for r in reglas if r.get("categoria") == new), None)
+        for r in mias:
+            if destino is None:
+                r["categoria"] = new
+                destino = r
+            else:   # unión de categorías: se suman las palabras clave
+                destino["palabras"] = list(dict.fromkeys(
+                    (destino.get("palabras") or []) + (r.get("palabras") or [])))
+                reglas.remove(r)
+        with open(path, "w") as f:
+            yaml.dump(data, f, allow_unicode=True, default_flow_style=False)
+        _invalidate_rules_cache()
+
+    from user_config import read_user_config, write_user_config
+    cfg = read_user_config()
+    cambio = False
+    if cfg.get("periodo_sueldo_categoria", "Sueldo") == old:
+        cfg["periodo_sueldo_categoria"] = new
+        cambio = True
+    for clave, defecto in (("hoy_ingresos_categorias", ["Ingresos"]),
+                           ("venc_pago_match_categorias", ["Pago de Tarjeta"]),
+                           ("categorizer_categorias", [])):
+        lista = cfg.get(clave, defecto)
+        if old in lista:
+            cfg[clave] = list(dict.fromkeys(new if c == old else c for c in lista))
+            cambio = True
+    if cambio:
+        write_user_config(cfg)

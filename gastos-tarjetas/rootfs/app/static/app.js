@@ -2719,6 +2719,7 @@ function startRenameCat(chip, oldCat) {
         ? `✓ "${oldCat}" → "${newCat}" (${data.actualizados} gastos)`
         : `✓ Categoría "${oldCat}" eliminada de ${data.actualizados} gastos`;
       showToast(msg, "ok", 3000);
+      loadRules();
       if (_selectedCats.has(oldCat)) {
         _selectedCats.delete(oldCat);
         if (newCat) _selectedCats.add(newCat);
@@ -10552,6 +10553,7 @@ function _panelCategoria(idx, origen) {
       const res = await api(`/api/categorias/rename`, { method: "POST", json: { old: viejo, new: nom } });
       if (!res.ok) { showToast("Error al renombrar", "err", 0); return; }
       _categoriasManaged.forEach(x => { if (x.parent_nombre === viejo) x.parent_nombre = nom; });
+      await loadRules();
     }
     const datos = { nombre: nom, parent_nombre: padre.value || null, especial: c.especial ? 1 : 0,
                     emoji: _primerGrafema(emoji.value) || null };

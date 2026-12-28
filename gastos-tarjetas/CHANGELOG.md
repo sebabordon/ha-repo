@@ -1,3 +1,16 @@
+## 2.2.8
+
+- **Borrados y transferencias:** borrar (o desmarcar) un movimiento también quita la otra punta que había creado la app, y ya no quedan vínculos colgados al borrar una cuenta, una importación o desde el panel del scraper.
+- **Renombrar una categoría** ahora alcanza a presupuestos, pagos, palabras clave, gráficos propios y listas de Config, y conserva si es transferencia o pago de tarjeta.
+- **Ignorados:** un movimiento con otro número de operación ya no se descarta por tener el mismo importe que uno borrado.
+- **Pagos recurrentes:** un vencimiento del 31 ya no queda en 28 para siempre; cambiar la fecha del próximo no lo duplica; «monto = último pagado» usa el movimiento vinculado.
+- **Cuotas:** dos compras del mismo comercio con distinto importe se cuentan por separado.
+- **Estadísticas:** la previsión por presupuesto convierte los presupuestos en dólares; al filtrar una categoría se respeta «No cuenta en mi flujo».
+- **Unificar PDF y scraper** conserva «No cuenta» y el vínculo con el pago.
+- **Resúmenes de tarjeta:** un archivo con el mismo nombre pero otro vencimiento se importa.
+- **Ejecutar ahora** unifica duplicados y categoriza igual que la corrida programada.
+- **XLSX de MercadoPago:** las celdas numéricas con decimales ya no se leen multiplicadas.
+
 ## 2.2.7
 
 - **Celular:** «Movimientos» ya no se corta en la barra de abajo.

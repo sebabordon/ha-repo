@@ -27,6 +27,13 @@ _COL_AMOUNT  = 3
 _COL_BALANCE = 4  # PARTIAL_BALANCE column
 
 
+def _celda(v) -> str:
+    """Texto para parse_ar_amount: una celda numérica lleva coma decimal."""
+    if isinstance(v, (int, float)):
+        return f"{v:.2f}".replace(".", ",")
+    return str(v or "").strip()
+
+
 class MercadoPagoParser(BaseParser):
     fuente = Fuente.MERCADOPAGO
 
@@ -43,8 +50,8 @@ class MercadoPagoParser(BaseParser):
 
             raw_date    = row[_COL_DATE]
             raw_type    = str(row[_COL_TYPE] or "").strip()
-            raw_amount  = str(row[_COL_AMOUNT] or "").strip()
-            raw_balance = str(row[_COL_BALANCE] or "").strip() if len(row) > _COL_BALANCE else ""
+            raw_amount  = _celda(row[_COL_AMOUNT])
+            raw_balance = _celda(row[_COL_BALANCE]) if len(row) > _COL_BALANCE else ""
 
             if not raw_date or not raw_type or not raw_amount:
                 continue

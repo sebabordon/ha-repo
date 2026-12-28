@@ -10,7 +10,7 @@ import resumenes
 
 logger = logging.getLogger(__name__)
 from categorizer import categorize
-from db import insert_gastos, _CC_FUENTES, importacion_exists
+from db import insert_gastos, _CC_FUENTES, importacion_exists, nombre_para_resumen
 from parsers import PARSERS
 from user_config import read_user_config
 
@@ -42,23 +42,28 @@ async def upload_file(
     effective_fuente = (target_fuente or fuente).strip()
 
     filename_key = file.filename or effective_fuente
-    if importacion_exists(effective_fuente, filename_key):
+    content = await leer_subida(file, TOPE_RESUMEN)
+
+    try:
+        gastos = PARSERS[fuente].parse(io.BytesIO(content), file.filename)
+    except Exception as e:
+        if not importacion_exists(effective_fuente, filename_key):
+            raise HTTPException(422, f"Error al parsear archivo: {e}")
+        gastos = []
+
+    nombre = nombre_para_resumen(
+        effective_fuente, filename_key, getattr(PARSERS[fuente], "fecha_vencimiento", None) if gastos else None)
+    if nombre is None:
         # Volver a subir un resumen ya importado sirve para guardar su archivo.
         if resumenes.falta(effective_fuente, filename_key):
-            resumenes.guardar(effective_fuente, filename_key, await leer_subida(file, TOPE_RESUMEN))
+            resumenes.guardar(effective_fuente, filename_key, content)
         return {
             "importados": 0,
             "total_parseados": 0,
             "ya_importado": True,
             "mensaje": f"Este archivo ya fue importado anteriormente: {filename_key}",
         }
-
-    content = await leer_subida(file, TOPE_RESUMEN)
-
-    try:
-        gastos = PARSERS[fuente].parse(io.BytesIO(content), file.filename)
-    except Exception as e:
-        raise HTTPException(422, f"Error al parsear archivo: {e}")
+    filename_key = nombre
 
     if not gastos:
         return {"importados": 0, "total_parseados": 0, "mensaje": "No se encontraron movimientos en el archivo."}
@@ -97,6 +102,7 @@ async def upload_file(
         # sino = fuente del parser).  Esto permite que cuentas con slug custom
         # usen un parser estándar pero conserven su propio fuente.
         d["fuente"] = effective_fuente
+        d["archivo_origen"] = filename_key
         if needs_flip and d["monto"] != 0:
             d["monto"] = -float(d["monto"])
         if g.usuario is not None:
@@ -146,14 +152,14 @@ async def upload_file(
         fuente         = effective_fuente,
         mes_resumen    = mes_resumen,
         fecha_venc     = fecha_venc,
-        archivo_origen = file.filename or effective_fuente,
+        archivo_origen = filename_key,
         usuario        = usuario_default,
     )
     ajuste_ars = _adj["ars"]
 
     import_info = {
         "fuente":          effective_fuente,
-        "archivo":         file.filename or effective_fuente,
+        "archivo":         filename_key,
         "mes_resumen":     mes_resumen,
         "fecha_venc":      str(fecha_venc)       if fecha_venc      else None,
         "total_ars":       float(stmt_ars)        if stmt_ars        else None,
