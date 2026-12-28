@@ -2211,7 +2211,7 @@ html[data-theme-resolved="dark"] .btn-primary { color: #fff; }
 /* ⋯ es un .pago-action sin texto: mismo alto, letra y borde que "✓ Pagado";
    en táctil, cuadrado de --tap. */
 .btn.pago-more { justify-content: center; font-weight: 700; }
-.pago-menu-list { display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 10rem; background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .25rem; flex-direction: column; }
+.pago-menu-list { display: none; position: fixed; top: 0; left: 0; z-index: 700; min-width: 10rem; background: var(--c-surface); border: 1px solid var(--c-border-strong); border-radius: var(--r-md); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: .25rem; flex-direction: column; }
 .pago-menu.open .pago-menu-list { display: flex; }
 .pago-menu-item { white-space: nowrap; background: none; border: 0; text-align: left; padding: .5rem .6rem; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--c-text); cursor: pointer; min-height: 36px; }
 @media (any-hover: hover) { .pago-menu-item:hover { background: var(--c-surface-2); } }

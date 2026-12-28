@@ -1,3 +1,7 @@
+## 2.2.6
+
+- **El menú ⋯ de Pagos ya no queda cortado:** se abría dentro de la tabla y en las últimas filas había que desplazarla para llegar a «Borrar». Ahora flota por encima, se abre hacia arriba cuando abajo no entra y se cierra al desplazar la página.
+
 ## 2.2.5
 
 - **Previsión por «Mes típico»** (antes «Regresión»): proyecta la mediana de los meses elegidos en vez de una recta de tendencia, que con un mes atípico podía dar ingresos en cero o disparados. «Basado en» arranca en 6 meses, también para «Presupuesto + Histórico».

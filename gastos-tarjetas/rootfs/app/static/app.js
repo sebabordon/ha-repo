@@ -1530,7 +1530,26 @@ async function loadPagos() {
     window._pagoMenuBound = true;
     document.addEventListener("click", e => { if (!e.target.closest(".pago-menu")) closeMenus(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
+    // El menú flota fijo sobre la página: si algo se desplaza, se cierra.
+    window.addEventListener("scroll", closeMenus, { capture: true, passive: true });
+    window.addEventListener("resize", closeMenus);
   }
+  // Fijo y no dentro de la tabla: .table-wrap tiene scroll y lo recortaba. Se
+  // abre hacia abajo y, si no entra (o tapa la barra de abajo), hacia arriba.
+  const ubicarMenu = (list, btn) => {
+    const r = btn.getBoundingClientRect();
+    const barra = document.querySelector(".tabs")?.getBoundingClientRect();
+    const piso = barra && barra.width >= innerWidth * .9 && barra.top > innerHeight / 2 ? barra.top : innerHeight;
+    const alto = list.offsetHeight, ancho = list.offsetWidth;
+    const top  = r.bottom + 4 + alto <= piso - 8 ? r.bottom + 4 : Math.max(8, r.top - 4 - alto);
+    const left = Math.max(8, r.right - ancho);
+    list.style.top = `${top}px`;
+    list.style.left = `${left}px`;
+    // Un ancestro con transform cambia el origen de "fixed": se compensa.
+    const real = list.getBoundingClientRect();
+    list.style.top = `${top - (real.top - top)}px`;
+    list.style.left = `${left - (real.left - left)}px`;
+  };
 
   const buildRow = (p, isPaid) => {
     const rows = [];
@@ -1672,6 +1691,7 @@ async function loadPagos() {
       closeMenus();
       menu.classList.toggle("open", open);
       mb.setAttribute("aria-expanded", String(open));
+      if (open) ubicarMenu(list, mb);
     };
     menu.append(mb, list); wrap.appendChild(menu);
     tdA.appendChild(wrap); tr.appendChild(tdA);
