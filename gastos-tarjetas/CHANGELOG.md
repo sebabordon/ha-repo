@@ -1,3 +1,8 @@
+## 2.2.9
+
+- **Log en vivo** (Config → Log): el interruptor «Auto (30s)» ahora se llama «En vivo» y cada 3 segundos trae solo las entradas nuevas, sin redibujar la tabla: lo que se está leyendo queda en su lugar. Solo pide con el log a la vista; al salir de la sección o dejar la app en segundo plano se frena y sigue al volver.
+- **Filtros del log**: cambiar el origen o el nivel actualiza la lista en el momento, sin tocar «Actualizar». Los orígenes nuevos aparecen solos en el filtro.
+
 ## 2.2.8
 
 - **Borrados y transferencias:** borrar (o desmarcar) un movimiento también quita la otra punta que había creado la app, y ya no quedan vínculos colgados al borrar una cuenta, una importación o desde el panel del scraper.

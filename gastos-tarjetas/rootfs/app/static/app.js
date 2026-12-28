@@ -10935,38 +10935,89 @@ document.getElementById("btn-cq-load").addEventListener("click", loadCuotas);
 
 // ── Log unificado ────────────────────────────────────────────────────────────
 let _logAutorefreshTimer = null;
+let _logUltimoId = 0;      // id de la entrada más nueva que está en pantalla
+let _logCarga = 0;         // cambia en cada recarga completa: descarta respuestas viejas
+let _logPidiendo = false;
+const _LOG_MAX_FILAS = 500;
+const _LOG_CADA_MS = 3000;
 
-async function loadLogs() {
+function _logParams() {
   const source = document.getElementById("log-filter-source")?.value || "";
   const level  = document.getElementById("log-filter-level")?.value  || "";
-  const params = new URLSearchParams({ limit: 500 });
+  const params = new URLSearchParams({ limit: _LOG_MAX_FILAS });
   if (source) params.set("source", source);
   if (level)  params.set("level",  level);
+  return params;
+}
+
+function _logFila(e) {
+  const lvlCls = e.level === "ERROR" ? "log-err" : e.level === "WARNING" ? "log-warn" : "";
+  return `<tr class="${lvlCls}" data-id="${Number(e.id)}">
+    <td class="u-nowrap">${escHtml(_fmtLogTs(e.ts))}</td>
+    <td><span class="log-level log-${(e.level||"").toLowerCase()}">${escHtml(e.level||"")}</span></td>
+    <td class="u-break">${escHtml(e.source||"")}</td>
+    <td class="log-msg">${escHtml(e.message||"")}</td>
+  </tr>`;
+}
+
+async function loadLogs() {
   const tbody = document.getElementById("log-tbody");
   if (!tbody) return;
+  const carga = ++_logCarga;
   try {
-    const res = await api(`/api/logs?${params}`);
+    const res = await api(`/api/logs?${_logParams()}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const r = await res.json();
+    if (carga !== _logCarga) return;
     const entries = r.entries || [];
-    if (!entries.length) {
-      tbody.innerHTML = '<tr><td class="u-center u-muted" colspan="4">Sin entradas</td></tr>';
-      return;
-    }
-    // Render newest-first (API returns oldest-first; we reverse)
-    const rows = [...entries].reverse().map(e => {
-      const lvlCls = e.level === "ERROR" ? "log-err" : e.level === "WARNING" ? "log-warn" : "";
-      return `<tr class="${lvlCls}">
-        <td class="u-nowrap">${escHtml(_fmtLogTs(e.ts))}</td>
-        <td><span class="log-level log-${(e.level||"").toLowerCase()}">${escHtml(e.level||"")}</span></td>
-        <td class="u-break">${escHtml(e.source||"")}</td>
-        <td class="log-msg">${escHtml(e.message||"")}</td>
-      </tr>`;
-    });
-    tbody.innerHTML = rows.join("");
+    _logUltimoId = r.last_id || 0;
+    // La API devuelve lo más viejo primero; acá va lo más nuevo arriba
+    tbody.innerHTML = entries.length
+      ? [...entries].reverse().map(_logFila).join("")
+      : '<tr><td class="u-center u-muted" colspan="4">Sin entradas</td></tr>';
+    _logRevisarOrigenes(entries);
   } catch(err) {
+    if (carga !== _logCarga) return;
     tbody.innerHTML = `<tr><td colspan="4" class="u-msg-err">Error cargando logs: ${escHtml(String(err))}</td></tr>`;
   }
+}
+
+// Agrega arriba las entradas nuevas sin redibujar el resto
+async function _logTraerNuevas() {
+  const tbody = document.getElementById("log-tbody");
+  if (_logPidiendo || document.hidden || !tbody?.closest(".cfg-tab-content")?.offsetParent) return;
+  const carga = _logCarga;
+  const params = _logParams();
+  params.set("since_id", _logUltimoId);
+  _logPidiendo = true;
+  try {
+    const res = await api(`/api/logs?${params}`);
+    if (!res.ok) return;
+    const r = await res.json();
+    const entries = (r.entries || []).filter(e => e.id > _logUltimoId);
+    if (carga !== _logCarga || !entries.length) return;
+    _logUltimoId = r.last_id;
+    if (!tbody.querySelector("tr[data-id]")) tbody.innerHTML = "";
+    // Si se está leyendo más abajo, la fila que se mira no se tiene que mover
+    const ancla = tbody.rows[0]?.getBoundingClientRect().top < 0
+      ? [...tbody.rows].find(f => f.getBoundingClientRect().top >= 0) : null;
+    const antes = ancla?.getBoundingClientRect().top;
+    tbody.insertAdjacentHTML("afterbegin", [...entries].reverse().map(_logFila).join(""));
+    while (tbody.rows.length > _LOG_MAX_FILAS) tbody.lastElementChild.remove();
+    if (ancla?.isConnected) window.scrollBy(0, ancla.getBoundingClientRect().top - antes);
+    _logRevisarOrigenes(entries);
+  } catch(_) {
+    // sin conexión: se reintenta en la próxima vuelta
+  } finally {
+    _logPidiendo = false;
+  }
+}
+
+function _logRevisarOrigenes(entries) {
+  const sel = document.getElementById("log-filter-source");
+  if (!sel) return;
+  const conocidos = new Set([...sel.options].map(o => o.value));
+  if (entries.some(e => e.source && !conocidos.has(e.source))) loadLogSources();
 }
 
 async function loadLogSources() {
@@ -10997,13 +11048,16 @@ async function clearLogs() {
 function toggleLogAutorefresh() {
   const chk = document.getElementById("log-autorefresh");
   if (!chk) return;
+  clearInterval(_logAutorefreshTimer);
+  _logAutorefreshTimer = null;
   if (chk.checked) {
-    _logAutorefreshTimer = setInterval(loadLogs, 30000);
-  } else {
-    clearInterval(_logAutorefreshTimer);
-    _logAutorefreshTimer = null;
+    _logTraerNuevas();
+    _logAutorefreshTimer = setInterval(_logTraerNuevas, _LOG_CADA_MS);
   }
 }
+
+["log-filter-source", "log-filter-level"].forEach(id =>
+  document.getElementById(id)?.addEventListener("change", loadLogs));
 
 // Cargar fuentes disponibles al abrir la sección por primera vez
 document.querySelector('.cfg-tab[data-cfgtab="log"]')?.addEventListener("click", loadLogSources, { once: true });

@@ -2022,7 +2022,7 @@ html[data-theme-resolved="dark"] .cuenta-fila.active .li-title { color: var(--c-
 .log-error   { background: var(--c-danger-bg); color: var(--c-danger-text); }
 #log-table tbody tr.log-err  td { background: var(--c-danger-bg); }
 #log-table tbody tr.log-warn td { background: var(--c-warn-bg); }
-#log-table { table-layout: fixed; }
+#log-table { table-layout: fixed; overflow-anchor: none; }
 #log-table td { vertical-align: top; border-bottom: 1px solid var(--c-surface-3); }
 #log-table th { background: var(--c-surface-2); }
 
