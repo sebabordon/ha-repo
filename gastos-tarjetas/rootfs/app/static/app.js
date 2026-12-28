@@ -2165,12 +2165,12 @@ function _buildChartBox(cid, idx, total) {
         </label>
         <label>Basado en:
           <select id="cf-forecast-historico" onchange="this.blur();loadForecast()">
-            <option value="3" selected>Últimos 3 meses</option><option value="6">Últimos 6 meses</option>
+            <option value="3">Últimos 3 meses</option><option value="6" selected>Últimos 6 meses</option>
           </select>
         </label>
         <label>Modo:
           <select id="cf-forecast-modo" onchange="this.blur();loadForecast()">
-            <option value="regresion" selected>Regresión</option><option value="presupuesto">Presupuesto + Histórico</option>
+            <option value="regresion" selected>Mes típico</option><option value="presupuesto">Presupuesto + Histórico</option>
           </select>
         </label>
         <div class="u-flex u-ac u-gap-035 u-fwrap" id="forecast-exclude-wrap">
@@ -7474,7 +7474,7 @@ async function _onForecastExcludeAdd() {
 
 async function loadForecast() {
   const meses     = document.getElementById("cf-forecast-meses")?.value || "6";
-  const historico = document.getElementById("cf-forecast-historico")?.value || "3";
+  const historico = document.getElementById("cf-forecast-historico")?.value || "6";
   const modo      = document.getElementById("cf-forecast-modo")?.value || "regresion";
   const params    = new URLSearchParams({meses, historico, modo});
   if (_forecastExcludes.length > 0) params.set("exclude_cats", _forecastExcludes.join(","));

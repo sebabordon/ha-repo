@@ -82,7 +82,7 @@ def get_vencimientos(request: Request):
 def get_forecast(
     request: Request,
     meses:        int = Query(6),
-    historico:    int = Query(3),
+    historico:    int = Query(6),
     exclude_cats: Optional[str] = Query(None),
     modo:         str = Query("regresion"),
 ):

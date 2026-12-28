@@ -1,3 +1,9 @@
+## 2.2.5
+
+- **Previsión por «Mes típico»** (antes «Regresión»): proyecta la mediana de los meses elegidos en vez de una recta de tendencia, que con un mes atípico podía dar ingresos en cero o disparados. «Basado en» arranca en 6 meses, también para «Presupuesto + Histórico».
+- **Deshacer un «Pagado» ya no deja un vencimiento de más:** al volver a «Pendiente» un pago que todavía no venció, se borra el siguiente que ese marcado había creado, si sigue sin tocar. Los que ya sobraban se borran a mano.
+- **El presupuesto por persona cuenta los dólares:** se convierten con el dólar guardado en cada gasto, igual que en el presupuesto por categoría.
+
 ## 2.2.4
 
 - **Cocos no duplica las operaciones que re-fecha:** una operación sin identificador (p. ej. una compra sin liquidar) que Cocos volvía a informar con otra fecha se cargaba de nuevo. Ahora se reconoce y se le actualiza la fecha. Las ya duplicadas no se borran solas.

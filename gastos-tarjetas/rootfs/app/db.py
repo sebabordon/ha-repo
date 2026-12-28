@@ -1,4 +1,5 @@
 import json
+from statistics import median
 import logging
 import os
 import re
@@ -318,6 +319,10 @@ def init_db():
         # en "Para pagar" ni en la previsión. Al encontrarse el movimiento pasa a 'pagado'.
         if "pagado_informado" not in pcols:
             conn.execute("ALTER TABLE pagos ADD COLUMN pagado_informado TEXT")
+        # Migración: generado_desde = pago que al marcarse pagado creó esta fila;
+        # si ese pago vuelve a pendiente, se borra (ver update_pago).
+        if "generado_desde" not in pcols:
+            conn.execute("ALTER TABLE pagos ADD COLUMN generado_desde INTEGER")
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS gastos (
@@ -1082,7 +1087,26 @@ def update_pago(pago_id: int, fields: dict) -> None:
         return
     params.append(pago_id)
     with _conn() as conn:
+        if fields.get("estado") == "pendiente":
+            _borrar_siguiente_generado(conn, pago_id)
         conn.execute(f"UPDATE pagos SET {', '.join(sets)} WHERE id = ?", params)
+
+
+def _borrar_siguiente_generado(conn, pago_id: int) -> None:
+    """
+    Al deshacer un "Pagado", borra el pago siguiente que ese marcado había
+    creado, si sigue intacto. Si el original ya venció no se borra: el
+    siguiente corresponde igual (generar_proximos_pagos lo volvería a crear).
+    Llamar ANTES de cambiar el estado del original.
+    """
+    from datetime import datetime, timezone, timedelta
+    hoy = datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=-3))).date().isoformat()
+    row = conn.execute("SELECT estado, fecha_vencimiento FROM pagos WHERE id = ?", (pago_id,)).fetchone()
+    if not row or row["estado"] != "pagado" or str(row["fecha_vencimiento"])[:10] < hoy:
+        return
+    conn.execute(
+        "DELETE FROM pagos WHERE generado_desde = ? AND estado = 'pendiente' "
+        "AND gasto_id IS NULL AND pagado_informado IS NULL", (pago_id,))
 
 
 def delete_pago(pago_id: int) -> None:
@@ -1129,9 +1153,9 @@ def mark_pago_pagado(pago_id: int, regenerate: bool = True) -> dict | None:
                 return None
             cur = conn.execute(
                 "INSERT INTO pagos (descripcion, monto, moneda, fecha_vencimiento, "
-                "recurrencia, categoria, fecha_fin, auto_monto) VALUES (?,?,?,?,?,?,?,?)",
+                "recurrencia, categoria, fecha_fin, auto_monto, generado_desde) VALUES (?,?,?,?,?,?,?,?,?)",
                 (row["descripcion"], monto, row["moneda"], nueva,
-                 row["recurrencia"], row["categoria"], fin, 1 if auto else 0),
+                 row["recurrencia"], row["categoria"], fin, 1 if auto else 0, pago_id),
             )
             return {"id": cur.lastrowid, "fecha_vencimiento": nueva}
     return None
@@ -4571,14 +4595,25 @@ def stats_pivot(dimension="categoria", metrica="egresos", fuente=None, usuario=N
     return [{"label": r["dim"], "valor": float(r["valor"])} for r in rows]
 
 
-def stats_presupuesto_usuario_vs_actual(mes: str) -> list[dict]:
-    """Presupuesto por persona vs gasto real del mes."""
-    where, params = _base_where(mes=mes)
+def stats_presupuesto_usuario_vs_actual(mes: str, tc_actual: float | None = None) -> list[dict]:
+    """
+    Presupuesto por persona vs gasto real del mes, en pesos. Los dólares se
+    convierten con el dólar guardado en cada gasto (o `tc_actual`), igual que
+    en el presupuesto por categoría; sin `tc_actual` quedan afuera. El neto y
+    el piso en cero son por persona y categoría, con las dos monedas juntas.
+    """
+    where, params = _base_where(mes=mes, moneda=None if tc_actual else 'ARS')
+    factor = "CASE WHEN moneda = 'USD' THEN COALESCE(tc_ars, ?) ELSE 1 END" if tc_actual else "1"
     q_actual = f"""
-        SELECT dim AS usr, total AS gastado FROM ({_neto_por("COALESCE(usuario, 'Sin asignar')", where)})
+        SELECT usr, ROUND(SUM(MAX(t, 0)), 2) AS gastado FROM (
+            SELECT COALESCE(usuario, 'Sin asignar') AS usr,
+                   COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat_n,
+                   SUM(({_NETO_EXPR}) * {factor}) AS t
+              FROM gastos_lineas {where} GROUP BY usr, cat_n)
+         GROUP BY usr
     """
     with _conn() as conn:
-        actual_rows = conn.execute(q_actual, params).fetchall()
+        actual_rows = conn.execute(q_actual, ([tc_actual] if tc_actual else []) + params).fetchall()
         budget_map  = _resolve_presup_rows(conn, "presupuesto_usuario_vigencia", "usuario", mes)
 
     actual = {r["usr"]: float(r["gastado"]) for r in actual_rows if float(r["gastado"]) > 0}
@@ -4620,16 +4655,16 @@ def _expand_cats_with_descendants(cats: list) -> list:
 
 def stats_forecast(
     meses_futuro: int = 6,
-    meses_historico: int = 3,
+    meses_historico: int = 6,
     exclude_income_cats: list = None,
 ) -> dict:
     """
-    Linear-regression forecast on the last `meses_historico` months.
+    Median forecast over the last `meses_historico` closed months.
     Returns historical monthly data + projected future months.
 
     If ``exclude_income_cats`` is provided, those categories (and all their
-    descendants) are subtracted from each month's income total before fitting
-    the trend line (useful to ignore one-off windfalls like bonuses).
+    descendants) are subtracted from each month's income total before taking
+    the median (useful to ignore one-off windfalls like bonuses).
 
     The current (incomplete) billing period is excluded from the historical
     series and becomes the first forecast point instead.
@@ -4660,7 +4695,7 @@ def stats_forecast(
 
     current_ym = periodo_actual()
     # Closed months only: exclude current (incomplete) period from both the
-    # historical display and the regression base.  The current period becomes
+    # historical display and the median base.  The current period becomes
     # the first forecast point so the chart shows no bache.
     closed = [h for h in historical if h["mes"] < current_ym]
 
@@ -4668,28 +4703,17 @@ def stats_forecast(
         return {"historical": historical, "forecast": []}
 
     recent = closed[-max(2, meses_historico):]
-    n = len(recent)
 
-    def _linreg(vals):
-        mx = (n - 1) / 2
-        my = sum(vals) / n
-        num = sum((i - mx) * (vals[i] - my) for i in range(n))
-        den = sum((i - mx) ** 2 for i in range(n))
-        m_slope = num / den if den else 0
-        return my - m_slope * mx, m_slope   # intercept, slope
-
-    eg_b,  eg_m  = _linreg([r["egresos"]  for r in recent])
-    ing_b, ing_m = _linreg([r["ingresos"] for r in recent])
+    # Mes típico: la mediana de cada serie. Un mes atípico (un bono, un gasto
+    # grande) no la mueve, a diferencia de una recta de tendencia.
+    egreso  = round(max(0, median(r["egresos"]  for r in recent)), 2)
+    ingreso = round(max(0, median(r["ingresos"] for r in recent)), 2)
 
     last_mes = closed[-1]["mes"]
-    forecast = []
-    for k in range(1, meses_futuro + 1):
-        x = n - 1 + k
-        forecast.append({
-            "mes":      _add_months(last_mes, k),
-            "egresos":  round(max(0, eg_b  + eg_m  * x), 2),
-            "ingresos": round(max(0, ing_b + ing_m * x), 2),
-        })
+    forecast = [
+        {"mes": _add_months(last_mes, k), "egresos": egreso, "ingresos": ingreso}
+        for k in range(1, meses_futuro + 1)
+    ]
 
     return {"historical": closed, "forecast": forecast}
 

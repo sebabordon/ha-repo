@@ -60,9 +60,10 @@ def get_presupuesto_usuario(
     mes: Optional[str] = Query(None),
 ):
     require_auth(request)
+    _completar_tc_usd()
     items = get_presupuestos_usuario(mes)
     if mes:
-        vs_actual = stats_presupuesto_usuario_vs_actual(mes)
+        vs_actual = stats_presupuesto_usuario_vs_actual(mes, tc_actual=_get_tc_actual())
         return {"items": items, "vs_actual": vs_actual}
     return {"items": items, "vs_actual": []}
 
