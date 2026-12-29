@@ -7340,18 +7340,31 @@ function _fmtKM(v, moneda) {
   return moneda === "USD" ? "U$S " + txt : txt;
 }
 
+// Orden de las tablas anuales: por nombre o por el total gastado, como en Mes.
+let _presupAnioSort = { col: "total", dir: -1 }, _presupAnioUSort = { col: "total", dir: -1 };
+function sortPresupAnio(col, personas) {
+  _toggleSort(personas ? _presupAnioUSort : _presupAnioSort, col, col === "total" ? -1 : 1);
+  renderPresupAnio();
+}
+function _presupAnioCmp(data, orden) {
+  const gastado = f => f.meses.reduce((s, m, i) => s + (data.meses[i] <= _periodoActual ? m.gastado : 0), 0);
+  const nombre = (a, b) => a.categoria.localeCompare(b.categoria, "es");
+  return orden.col === "total"
+    ? (a, b) => (gastado(a) - gastado(b)) * orden.dir || nombre(a, b)
+    : (a, b) => nombre(a, b) * orden.dir;
+}
+
 // Filas en orden de árbol y totales por mes (lo anual no suma a los meses).
 function _presupAnioCuentas(data) {
   const nombres = new Set(data.filas.map(f => f.categoria));
-  const gastoAnio = f => f.meses.reduce((s, c) => s + c.gastado, 0);
-  const porGasto = (a, b) => gastoAnio(b) - gastoAnio(a) || a.categoria.localeCompare(b.categoria);
+  const cmp = _presupAnioCmp(data, _presupAnioSort);
   const filas = [];
   const agregar = (f, nivel, padre) => {
     filas.push({ ...f, nivel, padre });
-    data.filas.filter(h => h.parent === f.categoria).sort(porGasto)
+    data.filas.filter(h => h.parent === f.categoria).sort(cmp)
       .forEach(h => agregar(h, nivel + 1, f.categoria));
   };
-  data.filas.filter(f => !f.parent || !nombres.has(f.parent)).sort(porGasto).forEach(f => agregar(f, 0, null));
+  data.filas.filter(f => !f.parent || !nombres.has(f.parent)).sort(cmp).forEach(f => agregar(f, 0, null));
   const meses = data.meses.map((mes, i) => {
     let presup = 0, gasto = 0;
     filas.forEach(f => {
@@ -7371,7 +7384,21 @@ function _presupAnioCuentas(data) {
     nombre: f.categoria, presup: f.meses[ultimo].presupuesto,
     gasto: f.meses.slice(0, ultimo + 1).reduce((s, c) => s + c.gastado, 0),
   }));
-  return { filas, meses, total, ultimo, anuales, gastoAnio };
+  return { filas, meses, total, ultimo, anuales };
+}
+
+// Lo mismo por persona: el nombre va en `categoria` para compartir tabla y diálogo.
+function _presupAnioPersonas(data) {
+  const filas = (data.personas || []).map(p => ({ ...p, categoria: p.usuario, persona: true, nivel: 0 }))
+    .sort(_presupAnioCmp(data, _presupAnioUSort));
+  const meses = data.meses.map((mes, i) => ({
+    mes, futuro: mes > _periodoActual,
+    presup: filas.reduce((s, f) => s + f.meses[i].presupuesto, 0),
+    gasto: filas.reduce((s, f) => s + f.meses[i].gastado, 0),
+  }));
+  const corridos = meses.filter(m => !m.futuro);
+  const total = { presup: corridos.reduce((s, m) => s + m.presup, 0), gasto: corridos.reduce((s, m) => s + m.gasto, 0) };
+  return { filas, meses, total, ultimo: corridos.length - 1 };
 }
 
 function _presupPct(gasto, presup) { return presup > 0 ? Math.round(gasto / presup * 100) : null; }
@@ -7440,6 +7467,45 @@ function renderPresupAnio() {
   if (_mqCelular.matches) { _presupAnioCelular(wrap, c); return; }
 
   wrap.append(_presupAnioGrafico(c.meses));
+  _presupAnioAngosto = ancho < _PA_ANCHO;
+  // Ingresos y saldo, en el mismo bloque del total (lo gastado ya está en esa fila).
+  const dato = (txt, tono = "", titulo = "") => `<td${titulo ? ` title="${titulo}"` : ""}><span class="pa-gasto${tono}">${txt}</span></td>`;
+  const saldoCelda = (m, cerrado) => {
+    const v = m.ingresos - m.gastoTotal, anuales = _presupAnualesDelMes(m);
+    return dato(_presupSaldo(v), _presupSaldoTono(v, cerrado),
+                anuales > 0 ? `Descuenta además ${_fmtKM(anuales)} de categorías anuales` : "");
+  };
+  const filasSaldo = (desde, hasta, conTotal) => [
+    ["Ingresos", m => dato(m.futuro ? "—" : _fmtKM(m.ingresos))],
+    ["Saldo", (m, cerrado) => m.futuro ? dato("—") : saldoCelda(m, cerrado)],
+  ].map(([nombre, celdaMes]) => `<tr class="pa-saldo"><td>${nombre}</td>
+    ${c.meses.slice(desde, hasta).map(m => celdaMes(m, m.mes < _periodoActual)).join("")}
+    ${conTotal ? celdaMes({ ...c.total, futuro: c.ultimo < 0 }, true) : ""}</tr>`).join("");
+  _presupAnioTablas(wrap, data, c, filasSaldo);
+  const conAnuales = c.meses.filter(m => !m.futuro && _presupAnualesDelMes(m) > 0)
+    .map(m => `${_MESES_CORTOS[+m.mes.slice(5) - 1].toLowerCase()} ${_fmtKM(_presupAnualesDelMes(m))}`);
+  const nota = document.createElement("p"); nota.className = "rules-hint";
+  nota.textContent = "En cada celda: arriba lo gastado, abajo el presupuesto. El mes del encabezado abre su detalle. Saldo: ingresos menos lo gastado." +
+    (conAnuales.length ? ` También descuenta las categorías anuales, que no están en el total (${conAnuales.join(", ")}).` : "");
+  wrap.append(nota, _presupAnualesBloque(c.anuales));
+  const p = _presupAnioPersonas(data);
+  if (p.filas.length) {
+    wrap.append(_presupAnioTituloPersonas(p));
+    _presupAnioTablas(wrap, data, p, null);
+  }
+}
+
+function _presupAnioTituloPersonas(p) {
+  const frag = document.createElement("div");
+  frag.innerHTML = `<div class="presup-section-header u-mt-2"><h3 class="presup-section-title">Por persona</h3></div>` +
+    _presupSummaryHtml(p.total.presup, p.total.gasto);
+  return frag;
+}
+
+// Las tablas de un año (categorías o personas). `c`: {filas, meses, total, ultimo}.
+function _presupAnioTablas(wrap, data, c, filasExtra) {
+  const personas = !!c.filas[0]?.persona;
+  const orden = personas ? _presupAnioUSort : _presupAnioSort;
   const visibles = c.filas.filter(f => !_arbolOculta(f.padre));
   // Verde si se gastó menos, rojo si se pasó. El mes en curso y los que faltan no van
   // en verde: todavía pueden cambiar.
@@ -7452,7 +7518,7 @@ function renderPresupAnio() {
       ? _fmtKM(m.moneda === "USD" ? m.monto : m.presupuesto, m.moneda) : "—";
     const tono = m.anual ? "" : tonoGasto(m.gastado, m.presupuesto, data.meses[i] < _periodoActual);
     const dentro = `<span class="pa-gasto${tono}">${gasto}</span><span class="pa-presup">${presup}</span>`;
-    const fija = f.tiene_hijos || m.anual || f.categoria === "Sin categoría";
+    const fija = f.tiene_hijos || m.anual || (!f.persona && f.categoria === "Sin categoría");
     return fija
       ? `<td><span class="pa-celda fija">${dentro}</span></td>`
       : `<td><button type="button" class="pa-celda" data-fila="${escHtml(f.categoria)}" data-mes="${i}"
@@ -7472,38 +7538,27 @@ function renderPresupAnio() {
       ? `<span class="pa-celda fija"><span class="pa-gasto">${_fmtKM(gasto)}</span><span class="pa-presup">año</span></span>`
       : totalCelda(presup, gasto);
   };
-  // Ingresos y saldo, en el mismo bloque del total (lo gastado ya está en esa fila).
-  const dato = (txt, tono = "", titulo = "") => `<td${titulo ? ` title="${titulo}"` : ""}><span class="pa-gasto${tono}">${txt}</span></td>`;
-  const saldoCelda = (m, cerrado) => {
-    const v = m.ingresos - m.gastoTotal, anuales = _presupAnualesDelMes(m);
-    return dato(_presupSaldo(v), _presupSaldoTono(v, cerrado),
-                anuales > 0 ? `Descuenta además ${_fmtKM(anuales)} de categorías anuales` : "");
-  };
-  const filasSaldo = (desde, hasta, conTotal) => [
-    ["Ingresos", m => dato(m.futuro ? "—" : _fmtKM(m.ingresos))],
-    ["Saldo", (m, cerrado) => m.futuro ? dato("—") : saldoCelda(m, cerrado)],
-  ].map(([nombre, celdaMes]) => `<tr class="pa-saldo"><td>${nombre}</td>
-    ${c.meses.slice(desde, hasta).map(m => celdaMes(m, m.mes < _periodoActual)).join("")}
-    ${conTotal ? celdaMes({ ...c.total, futuro: c.ultimo < 0 }, true) : ""}</tr>`).join("");
+  const th = (col, rotulo) => `<th scope="col" class="th-sort" onclick="sortPresupAnio('${col}',${personas})"
+    aria-sort="${orden.col !== col ? "none" : orden.dir > 0 ? "ascending" : "descending"}">${rotulo} <span class="sort-ind">${_sortArrow(orden, col)}</span></th>`;
   // Si los doce no entran (iPad), van en dos tablas: enero–junio y julio–diciembre.
-  _presupAnioAngosto = ancho < _PA_ANCHO;
   const tandas = _presupAnioAngosto ? [[0, 6], [6, 12]] : [[0, 12]];
   tandas.forEach(([desde, hasta], t) => {
     const indices = data.meses.map((_, i) => i).slice(desde, hasta);
     const conTotal = t === tandas.length - 1;
     const tabla = document.createElement("div");
     tabla.className = "table-wrap pa-wrap";
+    tabla.dataset.pa = personas ? "personas" : "categorias";
     tabla.innerHTML = `
       <table class="pa-tabla">
-        <thead><tr><th scope="col">Categoría</th>
+        <thead><tr>${th("categoria", personas ? "Persona" : "Categoría")}
           ${indices.map(i => `<th scope="col"><button type="button" class="pa-mes" data-ver-mes="${data.meses[i]}" aria-label="Ver ${_fmtMes(data.meses[i])}">${_MESES_CORTOS[i]}</button></th>`).join("")}
-          ${conTotal ? `<th scope="col">Total</th>` : ""}</tr></thead>
+          ${conTotal ? th("total", "Total") : ""}</tr></thead>
         <tbody>${visibles.map((f, n) => `<tr${f.nivel ? ' class="presup-child-row"' : ""}>
           <th scope="row" data-arbol="${n}"></th>${indices.map(i => celda(f, i)).join("")}${conTotal ? `<td>${totalFila(f)}</td>` : ""}</tr>`).join("")}</tbody>
         <tfoot><tr class="presup-total-row"><td><strong>Total</strong></td>
           ${indices.map(i => `<td>${totalCelda(c.meses[i].presup, c.meses[i].futuro ? 0 : c.meses[i].gasto, data.meses[i] < _periodoActual)}</td>`).join("")}
           ${conTotal ? `<td>${totalCelda(c.total.presup, c.total.gasto)}</td>` : ""}</tr>
-          ${filasSaldo(desde, hasta, conTotal)}</tfoot>
+          ${filasExtra ? filasExtra(desde, hasta, conTotal) : ""}</tfoot>
       </table>`;
     tabla.querySelectorAll("th[data-arbol]").forEach(th => {
       const f = visibles[+th.dataset.arbol];
@@ -7515,12 +7570,6 @@ function renderPresupAnio() {
     });
     wrap.append(tabla);
   });
-  const conAnuales = c.meses.filter(m => !m.futuro && _presupAnualesDelMes(m) > 0)
-    .map(m => `${_MESES_CORTOS[+m.mes.slice(5) - 1].toLowerCase()} ${_fmtKM(_presupAnualesDelMes(m))}`);
-  const nota = document.createElement("p"); nota.className = "rules-hint";
-  nota.textContent = "En cada celda: arriba lo gastado, abajo el presupuesto. El mes del encabezado abre su detalle. Saldo: ingresos menos lo gastado." +
-    (conAnuales.length ? ` También descuenta las categorías anuales, que no están en el total (${conAnuales.join(", ")}).` : "");
-  wrap.append(nota, _presupAnualesBloque(c.anuales));
 }
 
 function _presupAnioCelular(wrap, c) {
@@ -7543,25 +7592,32 @@ function _presupAnioCelular(wrap, c) {
     })));
     wrap.append(lista);
   } else {
-    const lista = document.createElement("div"); lista.className = "presup-lista pa-cats";
-    c.filas.filter(f => f.nivel === 0).forEach(f => {
-      let presup = 0, gasto = 0;
-      f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
-      if (!presup && !gasto) return;
-      const pct = _presupPct(gasto, presup);
-      const det = pct === null ? [document.createTextNode("sin presupuesto")]
-        : _detPresup("de ", _fmtKM(presup), ` · ${pct}%`);
-      const fila = _listRow(f.categoria, det, _fmtKM(gasto), _catTile(f.categoria));
-      const max = Math.max(1, ...f.meses.map(m => m.gastado));
-      const mini = document.createElement("span"); mini.className = "pa-mini"; mini.setAttribute("aria-hidden", "true");
-      mini.innerHTML = f.meses.map((m, i) => `<i class="${!m.anual && _presupExcedido(m.gastado, m.presupuesto) ? "over" : ""}"
-        style="height:${c.meses[i].futuro ? 0 : Math.max(0, m.gastado) / max * 100}%"></i>`).join("");
-      fila.querySelector(".li-main").append(mini);
-      lista.append(fila);
-    });
-    wrap.append(lista);
+    wrap.append(_presupAnioListaFilas(c, c.filas.filter(f => f.nivel === 0)));
   }
   wrap.append(_presupAnualesBloque(c.anuales));
+  const p = _presupAnioPersonas(_presupAnioData);
+  if (p.filas.length) wrap.append(_presupAnioTituloPersonas(p), _presupAnioListaFilas(p, p.filas));
+}
+
+// Una fila por categoría o persona: total del año y una barrita por mes.
+function _presupAnioListaFilas(c, filas) {
+  const lista = document.createElement("div"); lista.className = "presup-lista pa-cats";
+  filas.forEach(f => {
+    let presup = 0, gasto = 0;
+    f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
+    if (!presup && !gasto) return;
+    const pct = _presupPct(gasto, presup);
+    const det = pct === null ? [document.createTextNode("sin presupuesto")]
+      : _detPresup("de ", _fmtKM(presup), ` · ${pct}%`);
+    const fila = _listRow(f.categoria, det, _fmtKM(gasto), _catTile(f.categoria));
+    const max = Math.max(1, ...f.meses.map(m => m.gastado));
+    const mini = document.createElement("span"); mini.className = "pa-mini"; mini.setAttribute("aria-hidden", "true");
+    mini.innerHTML = f.meses.map((m, i) => `<i class="${!m.anual && _presupExcedido(m.gastado, m.presupuesto) ? "over" : ""}"
+      style="height:${c.meses[i].futuro ? 0 : Math.max(0, m.gastado) / max * 100}%"></i>`).join("");
+    fila.querySelector(".li-main").append(mini);
+    lista.append(fila);
+  });
+  return lista;
 }
 
 // Mini diálogo de una celda: el monto y hasta dónde se aplica.
@@ -7577,7 +7633,7 @@ function _abrirCeldaPresup(f, i, origen) {
       </div>
       <div class="modal-body gp-body">
         <label>Presupuesto mensual<input type="text" inputmode="decimal" autocomplete="off" class="pa-monto"></label>
-        <label>Moneda<select class="pa-moneda"><option value="ARS">Pesos (ARS)</option><option value="USD">Dólares (USD)</option></select></label>
+        <label${f.persona ? " hidden" : ""}>Moneda<select class="pa-moneda"><option value="ARS">Pesos (ARS)</option><option value="USD">Dólares (USD)</option></select></label>
         <p class="gp-original pa-info"></p>
         <div class="pa-tira" aria-hidden="true"></div>
         <p class="gp-original pa-alcance" aria-live="polite"></p>
@@ -7613,14 +7669,15 @@ function _abrirCeldaPresup(f, i, origen) {
     if (guardando) return;
     guardando = true;
     const res = await api(`/api/presupuesto/celda`, {
-      method: "PUT", json: { categoria: f.categoria, mes, monto: n, moneda: moneda.value, alcance },
+      method: "PUT", json: { categoria: f.categoria, mes, monto: n, alcance,
+                             moneda: f.persona ? "ARS" : moneda.value, persona: !!f.persona },
     });
     guardando = false;
     if (!res.ok) { showToast("Error al guardar presupuesto", "err", 0); return; }
     cerrar();
     showToast("✓ Presupuesto guardado", "ok");
     await loadPresupAnio();
-    document.querySelector(`button.pa-celda[data-fila="${CSS.escape(f.categoria)}"][data-mes="${i}"]`)?.focus({ preventScroll: true });
+    document.querySelector(`[data-pa="${f.persona ? "personas" : "categorias"}"] button.pa-celda[data-fila="${CSS.escape(f.categoria)}"][data-mes="${i}"]`)?.focus({ preventScroll: true });
     loadHoy();
   };
   fondo.querySelectorAll("[data-alcance]").forEach(b => { b.onclick = () => guardar(b.dataset.alcance); });

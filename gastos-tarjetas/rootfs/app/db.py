@@ -4740,42 +4740,50 @@ def stats_presupuesto_anual(anio: int, tc_actual: float | None = None) -> dict:
 
 
 def guardar_presupuesto_celda(categoria: str, mes: str, monto: float,
-                              moneda: str, solo_mes: bool) -> None:
+                              moneda: str, solo_mes: bool, persona: bool = False) -> None:
     """
     Cambia el monto mensual de una categoría desde `mes`: hasta el próximo cambio
     ya cargado, o (`solo_mes`) solo en ese período, dejando en el siguiente lo que
     regía antes. ValueError si la categoría no admite un monto mensual propio.
     """
-    if _get_categorias_children_map().get(categoria):
+    if not persona and _get_categorias_children_map().get(categoria):
         raise ValueError("El presupuesto de esa categoría es la suma de sus subcategorías")
     anio, m = int(mes[:4]), int(mes[5:7])
     siguiente = f"{anio + (m == 12)}-{m % 12 + 1:02d}"
-    tabla = "presupuesto_vigencia"
-    upsert = f"""INSERT INTO {tabla} (categoria, desde_mes, monto_mensual, moneda, periodo)
-                 VALUES (?,?,?,?,?)
-                 ON CONFLICT(categoria, desde_mes) DO UPDATE SET
-                   monto_mensual=excluded.monto_mensual, moneda=excluded.moneda,
-                   periodo=excluded.periodo"""
+    # Con `persona`, `categoria` es el nombre de la persona (esa tabla no tiene período).
+    tabla, clave_col = (("presupuesto_usuario_vigencia", "usuario") if persona
+                        else ("presupuesto_vigencia", "categoria"))
+    extra = "" if persona else ", periodo"
+    upsert = f"""INSERT INTO {tabla} ({clave_col}, desde_mes, monto_mensual, moneda{extra})
+                 VALUES (?,?,?,?{"" if persona else ",?"})
+                 ON CONFLICT({clave_col}, desde_mes) DO UPDATE SET
+                   monto_mensual=excluded.monto_mensual, moneda=excluded.moneda
+                   {"" if persona else ", periodo=excluded.periodo"}"""
+
+    def fila_de(mes_, monto_, moneda_, periodo_):
+        base = (categoria, mes_, monto_, moneda_)
+        return base if persona else base + (periodo_,)
+
     with _conn() as conn:
-        antes = _resolve_presup_rows(conn, tabla, "categoria", mes).get(categoria)
-        if antes and antes["periodo"] == "anual" and presup_anual_activo():
+        antes = _resolve_presup_rows(conn, tabla, clave_col, mes).get(categoria)
+        if antes and antes.get("periodo") == "anual" and presup_anual_activo():
             raise ValueError("Esa categoría tiene presupuesto anual en ese mes")
         hay_siguiente = conn.execute(
-            f"SELECT 1 FROM {tabla} WHERE categoria=? AND desde_mes=?",
+            f"SELECT 1 FROM {tabla} WHERE {clave_col}=? AND desde_mes=?",
             (categoria, siguiente)).fetchone()
         if solo_mes and not hay_siguiente:
-            conn.execute(upsert, (categoria, siguiente,
-                                  antes["monto_mensual"] if antes else None,
-                                  antes["moneda"] if antes else "ARS",
-                                  antes["periodo"] if antes else "mensual"))
-        conn.execute(upsert, (categoria, mes, monto, moneda, "mensual"))
+            conn.execute(upsert, fila_de(siguiente,
+                                         antes["monto_mensual"] if antes else None,
+                                         antes["moneda"] if antes else "ARS",
+                                         antes.get("periodo", "mensual") if antes else "mensual"))
+        conn.execute(upsert, fila_de(mes, monto, moneda, "mensual"))
         # Sin filas repetidas: las que dicen lo mismo que ya venía rigiendo.
         for clave in (mes, siguiente):
-            previo = _resolve_presup_rows(conn, tabla, "categoria", clave,
+            previo = _resolve_presup_rows(conn, tabla, clave_col, clave,
                                           strict_before=True).get(categoria)
             fila = conn.execute(
-                f"SELECT monto_mensual AS m, moneda, periodo FROM {tabla} "
-                f"WHERE categoria=? AND desde_mes=?", (categoria, clave)).fetchone()
+                f"SELECT monto_mensual AS m, moneda{extra} FROM {tabla} "
+                f"WHERE {clave_col}=? AND desde_mes=?", (categoria, clave)).fetchone()
             if not fila:
                 continue
             if fila["m"] is None:
@@ -4784,10 +4792,28 @@ def guardar_presupuesto_celda(categoria: str, mes: str, monto: float,
                 repetida = (previo is not None
                             and abs(previo["monto_mensual"] - fila["m"]) < 1e-9
                             and previo["moneda"] == fila["moneda"]
-                            and previo["periodo"] == (fila["periodo"] or "mensual"))
+                            and (persona or previo["periodo"] == (fila["periodo"] or "mensual")))
             if repetida:
-                conn.execute(f"DELETE FROM {tabla} WHERE categoria=? AND desde_mes=?",
+                conn.execute(f"DELETE FROM {tabla} WHERE {clave_col}=? AND desde_mes=?",
                              (categoria, clave))
+
+
+def stats_presupuesto_usuario_anual(anio: int, tc_actual: float | None = None) -> list[dict]:
+    """Como stats_presupuesto_anual, pero por persona (montos solo en pesos)."""
+    meses = [f"{anio}-{m:02d}" for m in range(1, 13)]
+    vacio = {"presupuesto": 0, "gastado": 0, "monto": 0, "moneda": "ARS", "anual": False}
+    filas: dict[str, dict] = {}
+    for i, mes in enumerate(meses):
+        for r in stats_presupuesto_usuario_vs_actual(mes, tc_actual):
+            f = filas.setdefault(r["usuario"], {
+                "usuario": r["usuario"], "meses": [dict(vacio) for _ in meses], "cambios": []})
+            f["meses"][i] = {**vacio, "presupuesto": r["presupuesto"], "monto": r["presupuesto"],
+                             "gastado": r["gastado"]}
+    with _conn() as conn:
+        for r in conn.execute("SELECT usuario, desde_mes FROM presupuesto_usuario_vigencia ORDER BY desde_mes"):
+            if r["usuario"] in filas:
+                filas[r["usuario"]]["cambios"].append(r["desde_mes"])
+    return list(filas.values())
 
 
 def _filas_anuales(mes: str, anuales: dict, del_mes: dict, parent_of: dict,

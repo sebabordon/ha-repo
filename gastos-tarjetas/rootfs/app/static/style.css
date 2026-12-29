@@ -3491,6 +3491,7 @@ button.pa-celda { cursor: pointer; }
 }
 
 .pa-panel { max-width: 22rem; }
+.pa-panel label[hidden] { display: none; }   /* por persona no hay moneda */
 .pa-pie { gap: var(--gap-ctl); }
 .pa-pie .btn { flex: 1; justify-content: center; white-space: nowrap; }
 .pa-tira { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; text-align: center; font-size: var(--fs-xs); }

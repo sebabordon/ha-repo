@@ -1,3 +1,8 @@
+## 2.7.0
+
+- **Presupuesto → Año, por persona (nuevo):** debajo de las categorías, la misma tabla mes a mes por persona (lo gastado, el presupuesto, totales y colores). En computadora y iPad cada celda se edita con «Solo este mes» o «Desde este mes»; en celular es de lectura.
+- **Presupuesto → Año:** se ordena tocando «Categoría» / «Persona» (por nombre) o «Total» (por monto), y de nuevo para invertir, como en la vista Mes.
+
 ## 2.6.4
 
 - **Presupuesto → Año:** la columna «Total» de una categoría anual muestra todo lo gastado en el año, con «año» debajo. Antes salteaba los meses con presupuesto anual y podía mostrar 0.

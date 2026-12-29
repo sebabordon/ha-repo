@@ -7,6 +7,7 @@ from db import (
     get_presupuestos, save_presupuestos, stats_presupuesto_vs_actual, presup_anual_activo,
     get_presupuestos_usuario, save_presupuestos_usuario, stats_presupuesto_usuario_vs_actual,
     stats_presupuesto_anual, guardar_presupuesto_celda, ingresos_periodo,
+    stats_presupuesto_usuario_anual,
 )
 from user_config import read_user_config, config_default
 
@@ -73,6 +74,7 @@ def get_presupuesto_anual(
     cats = (read_user_config().get("hoy_ingresos_categorias")
             or config_default("hoy_ingresos_categorias"))
     data["ingresos"] = [ingresos_periodo(m, list(cats), tc_actual=tc_actual) for m in data["meses"]]
+    data["personas"] = stats_presupuesto_usuario_anual(anio, tc_actual)
     return {**data, "tc_actual": tc_actual}
 
 
@@ -83,16 +85,17 @@ def put_presupuesto_celda(body: dict, request: Request):
     mes = str(body.get("mes") or "")
     moneda = body.get("moneda") or "ARS"
     alcance = body.get("alcance")
+    persona = bool(body.get("persona"))   # `categoria` trae el nombre de la persona
     try:
         monto = float(body.get("monto"))
     except (TypeError, ValueError):
         monto = -1.0
     if (not categoria or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes)
-            or moneda not in ("ARS", "USD") or alcance not in ("mes", "desde")
+            or moneda not in (("ARS",) if persona else ("ARS", "USD")) or alcance not in ("mes", "desde")
             or not math.isfinite(monto) or monto < 0):
         raise HTTPException(422, "Datos de presupuesto inválidos")
     try:
-        guardar_presupuesto_celda(categoria, mes, monto, moneda, alcance == "mes")
+        guardar_presupuesto_celda(categoria, mes, monto, moneda, alcance == "mes", persona)
     except ValueError as exc:
         raise HTTPException(409, str(exc))
     return {"ok": True}
