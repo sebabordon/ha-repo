@@ -1,3 +1,7 @@
+## 2.3.1
+
+- **Presupuesto → 🔍 en «Sin categoría»:** abría Movimientos vacío porque buscaba una categoría con ese nombre. Ahora aplica el filtro «Sin categoría» del mes elegido, y el chip queda marcado.
+
 ## 2.3.0
 
 - Presupuesto: nueva opción «Presupuestos anuales» en Config → Pagos y período (apagada por defecto). Con ella, cada categoría puede cargarse por mes o por año desde su panel o desde la fila.

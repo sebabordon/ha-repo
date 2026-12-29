@@ -2808,8 +2808,8 @@ function _syncChipUI() {
     const hasChild = (_catHierarchy[c.textContent] || []).some(ch => _selectedCats.has(ch));
     c.classList.toggle("active", direct || hasChild);
   });
-  document.querySelector(".cat-sincat")?.classList.remove("active");
-  document.querySelector("#cat-chips .cat-todos")?.classList.toggle("active", _selectedCats.size === 0);
+  document.querySelector(".cat-sincat")?.classList.toggle("active", _sinCat);
+  document.querySelector("#cat-chips .cat-todos")?.classList.toggle("active", !_sinCat && _selectedCats.size === 0);
 }
 
 function toggleCat(cat) {
@@ -7261,9 +7261,10 @@ function jumpToGastosFromPresup(categoria) {
     const el = document.getElementById(id); if (el) el.value = "";
   });
   _gastosIdsFiltro = null;
-  _sinCat = false;
+  // «Sin categoría» no es una categoría: es el filtro de los movimientos que no tienen.
+  _sinCat = categoria === "Sin categoría";
   _selectedCats.clear();
-  _selectedCats.add(categoria);
+  if (!_sinCat) _selectedCats.add(categoria);
 
   _limpiarListaGastos();
   _abrirMovimientosDesde();
