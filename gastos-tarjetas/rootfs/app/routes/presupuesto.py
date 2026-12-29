@@ -6,8 +6,9 @@ from auth import require_auth
 from db import (
     get_presupuestos, save_presupuestos, stats_presupuesto_vs_actual, presup_anual_activo,
     get_presupuestos_usuario, save_presupuestos_usuario, stats_presupuesto_usuario_vs_actual,
-    stats_presupuesto_anual, guardar_presupuesto_celda,
+    stats_presupuesto_anual, guardar_presupuesto_celda, ingresos_periodo,
 )
+from user_config import read_user_config, config_default
 
 router = APIRouter()
 
@@ -67,7 +68,12 @@ def get_presupuesto_anual(
     require_auth(request)
     _completar_tc_usd()
     tc_actual = _get_tc_actual()
-    return {**stats_presupuesto_anual(anio, tc_actual), "tc_actual": tc_actual}
+    data = stats_presupuesto_anual(anio, tc_actual)
+    # Los mismos ingresos que usa Hoy: las categorías elegidas en Config.
+    cats = (read_user_config().get("hoy_ingresos_categorias")
+            or config_default("hoy_ingresos_categorias"))
+    data["ingresos"] = [ingresos_periodo(m, list(cats), tc_actual=tc_actual) for m in data["meses"]]
+    return {**data, "tc_actual": tc_actual}
 
 
 @router.put("/presupuesto/celda")

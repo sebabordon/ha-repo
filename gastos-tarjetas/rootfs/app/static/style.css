@@ -3466,6 +3466,7 @@ html.fondo-trabado body { overflow: visible; }
 button.pa-celda { cursor: pointer; }
 @media (any-hover: hover) { button.pa-celda:hover { border-color: var(--c-border-strong); background: var(--c-surface); } .pa-mes:hover { background: var(--c-fill); } }
 .pa-gasto, .pa-presup { font-size: var(--fs-sm); font-weight: 500; }
+.pa-tabla .pa-saldo td { border-top: 1px solid var(--c-surface-3); }
 .pa-presup { align-self: stretch; text-align: right; border-top: 1px solid var(--c-border-strong); color: var(--color-presup); }
 /* Todo monto presupuestado usa el mismo color (Config → Apariencia → Presupuesto). */
 .monto-presup, #tab-presupuesto .monto-presup,

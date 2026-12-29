@@ -1,3 +1,8 @@
+## 2.6.0
+
+- **Presupuesto → Año:** debajo del total, tres filas por mes: «Ingresos» (las categorías de ingreso elegidas en Config), «Gasto total» (incluye las categorías anuales) y «Saldo», en rojo si se gastó más de lo que entró y en verde en los meses cerrados a favor. En celular, el bloque «Ingresos y saldo» en la vista Meses.
+- Corregido: en las listas de Presupuesto (celular e iPad) el detalle «gastado de presupuesto» salía partido en columnas (desde la 2.5.0).
+
 ## 2.5.0
 
 - **Presupuesto → Año:** cada celda muestra arriba lo gastado y abajo el presupuesto, separados por una línea y con el mismo tamaño. Lo gastado va en verde si quedó dentro del presupuesto y en rojo si se pasó; el mes en curso y los siguientes no van en verde. También en la columna y la fila de totales.
