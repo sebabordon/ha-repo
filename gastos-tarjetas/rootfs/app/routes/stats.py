@@ -140,9 +140,14 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
     _completar_tc_usd()
     tc = _get_tc_actual()
     filas = stats_presupuesto_vs_actual(periodo, tc_actual=tc)
-    top = [f for f in filas if not f.get("parent")]
+    # Las de presupuesto anual no cuentan contra el presupuesto del mes, pero su
+    # gasto del período sí contra los ingresos.
+    top = [f for f in filas if not f.get("parent") and not f.get("anual")]
+    anuales = [f for f in filas if f.get("anual")]
     from db import ingresos_periodo, gastado_usd_periodo
-    usd, usd_ars = gastado_usd_periodo(periodo, tc_actual=tc)
+    usd, usd_ars = gastado_usd_periodo(periodo, tc_actual=tc,
+                                       excluir={f["categoria"] for f in anuales})
+    usd_total, usd_total_ars = gastado_usd_periodo(periodo, tc_actual=tc)
     from user_config import read_user_config, config_default
     cats_ing = read_user_config().get("hoy_ingresos_categorias") or config_default("hoy_ingresos_categorias")
     return {
@@ -157,6 +162,10 @@ def get_hoy(request: Request, periodo: Optional[str] = Query(None)):
         "hay_anterior": hay_anterior,
         "presupuesto": round(sum(float(f.get("presupuesto") or 0) for f in top), 2),
         "gastado": round(sum(float(f.get("gastado") or 0) for f in top), 2),
+        "gastado_total": round(sum(float(f.get("gastado") or 0) for f in top)
+                               + sum(float(f.get("gastado_mes") or 0) for f in anuales), 2),
+        "gastado_total_usd": usd_total,
+        "gastado_total_usd_ars": usd_total_ars,
         "ingresos": ingresos_periodo(periodo, list(cats_ing), tc_actual=tc),
         "gastado_usd": usd,
         "gastado_usd_ars": usd_ars,

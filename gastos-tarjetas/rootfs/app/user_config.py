@@ -51,6 +51,8 @@ _DEFAULT_CONFIG: dict = {
     "venc_pago_match_categorias": ["Pago de Tarjeta"],
     # Hoy → «Ingresos»: categorías que cuentan como ingreso (con sus subcategorías, sin especiales)
     "hoy_ingresos_categorias": ["Ingresos"],
+    # Categorías con presupuesto por año (van aparte del presupuesto del mes)
+    "presup_anual_activo": False,
     # Categorizar a mano propone agregar la palabra clave a la categoría; estas
     # descripciones completas (sin mayúsculas ni acentos) no disparan esa pregunta.
     "sugerencia_excluir": [],

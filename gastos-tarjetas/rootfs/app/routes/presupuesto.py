@@ -2,7 +2,7 @@ from typing import Optional
 from fastapi import APIRouter, Request, Query
 from auth import require_auth
 from db import (
-    get_presupuestos, save_presupuestos, stats_presupuesto_vs_actual,
+    get_presupuestos, save_presupuestos, stats_presupuesto_vs_actual, presup_anual_activo,
     get_presupuestos_usuario, save_presupuestos_usuario, stats_presupuesto_usuario_vs_actual,
 )
 
@@ -42,8 +42,10 @@ def get_presupuesto(
     tc_actual = _get_tc_actual()
     if mes:
         vs_actual = stats_presupuesto_vs_actual(mes, tc_actual=tc_actual)
-        return {"items": items, "vs_actual": vs_actual, "tc_actual": tc_actual}
-    return {"items": items, "vs_actual": [], "tc_actual": tc_actual}
+        return {"items": items, "vs_actual": vs_actual, "tc_actual": tc_actual,
+                "anual_activo": presup_anual_activo()}
+    return {"items": items, "vs_actual": [], "tc_actual": tc_actual,
+            "anual_activo": presup_anual_activo()}
 
 
 @router.put("/presupuesto")

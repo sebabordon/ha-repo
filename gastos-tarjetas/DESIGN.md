@@ -683,6 +683,10 @@ atenuado (`.row-paid`), nunca `opacity`.
   la diferencia con signo a la derecha y la barra de avance a todo el ancho. Tocar abre
   el panel (monto mensual y moneda; 🗑 Quitar aparte, 🔍 Ver gastos, 💾 Guardar). En
   una categoría padre el panel solo explica que su presupuesto es la suma de las hijas.
+- **Presupuestos anuales** (Config → Pagos y período, apagado por defecto): el panel
+  suma el campo «Período» (Mensual | Anual) y en escritorio la fila, un menú «Mes | Año»
+  igual al de moneda. Las anuales van en un bloque «Anuales · AAAA» debajo, con lo
+  gastado en el año, y no suman al total del mes.
 - En escritorio (≥1100px) siguen las tablas con edición en línea.
 
 

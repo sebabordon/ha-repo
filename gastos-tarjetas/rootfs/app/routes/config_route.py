@@ -295,6 +295,21 @@ def put_ingresos_config(body: dict, request: Request):
     return {"ok": True}
 
 
+@router.get("/config/presupuesto-anual")
+def get_presupuesto_anual(request: Request):
+    require_auth(request)
+    return {"presup_anual_activo": bool(read_user_config().get("presup_anual_activo", False))}
+
+
+@router.put("/config/presupuesto-anual")
+def put_presupuesto_anual(body: dict, request: Request):
+    require_auth(request)
+    cfg = read_user_config()
+    cfg["presup_anual_activo"] = bool(body.get("presup_anual_activo"))
+    write_user_config(cfg)
+    return {"ok": True}
+
+
 @router.get("/config/sugerencia-excluir")
 def get_sugerencia_excluir(request: Request):
     require_auth(request)

@@ -1,3 +1,9 @@
+## 2.3.0
+
+- Presupuesto: nueva opción «Presupuestos anuales» en Config → Pagos y período (apagada por defecto). Con ella, cada categoría puede cargarse por mes o por año desde su panel o desde la fila.
+- Las anuales se muestran en un bloque «Anuales» debajo del presupuesto del mes, con lo gastado en el año hasta el período elegido, y no suman al total del mes, a Hoy → «Presupuesto» ni al gráfico «Presupuesto vs real». En Hoy → «Ingresos» su gasto del período sigue contando.
+- Con la opción apagada, un presupuesto anual cuenta como la doceava parte por mes, igual que en la Previsión.
+
 ## 2.2.11
 
 - **Cuotas de Amex cargadas dos veces:** el scraper fecha todas las cuotas el día de la compra («CUOTA 02/06 DE <total>») y el PDF en el cierre de cada resumen, así que quedaban a semanas de distancia y no se unificaban. Ahora, con el mismo comercio, cuota N/M e importe, se reconocen como un solo consumo al importar el PDF, al importar del scraper y en la fusión PDF↔scraper. Las que ya estaban duplicadas se fusionan en la próxima fusión automática, o desde Duplicados.

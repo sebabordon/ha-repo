@@ -654,6 +654,9 @@ def init_db():
                 PRIMARY KEY (categoria, desde_mes)
             )
         """)
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(presupuesto_vigencia)").fetchall()]
+        if "periodo" not in cols:   # 'mensual' | 'anual'
+            conn.execute("ALTER TABLE presupuesto_vigencia ADD COLUMN periodo TEXT DEFAULT 'mensual'")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS presupuesto_usuario_vigencia (
                 usuario       TEXT NOT NULL,
@@ -4311,11 +4314,13 @@ def _resolve_presup_rows(conn, table: str, key_col: str, mes: str | None,
     vigente en `mes`. Por clave, toma la fila con el mayor desde_mes <= mes
     (o < mes si strict_before). Las bajas (monto_mensual IS NULL, tombstone) se
     excluyen del resultado. mes=None → la última vigencia por clave (el "default").
+    En la de categorías devuelve además `periodo` ('mensual' | 'anual').
     `table`/`key_col` son constantes internas (no input de usuario)."""
+    extra = ", v.periodo AS pe" if table == "presupuesto_vigencia" else ""
     if mes:
         op = "<" if strict_before else "<="
         q = f"""
-            SELECT v.{key_col} AS k, v.monto_mensual AS m, v.moneda AS mo
+            SELECT v.{key_col} AS k, v.monto_mensual AS m, v.moneda AS mo{extra}
             FROM {table} v
             WHERE v.desde_mes {op} ?
               AND v.desde_mes = (
@@ -4326,7 +4331,7 @@ def _resolve_presup_rows(conn, table: str, key_col: str, mes: str | None,
         rows = conn.execute(q, (mes, mes)).fetchall()
     else:
         q = f"""
-            SELECT v.{key_col} AS k, v.monto_mensual AS m, v.moneda AS mo
+            SELECT v.{key_col} AS k, v.monto_mensual AS m, v.moneda AS mo{extra}
             FROM {table} v
             WHERE v.desde_mes = (
                 SELECT MAX(v2.desde_mes) FROM {table} v2
@@ -4339,29 +4344,39 @@ def _resolve_presup_rows(conn, table: str, key_col: str, mes: str | None,
         if r["m"] is None:          # tombstone → sin presupuesto desde ese mes
             continue
         out[r["k"]] = {"monto_mensual": float(r["m"]), "moneda": (r["mo"] or "ARS")}
+        if extra:
+            out[r["k"]]["periodo"] = r["pe"] or "mensual"
     return out
 
 
 def _save_presup_vigencia(conn, table: str, key_col: str, incoming: dict, mes: str):
-    """Guarda `incoming` ({clave: (monto, moneda)}) como vigencia en `mes`,
+    """Guarda `incoming` ({clave: (monto, moneda)}; en categorías, además el
+    período) como vigencia en `mes`,
     delta-aware: sólo persiste una fila cuando el valor difiere del heredado
     (desde_mes < mes); si iguala al heredado, borra la fila redundante. Las claves
     que estaban vigentes en `mes` y ya no vienen en `incoming` se dan de baja con
     un tombstone (monto NULL) desde `mes` en adelante, preservando la historia."""
     prior = _resolve_presup_rows(conn, table, key_col, mes, strict_before=True)
     shown = _resolve_presup_rows(conn, table, key_col, mes)  # lo que el usuario veía en M
-    for k, (monto, moneda) in incoming.items():
+    anual_col = table == "presupuesto_vigencia"
+    for k, valores in incoming.items():
+        monto, moneda = valores[0], valores[1]
+        periodo = valores[2] if anual_col else None
         inh = prior.get(k)
-        if inh is not None and abs(inh["monto_mensual"] - monto) < 1e-9 and inh["moneda"] == moneda:
+        if (inh is not None and abs(inh["monto_mensual"] - monto) < 1e-9 and inh["moneda"] == moneda
+                and inh.get("periodo") == periodo):
             conn.execute(f"DELETE FROM {table} WHERE {key_col}=? AND desde_mes=?", (k, mes))
-        else:
-            conn.execute(
-                f"""INSERT INTO {table} ({key_col}, desde_mes, monto_mensual, moneda)
-                    VALUES (?,?,?,?)
-                    ON CONFLICT({key_col}, desde_mes)
-                    DO UPDATE SET monto_mensual=excluded.monto_mensual, moneda=excluded.moneda""",
-                (k, mes, monto, moneda),
-            )
+            continue
+        conn.execute(
+            f"""INSERT INTO {table} ({key_col}, desde_mes, monto_mensual, moneda)
+                VALUES (?,?,?,?)
+                ON CONFLICT({key_col}, desde_mes)
+                DO UPDATE SET monto_mensual=excluded.monto_mensual, moneda=excluded.moneda""",
+            (k, mes, monto, moneda),
+        )
+        if anual_col:
+            conn.execute(f"UPDATE {table} SET periodo=? WHERE {key_col}=? AND desde_mes=?",
+                         (periodo, k, mes))
     for k in shown:
         if k in incoming:
             continue
@@ -4379,7 +4394,8 @@ def _save_presup_vigencia(conn, table: str, key_col: str, incoming: dict, mes: s
 def get_presupuestos(mes: str | None = None) -> list[dict]:
     with _conn() as conn:
         m = _resolve_presup_rows(conn, "presupuesto_vigencia", "categoria", mes)
-    return [{"categoria": k, "monto_mensual": v["monto_mensual"], "moneda": v["moneda"]}
+    return [{"categoria": k, "monto_mensual": v["monto_mensual"], "moneda": v["moneda"],
+             "periodo": v["periodo"]}
             for k, v in sorted(m.items())]
 
 
@@ -4390,7 +4406,8 @@ def save_presupuestos(items: list[dict], mes: str | None = None):
         cat = it.get("categoria")
         if not cat:
             continue
-        incoming[cat] = (float(it.get("monto_mensual") or 0), it.get("moneda") or "ARS")
+        periodo = "anual" if it.get("periodo") == "anual" else "mensual"
+        incoming[cat] = (float(it.get("monto_mensual") or 0), it.get("moneda") or "ARS", periodo)
     with _conn() as conn:
         _save_presup_vigencia(conn, "presupuesto_vigencia", "categoria", incoming, mes)
 
@@ -4485,11 +4502,13 @@ def _sobrante_devoluciones(conn, mes: str, excluir: set, tc_actual: float | None
     return sum(-v for v in neto.values() if v < 0)
 
 
-def gastado_usd_periodo(mes: str, tc_actual: float | None = None) -> tuple[float, float]:
+def gastado_usd_periodo(mes: str, tc_actual: float | None = None,
+                        excluir: set | None = None) -> tuple[float, float]:
     """
     Lo gastado en dólares en el período `mes`, neto de devoluciones, con el mismo
     filtro que stats_presupuesto_vs_actual (sin especiales): (dólares, equivalente en pesos
     con el dólar de cada gasto o `tc_actual`). Lo usa Hoy para el desglose.
+    `excluir`: categorías que no se cuentan (las de presupuesto anual).
     """
     if not tc_actual:
         return (0.0, 0.0)
@@ -4497,26 +4516,28 @@ def gastado_usd_periodo(mes: str, tc_actual: float | None = None) -> tuple[float
     where, params = _base_where(mes=mes, moneda="USD")
     with _conn() as conn:
         rows = conn.execute(
-            f"""SELECT SUM({_NETO_EXPR}) AS usd,
+            f"""SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
+                       SUM({_NETO_EXPR}) AS usd,
                        SUM(({_NETO_EXPR}) * COALESCE(tc_ars, ?)) AS ars
                   FROM gastos_lineas {where}
                  GROUP BY COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría')""",
             [tc_actual] + params).fetchall()
-    pos = [r for r in rows if float(r["usd"] or 0) > 0]
+    pos = [r for r in rows if float(r["usd"] or 0) > 0 and r["cat"] not in (excluir or set())]
     return (round(sum(float(r["usd"]) for r in pos), 2),
             round(sum(float(r["ars"] or 0) for r in pos), 2))
 
 
-def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> list[dict]:
-    """
-    Returns categories with a budget OR actual spending in `mes`.
-    Parent categories roll up the gastado of all their descendants.
-    Each row includes `parent` (parent category name or None) and
-    `tiene_hijos` (bool) so the frontend can render the tree.
-    Ordered: top-level items (gastado DESC) then their children right after.
+def presup_anual_activo() -> bool:
+    """Config → Pagos y período → Presupuestos anuales."""
+    from user_config import read_user_config
+    return bool(read_user_config().get("presup_anual_activo", False))
 
-    tc_actual: tipo de cambio ARS/USD actual; used to convert USD budget entries
-    to ARS for display and to convert USD gastos without a stored tc_ars.
+
+def _gastado_neto_categorias(mes: str, tc_actual: float | None):
+    """
+    Neto gastado por categoría en el período `mes` (las devoluciones restan; el
+    piso en cero lo pone quien llama): (pesos con los dólares convertidos,
+    dólares gastados, esos dólares en pesos).
     """
     where_ars, params_ars = _base_where(mes=mes, moneda='ARS')
     q_actual = f"""
@@ -4526,29 +4547,13 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
         GROUP BY cat
     """
     with _conn() as conn:
-        actual_rows = conn.execute(q_actual, params_ars).fetchall()
-        budget_map  = _resolve_presup_rows(conn, "presupuesto_vigencia", "categoria", mes)
-
-    # Split budgets by currency (presupuesto vigente en `mes`)
-    budget_ars = {k: v["monto_mensual"] for k, v in budget_map.items() if v["moneda"] == "ARS"}
-    budget_usd = {k: v["monto_mensual"] for k, v in budget_map.items() if v["moneda"] == "USD"}
-    budget = {**budget_ars}  # ARS budget for the tree logic (presupuesto column = ARS value)
-    # USD budgets contribute their ARS-equivalent to budget (tc_actual required)
-    if budget_usd and tc_actual:
-        for cat, monto_usd in budget_usd.items():
-            budget[cat] = round(monto_usd * tc_actual, 2)
-
-    # Neto por categoría (devoluciones restan); el piso en cero va después de sumar
-    # los dólares de la misma categoría.
-    actual = {r["cat"]: float(r["gastado"] or 0) for r in actual_rows}
-
-    # Fetch ALL USD spending, convert to ARS, and add to gastado of every category.
-    # tc_actual is required for conversion; without it USD gastos are excluded.
-    actual_usd_raw: dict[str, float] = {}   # cat → sum USD (raw)
-    actual_usd_ars: dict[str, float] = {}   # cat → sum ARS equiv
-    if tc_actual:
+        actual = {r["cat"]: float(r["gastado"] or 0)
+                  for r in conn.execute(q_actual, params_ars).fetchall()}
+    usd_raw: dict[str, float] = {}   # cat → sum USD (raw)
+    usd_ars: dict[str, float] = {}   # cat → sum ARS equiv
+    if tc_actual:   # sin tipo de cambio los gastos en dólares quedan afuera
         where_usd, params_usd = _base_where(mes=mes, moneda='USD')
-        # Use the stored tc_ars on each transaction (set at import time); fall back to tc_actual.
+        # El dólar guardado en cada gasto (tc_ars); si no hay, el actual.
         q_usd = f"""
             SELECT COALESCE(NULLIF(TRIM(categoria),''),'Sin categoría') AS cat,
                    ROUND(SUM(({_NETO_EXPR}) * COALESCE(tc_ars, ?)), 2) AS gastado_ars,
@@ -4562,16 +4567,53 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
             g_ars = float(r["gastado_ars"] or 0)
             g_usd = float(r["gastado_usd"] or 0)
             if g_usd > 0:
-                actual_usd_raw[r["cat"]] = g_usd
-                actual_usd_ars[r["cat"]] = g_ars
-            # Add ARS-equivalent to every category's gastado (not just USD-budget ones);
-            # neto: una devolución en dólares descuenta de la misma categoría.
+                usd_raw[r["cat"]] = g_usd
+                usd_ars[r["cat"]] = g_ars
             if g_usd:
                 actual[r["cat"]] = actual.get(r["cat"], 0) + g_ars
+    return actual, usd_raw, usd_ars
+
+
+def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> list[dict]:
+    """
+    Returns categories with a budget OR actual spending in `mes`.
+    Parent categories roll up the gastado of all their descendants.
+    Each row includes `parent` (parent category name or None) and
+    `tiene_hijos` (bool) so the frontend can render the tree.
+    Ordered: top-level items (gastado DESC) then their children right after.
+
+    tc_actual: tipo de cambio ARS/USD actual; used to convert USD budget entries
+    to ARS for display and to convert USD gastos without a stored tc_ars.
+    """
+    with _conn() as conn:
+        budget_map  = _resolve_presup_rows(conn, "presupuesto_vigencia", "categoria", mes)
+    children_map = _get_categorias_children_map()
+
+    # Presupuestos anuales: con la opción prendida van aparte (no suman al mes);
+    # apagada, cuentan como la doceava parte por mes.
+    anuales: dict[str, dict] = {}
+    if presup_anual_activo():
+        anuales = {k: budget_map.pop(k) for k, v in list(budget_map.items())
+                   if v["periodo"] == "anual" and not children_map.get(k)}
+    for v in budget_map.values():
+        if v["periodo"] == "anual":
+            v["monto_mensual"] = round(v["monto_mensual"] / 12, 2)
+
+    # Split budgets by currency (presupuesto vigente en `mes`)
+    budget_ars = {k: v["monto_mensual"] for k, v in budget_map.items() if v["moneda"] == "ARS"}
+    budget_usd = {k: v["monto_mensual"] for k, v in budget_map.items() if v["moneda"] == "USD"}
+    budget = {**budget_ars}  # ARS budget for the tree logic (presupuesto column = ARS value)
+    # USD budgets contribute their ARS-equivalent to budget (tc_actual required)
+    if budget_usd and tc_actual:
+        for cat, monto_usd in budget_usd.items():
+            budget[cat] = round(monto_usd * tc_actual, 2)
+
+    actual, actual_usd_raw, actual_usd_ars = _gastado_neto_categorias(mes, tc_actual)
+    del_mes = {c: (actual.pop(c, 0.0), actual_usd_raw.pop(c, 0.0), actual_usd_ars.pop(c, 0.0))
+               for c in anuales}
     # Piso en cero por categoría (las de ingresos quedan en 0, no restan)
     actual = {c: round(v, 2) for c, v in actual.items() if v > 0}
 
-    children_map = _get_categorias_children_map()
     parent_of: dict[str, str] = {}
     for par, kids in children_map.items():
         for kid in kids:
@@ -4653,7 +4695,47 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
     for r in sorted(result, key=lambda r: -r["gastado"]):
         if r["categoria"] not in seen:
             ordered.append(r)
+    if anuales:
+        ordered += _filas_anuales(mes, anuales, del_mes, parent_of, tc_actual)
     return ordered
+
+
+def _filas_anuales(mes: str, anuales: dict, del_mes: dict, parent_of: dict,
+                   tc_actual: float | None) -> list[dict]:
+    """
+    Filas de las categorías con presupuesto anual (`anual: True`): `gastado` es lo
+    acumulado del año hasta el período `mes`; `gastado_mes` (y los `_usd_mes`),
+    solo lo de ese período.
+    """
+    acum = {c: [0.0, 0.0] for c in anuales}   # [pesos, dólares]
+    for m in range(1, int(mes[5:7]) + 1):
+        actual, usd, _ = _gastado_neto_categorias(f"{mes[:4]}-{m:02d}", tc_actual)
+        for c in acum:
+            acum[c][0] += actual.get(c, 0.0)
+            acum[c][1] += usd.get(c, 0.0)
+    filas = []
+    for cat, v in anuales.items():
+        es_usd = v["moneda"] == "USD"
+        b = v["monto_mensual"]
+        if es_usd:
+            b = round(b * tc_actual, 2) if tc_actual else 0.0
+        g = round(max(0.0, acum[cat][0]), 2)
+        mes_ars, mes_usd, mes_usd_ars = del_mes.get(cat, (0.0, 0.0, 0.0))
+        row = {
+            "categoria": cat, "anual": True, "tiene_hijos": False, "parent": parent_of.get(cat),
+            "presupuesto": b, "gastado": g, "diferencia": round(b - g, 2),
+            "pct": round(g / b * 100, 1) if b > 0 else None,
+            "gastado_mes": round(max(0.0, mes_ars), 2),
+            "gastado_usd_mes": round(mes_usd, 2), "gastado_usd_mes_ars": round(mes_usd_ars, 2),
+        }
+        if es_usd:
+            row["moneda_presup"] = "USD"
+            row["monto_usd"] = v["monto_mensual"]
+        if acum[cat][1] > 0 or es_usd:
+            row["gastado_usd"] = round(acum[cat][1], 2)
+            row["tc_actual"] = tc_actual
+        filas.append(row)
+    return sorted(filas, key=lambda r: -r["gastado"])
 
 
 def get_presupuestos_usuario(mes: str | None = None) -> list[dict]:
@@ -4945,6 +5027,7 @@ def stats_forecast_v2(
     budget_rows = get_presupuestos()
     budget: dict[str, float] = {
         r["categoria"]: float(r["monto_mensual"]) * (tc_actual if r.get("moneda") == "USD" else 1)
+                        / (12 if r.get("periodo") == "anual" else 1)
         for r in budget_rows
         if r.get("monto_mensual") and float(r["monto_mensual"]) > 0
         and (r.get("moneda") != "USD" or tc_actual)

@@ -284,7 +284,7 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
     if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
-    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadSugerenciaExcluir(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); loadResumenesConfig(); }
+    if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadPresupAnualConfig(); loadSugerenciaExcluir(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); loadResumenesConfig(); }
   });
 });
 
@@ -6764,6 +6764,7 @@ async function loadPresupuesto() {
   const data = await res.json();
   _presupItems    = data.items || [];
   _presupVsActual = data.vs_actual || [];
+  _presupAnualActivo = !!data.anual_activo;
   if (data.tc_actual != null) _presupTcActual = data.tc_actual;
   renderPresupuesto();
   _renderPresupTcRow();
@@ -6775,6 +6776,26 @@ function _renderPresupTcRow() {
   if (tipoEl && _presupTcTipo) tipoEl.value = _presupTcTipo;
   const hoyEl = document.getElementById("tc-dolar-hoy");
   if (hoyEl) hoyEl.textContent = _presupTcActual ? `hoy $ ${_fmtNum2(_presupTcActual)}` : "";
+}
+
+// Config → Pagos y período → Presupuestos anuales.
+let _presupAnualActivo = false;
+async function loadPresupAnualConfig() {
+  try {
+    const res = await api(`/api/config/presupuesto-anual`);
+    const el = document.getElementById("presup-anual-activo");
+    if (el) el.checked = !!(await res.json()).presup_anual_activo;
+  } catch (e) { console.warn("loadPresupAnualConfig:", e); }
+}
+
+async function savePresupAnualConfig() {
+  const res = await api(`/api/config/presupuesto-anual`, {
+    method: "PUT",
+    json: { presup_anual_activo: document.getElementById("presup-anual-activo").checked },
+  });
+  if (!res.ok) throw new Error("No se pudo guardar");
+  loadHoy();
+  loadPresupuesto();
 }
 
 async function loadTcConfig() {
@@ -6932,10 +6953,10 @@ function _presupLista(filas) {
 function _panelPresupCat(r, budget, origen) {
   const cat = r.categoria;
   const info = document.createElement("p"); info.className = "gp-original";
-  info.textContent = `Gastado este mes: ${_fmtNum2(r.gastado || 0)}` +
+  info.textContent = `Gastado este ${r.anual ? "año" : "mes"}: ${_fmtNum2(r.gastado || 0)}` +
     (r.moneda_presup === "USD" && r.gastado_usd ? ` (U$S ${_fmtNum2(r.gastado_usd)})` : "");
   const acciones = [];
-  if (r.gastado) acciones.push({ label: "🔍 Ver gastos", onClick: cerrar => { cerrar(); jumpToGastosFromPresup(cat); } });
+  if (r.gastado && !r.anual) acciones.push({ label: "🔍 Ver gastos", onClick: cerrar => { cerrar(); jumpToGastosFromPresup(cat); } });
   if (r.tiene_hijos) {
     const nota = document.createElement("p"); nota.className = "gp-original";
     nota.textContent = `Su presupuesto (${budget > 0 ? _fmtNum2(budget) : "—"}) es la suma de sus subcategorías.`;
@@ -6958,7 +6979,33 @@ function _panelPresupCat(r, budget, origen) {
     cerrar();
     savePresupuesto();
   } });
-  _abrirPanel("panel-presup", cat, [_campoPanel("Presupuesto mensual", monto), _campoPanel("Moneda", mon), info], acciones, origen);
+  const per = _presupPeriodoSel(r.anual ? "anual" : "mensual");
+  const campoMonto = _campoPanel(`Presupuesto ${per.value}`, monto);
+  per.onchange = () => _presupRotular(campoMonto, per.value);
+  if (_presupAnualActivo) acciones[acciones.length - 1].onClick = cerrar => {
+    updatePresupItem(cat, monto.value);
+    let it = _presupItems.find(x => x.categoria === cat);
+    if (!it) _presupItems.push(it = { categoria: cat, monto_mensual: 0 });
+    it.moneda = mon.value;
+    it.periodo = per.value;
+    cerrar();
+    savePresupuesto();
+  };
+  _abrirPanel("panel-presup", cat,
+    [...(_presupAnualActivo ? [_campoPanel("Período", per)] : []), campoMonto, _campoPanel("Moneda", mon), info],
+    acciones, origen);
+}
+
+function _presupPeriodoSel(valor) {
+  const s = document.createElement("select");
+  s.append(new Option("Mensual", "mensual"), new Option("Anual", "anual"));
+  s.value = valor;
+  return s;
+}
+// Cambia el texto del campo del monto («Presupuesto anual» / «mensual»).
+function _presupRotular(campo, periodo) {
+  const texto = [...campo.childNodes].find(n => n.textContent.startsWith("Presupuesto"));
+  if (texto) texto.textContent = `Presupuesto ${periodo}`;
 }
 
 function _panelPresupUsr(usuario, budget, gastado, origen) {
@@ -6976,9 +7023,12 @@ function _panelPresupUsr(usuario, budget, gastado, origen) {
 }
 
 function renderPresupuesto() {
-  const vsActual = _presupVsActual;
+  // Con presupuestos anuales, esas categorías van en su propio bloque.
+  const anuales = _presupVsActual.filter(r => r.anual);
+  const nombresAnuales = new Set(anuales.map(r => r.categoria));
+  const vsActual = _presupVsActual.filter(r => !r.anual);
   const wrap = document.getElementById("presup-table-wrap");
-  if (!vsActual.length && !_presupItems.length) {
+  if (!_presupVsActual.length && !_presupItems.length) {
     _setEmpty(wrap, { titulo: "Sin categorías este mes", texto: "No hay categorías con gastos ni presupuesto en este mes." }, { label: "Agregar categoría", onClick: () => document.getElementById("btn-add-presup-row").click() });
     return;
   }
@@ -6986,11 +7036,13 @@ function renderPresupuesto() {
   const budgetMap    = {};
   const budgetMoneda = {};
   _presupItems.forEach(it => {
-    budgetMap[it.categoria]    = it.monto_mensual;
+    // Anual con la opción apagada: cuenta la doceava parte.
+    budgetMap[it.categoria]    = it.periodo === "anual" && !_presupAnualActivo
+      ? it.monto_mensual / 12 : it.monto_mensual;
     budgetMoneda[it.categoria] = it.moneda || "ARS";
   });
 
-  const rawRows = vsActual.length ? vsActual.slice() : _presupItems.map(it => {
+  const rawRows = _presupVsActual.length ? vsActual.slice() : _presupItems.map(it => {
     const isUsdItem = (it.moneda || "ARS") === "USD";
     return {
       categoria: it.categoria, presupuesto: it.monto_mensual, gastado: 0,
@@ -7006,7 +7058,7 @@ function renderPresupuesto() {
   // subcategoría. Sin esto, agregar una categoría/subcategoría sin gasto no se ve.
   const _present = new Set(rawRows.map(r => r.categoria));
   _presupItems.forEach(it => {
-    if (_present.has(it.categoria)) return;
+    if (_present.has(it.categoria) || nombresAnuales.has(it.categoria)) return;
     const _isUsd = (it.moneda || "ARS") === "USD";
     rawRows.push({
       categoria: it.categoria, presupuesto: it.monto_mensual, gastado: 0,
@@ -7053,6 +7105,8 @@ function renderPresupuesto() {
          .sort((a, b) => (b.gastado||0) - (a.gastado||0))
          .forEach(r => rows.push({...r, _indent: false}));
 
+  anuales.sort(_cmpBy(_presupSort.col, _presupSort.dir));
+
   // Totals: skip indented (child) rows to avoid double-counting
   // presupuesto y gastado ya están en ARS (las filas USD tienen su equivalente convertido)
   let totalPresup = 0, totalGastado = 0;
@@ -7069,99 +7123,128 @@ function renderPresupuesto() {
   const tcNote = hasUsdRows && _presupTcActual
     ? `<span class="u-muted u-fs-sm">TC ${_presupTcTipo}: $${_fmtNum2(_presupTcActual)} · USD presup: U$D ${_fmtNum2(totalPresupUsd)} · USD real: U$D ${_fmtNum2(totalGastadoUsd)}</span>`
     : "";
-  const summaryHtml = vsActual.length ? _presupSummaryHtml(totalPresup, totalGastado, tcNote) : "";
+  const summaryHtml = _presupVsActual.length ? _presupSummaryHtml(totalPresup, totalGastado, tcNote) : "";
 
   // Celular e iPad: lista de lectura con barra; tocar una fila abre el panel.
   if (_mqLista.matches) {
     wrap.innerHTML = summaryHtml;
-    wrap.appendChild(_presupLista(rows.map(r => {
-      const budget = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.categoria] || 0);
+    const fila = r => {
+      const budget = r.presupuesto > 0 ? r.presupuesto : (r.anual ? 0 : budgetMap[r.categoria] || 0);
       return { nombre: r.categoria, tile: true, budget, gastado: r.gastado || 0, indent: r._indent,
                padre: r.tiene_hijos, abrir: origen => _panelPresupCat(r, budget, origen) };
-    })));
+    };
+    wrap.appendChild(_presupLista(rows.map(fila)));
+    if (anuales.length) {
+      wrap.appendChild(_presupTituloAnuales());
+      wrap.appendChild(_presupLista(anuales.map(fila)));
+    }
     return;
   }
 
   const filasVis = rows.filter(r => !(r._indent && _arbolOculta(r.parent)));
+  const todas = [...filasVis, ...anuales];
+  const filaHtml = (r, fi) => {
+    const budget = r.presupuesto > 0 ? r.presupuesto : (r.anual ? 0 : budgetMap[r.categoria] || 0);
+    // Gastado cell: for USD rows show ARS equiv + raw USD
+    const gastadoCell = r.moneda_presup === "USD" && r.gastado_usd
+      ? `<span class="u-num">${_fmtNum2(r.gastado)}</span>
+         <span class="presup-usd-hint">U$D ${_fmtNum2(r.gastado_usd)}</span>`
+      : `<span class="u-num">${_fmtNum2(r.gastado)}</span>`;
+    return `<tr${r._indent ? " class=\"presup-child-row\"" : ""}>
+      <td data-arbol="${fi}"></td>
+      <td>${_presupBudgetCell(r, budget)}</td>
+      <td>${gastadoCell}</td>
+      ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
+      <td class="presup-actions">
+        ${r.gastado && !r.anual ? `<button class="btn btn-sm presup-jump-btn" title="Ver gastos de esta categoría en la tab Gastos"
+                data-presup-jump="${escHtml(r.categoria)}">🔍</button>` : `<span class="presup-act-spacer"></span>`}
+        ${!r.tiene_hijos ? `<button class="btn btn-sm btn-danger"
+                onclick="removePresupItem('${escHtml(r.categoria)}')">✕</button>` : `<span class="presup-act-spacer"></span>`}
+      </td>
+    </tr>`;
+  };
+  const huecos = `<span class="presup-moneda-spacer" aria-hidden="true"></span>` +
+    (_presupAnualActivo ? `<span class="presup-moneda-spacer" aria-hidden="true"></span>` : "");
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
     <table class="presup-table presup-budget presup-arbol">
       ${_presupHeadHtml("sortPresup", _presupSort, "categoria", "Categoría")}
       <tbody>
-        ${filasVis.map((r, fi) => {
-          const isUsd   = r.moneda_presup === "USD";
-          const budget  = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.categoria] || 0);
-          const usdBadge = isUsd
-            ? `<span class="presup-usd-badge">USD</span>`
-            : "";
-          // Moneda dropdown para categorías hoja (permite cambiar ARS↔USD)
-          const _monedaItem = _presupItems.find(it => it.categoria === r.categoria);
-          const _monedaCur  = _monedaItem ? (_monedaItem.moneda || "ARS") : (isUsd ? "USD" : "ARS");
-          const monedaSel   = !r.tiene_hijos
-            ? `<select class="presup-moneda-sel" title="Moneda del presupuesto"
-                 onchange="updatePresupMoneda('${escHtml(r.categoria)}',this.value)">
-                 <option value="ARS"${_monedaCur==="ARS"?" selected":""}>ARS</option>
-                 <option value="USD"${_monedaCur==="USD"?" selected":""}>USD</option>
-               </select>`
-            : "";
-          // Budget cell: for USD rows show USD amount + ARS equiv hint
-          let budgetCell;
-          if (r.tiene_hijos) {
-            budgetCell = `<span class="u-flex u-ac u-gap-03 u-jend">
-              <span class="presup-auto-val" title="Suma de los presupuestos de las subcategorías">${budget > 0 ? _fmtNum2(budget) : "—"}</span>${usdBadge}
-              <span class="presup-moneda-spacer" aria-hidden="true"></span>
-            </span>`;
-          } else if (isUsd) {
-            const usdVal = r.monto_usd || 0;
-            budgetCell = `<span class="u-flex u-ac u-gap-03 u-fwrap u-jend">
-              <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${escHtml(r.categoria)}" data-cat="${escHtml(r.categoria)}"
-                     value="${_fmtAmountInput(usdVal)}"
-                     onfocus="this.select()"
-                     onchange="updatePresupItem('${escHtml(r.categoria)}',this.value)" />
-              ${monedaSel}
-              ${budget > 0 && _presupTcActual ? `<span class="presup-usd-hint">≈ $${_fmtNum2(budget)}</span>` : ""}
-            </span>`;
-          } else {
-            budgetCell = `<span class="u-flex u-ac u-gap-03 u-jend">
-              <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${escHtml(r.categoria)}" data-cat="${escHtml(r.categoria)}"
-                     value="${_fmtAmountInput(budget)}"
-                     onfocus="this.select()"
-                     onchange="updatePresupItem('${escHtml(r.categoria)}',this.value)" />
-              ${monedaSel}
-            </span>`;
-          }
-          // Gastado cell: for USD rows show ARS equiv + raw USD
-          const gastadoCell = isUsd && r.gastado_usd
-            ? `<span class="u-num">${_fmtNum2(r.gastado)}</span>
-               <span class="presup-usd-hint">U$D ${_fmtNum2(r.gastado_usd)}</span>`
-            : `<span class="u-num">${_fmtNum2(r.gastado)}</span>`;
-          return `<tr${r._indent ? " class=\"presup-child-row\"" : ""}>
-            <td data-arbol="${fi}"></td>
-            <td>${budgetCell}</td>
-            <td>${gastadoCell}</td>
-            ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
-            <td class="presup-actions">
-              ${r.gastado ? `<button class="btn btn-sm presup-jump-btn" title="Ver gastos de esta categoría en la tab Gastos"
-                      data-presup-jump="${escHtml(r.categoria)}">🔍</button>` : `<span class="presup-act-spacer"></span>`}
-              ${!r.tiene_hijos ? `<button class="btn btn-sm btn-danger"
-                      onclick="removePresupItem('${escHtml(r.categoria)}')">✕</button>` : `<span class="presup-act-spacer"></span>`}
-            </td>
-          </tr>`;
-        }).join("")}
+        ${filasVis.map(filaHtml).join("")}
       </tbody>
       ${_presupFootHtml(totalPresup, totalGastado,
-        `<span class="u-flex u-ac u-gap-03 u-jend"><strong class="u-num">${_fmtNum2(totalPresup)}</strong><span class="presup-moneda-spacer" aria-hidden="true"></span></span>`)}
+        `<span class="u-flex u-ac u-gap-03 u-jend"><strong class="u-num">${_fmtNum2(totalPresup)}</strong>${huecos}</span>`)}
     </table>
     </div>`;
+  if (anuales.length) {
+    wrap.appendChild(_presupTituloAnuales());
+    wrap.insertAdjacentHTML("beforeend", `
+      <div class="table-wrap">
+      <table class="presup-table presup-budget presup-arbol">
+        ${_presupHeadHtml("sortPresup", _presupSort, "categoria", "Categoría")}
+        <tbody>${anuales.map((r, i) => filaHtml(r, filasVis.length + i)).join("")}</tbody>
+      </table>
+      </div>`);
+  }
 
   wrap.querySelectorAll("td[data-arbol]").forEach(td => {
-    const r = filasVis[+td.dataset.arbol];
+    const r = todas[+td.dataset.arbol];
     td.append(_arbolNombre({ nombre: r.categoria, padre: r.tiene_hijos, hijo: r._indent, redibujar: renderPresupuesto }));
   });
   // Wire "↗ ver gastos" buttons (data-attr + .onclick: robusto ante apóstrofos en la categoría)
   wrap.querySelectorAll("[data-presup-jump]").forEach(b => {
     b.onclick = () => jumpToGastosFromPresup(b.dataset.presupJump);
   });
+}
+
+function _presupTituloAnuales() {
+  const d = document.createElement("div"); d.className = "presup-section-header u-mt-2";
+  const h = document.createElement("h3"); h.className = "presup-section-title";
+  h.textContent = `Anuales · ${(document.getElementById("presup-mes").value || "").slice(0, 4)}`;
+  d.append(h);
+  return d;
+}
+
+// Celda del monto: editable en las hojas; en los padres, la suma de las hijas.
+function _presupBudgetCell(r, budget) {
+  const isUsd = r.moneda_presup === "USD";
+  const usdBadge = isUsd ? `<span class="presup-usd-badge">USD</span>` : "";
+  if (r.tiene_hijos) {
+    return `<span class="u-flex u-ac u-gap-03 u-jend">
+      <span class="presup-auto-val" title="Suma de los presupuestos de las subcategorías">${budget > 0 ? _fmtNum2(budget) : "—"}</span>${usdBadge}
+      <span class="presup-moneda-spacer" aria-hidden="true"></span>
+      ${_presupAnualActivo ? `<span class="presup-moneda-spacer" aria-hidden="true"></span>` : ""}
+    </span>`;
+  }
+  const cat = escHtml(r.categoria);
+  const item = _presupItems.find(it => it.categoria === r.categoria);
+  const moneda = item ? (item.moneda || "ARS") : (isUsd ? "USD" : "ARS");
+  const monedaSel = `<select class="presup-moneda-sel" title="Moneda del presupuesto"
+       onchange="updatePresupMoneda('${cat}',this.value)">
+       <option value="ARS"${moneda === "ARS" ? " selected" : ""}>ARS</option>
+       <option value="USD"${moneda === "USD" ? " selected" : ""}>USD</option>
+     </select>`;
+  const periodoSel = _presupAnualActivo ? `<select class="presup-moneda-sel" title="Período del presupuesto"
+       onchange="updatePresupPeriodo('${cat}',this.value)">
+       <option value="mensual"${r.anual ? "" : " selected"}>Mes</option>
+       <option value="anual"${r.anual ? " selected" : ""}>Año</option>
+     </select>` : "";
+  return `<span class="u-flex u-ac u-gap-03 u-jend${isUsd ? " u-fwrap" : ""}">
+    <input type="text" inputmode="decimal" class="presup-input" aria-label="Presupuesto de ${cat}" data-cat="${cat}"
+           value="${_fmtAmountInput(isUsd ? (r.monto_usd || 0) : budget)}"
+           onfocus="this.select()"
+           onchange="updatePresupItem('${cat}',this.value)" />
+    ${monedaSel}
+    ${periodoSel}
+    ${isUsd && budget > 0 && _presupTcActual ? `<span class="presup-usd-hint">≈ $${_fmtNum2(budget)}</span>` : ""}
+  </span>`;
+}
+
+function updatePresupPeriodo(categoria, periodo) {
+  let it = _presupItems.find(x => x.categoria === categoria);
+  if (!it) _presupItems.push(it = { categoria, monto_mensual: 0, moneda: "ARS" });
+  it.periodo = periodo;
+  savePresupuesto();
 }
 
 // Salta a la tab Gastos filtrando por una categoría del presupuesto + el mes seleccionado.
@@ -7197,7 +7280,14 @@ function updatePresupItem(categoria, rawValue) {
   if ((_catHierarchy[categoria] || []).length > 0) return; // parent with children — auto-derived
   const val = parseFloat(rawValue.replace(/\./g,"").replace(",",".")) || 0;
   const existing = _presupItems.find(it => it.categoria === categoria);
-  if (existing) existing.monto_mensual = val;
+  if (existing) {
+    // Anual con la opción apagada: se ve la doceava parte; solo si la cambian pasa a mensual.
+    if (!_presupAnualActivo && existing.periodo === "anual") {
+      if (Math.abs(val - existing.monto_mensual / 12) < 0.01) return;
+      existing.periodo = "mensual";
+    }
+    existing.monto_mensual = val;
+  }
   // Sólo agregar al presupuesto si el usuario escribió un monto > 0. Las
   // categorías que se muestran por tener gastos (input en 0, sin tocar) NO se
   // persisten al presupuesto. Las agregadas con el "+" entran vía addPresupRow.
@@ -7296,13 +7386,17 @@ document.getElementById("btn-add-presup-row").addEventListener("click", () => {
   monto.onfocus = () => monto.select();
   const mon = document.createElement("select");
   mon.append(new Option("Pesos (ARS)", "ARS"), new Option("Dólares (USD)", "USD"));
+  const per = _presupPeriodoSel("mensual");
+  const campoMonto = _campoPanel("Presupuesto mensual", monto);
+  per.onchange = () => _presupRotular(campoMonto, per.value);
   _abrirPanel("panel-presup-nuevo", "Agregar categoría",
-    [_campoPanel("Categoría", sel), _campoPanel("Presupuesto mensual", monto), _campoPanel("Moneda", mon)],
+    [_campoPanel("Categoría", sel), ...(_presupAnualActivo ? [_campoPanel("Período", per)] : []),
+     campoMonto, _campoPanel("Moneda", mon)],
     [{ label: "💾 Agregar", primary: true, onClick: cerrar => {
       const name = sel.value;
       if (name && !_presupItems.find(it => it.categoria === name)) {
         const val = parseFloat(monto.value.replace(/\./g, "").replace(",", ".")) || 0;
-        _presupItems.push({ categoria: name, monto_mensual: val, moneda: mon.value });
+        _presupItems.push({ categoria: name, monto_mensual: val, moneda: mon.value, periodo: per.value });
       }
       cerrar();
       renderPresupuesto();
@@ -9872,6 +9966,10 @@ function _hoyDesgloseUsd(d, box, el) {
 // Hoy contra ingresos: cuánto queda de lo que entró en el período (categorías de
 // Config → Pagos y período → Ingresos, con subcategorías y sin especiales).
 function _renderHoyIngresos(d, box, head, titulo, mes, el) {
+  // Contra los ingresos cuenta todo lo gastado, también lo de presupuesto anual.
+  d = { ...d, gastado: d.gastado_total ?? d.gastado,
+        gastado_usd: d.gastado_total_usd ?? d.gastado_usd,
+        gastado_usd_ars: d.gastado_total_usd_ars ?? d.gastado_usd_ars };
   const ing = Number(d.ingresos) || 0;
   const cerrado = !!d.cerrado;
   if (!(ing > 0)) {
@@ -10247,7 +10345,8 @@ async function loadBudgetChart() {
 
   // Lo gastado sin categoría llega con nombre vacío: se rotula como en Movimientos.
   const vs = (data.vs_actual || []).map(d => d.categoria ? d : { ...d, categoria: "Sin categoría" });
-  _budgetAllData = vs.filter(d => d.presupuesto > 0 || d.gastado > 0);
+  // Las de presupuesto anual no se comparan contra un mes.
+  _budgetAllData = vs.filter(d => !d.anual && (d.presupuesto > 0 || d.gastado > 0));
   _budgetData    = _budgetAllData.filter(d => !d.parent);   // top-level para chips
   _budgetAllCats = _budgetData.map(d => d.categoria);
   _budgetSelectedCat = null;
