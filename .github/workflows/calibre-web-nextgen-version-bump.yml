@@ -1,0 +1,52 @@
+name: Calibre-Web-NextGen version bump
+
+# Chequea diariamente la última release estable de
+# new-usemame/Calibre-Web-NextGen y, si es más nueva que la pineada, actualiza
+# calibre-web-nextgen/ (Dockerfile, config.yaml y CHANGELOG) y lo pushea.
+# Instalar el update en Home Assistant sigue siendo manual (o automático si el
+# add-on tiene prendido "Auto update").
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Actualizar a la última versión estable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SCRIPT=.github/scripts/bump_calibre_web_nextgen.py
+          TAG="$(gh api repos/new-usemame/Calibre-Web-NextGen/releases/latest --jq '.tag_name')"
+
+          NEW="$(python3 "$SCRIPT" "$TAG" --check)"
+          if [ -z "$NEW" ]; then
+            echo "Ya estamos al día (última release: $TAG)."
+            exit 0
+          fi
+
+          # La release puede publicarse antes que la imagen: en ese caso se
+          # reintenta en la próxima corrida.
+          if ! docker manifest inspect "ghcr.io/new-usemame/calibre-web-nextgen:$TAG" >/dev/null; then
+            echo "::warning::La imagen $TAG todavía no está en ghcr.io."
+            exit 0
+          fi
+
+          python3 "$SCRIPT" "$TAG"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add calibre-web-nextgen
+          git commit -m "calibre-web-nextgen: bump a ${NEW} (auto)"
+          git pull --rebase
+          git push
