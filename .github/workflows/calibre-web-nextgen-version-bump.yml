@@ -1,6 +1,6 @@
 name: Calibre-Web-NextGen version bump
 
-# Chequea diariamente la última release estable de
+# Chequea una vez por semana (lunes) la última release estable de
 # new-usemame/Calibre-Web-NextGen y, si es más nueva que la pineada, actualiza
 # calibre-web-nextgen/ (Dockerfile, config.yaml y CHANGELOG) y lo pushea.
 # Instalar el update en Home Assistant sigue siendo manual (o automático si el
@@ -8,7 +8,7 @@ name: Calibre-Web-NextGen version bump
 
 on:
   schedule:
-    - cron: "30 6 * * *"
+    - cron: "30 6 * * 1"
   workflow_dispatch: {}
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
           fi
 
           # La release puede publicarse antes que la imagen: en ese caso se
-          # reintenta en la próxima corrida.
+          # reintenta en la próxima corrida (la semana siguiente, o a mano).
           if ! docker manifest inspect "ghcr.io/new-usemame/calibre-web-nextgen:$TAG" >/dev/null; then
             echo "::warning::La imagen $TAG todavía no está en ghcr.io."
             exit 0
