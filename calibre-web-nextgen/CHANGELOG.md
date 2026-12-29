@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.1.115
+- Actualización automática de Calibre-Web-NextGen v4.1.113 → v4.1.115. Ver las [release notes](https://github.com/new-usemame/Calibre-Web-NextGen/releases) antes de aplicar el update.
+
 ## 4.1.113
 - Actualización automática de Calibre-Web-NextGen v4.1.60 → v4.1.113. Ver las [release notes](https://github.com/new-usemame/Calibre-Web-NextGen/releases) antes de aplicar el update.
 
