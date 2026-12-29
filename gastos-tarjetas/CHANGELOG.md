@@ -1,3 +1,7 @@
+## 2.6.4
+
+- **Presupuesto → Año:** la columna «Total» de una categoría anual muestra todo lo gastado en el año, con «año» debajo. Antes salteaba los meses con presupuesto anual y podía mostrar 0.
+
 ## 2.6.3
 
 - **Presupuesto → Año:** el pie de la tabla (Total, Ingresos y Saldo) tiene un solo fondo; el rótulo «Total» quedaba en blanco.

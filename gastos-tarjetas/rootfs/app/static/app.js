@@ -7461,9 +7461,16 @@ function renderPresupAnio() {
   const totalCelda = (presup, gasto, cerrado = true) => `<span class="pa-celda fija"><span class="pa-gasto${tonoGasto(gasto, presup, cerrado)}">${_fmtKM(gasto)}</span>
       <span class="pa-presup">${presup > 0 ? _fmtKM(presup) : "—"}</span></span>`;
   const totalFila = f => {
-    let presup = 0, gasto = 0;
-    f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
-    return totalCelda(presup, gasto);
+    let presup = 0, gasto = 0, anual = false;
+    f.meses.forEach((m, i) => {
+      if (c.meses[i].futuro) return;
+      gasto += m.gastado;
+      if (m.anual) anual = true; else presup += m.presupuesto;
+    });
+    // Anual: lo gastado en el año, sin compararlo contra montos por mes.
+    return anual
+      ? `<span class="pa-celda fija"><span class="pa-gasto">${_fmtKM(gasto)}</span><span class="pa-presup">año</span></span>`
+      : totalCelda(presup, gasto);
   };
   // Ingresos y saldo, en el mismo bloque del total (lo gastado ya está en esa fila).
   const dato = (txt, tono = "", titulo = "") => `<td${titulo ? ` title="${titulo}"` : ""}><span class="pa-gasto${tono}">${txt}</span></td>`;
