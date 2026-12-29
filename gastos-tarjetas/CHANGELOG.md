@@ -1,3 +1,8 @@
+## 2.6.1
+
+- **Presupuesto → Año:** se quita la fila «Gasto total», que repetía el total. «Ingresos» y «Saldo» quedan como renglones bajos dentro del mismo bloque del total. Si hubo gasto en categorías anuales, la nota de abajo y el detalle de la celda dicen cuánto descuenta además el saldo.
+- En celular, ingresos y saldo pasan a la fila de cada mes; ya no hay un bloque aparte que repita los meses.
+
 ## 2.6.0
 
 - **Presupuesto → Año:** debajo del total, tres filas por mes: «Ingresos» (las categorías de ingreso elegidas en Config), «Gasto total» (incluye las categorías anuales) y «Saldo», en rojo si se gastó más de lo que entró y en verde en los meses cerrados a favor. En celular, el bloque «Ingresos y saldo» en la vista Meses.

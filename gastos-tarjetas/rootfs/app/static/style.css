@@ -3466,7 +3466,13 @@ html.fondo-trabado body { overflow: visible; }
 button.pa-celda { cursor: pointer; }
 @media (any-hover: hover) { button.pa-celda:hover { border-color: var(--c-border-strong); background: var(--c-surface); } .pa-mes:hover { background: var(--c-fill); } }
 .pa-gasto, .pa-presup { font-size: var(--fs-sm); font-weight: 500; }
-.pa-tabla .pa-saldo td { border-top: 1px solid var(--c-surface-3); }
+/* Ingresos y saldo: renglones bajos, pegados al total y con su mismo fondo. */
+.pa-tabla .pa-saldo td { padding-top: .2rem; padding-bottom: .2rem; padding-right: calc(.2rem + 1px + 2px); background: var(--c-surface-2); }
+.pa-tabla .pa-saldo td:first-child { padding-right: .25rem; background: var(--c-surface-2); }
+.pa-wrap + .rules-hint { margin-top: var(--gap-ctl); }
+.pa-tabla .pa-saldo:first-of-type td { border-top: 1px solid var(--c-border); }
+.pa-tabla .pa-saldo:last-child td { padding-bottom: .45rem; font-weight: 700; }
+.pa-saldo .presup-diff-neg, .pa-saldo .presup-diff-pos { font-weight: 700; }
 .pa-presup { align-self: stretch; text-align: right; border-top: 1px solid var(--c-border-strong); color: var(--color-presup); }
 /* Todo monto presupuestado usa el mismo color (Config → Apariencia → Presupuesto). */
 .monto-presup, #tab-presupuesto .monto-presup,
