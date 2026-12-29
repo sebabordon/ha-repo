@@ -3448,7 +3448,7 @@ html.fondo-trabado body { overflow: visible; }
 .pa-pista { position: relative; width: 100%; height: 6rem; }
 .pa-barra { position: absolute; bottom: 0; left: 20%; right: 20%; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--c-ok); }
 .pa-barra.over, .pa-mini i.over { background: var(--c-danger); }
-.pa-linea { position: absolute; left: 0; right: 0; border-top: 2px solid var(--c-text); }
+.pa-linea { position: absolute; left: 0; right: 0; border-top: 2px solid var(--color-presup); }
 
 #presup-vista-anio { container-type: inline-size; }
 .pa-tabla { table-layout: fixed; width: 100%; min-width: 30rem; }
@@ -3465,14 +3465,16 @@ html.fondo-trabado body { overflow: visible; }
 .pa-celda { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: .1rem; width: 100%; min-height: var(--tap); padding: .15rem .2rem; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font: inherit; color: var(--c-text); white-space: nowrap; }
 button.pa-celda { cursor: pointer; }
 @media (any-hover: hover) { button.pa-celda:hover { border-color: var(--c-border-strong); background: var(--c-surface); } .pa-mes:hover { background: var(--c-fill); } }
-.pa-presup { font-size: var(--fs-sm); }
-.pa-gasto { font-size: var(--fs-xs); }
-.pa-gasto:not(.presup-diff-neg) { color: var(--text-muted); }
+.pa-gasto, .pa-presup { font-size: var(--fs-sm); font-weight: 500; }
+.pa-presup { align-self: stretch; text-align: right; border-top: 1px solid var(--c-border-strong); color: var(--color-presup); }
+/* Todo monto presupuestado usa el mismo color (Config → Apariencia → Presupuesto). */
+.monto-presup, #tab-presupuesto .monto-presup,
+#tab-presupuesto .presup-budget td:nth-child(2) :is(input.presup-input, input.presup-u-input, .presup-auto-val, strong) { color: var(--color-presup); }
 @container (max-width: 52rem) {
   .pa-tabla thead th:first-child { width: 9rem; }
   .pa-tabla .cat-tile { display: none; }
   .pa-tabla .arbol-nombre.is-hijo { padding-left: 2.6rem; }
-  .pa-presup { font-size: var(--fs-xs); }
+  .pa-gasto, .pa-presup { font-size: var(--fs-xs); }
   .pa-grafico { gap: .25rem; }
 }
 

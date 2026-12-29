@@ -11,16 +11,18 @@ const UI_COLOR_DEFAULTS = {
   // Montos y gráficos (configurables)
   monto_egreso: "#1a1a2e",                  // montos que salen en listas y tablas (neutro)
   egreso: "#dc2626", ingreso: "#15803d",   // egresos: gráficos · ingresos: grilla + gráficos
-  presup: "#22c55e", real: "#eab308",       // chart Presupuesto vs Real
+  real: "#eab308",                          // chart Presupuesto vs Real
   venc_urg: "#dc2626", venc_pronto: "#f59e0b",  // urgencia de vencimientos
+  presup_txt: "#6b7280",                   // presupuesto: montos, línea y barra
 };
 // Equivalentes para el tema oscuro: solo se usan si el usuario NO personalizó ese color.
 const UI_COLOR_DARK = {
   ars: "#4ade80", usd: "#60a5fa", rg: "#94a3b8", accent: "#3b4a7a",
   cat_parent: "#e5e7eb", cat_child: "#aab4c3",
   monto_egreso: "#e5e7eb",
-  egreso: "#f87171", ingreso: "#4ade80", presup: "#4ade80", real: "#facc15",
+  egreso: "#f87171", ingreso: "#4ade80", real: "#facc15",
   venc_urg: "#f87171", venc_pronto: "#fbbf24",
+  presup_txt: "#9ca3af",
 };
 function _isDarkTheme() { return document.documentElement.dataset.themeResolved === "dark"; }
 
@@ -84,7 +86,7 @@ function applyUiColors() {
   root.style.setProperty("--color-monto-egreso", c.monto_egreso);
   root.style.setProperty("--color-egreso",      c.egreso);
   root.style.setProperty("--color-ingreso",     c.ingreso);
-  root.style.setProperty("--color-presup",      c.presup);
+  root.style.setProperty("--color-presup",      c.presup_txt);
   root.style.setProperty("--color-real",        c.real);
   root.style.setProperty("--color-venc-urg",    c.venc_urg);
   root.style.setProperty("--color-venc-pronto", c.venc_pronto);
@@ -1037,7 +1039,7 @@ function renderUiSettings() {
   const storedC = JSON.parse(localStorage.getItem("ui_colors") || "{}");
   const c = { ...UI_COLOR_DEFAULTS, ...storedC };
   ["ars","usd","rg","accent","cat_parent","cat_child",
-   "monto_egreso","egreso","ingreso","presup","real","venc_urg","venc_pronto"].forEach(k => {
+   "monto_egreso","egreso","ingreso","presup_txt","real","venc_urg","venc_pronto"].forEach(k => {
     const picker = document.getElementById(`ui-col-${k}`);
     const hex    = document.getElementById(`ui-hex-${k}`);
     if (picker) picker.value = c[k];
@@ -1178,7 +1180,7 @@ function _getUiColorInputs() {
   };
   return { ars: get("ars"), usd: get("usd"), rg: get("rg"), accent: get("accent"),
            cat_parent: get("cat_parent"), cat_child: get("cat_child"),
-           monto_egreso: get("monto_egreso"), egreso: get("egreso"), ingreso: get("ingreso"), presup: get("presup"), real: get("real"),
+           monto_egreso: get("monto_egreso"), egreso: get("egreso"), ingreso: get("ingreso"), presup_txt: get("presup_txt"), real: get("real"),
            venc_urg: get("venc_urg"), venc_pronto: get("venc_pronto") };
 }
 
@@ -6879,7 +6881,7 @@ function _presupSummaryHtml(totalPresup, totalGastado, extra = "") {
   const pct  = totalPresup > 0 ? Math.round(totalGastado / totalPresup * 100) : 0;
   return `
     <div class="presup-summary">
-      <span>Presupuestado: <strong>${_fmtNum2(totalPresup)}</strong></span>
+      <span>Presupuestado: <strong class="monto-presup">${_fmtNum2(totalPresup)}</strong></span>
       <span>Gastado: <strong>${_fmtNum2(totalGastado)}</strong></span>
       <span class="${diff >= 0 ? "presup-diff-pos" : "presup-diff-neg"}">
         Diferencia: <strong>${_presupSigned(diff)}</strong>
@@ -6927,6 +6929,12 @@ function _presupFootHtml(totalPresup, totalGastado, presupCell) {
       </tfoot>`;
 }
 
+// Texto con un monto presupuestado adentro, en el color de Apariencia → Presupuesto.
+function _detPresup(antes, monto, despues) {
+  const m = Object.assign(document.createElement("span"), { className: "monto-presup", textContent: monto });
+  return [document.createTextNode(antes), m, document.createTextNode(despues)];
+}
+
 // ── Presupuesto en celular: fila de lectura + panel ───────────────────────────
 // filas: [{nombre, tile, budget, gastado, indent, padre, abrir(origen)}]
 function _presupLista(filas) {
@@ -6934,9 +6942,9 @@ function _presupLista(filas) {
   lista.className = "presup-lista";
   filas.forEach(f => {
     const pct = f.budget > 0 ? Math.round(f.gastado / f.budget * 100) : 0;
-    const det = [document.createTextNode(f.budget > 0
-      ? `${_fmtNum2(f.gastado)} de ${_fmtNum2(f.budget)} · ${pct}%`
-      : `${_fmtNum2(f.gastado)} · sin presupuesto`)];
+    const det = f.budget > 0
+      ? _detPresup(`${_fmtNum2(f.gastado)} de `, _fmtNum2(f.budget), ` · ${pct}%`)
+      : [document.createTextNode(`${_fmtNum2(f.gastado)} · sin presupuesto`)];
     const diff = f.budget - f.gastado;
     const fila = _listRow(f.nombre, det, f.budget > 0 ? _presupSigned(diff) : "—", f.tile ? _catTile(f.nombre) : null);
     if (f.budget > 0) {   // barra de avance a todo el ancho, debajo del detalle
@@ -6970,7 +6978,7 @@ function _panelPresupCat(r, budget, origen) {
   if (r.gastado && !r.anual) acciones.push({ label: "🔍 Ver gastos", onClick: cerrar => { cerrar(); jumpToGastosFromPresup(cat); } });
   if (r.tiene_hijos) {
     const nota = document.createElement("p"); nota.className = "gp-original";
-    nota.textContent = `Su presupuesto (${budget > 0 ? _fmtNum2(budget) : "—"}) es la suma de sus subcategorías.`;
+    nota.append(..._detPresup("Su presupuesto (", budget > 0 ? _fmtNum2(budget) : "—", ") es la suma de sus subcategorías."));
     _abrirPanel("panel-presup", cat, [info, nota], acciones, origen);
     return;
   }
@@ -7405,20 +7413,25 @@ function renderPresupAnio() {
 
   wrap.append(_presupAnioGrafico(c.meses));
   const visibles = c.filas.filter(f => !_arbolOculta(f.padre));
+  // Verde si se gastó menos, rojo si se pasó. El mes en curso y los que faltan no van
+  // en verde: todavía pueden cambiar.
+  const tonoGasto = (gasto, presup, cerrado) => _presupExcedido(gasto, presup) ? " presup-diff-neg"
+    : presup > 0 && cerrado ? " presup-diff-pos" : "";
   const celda = (f, i) => {
     const m = f.meses[i], futuro = c.meses[i].futuro;
     const gasto = futuro && !m.gastado ? "—" : _fmtKM(m.gastado);
     const presup = m.anual ? "año" : m.presupuesto > 0 || m.monto > 0
       ? _fmtKM(m.moneda === "USD" ? m.monto : m.presupuesto, m.moneda) : "—";
-    const dentro = `<span class="pa-presup">${presup}</span><span class="pa-gasto${!m.anual && _presupExcedido(m.gastado, m.presupuesto) ? " presup-diff-neg" : ""}">${gasto}</span>`;
+    const tono = m.anual ? "" : tonoGasto(m.gastado, m.presupuesto, data.meses[i] < _periodoActual);
+    const dentro = `<span class="pa-gasto${tono}">${gasto}</span><span class="pa-presup">${presup}</span>`;
     const fija = f.tiene_hijos || m.anual || f.categoria === "Sin categoría";
     return fija
       ? `<td><span class="pa-celda fija">${dentro}</span></td>`
       : `<td><button type="button" class="pa-celda" data-fila="${escHtml(f.categoria)}" data-mes="${i}"
            aria-label="${escHtml(f.categoria)}, ${_fmtMes(data.meses[i])}: presupuesto ${_fmtNum2(m.presupuesto)}, gastado ${_fmtNum2(m.gastado)}. Cambiar presupuesto">${dentro}</button></td>`;
   };
-  const totalCelda = (presup, gasto) => `<span class="pa-celda fija"><span class="pa-presup">${presup > 0 ? _fmtKM(presup) : "—"}</span>
-      <span class="pa-gasto${_presupExcedido(gasto, presup) ? " presup-diff-neg" : ""}">${_fmtKM(gasto)}</span></span>`;
+  const totalCelda = (presup, gasto, cerrado = true) => `<span class="pa-celda fija"><span class="pa-gasto${tonoGasto(gasto, presup, cerrado)}">${_fmtKM(gasto)}</span>
+      <span class="pa-presup">${presup > 0 ? _fmtKM(presup) : "—"}</span></span>`;
   const totalFila = f => {
     let presup = 0, gasto = 0;
     f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
@@ -7440,7 +7453,7 @@ function renderPresupAnio() {
         <tbody>${visibles.map((f, n) => `<tr${f.nivel ? ' class="presup-child-row"' : ""}>
           <th scope="row" data-arbol="${n}"></th>${indices.map(i => celda(f, i)).join("")}${conTotal ? `<td>${totalFila(f)}</td>` : ""}</tr>`).join("")}</tbody>
         <tfoot><tr class="presup-total-row"><td><strong>Total</strong></td>
-          ${indices.map(i => `<td>${totalCelda(c.meses[i].presup, c.meses[i].futuro ? 0 : c.meses[i].gasto)}</td>`).join("")}
+          ${indices.map(i => `<td>${totalCelda(c.meses[i].presup, c.meses[i].futuro ? 0 : c.meses[i].gasto, data.meses[i] < _periodoActual)}</td>`).join("")}
           ${conTotal ? `<td>${totalCelda(c.total.presup, c.total.gasto)}</td>` : ""}</tr></tfoot>
       </table>`;
     tabla.querySelectorAll("th[data-arbol]").forEach(th => {
@@ -7454,7 +7467,7 @@ function renderPresupAnio() {
     wrap.append(tabla);
   });
   const nota = document.createElement("p"); nota.className = "rules-hint";
-  nota.textContent = "En cada celda: arriba el presupuesto, abajo lo gastado. El mes del encabezado abre su detalle.";
+  nota.textContent = "En cada celda: arriba lo gastado, abajo el presupuesto. El mes del encabezado abre su detalle.";
   wrap.append(nota, _presupAnualesBloque(c.anuales));
 }
 
@@ -7483,8 +7496,9 @@ function _presupAnioCelular(wrap, c) {
       f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
       if (!presup && !gasto) return;
       const pct = _presupPct(gasto, presup);
-      const det = document.createTextNode(pct === null ? "sin presupuesto" : `de ${_fmtKM(presup)} · ${pct}%`);
-      const fila = _listRow(f.categoria, [det], _fmtKM(gasto), _catTile(f.categoria));
+      const det = pct === null ? [document.createTextNode("sin presupuesto")]
+        : _detPresup("de ", _fmtKM(presup), ` · ${pct}%`);
+      const fila = _listRow(f.categoria, det, _fmtKM(gasto), _catTile(f.categoria));
       const max = Math.max(1, ...f.meses.map(m => m.gastado));
       const mini = document.createElement("span"); mini.className = "pa-mini"; mini.setAttribute("aria-hidden", "true");
       mini.innerHTML = f.meses.map((m, i) => `<i class="${!m.anual && _presupExcedido(m.gastado, m.presupuesto) ? "over" : ""}"
@@ -10276,7 +10290,7 @@ function _renderHoy(d) {
   box.appendChild(barra);
   const pie = el("div", "hoy-pie");
   pie.append(el("span", null, `Gastado ${_fmtMoney(d.gastado, "ARS")} · ${Math.round(pctGasto)}%`),
-             el("span", null, `de ${_fmtMoney(d.presupuesto, "ARS")}`));
+             el("span", "monto-presup", `de ${_fmtMoney(d.presupuesto, "ARS")}`));
   box.appendChild(pie);
   _hoyDesgloseUsd(d, box, el);
 }
@@ -10777,7 +10791,7 @@ function _drawBudgetChart() {
   const gastado    = visible.map(d => d.gastado);
   const _cEgr  = _cssVar("--color-egreso", "#dc2626");   // Real por encima del presupuesto
   const _cReal = _cssVar("--color-real",   "#eab308");   // Real dentro del presupuesto
-  const _cPres = _cssVar("--color-presup", "#22c55e");   // barra Presupuesto
+  const _cPres = _cssVar("--color-presup", "#6b7280");   // barra Presupuesto
   const gastadoBg  = visible.map(d => d.presupuesto > 0 && d.gastado > d.presupuesto ? _cEgr : _cReal);
   const gastadoBdr = gastadoBg;
 

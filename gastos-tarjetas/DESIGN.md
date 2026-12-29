@@ -68,7 +68,7 @@ Alto táctil = alto mínimo en celular (`--tap` = 44px). Letra según "Tipograf�
 | Navegador en vivo | `details.scraper-log-details#visor-<banco>` > `.scraper-visor-wrap` (iframe a `/visor/<banco>?embed=1`) + `.scraper-visor-pie` con `.btn.btn-sm` "↗ Pantalla completa"; chip `estado-chip estado-warn` "Pide verificación" | panel del scraper con "Chrome local abierto aparte"; visible solo mientras corre (`_visorVigilar`), se abre sola si pide captcha o código | 44 | sm |
 | Tarjeta de Hoy | `.hoy-card` (+ `.hoy-card-head`, `.hoy-card-title`, `.hoy-card-meta`) | bloques fijos de la solapa Hoy | | sm |
 | Fila de árbol de categorías | `_arbolNombre({nombre, padre, hijo, tile, sub, redibujar})` → `.arbol-nombre` (`button.arbol-plegar` "›" que gira, `.cat-tile`, `.arbol-txt`); hijas `.is-hijo` sangradas; plegado compartido (`_arbolPlegadas`, localStorage `arbol-plegadas`) | primera columna de Config → Categorías y de Presupuesto (escritorio/iPad): mismo árbol, distintas columnas. En Categorías la fila abre `_panelCategoria`; en Presupuesto el monto se edita en el lugar con la misma letra que los fijos | 44 | md |
-| Tabla anual del presupuesto | `.pa-tabla` > `.pa-celda` (`.pa-presup` arriba, `.pa-gasto` abajo, rojo si se pasó); montos abreviados con `_fmtKM` (1,96M · 350K); mes del encabezado `.pa-mes` abre la vista Mes. Con menos de 800px van dos tablas (Ene–Jun y Jul–Dic): nunca se comprimen las columnas | Presupuesto → Año en escritorio y iPad; toda la celda es el botón (44 de alto) | 44 | sm / xs |
+| Tabla anual del presupuesto | `.pa-tabla` > `.pa-celda` (`.pa-gasto` arriba: verde si se gastó menos, rojo si se pasó, sin verde en el mes en curso; `.pa-presup` abajo, mismo tamaño, con línea y color `--color-presup`); montos abreviados con `_fmtKM` (1,96M · 350K); mes del encabezado `.pa-mes` abre la vista Mes. Con menos de 800px van dos tablas (Ene–Jun y Jul–Dic): nunca se comprimen las columnas | Presupuesto → Año en escritorio y iPad; toda la celda es el botón (44 de alto) | 44 | sm / xs |
 | Gráfico de meses | `.pa-grafico` (barra = gastado, roja si se pasó; `.pa-linea` = presupuesto) | arriba de la tabla anual | no se toca | xs |
 | Mini diálogo de celda | `.modal-box.pa-panel`: ✕ arriba, campo y moneda, tira `.pa-tira` de doce meses (el elegido fuerte, los que cambian con «Desde» suaves) y dos botones iguales «📅 Solo mar» · «⏭ Desde mar» (`.pa-pie`) | editar una celda de la tabla anual (no en celular) | 44 | md |
 | Mini barras | `.pa-mini` (una por mes) | Presupuesto → Año → Categorías en celular (solo lectura) | no se toca | — |
@@ -250,7 +250,10 @@ Tarjetas (`toggleVencDetail`; ahí abre también el resto de la tarjeta). El
 ## Colores
 Variables CSS en `:root` (configurables en Config → UI): `--color-ars`,
 `--color-usd`, `--color-rg5617`, `--color-accent`, `--color-cat-parent`,
-`--color-cat-child`. Usar las variables, no hex sueltos, para montos/categorías.
+`--color-cat-child`, `--color-presup`. Usar las variables, no hex sueltos, para montos/categorías.
+
+**Presupuesto:** todo monto presupuestado que se muestre (texto, línea o barra) usa
+`--color-presup`; en texto, clase `.monto-presup` o `_detPresup()`.
 
 **Color por moneda:** cuando pesos y dólares (o montos de un mismo bloque) se ven
 cerca unos de otros (resúmenes, encabezados, totales, tarjetas), se respetan

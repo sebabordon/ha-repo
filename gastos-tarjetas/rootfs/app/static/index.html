@@ -781,7 +781,7 @@
         Cada cambio rige desde el mes elegido en adelante: los meses anteriores no
         se tocan y los siguientes lo heredan hasta que vuelvas a cambiarlo.
         Las barras se vuelven amarillas al 80% y rojas al superar el 100%.
-        En «Año» se ven los doce meses: arriba el presupuesto y abajo lo gastado.
+        En «Año» se ven los doce meses: arriba lo gastado (verde o rojo) y abajo el presupuesto.
         En computadora y iPad, tocando una celda se cambia el monto de ese mes
         solo, o desde ese mes en adelante; en el celular es de solo lectura.
       </p>
@@ -1134,12 +1134,12 @@
           </div>
           <div class="ui-color-row">
             <div class="ui-color-label">
-              <span class="ui-color-name">Presupuesto (gráfico)</span>
-              <span class="ui-color-desc">barra de Presupuesto en el gráfico Presupuesto vs Real</span>
+              <span class="ui-color-name">Presupuesto</span>
+              <span class="ui-color-desc">montos presupuestados en Presupuesto y Hoy, línea del gráfico del año y barra de Presupuesto vs Real</span>
             </div>
             <div class="ui-color-pick">
-              <input type="color" id="ui-col-presup" oninput="syncColorHex('presup')">
-              <input type="text" id="ui-hex-presup" class="hex-input" placeholder="#22c55e" aria-label="Código hex" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <input type="color" id="ui-col-presup_txt" oninput="syncColorHex('presup_txt')">
+              <input type="text" id="ui-hex-presup_txt" class="hex-input" placeholder="#6b7280" aria-label="Código hex" autocomplete="off" autocapitalize="off" spellcheck="false">
             </div>
           </div>
           <div class="ui-color-row">

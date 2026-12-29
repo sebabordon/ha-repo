@@ -1,3 +1,8 @@
+## 2.5.0
+
+- **Presupuesto → Año:** cada celda muestra arriba lo gastado y abajo el presupuesto, separados por una línea y con el mismo tamaño. Lo gastado va en verde si quedó dentro del presupuesto y en rojo si se pasó; el mes en curso y los siguientes no van en verde. También en la columna y la fila de totales.
+- **Color del presupuesto:** un solo selector «Presupuesto» en Config → Apariencia → Colores (gris por defecto) para todos los montos presupuestados en Presupuesto y Hoy, la línea del gráfico del año y la barra de Presupuesto vs Real. Reemplaza a «Presupuesto (gráfico)».
+
 ## 2.4.1
 
 - Plegar o desplegar una categoría en Presupuesto → Año ya no manda la página arriba de todo (`renderPresupAnio` medía el ancho con la vista vacía). El mismo arreglo cubre el redibujo después de guardar una celda.
