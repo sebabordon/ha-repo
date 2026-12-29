@@ -6771,6 +6771,8 @@ async function loadPresupuesto() {
   _presupAnualActivo = !!data.anual_activo;
   if (data.tc_actual != null) _presupTcActual = data.tc_actual;
   renderPresupuesto();
+  // La de personas puede haberse dibujado antes de saber si hay anuales (cambia sus huecos).
+  if (document.querySelector("#presup-u-table-wrap table")) renderPresupuestoUsuario();
   _renderPresupTcRow();
 }
 
@@ -7840,29 +7842,34 @@ function renderPresupuestoUsuario() {
     wrap.innerHTML = summaryHtml;
     wrap.appendChild(_presupLista(rows.map(r => {
       const budget = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.usuario] || 0);
-      return { nombre: r.usuario, budget, gastado: r.gastado || 0, abrir: origen => _panelPresupUsr(r.usuario, budget, r.gastado || 0, origen) };
+      return { nombre: r.usuario, tile: true, budget, gastado: r.gastado || 0, abrir: origen => _panelPresupUsr(r.usuario, budget, r.gastado || 0, origen) };
     })));
     return;
   }
 
+  // Mismo diseño que la tabla por categoría; los huecos ocupan el lugar de
+  // moneda y período para que los montos caigan igual en las dos.
+  const huecos = `<span class="presup-moneda-spacer" aria-hidden="true"></span>` +
+    (_presupAnualActivo ? `<span class="presup-moneda-spacer" aria-hidden="true"></span>` : "");
   wrap.innerHTML = summaryHtml + `
     <div class="table-wrap">
-    <table class="presup-table presup-budget">
+    <table class="presup-table presup-budget presup-arbol">
       ${_presupHeadHtml("sortPresupU", _presupUSort, "usuario", "Persona")}
       <tbody>
         ${rows.map(r => {
           const budget  = r.presupuesto > 0 ? r.presupuesto : (budgetMap[r.usuario] || 0);
           return `<tr>
-            <td>${escHtml(r.usuario)}</td>
-            <td>
+            <td data-persona="${escHtml(r.usuario)}"></td>
+            <td><span class="u-flex u-ac u-gap-03 u-jend">
               <input type="text" inputmode="decimal" class="presup-u-input" aria-label="Presupuesto de ${escHtml(r.usuario)}" data-usr="${escHtml(r.usuario)}"
                      value="${_fmtAmountInput(budget)}"
                      onfocus="this.select()"
-                     onchange="updatePresupUItem('${escHtml(r.usuario)}',this.value)" />
-            </td>
+                     onchange="updatePresupUItem('${escHtml(r.usuario)}',this.value)" />${huecos}
+            </span></td>
             <td class="u-num">${_fmtNum2(r.gastado)}</td>
             ${_presupDiffProgressCells(budget, r.gastado, r.diferencia)}
             <td class="presup-actions">
+              <span class="presup-act-spacer"></span>
               <button class="btn btn-sm btn-danger"
                       onclick="removePresupUItem('${escHtml(r.usuario)}')">✕</button>
             </td>
@@ -7870,9 +7877,12 @@ function renderPresupuestoUsuario() {
         }).join("")}
       </tbody>
       ${_presupFootHtml(totalPresup, totalGastado,
-        `<strong class="u-num">${_fmtNum2(totalPresup)}</strong>`)}
+        `<span class="u-flex u-ac u-gap-03 u-jend"><strong class="u-num">${_fmtNum2(totalPresup)}</strong>${huecos}</span>`)}
     </table>
     </div>`;
+  wrap.querySelectorAll("td[data-persona]").forEach(td => {
+    td.append(_arbolNombre({ nombre: td.dataset.persona, padre: false, hijo: false }));
+  });
 }
 
 function updatePresupUItem(usuario, rawValue) {

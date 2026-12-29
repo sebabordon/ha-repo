@@ -1203,6 +1203,8 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
   margin-top: .5rem;
 }
 .presup-table thead th { text-align: left; white-space: nowrap; }
+/* Aire entre columnas numéricas: sin esto los totales, más anchos, se tocan. */
+.presup-budget :is(th, td):not(:first-child):not(.presup-actions) { padding-left: .6rem; padding-right: .6rem; }
 .presup-table tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; }
 /* Budget tables: numeric columns (Presupuesto · Gastado · Diferencia) right-aligned */
 .presup-budget thead th:nth-child(2),
@@ -1300,6 +1302,7 @@ tbody td { border-bottom: 1px solid var(--c-surface-3); vertical-align: middle; 
   font-size: var(--fs-md);
 }
 .presup-total-row td {
+  vertical-align: middle;
   border-top: 2px solid var(--c-border);
   padding-top: .55rem;
   background: var(--c-surface-2);
@@ -3096,6 +3099,7 @@ button.arbol-plegar[aria-expanded="true"] { transform: rotate(90deg); }
 .arbol-nombre.is-hijo .arbol-txt > span:first-child { color: var(--color-cat-child, inherit); }
 .arbol-sub { font-size: var(--fs-xs); color: var(--text-muted); white-space: normal; }
 .presup-arbol td:first-child, .cat-arbol td:first-child { padding-top: .35rem; padding-bottom: .35rem; }
+.presup-arbol .presup-total-row td:first-child { padding-top: .55rem; padding-bottom: .25rem; }   /* a la altura de sus números */
 /* Categorías: la fila entera abre el panel */
 .cat-arbol { width: 100%; }
 .cat-arbol-fila { cursor: pointer; }
@@ -3104,9 +3108,9 @@ button.arbol-plegar[aria-expanded="true"] { transform: rotate(90deg); }
 .cat-arbol .cat-arbol-num { text-align: right; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cat-arbol-ir { width: 1.5rem; text-align: right; color: var(--text-muted); font-size: var(--fs-lg); }
 /* Presupuesto: el monto editable se ve como los fijos; el borde aparece al pasar o enfocar */
-#tab-presupuesto .presup-arbol td input.presup-input { border-color: transparent; background: transparent; text-align: right; }
-#tab-presupuesto .presup-arbol td input.presup-input:focus { border-color: var(--c-border-strong); background: var(--c-surface); }
-@media (any-hover: hover) { #tab-presupuesto .presup-arbol td:hover input.presup-input { border-color: var(--c-border-strong); background: var(--c-surface); } }   /* igual que la categoría en Movimientos: al pasar por la celda */
+#tab-presupuesto .presup-arbol td input:is(.presup-input, .presup-u-input) { border-color: transparent; background: transparent; text-align: right; }
+#tab-presupuesto .presup-arbol td input:is(.presup-input, .presup-u-input):focus { border-color: var(--c-border-strong); background: var(--c-surface); }
+@media (any-hover: hover) { #tab-presupuesto .presup-arbol td:hover input:is(.presup-input, .presup-u-input) { border-color: var(--c-border-strong); background: var(--c-surface); } }   /* igual que la categoría en Movimientos: al pasar por la celda */
 
 /* ══ Botones estilo iOS (táctil) ═══════════════════════════════════════════════
    Apple pide 44×44 de ZONA DE TOQUE, no de botón visible. Todos los botones con

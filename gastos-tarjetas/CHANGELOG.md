@@ -1,3 +1,8 @@
+## 2.6.2
+
+- **Presupuesto → Mes, «Por persona»:** la tabla usa el mismo diseño que la de categorías (cuadrito junto al nombre, monto sin borde hasta pasar o entrar al campo, montos en la misma columna). En celular e iPad las filas también llevan cuadrito.
+- Corregido: en las filas de total los números anchos se tocaban entre sí y el rótulo «Total» quedaba más arriba.
+
 ## 2.6.1
 
 - **Presupuesto → Año:** se quita la fila «Gasto total», que repetía el total. «Ingresos» y «Saldo» quedan como renglones bajos dentro del mismo bloque del total. Si hubo gasto en categorías anuales, la nota de abajo y el detalle de la celda dicen cuánto descuenta además el saldo.
