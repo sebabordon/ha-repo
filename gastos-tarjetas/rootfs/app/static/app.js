@@ -6839,7 +6839,13 @@ const _arbolPlegadas = new Set(JSON.parse(localStorage.getItem("arbol-plegadas")
 function _arbolPlegar(nombre, redibujar) {
   if (_arbolPlegadas.has(nombre)) _arbolPlegadas.delete(nombre); else _arbolPlegadas.add(nombre);
   localStorage.setItem("arbol-plegadas", JSON.stringify([..._arbolPlegadas]));
+  // Redibujar destruye el botón: el foco vuelve a su reemplazo, sin mover la página.
+  // Por posición, porque la vista anual en dos tablas repite cada categoría.
+  const botones = () => [...document.querySelectorAll("button.arbol-plegar")]
+    .filter(b => b.dataset.plegar === nombre && b.offsetParent);
+  const pos = botones().indexOf(document.activeElement);
   redibujar();
+  if (pos >= 0) botones()[pos]?.focus({ preventScroll: true });
 }
 function _arbolOculta(padreNombre) { return !!padreNombre && _arbolPlegadas.has(padreNombre); }
 // o: {nombre, padre (tiene hijas), hijo, tile (opcional), sub (texto chico opcional), redibujar}
@@ -6850,9 +6856,10 @@ function _arbolNombre(o) {
     const abierta = !_arbolPlegadas.has(o.nombre);
     const b = document.createElement("button");
     b.type = "button"; b.className = "arbol-plegar"; b.textContent = "›";
+    b.dataset.plegar = o.nombre;
     b.setAttribute("aria-expanded", String(abierta));
     b.setAttribute("aria-label", (abierta ? "Plegar " : "Desplegar ") + o.nombre);
-    b.onclick = e => { e.stopPropagation(); _arbolPlegar(o.nombre, o.redibujar); };
+    b.onclick = e => { e.stopPropagation(); b.focus({ preventScroll: true }); _arbolPlegar(o.nombre, o.redibujar); };
     c.append(b);
   } else if (!o.hijo) {
     const esp = document.createElement("span"); esp.className = "arbol-plegar"; esp.setAttribute("aria-hidden", "true");
@@ -7390,6 +7397,8 @@ function renderPresupAnio() {
     return;
   }
   const c = _presupAnioCuentas(data);
+  // Se mide antes de vaciar: medir con la vista vacía hace que la página salte arriba.
+  const ancho = wrap.clientWidth;
   const hasta = c.ultimo >= 0 && c.ultimo < 11 ? `<span class="u-muted">hasta ${_MESES_CORTOS[c.ultimo].toLowerCase()}</span>` : "";
   wrap.innerHTML = _presupSummaryHtml(c.total.presup, c.total.gasto, hasta);
   if (_mqCelular.matches) { _presupAnioCelular(wrap, c); return; }
@@ -7416,7 +7425,7 @@ function renderPresupAnio() {
     return totalCelda(presup, gasto);
   };
   // Si los doce no entran (iPad), van en dos tablas: enero–junio y julio–diciembre.
-  _presupAnioAngosto = wrap.clientWidth < _PA_ANCHO;
+  _presupAnioAngosto = ancho < _PA_ANCHO;
   const tandas = _presupAnioAngosto ? [[0, 6], [6, 12]] : [[0, 12]];
   tandas.forEach(([desde, hasta], t) => {
     const indices = data.meses.map((_, i) => i).slice(desde, hasta);

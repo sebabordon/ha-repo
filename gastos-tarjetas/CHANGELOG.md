@@ -1,3 +1,8 @@
+## 2.4.1
+
+- Plegar o desplegar una categoría en Presupuesto → Año ya no manda la página arriba de todo (`renderPresupAnio` medía el ancho con la vista vacía). El mismo arreglo cubre el redibujo después de guardar una celda.
+- El foco queda en la flecha que se tocó, en Presupuesto (Mes y Año) y en Config → Categorías, para poder seguir con el teclado (`_arbolPlegar`).
+
 ## 2.4.0
 
 - **Presupuesto → Año (nuevo):** selector «Mes | Año». En computadora y iPad muestra los totales del año, un gráfico de gastado contra presupuesto y una tabla por categoría y mes (presupuesto arriba, gastado abajo, en K y M). En iPad va en dos tablas, enero–junio y julio–diciembre.
