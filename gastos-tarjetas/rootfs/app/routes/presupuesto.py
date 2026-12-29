@@ -1,5 +1,8 @@
 import math
 import re
+import functools
+import logging
+import time
 from typing import Optional
 from fastapi import APIRouter, Request, Query, HTTPException
 from auth import require_auth
@@ -8,6 +11,7 @@ from db import (
     get_presupuestos_usuario, save_presupuestos_usuario, stats_presupuesto_usuario_vs_actual,
     stats_presupuesto_anual, guardar_presupuesto_celda, ingresos_periodo,
     stats_presupuesto_usuario_anual,
+    conexion_compartida,
 )
 from user_config import read_user_config, config_default
 
@@ -36,7 +40,23 @@ def _completar_tc_usd() -> None:
         logging.getLogger(__name__).warning("[tc] completar_tc_usd: %s", exc)
 
 
+def _una_conexion(f):
+    """La ruta entera con una sola conexión; si tarda más de 1 s, queda en el log."""
+    @functools.wraps(f)
+    def envuelta(*a, **k):
+        t = time.perf_counter()
+        try:
+            with conexion_compartida():
+                return f(*a, **k)
+        finally:
+            s = time.perf_counter() - t
+            if s > 1:
+                logging.getLogger(__name__).info("[lento] %s: %.1f s", f.__name__, s)
+    return envuelta
+
+
 @router.get("/presupuesto")
+@_una_conexion
 def get_presupuesto(
     request: Request,
     mes: Optional[str] = Query(None),
@@ -62,6 +82,7 @@ def put_presupuesto(body: dict, request: Request):
 
 
 @router.get("/presupuesto/anual")
+@_una_conexion
 def get_presupuesto_anual(
     request: Request,
     anio: int = Query(..., ge=2000, le=2100),
@@ -102,6 +123,7 @@ def put_presupuesto_celda(body: dict, request: Request):
 
 
 @router.get("/presupuesto/usuario")
+@_una_conexion
 def get_presupuesto_usuario(
     request: Request,
     mes: Optional[str] = Query(None),

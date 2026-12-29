@@ -840,6 +840,37 @@ def _run_migrations(conn, deferred_logs: list | None = None):
 
 
 @contextmanager
+def conexion_compartida():
+    """
+    Para pedidos que consultan muchas veces (presupuesto): los `_conn()` de este
+    thread reusan una sola conexión. Abrir y cerrar por cada consulta obliga a
+    SQLite a volcar el WAL a disco, que en la Raspberry son segundos. El lock se
+    sigue tomando consulta por consulta, así no frena a los demás pedidos.
+    """
+    if getattr(_conn_tl, "compartida", None):
+        yield
+        return
+    path = get_db_path()
+    conn = _abrir(path)
+    _conn_tl.compartida = (path, conn)
+    try:
+        yield
+    finally:
+        _conn_tl.compartida = None
+        conn.close()
+
+
+def _abrir(path: str) -> sqlite3.Connection:
+    conn = sqlite3.connect(path, timeout=15.0)
+    conn.row_factory = sqlite3.Row
+    # Con el lock de `_conn` serializando los writes del proceso, este
+    # busy_timeout ya es solo un colchón para lo que no controlamos
+    # (checkpoints de WAL, procesos externos) — no debería llegar a usarse.
+    conn.execute("PRAGMA busy_timeout=15000")
+    return conn
+
+
+@contextmanager
 def _conn():
     path = get_db_path()
     lock = _get_db_lock(path)
@@ -850,17 +881,19 @@ def _conn():
         )
     _conn_tl.depth = getattr(_conn_tl, "depth", 0) + 1
     try:
-        conn = sqlite3.connect(path, timeout=15.0)
-        conn.row_factory = sqlite3.Row
-        # Con el lock de arriba serializando los writes del proceso, este
-        # busy_timeout ya es solo un colchón para lo que no controlamos
-        # (checkpoints de WAL, procesos externos) — no debería llegar a usarse.
-        conn.execute("PRAGMA busy_timeout=15000")
+        comp = getattr(_conn_tl, "compartida", None)
+        propia = not comp or comp[0] != path
+        conn = _abrir(path) if propia else comp[1]
         try:
             yield conn
             conn.commit()
+        except BaseException:
+            if not propia:      # la conexión sigue viva: descartar lo a medias
+                conn.rollback()
+            raise
         finally:
-            conn.close()
+            if propia:
+                conn.close()
     finally:
         _conn_tl.depth -= 1
         lock.release()

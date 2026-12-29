@@ -1,3 +1,8 @@
+## 2.7.2
+
+- **Presupuesto → Año carga más rápido:** el pedido usa una sola conexión a la base en vez de unas cien, que en la Raspberry eran segundos. Los números no cambian. Si algún pedido de presupuesto tarda más de 1 s, queda anotado en el log como «[lento]».
+- **Presupuesto → Año:** un poco más de aire entre lo gastado y el presupuesto de cada celda, también en los totales.
+
 ## 2.7.1
 
 - **Recargar (⌘R) en Config → Log:** el log quedaba en «Cargando…». Ahora carga.

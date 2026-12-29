@@ -3466,7 +3466,7 @@ html.fondo-trabado body { overflow: visible; }
 .pa-tabla .arbol-txt { min-width: 0; }
 .pa-tabla .arbol-txt > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pa-mes { width: 100%; min-height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; font: inherit; color: inherit; text-align: right; cursor: pointer; }
-.pa-celda { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: .1rem; width: 100%; min-height: var(--tap); padding: .15rem .2rem; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font: inherit; color: var(--c-text); white-space: nowrap; }
+.pa-celda { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: .25rem; width: 100%; min-height: var(--tap); padding: .15rem .2rem; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font: inherit; color: var(--c-text); white-space: nowrap; }
 button.pa-celda { cursor: pointer; }
 @media (any-hover: hover) { button.pa-celda:hover { border-color: var(--c-border-strong); background: var(--c-surface); } .pa-mes:hover { background: var(--c-fill); } }
 .pa-gasto, .pa-presup { font-size: var(--fs-sm); font-weight: 500; }
@@ -3478,7 +3478,7 @@ button.pa-celda { cursor: pointer; }
 .pa-tabla .pa-saldo:first-of-type td { border-top: 1px solid var(--c-border); }
 .pa-tabla .pa-saldo:last-child td { padding-bottom: .45rem; font-weight: 700; }
 .pa-saldo .presup-diff-neg, .pa-saldo .presup-diff-pos { font-weight: 700; }
-.pa-presup { align-self: stretch; text-align: right; border-top: 1px solid var(--c-border-strong); color: var(--color-presup); }
+.pa-presup { align-self: stretch; text-align: right; padding-top: .15rem; border-top: 1px solid var(--c-border-strong); color: var(--color-presup); }
 /* Todo monto presupuestado usa el mismo color (Config → Apariencia → Presupuesto). */
 .monto-presup, #tab-presupuesto .monto-presup,
 #tab-presupuesto .presup-budget td:nth-child(2) :is(input.presup-input, input.presup-u-input, .presup-auto-val, strong) { color: var(--color-presup); }
