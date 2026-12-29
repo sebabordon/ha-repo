@@ -3434,6 +3434,61 @@ html.fondo-trabado body { overflow: visible; }
 @media (max-width: 640px) { .hoy-hero-ctrl .hoy-base { flex: 1; width: auto; } }
 .hoy-barra.sin-hoy { padding-top: 0; }
 
+/* ── Presupuesto → Año ───────────────────────────────────────────────────── */
+.presup-header .presup-modo { margin: 0; }
+.presup-anio-nav { display: flex; align-items: center; gap: var(--gap-ctl); }
+.presup-anio-nav strong { font-variant-numeric: tabular-nums; }
+.presup-header [hidden], #presup-vista-anio[hidden], #presup-vista-mes[hidden] { display: none; }
+@media (max-width: 640px) {
+  .presup-header .presup-modo { width: 100%; }
+  .presup-anio-nav { width: 100%; justify-content: center; gap: 1.25rem; }
+}
+.pa-grafico { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-ctl); margin-bottom: var(--gap-block); }
+.pa-col { display: flex; flex-direction: column; align-items: center; gap: .25rem; font-size: var(--fs-xs); color: var(--text-muted); }
+.pa-pista { position: relative; width: 100%; height: 6rem; }
+.pa-barra { position: absolute; bottom: 0; left: 20%; right: 20%; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--c-ok); }
+.pa-barra.over, .pa-mini i.over { background: var(--c-danger); }
+.pa-linea { position: absolute; left: 0; right: 0; border-top: 2px solid var(--c-text); }
+
+#presup-vista-anio { container-type: inline-size; }
+.pa-tabla { table-layout: fixed; width: 100%; min-width: 30rem; }
+.pa-wrap + .pa-wrap { margin-top: var(--gap-block); }
+.pa-tabla thead th:first-child { width: 14rem; }
+.pa-tabla th, .pa-tabla td { padding: .25rem 2px; text-align: right; font-variant-numeric: tabular-nums; }
+.pa-tabla th:first-child, .pa-tabla td:first-child { position: sticky; left: 0; z-index: 1; padding-right: .25rem; text-align: left; background: var(--c-surface); }
+.pa-tabla thead th:first-child { background: var(--c-surface-2); }
+.pa-tabla tbody th { font-weight: 400; border-bottom: 1px solid var(--c-surface-3); overflow: hidden; }
+.pa-tabla .arbol-nombre { min-width: 0; max-width: 100%; }
+.pa-tabla .arbol-txt { min-width: 0; }
+.pa-tabla .arbol-txt > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-mes { width: 100%; min-height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); background: none; font: inherit; color: inherit; text-align: right; cursor: pointer; }
+.pa-celda { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: .1rem; width: 100%; min-height: var(--tap); padding: .15rem .2rem; border: 1px solid transparent; border-radius: var(--r-sm); background: none; font: inherit; color: var(--c-text); white-space: nowrap; }
+button.pa-celda { cursor: pointer; }
+@media (any-hover: hover) { button.pa-celda:hover { border-color: var(--c-border-strong); background: var(--c-surface); } .pa-mes:hover { background: var(--c-fill); } }
+.pa-presup { font-size: var(--fs-sm); }
+.pa-gasto { font-size: var(--fs-xs); }
+.pa-gasto:not(.presup-diff-neg) { color: var(--text-muted); }
+@container (max-width: 52rem) {
+  .pa-tabla thead th:first-child { width: 9rem; }
+  .pa-tabla .cat-tile { display: none; }
+  .pa-tabla .arbol-nombre.is-hijo { padding-left: 2.6rem; }
+  .pa-presup { font-size: var(--fs-xs); }
+  .pa-grafico { gap: .25rem; }
+}
+
+.pa-panel { max-width: 22rem; }
+.pa-pie { gap: var(--gap-ctl); }
+.pa-pie .btn { flex: 1; justify-content: center; white-space: nowrap; }
+.pa-tira { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; text-align: center; font-size: var(--fs-xs); }
+.pa-tira span { padding: .2rem 0; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--text-muted); }
+.pa-tira span.sigue { background: var(--c-info-bg); color: var(--c-info-strong); }
+.pa-tira span.este { background: var(--c-info-strong); color: var(--c-surface); font-weight: 700; }
+
+.pa-seg { margin-bottom: var(--gap-block); }
+.pa-cats .li-amount { min-width: 4.5rem; text-align: right; }
+.pa-mini { display: flex; align-items: flex-end; gap: 2px; height: 1.5rem; margin-top: .35rem; }
+.pa-mini i { flex: 1; min-height: 1px; border-radius: 1px; background: var(--c-ok); }
+
 /* ── Preferencias de accesibilidad del sistema ───────────────────────────────
    Contraste alto (iOS: Ajustes → Accesibilidad → Pantalla → Aumentar contraste):
    solo se refuerzan tokens ya existentes —bordes, texto apagado, rellenos y foco—,

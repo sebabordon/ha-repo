@@ -896,6 +896,8 @@ const ICONO_sparkle = '<path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6zM19 15l.8 
 const ICONO_edit = '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3"/>';
 const ICONO_open = '<path d="M8 16L18 6M10 6h8v8"/>';
 const _SIMBOLOS = {
+  "📅": '<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M12 14v2"/>',
+  "⏭": '<path d="M4 12h13M12.5 7l5 5-5 5M20.5 5v14"/>',
   "💾": ICONO_save,
   "🗑": ICONO_trash,
   "🔄": ICONO_reapply,
@@ -1119,7 +1121,7 @@ window._fantasma = _fantasma;
   const CARGAS = {
     "tab-resumen": () => [loadHoy(), loadAyer(), loadSaldos(), loadVencimientos(), loadHoyCategorizar()],
     "tab-gastos": () => {
-      const sub = document.querySelector(".gtab.active")?.dataset.gtab;
+      const sub = document.querySelector(".gtab.active[data-gtab]")?.dataset.gtab;
       if (sub === "transferencias") return [loadTransferWorkspace()];
       if (sub === "duplicados") return [loadDuplicates()];
       return [_enviarPendientes(), loadGastos()];

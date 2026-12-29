@@ -301,7 +301,7 @@ _tabMas.addEventListener("click", () => {
 });
 
 // ── Gastos sub-tabs ────────────────────────────────────────────────────────────
-document.querySelectorAll(".gtab").forEach(tab => {
+document.querySelectorAll(".gtab[data-gtab]").forEach(tab => {
   tab.addEventListener("click", () => {
     tab.parentElement.querySelectorAll(".gtab").forEach(t => { t.classList.remove("active"); t.setAttribute("aria-selected", "false"); });
     document.querySelectorAll(".gtab-content").forEach(p => p.classList.remove("active"));
@@ -6757,6 +6757,8 @@ function sortPresup(col) {
 }
 
 async function loadPresupuesto() {
+  if (_presupModo() === "anio") { _mostrarPresupModo(); return loadPresupAnio(); }
+  _mostrarPresupModo();
   const mes = document.getElementById("presup-mes").value;
   const wrapEsq = document.getElementById("presup-table-wrap");
   if (wrapEsq && !wrapEsq.children.length) _setEsqueleto(wrapEsq);
@@ -6941,10 +6943,12 @@ function _presupLista(filas) {
     if (f.indent) fila.classList.add("is-child");
     if (f.padre) fila.classList.add("is-parent");
     if (f.budget > 0) fila.querySelector(".li-amount").classList.add(diff >= 0 ? "presup-diff-pos" : "presup-diff-neg");
-    fila.setAttribute("role", "button"); fila.tabIndex = 0;
-    fila.setAttribute("aria-label", `${f.nombre}: editar presupuesto`);
-    fila.onclick = () => f.abrir(fila);
-    fila.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f.abrir(fila); } };
+    if (f.abrir) {   // sin `abrir` la fila es de solo lectura
+      fila.setAttribute("role", "button"); fila.tabIndex = 0;
+      fila.setAttribute("aria-label", f.rotulo || `${f.nombre}: editar presupuesto`);
+      fila.onclick = () => f.abrir(fila);
+      fila.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f.abrir(fila); } };
+    }
     lista.appendChild(fila);
   });
   return lista;
@@ -7246,6 +7250,321 @@ function updatePresupPeriodo(categoria, periodo) {
   it.periodo = periodo;
   savePresupuesto();
 }
+
+// ── Presupuesto → Año: los doce períodos de un año ───────────────────────────
+// Computadora y iPad: tabla categoría × mes, editable celda por celda.
+// Celular: solo lectura (lista de meses o de categorías).
+let _presupAnioData = null, _presupAnioSel = null, _presupAnioCel = "meses";
+// Ancho desde el que entran los doce meses en una sola tabla.
+const _PA_ANCHO = 800;
+let _presupAnioAngosto = false;
+const _MESES_CORTOS = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+
+function _presupModo() { return getUiPref("presup_vista") === "anio" ? "anio" : "mes"; }
+
+function _mostrarPresupModo() {
+  const anio = _presupModo() === "anio";
+  document.querySelectorAll("[data-presup-modo]").forEach(b => {
+    const activa = b.dataset.presupModo === (anio ? "anio" : "mes");
+    b.classList.toggle("active", activa);
+    b.setAttribute("aria-selected", String(activa));
+  });
+  document.getElementById("presup-mes").hidden = anio;
+  document.querySelector(".presup-anio-nav").hidden = !anio;
+  document.getElementById("presup-vista-mes").hidden = anio;
+  document.getElementById("presup-vista-anio").hidden = !anio;
+}
+
+function _setPresupModo(modo) {
+  const stored = JSON.parse(localStorage.getItem("ui_prefs") || "{}");
+  stored.presup_vista = modo;
+  localStorage.setItem("ui_prefs", JSON.stringify(stored));
+  if (modo === "anio") _presupAnioSel = null;   // arranca en el año del mes elegido
+  loadPresupuesto();
+  if (modo === "mes") loadPresupuestoUsuario();
+}
+
+// Abre la vista «Mes» en el período `mes`.
+function _abrirPresupMes(mes) {
+  const sel = document.getElementById("presup-mes");
+  if (![...sel.options].some(o => o.value === mes)) sel.add(new Option(_fmtMes(mes), mes));
+  sel.value = mes;
+  _setPresupModo("mes");
+}
+
+async function loadPresupAnio() {
+  const wrap = document.getElementById("presup-vista-anio");
+  if (!_presupAnioSel)
+    _presupAnioSel = +(document.getElementById("presup-mes").value || _periodoActual).slice(0, 4);
+  document.getElementById("presup-anio").textContent = _presupAnioSel;
+  document.getElementById("presup-anio-sig").disabled = _presupAnioSel > +_periodoActual.slice(0, 4);
+  if (!wrap.children.length) _setEsqueleto(wrap);
+  const anio = _presupAnioSel;
+  const res = await api(`/api/presupuesto/anual?anio=${anio}`);
+  if (!res.ok) { _setEmpty(wrap, { titulo: "No se pudo cargar el año", texto: "Probá de nuevo en un momento." }, { label: "Reintentar", onClick: loadPresupAnio }); return; }
+  const data = await res.json();
+  if (anio !== _presupAnioSel) return;   // ya se pidió otro año
+  _presupAnioData = data;
+  renderPresupAnio();
+}
+
+// Monto abreviado de una celda: 1,96M · 350K (con dólares, «U$S 500»).
+function _fmtKM(v, moneda) {
+  const n = Math.abs(+v || 0);
+  const txt = n >= 1e6 ? (v / 1e6).toLocaleString("es-AR", { maximumFractionDigits: n >= 1e7 ? 1 : 2 }) + "M"
+            : n >= 1e3 ? Math.round(v / 1e3).toLocaleString("es-AR") + "K"
+            : String(Math.round(v || 0));
+  return moneda === "USD" ? "U$S " + txt : txt;
+}
+
+// Filas en orden de árbol y totales por mes (lo anual no suma a los meses).
+function _presupAnioCuentas(data) {
+  const nombres = new Set(data.filas.map(f => f.categoria));
+  const gastoAnio = f => f.meses.reduce((s, c) => s + c.gastado, 0);
+  const porGasto = (a, b) => gastoAnio(b) - gastoAnio(a) || a.categoria.localeCompare(b.categoria);
+  const filas = [];
+  const agregar = (f, nivel, padre) => {
+    filas.push({ ...f, nivel, padre });
+    data.filas.filter(h => h.parent === f.categoria).sort(porGasto)
+      .forEach(h => agregar(h, nivel + 1, f.categoria));
+  };
+  data.filas.filter(f => !f.parent || !nombres.has(f.parent)).sort(porGasto).forEach(f => agregar(f, 0, null));
+  const meses = data.meses.map((mes, i) => {
+    let presup = 0, gasto = 0;
+    filas.forEach(f => {
+      const c = f.meses[i];
+      if (f.nivel === 0 && !c.anual) { presup += c.presupuesto; gasto += c.gastado; }
+    });
+    return { mes, presup, gasto, futuro: mes > _periodoActual };
+  });
+  // El resumen compara solo los meses que ya empezaron.
+  const corridos = meses.filter(m => !m.futuro);
+  const ultimo = corridos.length - 1;
+  const total = { presup: corridos.reduce((s, m) => s + m.presup, 0), gasto: corridos.reduce((s, m) => s + m.gasto, 0) };
+  const anuales = ultimo < 0 ? [] : data.filas.filter(f => f.meses[ultimo].anual).map(f => ({
+    nombre: f.categoria, presup: f.meses[ultimo].presupuesto,
+    gasto: f.meses.slice(0, ultimo + 1).reduce((s, c) => s + c.gastado, 0),
+  }));
+  return { filas, meses, total, ultimo, anuales, gastoAnio };
+}
+
+function _presupPct(gasto, presup) { return presup > 0 ? Math.round(gasto / presup * 100) : null; }
+function _presupExcedido(gasto, presup) { return presup > 0 && gasto > presup * 1.005; }
+
+// Barras de lo gastado por mes, con la línea del presupuesto.
+function _presupAnioGrafico(meses) {
+  const max = Math.max(1, ...meses.map(m => Math.max(m.gasto, m.presup)));
+  const g = document.createElement("div");
+  g.className = "pa-grafico";
+  g.innerHTML = meses.map((m, i) => `
+    <div class="pa-col" title="${_MESES_CORTOS[i]}: ${_fmtNum2(m.gasto)} de ${_fmtNum2(m.presup)}">
+      <div class="pa-pista">
+        <i class="pa-barra${_presupExcedido(m.gasto, m.presup) ? " over" : ""}" style="height:${m.futuro ? 0 : m.gasto / max * 100}%"></i>
+        ${m.presup > 0 ? `<i class="pa-linea" style="bottom:${m.presup / max * 100}%"></i>` : ""}
+      </div>
+      <span>${_MESES_CORTOS[i]}</span>
+    </div>`).join("");
+  g.setAttribute("role", "img");
+  g.setAttribute("aria-label", "Gastado por mes contra el presupuesto: " +
+    meses.filter(m => !m.futuro).map(m => `${_fmtMes(m.mes)} ${_fmtKM(m.gasto)} de ${_fmtKM(m.presup)}`).join(", "));
+  return g;
+}
+
+function _presupAnualesBloque(anuales) {
+  const frag = document.createDocumentFragment();
+  if (!anuales.length) return frag;
+  const h = document.createElement("div"); h.className = "presup-section-header u-mt-2";
+  h.innerHTML = `<h3 class="presup-section-title">Anuales</h3>`;
+  frag.append(h, _presupLista(anuales.map(a => ({
+    nombre: a.nombre, tile: true, budget: a.presup, gastado: a.gasto, abrir: null,
+  }))));
+  return frag;
+}
+
+function renderPresupAnio() {
+  const wrap = document.getElementById("presup-vista-anio");
+  const data = _presupAnioData;
+  if (!data) return;
+  if (!data.filas.length) {
+    _setEmpty(wrap, { titulo: `Sin datos en ${data.anio}`, texto: "No hay categorías con gastos ni presupuesto en ese año." });
+    return;
+  }
+  const c = _presupAnioCuentas(data);
+  const hasta = c.ultimo >= 0 && c.ultimo < 11 ? `<span class="u-muted">hasta ${_MESES_CORTOS[c.ultimo].toLowerCase()}</span>` : "";
+  wrap.innerHTML = _presupSummaryHtml(c.total.presup, c.total.gasto, hasta);
+  if (_mqCelular.matches) { _presupAnioCelular(wrap, c); return; }
+
+  wrap.append(_presupAnioGrafico(c.meses));
+  const visibles = c.filas.filter(f => !_arbolOculta(f.padre));
+  const celda = (f, i) => {
+    const m = f.meses[i], futuro = c.meses[i].futuro;
+    const gasto = futuro && !m.gastado ? "—" : _fmtKM(m.gastado);
+    const presup = m.anual ? "año" : m.presupuesto > 0 || m.monto > 0
+      ? _fmtKM(m.moneda === "USD" ? m.monto : m.presupuesto, m.moneda) : "—";
+    const dentro = `<span class="pa-presup">${presup}</span><span class="pa-gasto${!m.anual && _presupExcedido(m.gastado, m.presupuesto) ? " presup-diff-neg" : ""}">${gasto}</span>`;
+    const fija = f.tiene_hijos || m.anual || f.categoria === "Sin categoría";
+    return fija
+      ? `<td><span class="pa-celda fija">${dentro}</span></td>`
+      : `<td><button type="button" class="pa-celda" data-fila="${escHtml(f.categoria)}" data-mes="${i}"
+           aria-label="${escHtml(f.categoria)}, ${_fmtMes(data.meses[i])}: presupuesto ${_fmtNum2(m.presupuesto)}, gastado ${_fmtNum2(m.gastado)}. Cambiar presupuesto">${dentro}</button></td>`;
+  };
+  const totalCelda = (presup, gasto) => `<span class="pa-celda fija"><span class="pa-presup">${presup > 0 ? _fmtKM(presup) : "—"}</span>
+      <span class="pa-gasto${_presupExcedido(gasto, presup) ? " presup-diff-neg" : ""}">${_fmtKM(gasto)}</span></span>`;
+  const totalFila = f => {
+    let presup = 0, gasto = 0;
+    f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
+    return totalCelda(presup, gasto);
+  };
+  // Si los doce no entran (iPad), van en dos tablas: enero–junio y julio–diciembre.
+  _presupAnioAngosto = wrap.clientWidth < _PA_ANCHO;
+  const tandas = _presupAnioAngosto ? [[0, 6], [6, 12]] : [[0, 12]];
+  tandas.forEach(([desde, hasta], t) => {
+    const indices = data.meses.map((_, i) => i).slice(desde, hasta);
+    const conTotal = t === tandas.length - 1;
+    const tabla = document.createElement("div");
+    tabla.className = "table-wrap pa-wrap";
+    tabla.innerHTML = `
+      <table class="pa-tabla">
+        <thead><tr><th scope="col">Categoría</th>
+          ${indices.map(i => `<th scope="col"><button type="button" class="pa-mes" data-ver-mes="${data.meses[i]}" aria-label="Ver ${_fmtMes(data.meses[i])}">${_MESES_CORTOS[i]}</button></th>`).join("")}
+          ${conTotal ? `<th scope="col">Total</th>` : ""}</tr></thead>
+        <tbody>${visibles.map((f, n) => `<tr${f.nivel ? ' class="presup-child-row"' : ""}>
+          <th scope="row" data-arbol="${n}"></th>${indices.map(i => celda(f, i)).join("")}${conTotal ? `<td>${totalFila(f)}</td>` : ""}</tr>`).join("")}</tbody>
+        <tfoot><tr class="presup-total-row"><td><strong>Total</strong></td>
+          ${indices.map(i => `<td>${totalCelda(c.meses[i].presup, c.meses[i].futuro ? 0 : c.meses[i].gasto)}</td>`).join("")}
+          ${conTotal ? `<td>${totalCelda(c.total.presup, c.total.gasto)}</td>` : ""}</tr></tfoot>
+      </table>`;
+    tabla.querySelectorAll("th[data-arbol]").forEach(th => {
+      const f = visibles[+th.dataset.arbol];
+      th.append(_arbolNombre({ nombre: f.categoria, padre: f.tiene_hijos, hijo: f.nivel > 0, redibujar: renderPresupAnio }));
+    });
+    tabla.querySelectorAll("[data-ver-mes]").forEach(b => { b.onclick = () => _abrirPresupMes(b.dataset.verMes); });
+    tabla.querySelectorAll("button.pa-celda").forEach(b => {
+      b.onclick = () => _abrirCeldaPresup(c.filas.find(f => f.categoria === b.dataset.fila), +b.dataset.mes, b);
+    });
+    wrap.append(tabla);
+  });
+  const nota = document.createElement("p"); nota.className = "rules-hint";
+  nota.textContent = "En cada celda: arriba el presupuesto, abajo lo gastado. El mes del encabezado abre su detalle.";
+  wrap.append(nota, _presupAnualesBloque(c.anuales));
+}
+
+function _presupAnioCelular(wrap, c) {
+  const seg = document.createElement("div");
+  seg.className = "gtabs pa-seg"; seg.setAttribute("role", "tablist"); seg.setAttribute("aria-label", "Ver el año por");
+  [["meses", "Meses"], ["categorias", "Categorías"]].forEach(([k, txt]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "gtab" + (k === _presupAnioCel ? " active" : "");
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === _presupAnioCel));
+    b.textContent = txt;
+    b.onclick = () => { _presupAnioCel = k; renderPresupAnio(); };
+    seg.append(b);
+  });
+  wrap.append(seg);
+  if (_presupAnioCel === "meses") {
+    const lista = _presupLista(c.meses.filter(m => !m.futuro).map(m => ({
+      nombre: _fmtMes(m.mes), budget: m.presup, gastado: m.gasto, abrir: () => _abrirPresupMes(m.mes),
+      rotulo: `${_fmtMes(m.mes)}: ver el mes`,
+    })));
+    wrap.append(lista);
+  } else {
+    const lista = document.createElement("div"); lista.className = "presup-lista pa-cats";
+    c.filas.filter(f => f.nivel === 0).forEach(f => {
+      let presup = 0, gasto = 0;
+      f.meses.forEach((m, i) => { if (!c.meses[i].futuro && !m.anual) { presup += m.presupuesto; gasto += m.gastado; } });
+      if (!presup && !gasto) return;
+      const pct = _presupPct(gasto, presup);
+      const det = document.createTextNode(pct === null ? "sin presupuesto" : `de ${_fmtKM(presup)} · ${pct}%`);
+      const fila = _listRow(f.categoria, [det], _fmtKM(gasto), _catTile(f.categoria));
+      const max = Math.max(1, ...f.meses.map(m => m.gastado));
+      const mini = document.createElement("span"); mini.className = "pa-mini"; mini.setAttribute("aria-hidden", "true");
+      mini.innerHTML = f.meses.map((m, i) => `<i class="${!m.anual && _presupExcedido(m.gastado, m.presupuesto) ? "over" : ""}"
+        style="height:${c.meses[i].futuro ? 0 : Math.max(0, m.gastado) / max * 100}%"></i>`).join("");
+      fila.querySelector(".li-main").append(mini);
+      lista.append(fila);
+    });
+    wrap.append(lista);
+  }
+  wrap.append(_presupAnualesBloque(c.anuales));
+}
+
+// Mini diálogo de una celda: el monto y hasta dónde se aplica.
+function _abrirCeldaPresup(f, i, origen) {
+  const data = _presupAnioData, mes = data.meses[i], m = f.meses[i];
+  const mm = _MESES_CORTOS[i].toLowerCase();
+  const cerrar = () => { _hideDialog("panel-presup-celda"); origen?.focus({ preventScroll: true }); };
+  const fondo = _buildDialog("panel-presup-celda", `
+    <div class="modal-box pa-panel" role="dialog" aria-modal="true" aria-labelledby="pa-titulo">
+      <div class="modal-header">
+        <h3 class="modal-title" id="pa-titulo"></h3>
+        <button type="button" class="modal-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body gp-body">
+        <label>Presupuesto mensual<input type="text" inputmode="decimal" autocomplete="off" class="pa-monto"></label>
+        <label>Moneda<select class="pa-moneda"><option value="ARS">Pesos (ARS)</option><option value="USD">Dólares (USD)</option></select></label>
+        <p class="gp-original pa-info"></p>
+        <div class="pa-tira" aria-hidden="true"></div>
+        <p class="gp-original pa-alcance" aria-live="polite"></p>
+      </div>
+      <div class="modal-footer pa-pie">
+        <button type="button" class="btn" data-alcance="mes">📅 Solo ${mm}</button>
+        <button type="button" class="btn btn-primary" data-alcance="desde">⏭ Desde ${mm}</button>
+      </div>
+    </div>`, cerrar);
+  fondo.className = "modal-overlay";
+  const q = s => fondo.querySelector(s);
+  q(".modal-title").textContent = `${f.categoria} · ${_fmtMes(mes)}`;
+  q(".modal-close").onclick = cerrar;
+  const monto = q(".pa-monto"), moneda = q(".pa-moneda");
+  monto.value = _fmtAmountInput(m.monto);
+  moneda.value = m.moneda;
+  q(".pa-info").textContent = `Gastado en ${_fmtMes(mes)}: ${_fmtNum2(m.gastado)}`;
+  // Hasta dónde llega «Desde»: el mes anterior al próximo cambio ya cargado.
+  const prox = f.cambios.find(x => x > mes);
+  let fin = i;
+  while (fin < 11 && (!prox || data.meses[fin + 1] < prox) && !f.meses[fin + 1].anual) fin++;
+  q(".pa-tira").innerHTML = _MESES_CORTOS.map((n, k) =>
+    `<span class="${k === i ? "este" : k > i && k <= fin ? "sigue" : ""}">${n[0]}</span>`).join("");
+  q(".pa-alcance").textContent = prox
+    ? `«Desde ${mm}» llega hasta antes de ${_fmtMes(prox)}, donde ya hay otro monto cargado.`
+    : `«Desde ${mm}» sigue en adelante, también en los años siguientes.`;
+
+  let guardando = false;
+  const guardar = async alcance => {
+    const txt = monto.value.trim();
+    const n = Number(txt.replace(/\./g, "").replace(",", "."));
+    if (!txt || !Number.isFinite(n) || n < 0) { errorCampo(monto, "Escribí un monto"); return; }
+    if (guardando) return;
+    guardando = true;
+    const res = await api(`/api/presupuesto/celda`, {
+      method: "PUT", json: { categoria: f.categoria, mes, monto: n, moneda: moneda.value, alcance },
+    });
+    guardando = false;
+    if (!res.ok) { showToast("Error al guardar presupuesto", "err", 0); return; }
+    cerrar();
+    showToast("✓ Presupuesto guardado", "ok");
+    await loadPresupAnio();
+    document.querySelector(`button.pa-celda[data-fila="${CSS.escape(f.categoria)}"][data-mes="${i}"]`)?.focus({ preventScroll: true });
+    loadHoy();
+  };
+  fondo.querySelectorAll("[data-alcance]").forEach(b => { b.onclick = () => guardar(b.dataset.alcance); });
+  monto.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); guardar("desde"); } };
+  monto.focus(); monto.select();
+}
+
+document.querySelectorAll("[data-presup-modo]").forEach(b => {
+  b.onclick = () => { if (b.dataset.presupModo !== _presupModo()) _setPresupModo(b.dataset.presupModo); };
+});
+document.getElementById("presup-anio-ant").onclick = () => { _presupAnioSel--; loadPresupAnio(); };
+document.getElementById("presup-anio-sig").onclick = () => { _presupAnioSel++; loadPresupAnio(); };
+// Al girar el iPad o achicar la ventana: celular ↔ tabla, y una o dos tablas.
+new ResizeObserver(([e]) => {
+  const ancho = e.contentRect.width;
+  if (!ancho || !_presupAnioData) return;
+  const celular = _mqCelular.matches;
+  if (celular !== !document.querySelector("#presup-vista-anio .pa-grafico") ||
+      (!celular && (ancho < _PA_ANCHO) !== _presupAnioAngosto)) renderPresupAnio();
+}).observe(document.getElementById("presup-vista-anio"));
 
 // Salta a la tab Gastos filtrando por una categoría del presupuesto + el mes seleccionado.
 function jumpToGastosFromPresup(categoria) {

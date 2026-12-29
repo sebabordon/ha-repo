@@ -1,9 +1,12 @@
+import math
+import re
 from typing import Optional
-from fastapi import APIRouter, Request, Query
+from fastapi import APIRouter, Request, Query, HTTPException
 from auth import require_auth
 from db import (
     get_presupuestos, save_presupuestos, stats_presupuesto_vs_actual, presup_anual_activo,
     get_presupuestos_usuario, save_presupuestos_usuario, stats_presupuesto_usuario_vs_actual,
+    stats_presupuesto_anual, guardar_presupuesto_celda,
 )
 
 router = APIRouter()
@@ -54,6 +57,39 @@ def put_presupuesto(body: dict, request: Request):
     items = body.get("items", [])
     save_presupuestos(items, body.get("mes") or None)
     return {"ok": True, "guardados": len(items)}
+
+
+@router.get("/presupuesto/anual")
+def get_presupuesto_anual(
+    request: Request,
+    anio: int = Query(..., ge=2000, le=2100),
+):
+    require_auth(request)
+    _completar_tc_usd()
+    tc_actual = _get_tc_actual()
+    return {**stats_presupuesto_anual(anio, tc_actual), "tc_actual": tc_actual}
+
+
+@router.put("/presupuesto/celda")
+def put_presupuesto_celda(body: dict, request: Request):
+    require_auth(request)
+    categoria = str(body.get("categoria") or "").strip()
+    mes = str(body.get("mes") or "")
+    moneda = body.get("moneda") or "ARS"
+    alcance = body.get("alcance")
+    try:
+        monto = float(body.get("monto"))
+    except (TypeError, ValueError):
+        monto = -1.0
+    if (not categoria or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes)
+            or moneda not in ("ARS", "USD") or alcance not in ("mes", "desde")
+            or not math.isfinite(monto) or monto < 0):
+        raise HTTPException(422, "Datos de presupuesto inválidos")
+    try:
+        guardar_presupuesto_celda(categoria, mes, monto, moneda, alcance == "mes")
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return {"ok": True}
 
 
 @router.get("/presupuesto/usuario")

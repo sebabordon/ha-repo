@@ -4700,6 +4700,96 @@ def stats_presupuesto_vs_actual(mes: str, tc_actual: float | None = None) -> lis
     return ordered
 
 
+def stats_presupuesto_anual(anio: int, tc_actual: float | None = None) -> dict:
+    """
+    Presupuesto y gasto de cada categoría en los 12 períodos de `anio`, con la
+    misma cuenta que la vista de un mes. Cada fila trae `meses` (12 dicts con
+    `presupuesto` en pesos, `gastado`, `monto` en su moneda, `moneda` y `anual`)
+    y `cambios` (desde qué meses tiene un monto cargado).
+    """
+    meses = [f"{anio}-{m:02d}" for m in range(1, 13)]
+    filas: dict[str, dict] = {}
+    vacio = {"presupuesto": 0, "gastado": 0, "monto": 0, "moneda": "ARS", "anual": False}
+    for i, mes in enumerate(meses):
+        with _conn() as conn:
+            vig = _resolve_presup_rows(conn, "presupuesto_vigencia", "categoria", mes)
+        for r in stats_presupuesto_vs_actual(mes, tc_actual):
+            cat = r["categoria"]
+            f = filas.setdefault(cat, {
+                "categoria": cat, "parent": r.get("parent"),
+                "tiene_hijos": bool(r.get("tiene_hijos")),
+                "meses": [dict(vacio) for _ in meses],
+            })
+            v = vig.get(cat)
+            anual = bool(r.get("anual"))
+            f["meses"][i] = {
+                "presupuesto": r["presupuesto"],
+                # En una anual, lo de ese período (la fila trae el acumulado).
+                "gastado": r["gastado_mes"] if anual else r["gastado"],
+                "monto": v["monto_mensual"] if v else r["presupuesto"],
+                "moneda": v["moneda"] if v else "ARS",
+                "anual": anual,
+            }
+    with _conn() as conn:
+        for r in conn.execute("SELECT categoria, desde_mes FROM presupuesto_vigencia ORDER BY desde_mes"):
+            if r["categoria"] in filas:
+                filas[r["categoria"]].setdefault("cambios", []).append(r["desde_mes"])
+    for f in filas.values():
+        f.setdefault("cambios", [])
+    return {"anio": anio, "meses": meses, "filas": list(filas.values())}
+
+
+def guardar_presupuesto_celda(categoria: str, mes: str, monto: float,
+                              moneda: str, solo_mes: bool) -> None:
+    """
+    Cambia el monto mensual de una categoría desde `mes`: hasta el próximo cambio
+    ya cargado, o (`solo_mes`) solo en ese período, dejando en el siguiente lo que
+    regía antes. ValueError si la categoría no admite un monto mensual propio.
+    """
+    if _get_categorias_children_map().get(categoria):
+        raise ValueError("El presupuesto de esa categoría es la suma de sus subcategorías")
+    anio, m = int(mes[:4]), int(mes[5:7])
+    siguiente = f"{anio + (m == 12)}-{m % 12 + 1:02d}"
+    tabla = "presupuesto_vigencia"
+    upsert = f"""INSERT INTO {tabla} (categoria, desde_mes, monto_mensual, moneda, periodo)
+                 VALUES (?,?,?,?,?)
+                 ON CONFLICT(categoria, desde_mes) DO UPDATE SET
+                   monto_mensual=excluded.monto_mensual, moneda=excluded.moneda,
+                   periodo=excluded.periodo"""
+    with _conn() as conn:
+        antes = _resolve_presup_rows(conn, tabla, "categoria", mes).get(categoria)
+        if antes and antes["periodo"] == "anual" and presup_anual_activo():
+            raise ValueError("Esa categoría tiene presupuesto anual en ese mes")
+        hay_siguiente = conn.execute(
+            f"SELECT 1 FROM {tabla} WHERE categoria=? AND desde_mes=?",
+            (categoria, siguiente)).fetchone()
+        if solo_mes and not hay_siguiente:
+            conn.execute(upsert, (categoria, siguiente,
+                                  antes["monto_mensual"] if antes else None,
+                                  antes["moneda"] if antes else "ARS",
+                                  antes["periodo"] if antes else "mensual"))
+        conn.execute(upsert, (categoria, mes, monto, moneda, "mensual"))
+        # Sin filas repetidas: las que dicen lo mismo que ya venía rigiendo.
+        for clave in (mes, siguiente):
+            previo = _resolve_presup_rows(conn, tabla, "categoria", clave,
+                                          strict_before=True).get(categoria)
+            fila = conn.execute(
+                f"SELECT monto_mensual AS m, moneda, periodo FROM {tabla} "
+                f"WHERE categoria=? AND desde_mes=?", (categoria, clave)).fetchone()
+            if not fila:
+                continue
+            if fila["m"] is None:
+                repetida = previo is None
+            else:
+                repetida = (previo is not None
+                            and abs(previo["monto_mensual"] - fila["m"]) < 1e-9
+                            and previo["moneda"] == fila["moneda"]
+                            and previo["periodo"] == (fila["periodo"] or "mensual"))
+            if repetida:
+                conn.execute(f"DELETE FROM {tabla} WHERE categoria=? AND desde_mes=?",
+                             (categoria, clave))
+
+
 def _filas_anuales(mes: str, anuales: dict, del_mes: dict, parent_of: dict,
                    tc_actual: float | None) -> list[dict]:
     """

@@ -763,16 +763,31 @@
         <button type="button" class="info-btn" aria-expanded="false" aria-controls="presup-info" aria-label="Cómo funciona el presupuesto">ⓘ</button>
       </header>
       <div class="presup-header">
+        <div class="gtabs presup-modo" role="tablist" aria-label="Vista del presupuesto">
+          <button type="button" class="gtab active" role="tab" aria-selected="true" data-presup-modo="mes"><span class="tab-text">Mes</span></button>
+          <button type="button" class="gtab" role="tab" aria-selected="false" data-presup-modo="anio"><span class="tab-text">Año</span></button>
+        </div>
         <select id="presup-mes">
           <option value="">Seleccioná un mes</option>
         </select>
+        <div class="presup-anio-nav" hidden>
+          <button type="button" class="chart-ctrl-btn" id="presup-anio-ant" aria-label="Año anterior" title="Año anterior">←</button>
+          <strong id="presup-anio" aria-live="polite"></strong>
+          <button type="button" class="chart-ctrl-btn" id="presup-anio-sig" aria-label="Año siguiente" title="Año siguiente">→</button>
+        </div>
       </div>
       <p class="rules-hint info-texto" id="presup-info" hidden>
         Editá los presupuestos y compará con el gasto real del mes seleccionado.
         Cada cambio rige desde el mes elegido en adelante: los meses anteriores no
         se tocan y los siguientes lo heredan hasta que vuelvas a cambiarlo.
         Las barras se vuelven amarillas al 80% y rojas al superar el 100%.
+        En «Año» se ven los doce meses: arriba el presupuesto y abajo lo gastado.
+        En computadora y iPad, tocando una celda se cambia el monto de ese mes
+        solo, o desde ese mes en adelante; en el celular es de solo lectura.
       </p>
+
+      <div id="presup-vista-anio" hidden></div>
+      <div id="presup-vista-mes">
 
       <div class="presup-section-header">
         <h3 class="presup-section-title">Por categoría</h3>
@@ -785,6 +800,7 @@
         <button id="btn-add-presup-u-row" class="btn btn-sm">+ Persona</button>
       </div>
       <div id="presup-u-table-wrap"></div>
+      </div>
     </section>
 
     <!-- ── Tab: Config ──────────────────────────────────────────────────────── -->

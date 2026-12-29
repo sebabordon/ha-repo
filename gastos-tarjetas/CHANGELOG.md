@@ -1,3 +1,9 @@
+## 2.4.0
+
+- **Presupuesto → Año (nuevo):** selector «Mes | Año». En computadora y iPad muestra los totales del año, un gráfico de gastado contra presupuesto y una tabla por categoría y mes (presupuesto arriba, gastado abajo, en K y M). En iPad va en dos tablas, enero–junio y julio–diciembre.
+- **Editar en la celda:** al tocar un presupuesto se abre un diálogo chico con «Solo mes» (cambia ese período y los siguientes quedan como estaban) y «Desde mes» (rige hasta el próximo cambio cargado). Una tira de meses muestra cuáles cambian. Las categorías con subcategorías, las anuales y «Sin categoría» no se editan ahí.
+- **Celular:** la vista anual es de solo lectura, por meses o por categorías.
+
 ## 2.3.1
 
 - **Presupuesto → 🔍 en «Sin categoría»:** abría Movimientos vacío porque buscaba una categoría con ese nombre. Ahora aplica el filtro «Sin categoría» del mes elegido, y el chip queda marcado.
