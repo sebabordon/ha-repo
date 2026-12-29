@@ -11,7 +11,7 @@ from db import (
     get_presupuestos_usuario, save_presupuestos_usuario, stats_presupuesto_usuario_vs_actual,
     stats_presupuesto_anual, guardar_presupuesto_celda, ingresos_periodo,
     stats_presupuesto_usuario_anual,
-    conexion_compartida,
+    conexion_compartida, indexar_gastos_por_periodo,
 )
 from user_config import read_user_config, config_default
 
@@ -90,6 +90,7 @@ def get_presupuesto_anual(
     require_auth(request)
     _completar_tc_usd()
     tc_actual = _get_tc_actual()
+    indexar_gastos_por_periodo()
     data = stats_presupuesto_anual(anio, tc_actual)
     # Los mismos ingresos que usa Hoy: las categorías elegidas en Config.
     cats = (read_user_config().get("hoy_ingresos_categorias")

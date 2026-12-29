@@ -860,6 +860,23 @@ def conexion_compartida():
         conn.close()
 
 
+def indexar_gastos_por_periodo() -> None:
+    """
+    Para el año entero, que filtra por período unas 60 veces: dentro de
+    `conexion_compartida`, copia `gastos_lineas` a una tabla temporal indexada
+    por período. Tapa a la vista solo en esa conexión, así las consultas no
+    cambian. Llamarla después de cualquier escritura de gastos del pedido.
+    """
+    comp = getattr(_conn_tl, "compartida", None)
+    if not comp:
+        return
+    periodo = _mes_sql()
+    with _conn() as conn:
+        conn.execute("PRAGMA temp_store=MEMORY")
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS gastos_lineas AS SELECT * FROM main.gastos_lineas")
+        conn.execute(f"CREATE INDEX IF NOT EXISTS temp.idx_periodo ON gastos_lineas({periodo})")
+
+
 def _abrir(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path, timeout=15.0)
     conn.row_factory = sqlite3.Row

@@ -1,3 +1,7 @@
+## 2.7.3
+
+- **Presupuesto → Año, más rápido:** los movimientos se ordenan por período una sola vez por pedido, en lugar de recorrerlos todos en cada consulta de cada mes. Los números no cambian.
+
 ## 2.7.2
 
 - **Presupuesto → Año carga más rápido:** el pedido usa una sola conexión a la base en vez de unas cien, que en la Raspberry eran segundos. Los números no cambian. Si algún pedido de presupuesto tarda más de 1 s, queda anotado en el log como «[lento]».
