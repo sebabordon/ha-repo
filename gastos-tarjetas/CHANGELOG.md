@@ -1,3 +1,7 @@
+## 2.7.4
+
+- **Entrar a Presupuesto en la vista por año:** ya no pide además los datos de la vista por mes, que no se muestran.
+
 ## 2.7.3
 
 - **Presupuesto → Año, más rápido:** los movimientos se ordenan por período una sola vez por pedido, en lugar de recorrerlos todos en cada consulta de cada mes. Los números no cambian.

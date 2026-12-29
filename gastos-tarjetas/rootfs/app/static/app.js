@@ -285,7 +285,11 @@ document.querySelectorAll(".tab").forEach(tab => {
     if (tab.dataset.tab === "gastos" && !_gastosPedidos) loadGastos();   // se abrió antes que la precarga
     if (tab.dataset.tab === "graficos")    { loadCharts(); loadBudgetChart(); _monthlyChart?.resize(); }
     if (tab.dataset.tab === "cuotas")      { loadCuotas(); loadPagos(); loadVencProximos(); }
-    if (tab.dataset.tab === "presupuesto") { loadTcConfig(); loadPresupuesto(); loadPresupuestoUsuario(); }
+    if (tab.dataset.tab === "presupuesto") {
+      // En la vista por año esos dos datos no se ven: se piden al pasar a Mes.
+      loadPresupuesto();
+      if (_presupModo() === "mes") { loadTcConfig(); loadPresupuestoUsuario(); }
+    }
     if (tab.dataset.tab === "config")      { _restoreCfgSections(); renderUsuarios(); renderUserRules(); loadCuentas(); loadImportaciones(); renderUiSettings(); loadCategoriasManaged(); loadDedupConfig(); loadScraperHorario(); loadPeriodoConfig(); loadIngresosConfig(); loadPresupAnualConfig(); loadSugerenciaExcluir(); loadTcConfig(); loadVencMatchConfig(); loadCategorizacionConfig(); loadEfectivoConfig(); loadResumenesConfig(); }
   });
 });
@@ -7313,7 +7317,7 @@ function _setPresupModo(modo) {
   localStorage.setItem("ui_prefs", JSON.stringify(stored));
   if (modo === "anio") _presupAnioSel = null;   // arranca en el año del mes elegido
   loadPresupuesto();
-  if (modo === "mes") loadPresupuestoUsuario();
+  if (modo === "mes") { loadTcConfig(); loadPresupuestoUsuario(); }
 }
 
 // Abre la vista «Mes» en el período `mes`.
