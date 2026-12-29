@@ -1,3 +1,7 @@
+## 2.8.0
+
+- **Presupuesto → Mes:** flechas al costado del selector de mes para pasar al anterior o al siguiente, como en la vista por año.
+
 ## 2.7.4
 
 - **Entrar a Presupuesto en la vista por año:** ya no pide además los datos de la vista por mes, que no se muestran.

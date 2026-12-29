@@ -767,9 +767,13 @@
           <button type="button" class="gtab active" role="tab" aria-selected="true" data-presup-modo="mes"><span class="tab-text">Mes</span></button>
           <button type="button" class="gtab" role="tab" aria-selected="false" data-presup-modo="anio"><span class="tab-text">Año</span></button>
         </div>
-        <select id="presup-mes">
-          <option value="">Seleccioná un mes</option>
-        </select>
+        <div class="presup-mes-nav">
+          <button type="button" class="chart-ctrl-btn" id="presup-mes-ant" aria-label="Mes anterior" title="Mes anterior">←</button>
+          <select id="presup-mes">
+            <option value="">Seleccioná un mes</option>
+          </select>
+          <button type="button" class="chart-ctrl-btn" id="presup-mes-sig" aria-label="Mes siguiente" title="Mes siguiente">→</button>
+        </div>
         <div class="presup-anio-nav" hidden>
           <button type="button" class="chart-ctrl-btn" id="presup-anio-ant" aria-label="Año anterior" title="Año anterior">←</button>
           <strong id="presup-anio" aria-live="polite"></strong>

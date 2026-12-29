@@ -3440,12 +3440,12 @@ html.fondo-trabado body { overflow: visible; }
 
 /* ── Presupuesto → Año ───────────────────────────────────────────────────── */
 .presup-header .presup-modo { margin: 0; }
-.presup-anio-nav { display: flex; align-items: center; gap: var(--gap-ctl); }
+.presup-anio-nav, .presup-mes-nav { display: flex; align-items: center; gap: var(--gap-ctl); }
 .presup-anio-nav strong { font-variant-numeric: tabular-nums; }
 .presup-header [hidden], #presup-vista-anio[hidden], #presup-vista-mes[hidden] { display: none; }
 @media (max-width: 640px) {
   .presup-header .presup-modo { width: 100%; }
-  .presup-anio-nav { width: 100%; justify-content: center; gap: 1.25rem; }
+  .presup-anio-nav, .presup-mes-nav { width: 100%; justify-content: center; gap: 1.25rem; }
 }
 .pa-grafico { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-ctl); margin-bottom: var(--gap-block); }
 .pa-col { display: flex; flex-direction: column; align-items: center; gap: .25rem; font-size: var(--fs-xs); color: var(--text-muted); }

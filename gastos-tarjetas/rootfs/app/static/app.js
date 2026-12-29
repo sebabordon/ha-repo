@@ -6774,6 +6774,7 @@ async function loadPresupuesto() {
   await _mesesListos;
   if (_presupModo() === "anio") { _mostrarPresupModo(); return loadPresupAnio(); }
   _mostrarPresupModo();
+  _presupFlechasMes();
   const mes = document.getElementById("presup-mes").value;
   const wrapEsq = document.getElementById("presup-table-wrap");
   if (wrapEsq && !wrapEsq.children.length) _setEsqueleto(wrapEsq);
@@ -7305,7 +7306,7 @@ function _mostrarPresupModo() {
     b.classList.toggle("active", activa);
     b.setAttribute("aria-selected", String(activa));
   });
-  document.getElementById("presup-mes").hidden = anio;
+  document.querySelector(".presup-mes-nav").hidden = anio;
   document.querySelector(".presup-anio-nav").hidden = !anio;
   document.getElementById("presup-vista-mes").hidden = anio;
   document.getElementById("presup-vista-anio").hidden = !anio;
@@ -7779,6 +7780,22 @@ function removePresupItem(categoria) {
   renderPresupuesto();
   _scheduleSavePresup();
 }
+
+// Flechas al costado del combo de mes. La primera opción («Seleccioná un mes») no cuenta.
+function _presupFlechasMes() {
+  const sel = document.getElementById("presup-mes");
+  document.getElementById("presup-mes-ant").disabled = sel.selectedIndex <= 1;
+  document.getElementById("presup-mes-sig").disabled = sel.selectedIndex >= sel.options.length - 1;
+}
+function _presupMoverMes(paso) {
+  const sel = document.getElementById("presup-mes");
+  const i = sel.selectedIndex + paso;
+  if (i < 1 || i >= sel.options.length) return;
+  sel.selectedIndex = i;
+  sel.dispatchEvent(new Event("change"));
+}
+document.getElementById("presup-mes-ant").onclick = () => _presupMoverMes(-1);
+document.getElementById("presup-mes-sig").onclick = () => _presupMoverMes(1);
 
 document.getElementById("presup-mes").addEventListener("change", function() {
   this.blur();
