@@ -327,8 +327,10 @@ function switchCfgTab(id) {
   if (panel) panel.classList.add("active");
   document.getElementById("tab-config")?.classList.add("cfg-con-seccion");
   sessionStorage.setItem("cfg-seccion", id);
-  if (id === "log") loadLogs();
-  if (id === "avisos") { refreshPushState(); loadVencNotifConfig(); }
+  // En el turno siguiente: al recargar se restaura la sección antes de que el
+  // resto del archivo haya declarado lo que estas cargas usan.
+  if (id === "log") setTimeout(loadLogs);
+  if (id === "avisos") setTimeout(() => { refreshPushState(); loadVencNotifConfig(); });
 }
 function _cfgVolver() {
   document.getElementById("tab-config")?.classList.remove("cfg-con-seccion");
@@ -1906,6 +1908,7 @@ async function loadMonthlyChart() {
     // Ensure chart system can still proceed even if this request fails
     if (!_monthFilterReady) {
       _monthFilterReady = true;
+      _avisarMesesListos();
       _filtersReadyForCharts = true;
       _checkInitialChartLoad();
     }
@@ -1976,6 +1979,10 @@ function _monthlyMeses() {
 
 
 let _monthFilterReady = false;
+// Se cumple cuando los selectores de mes ya tienen su valor: al recargar con
+// ⌘R en Presupuesto, sin esperar esto se pedía sin mes y salía todo en cero.
+let _avisarMesesListos;
+const _mesesListos = new Promise(r => { _avisarMesesListos = r; });
 // Período que contiene hoy. Con el ciclo de cobro activo puede diferir del mes
 // calendario; lo setea loadMonthlyChart desde /api/gastos/monthly.
 let _periodoActual = new Date().toISOString().slice(0, 7);
@@ -2034,6 +2041,7 @@ function _populateMonthFilter(meses) {
   // Trigger initial loads now that the month filters are set
   if (!_monthFilterReady) {
     _monthFilterReady = true;
+    _avisarMesesListos();
     _precargarGastos();
     _filtersReadyForCharts = true;
     _hoyListo.then(() => { _checkInitialChartLoad(); loadBudgetChart(); });
@@ -6759,6 +6767,7 @@ function sortPresup(col) {
 }
 
 async function loadPresupuesto() {
+  await _mesesListos;
   if (_presupModo() === "anio") { _mostrarPresupModo(); return loadPresupAnio(); }
   _mostrarPresupModo();
   const mes = document.getElementById("presup-mes").value;
@@ -7869,6 +7878,7 @@ function sortPresupU(col) {
 }
 
 async function loadPresupuestoUsuario() {
+  await _mesesListos;
   const mes = document.getElementById("presup-mes").value;
   const res  = await api(mes ? `/api/presupuesto/usuario?mes=${mes}` : `/api/presupuesto/usuario`);
   const data = await res.json();

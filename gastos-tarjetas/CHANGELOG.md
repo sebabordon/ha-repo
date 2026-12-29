@@ -1,3 +1,8 @@
+## 2.7.1
+
+- **Recargar (⌘R) en Config → Log:** el log quedaba en «Cargando…». Ahora carga.
+- **Recargar (⌘R) en Presupuesto:** podía aparecer todo en cero hasta cambiar de solapa. Ahora espera a saber el mes.
+
 ## 2.7.0
 
 - **Presupuesto → Año, por persona (nuevo):** debajo de las categorías, la misma tabla mes a mes por persona (lo gastado, el presupuesto, totales y colores). En computadora y iPad cada celda se edita con «Solo este mes» o «Desde este mes»; en celular es de lectura.
