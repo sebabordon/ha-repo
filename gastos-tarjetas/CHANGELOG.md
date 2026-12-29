@@ -1,3 +1,7 @@
+## 2.6.3
+
+- **Presupuesto → Año:** el pie de la tabla (Total, Ingresos y Saldo) tiene un solo fondo; el rótulo «Total» quedaba en blanco.
+
 ## 2.6.2
 
 - **Presupuesto → Mes, «Por persona»:** la tabla usa el mismo diseño que la de categorías (cuadrito junto al nombre, monto sin borde hasta pasar o entrar al campo, montos en la misma columna). En celular e iPad las filas también llevan cuadrito.

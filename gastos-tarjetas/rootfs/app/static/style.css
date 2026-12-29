@@ -3473,6 +3473,7 @@ button.pa-celda { cursor: pointer; }
 /* Ingresos y saldo: renglones bajos, pegados al total y con su mismo fondo. */
 .pa-tabla .pa-saldo td { padding-top: .2rem; padding-bottom: .2rem; padding-right: calc(.2rem + 1px + 2px); background: var(--c-surface-2); }
 .pa-tabla .pa-saldo td:first-child { padding-right: .25rem; background: var(--c-surface-2); }
+.pa-tabla .presup-total-row td:first-child { background: var(--c-surface-2); }   /* el pie, de un solo fondo */
 .pa-wrap + .rules-hint { margin-top: var(--gap-ctl); }
 .pa-tabla .pa-saldo:first-of-type td { border-top: 1px solid var(--c-border); }
 .pa-tabla .pa-saldo:last-child td { padding-bottom: .45rem; font-weight: 700; }
