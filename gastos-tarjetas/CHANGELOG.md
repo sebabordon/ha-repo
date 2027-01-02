@@ -1,3 +1,7 @@
+## 2.9.1
+
+- **Resumen marcado como pagado sin estarlo:** el pago del mes anterior podía darse por bueno para el resumen nuevo si los montos eran parecidos (según la tolerancia configurada). Ahora solo cuentan los pagos hechos desde el cierre del resumen.
+
 ## 2.9.0
 
 - **Tarjetas con el resumen cerrado y sin PDF:** aparecen en «Para pagar» y resaltadas en el widget de Tarjetas, como la de Mercado Pago. La fecha es el próximo vencimiento y el monto, marcado con «≈» y «estimado», es lo consumido entre los dos cierres. Al importar el PDF se reemplaza por el del resumen.

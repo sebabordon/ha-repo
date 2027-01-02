@@ -1440,6 +1440,9 @@ def list_vencimientos() -> list[dict]:
         rows = conn.execute(f"""
             WITH i AS MATERIALIZED (
                 SELECT imp.*,
+                       -- Cierre del resumen (su último movimiento): ningún pago
+                       -- anterior puede ser el de este resumen.
+                       (SELECT MAX(gc.fecha) FROM gastos gc WHERE gc.import_id = imp.id) AS cierre,
                        -- Saldos del resumen usados para reconocer su pago.
                        (SELECT COALESCE(SUM(CASE WHEN ga.moneda='ARS'
                                                       AND UPPER(ga.descripcion) NOT LIKE '%5617%'
@@ -1486,7 +1489,7 @@ def list_vencimientos() -> list[dict]:
                            SELECT 1 FROM transfer_pairs tp
                            JOIN gastos gp ON gp.id = tp.id_in
                            WHERE gp.fuente = i.fuente
-                             AND gp.fecha >= date(i.fecha_venc, '-90 days')
+                             AND gp.fecha >= COALESCE(i.cierre, date(i.fecha_venc, '-90 days'))
                              AND gp.fecha <= date(i.fecha_venc, '+10 days')
                              -- El monto emparejado debe corresponder a ESTE resumen:
                              -- sin este chequeo, un transfer_pair de un vencimiento
@@ -1506,7 +1509,7 @@ def list_vencimientos() -> list[dict]:
                              AND pa.fuente = i.fuente
                              AND pa.moneda = 'ARS'
                              AND CAST(pa.monto AS REAL) != 0
-                             AND pa.fecha >= date(i.fecha_venc, :dias_neg)
+                             AND pa.fecha >= MAX(date(i.fecha_venc, :dias_neg), COALESCE(i.cierre, ''))
                              AND pa.fecha <= date(i.fecha_venc, :dias_pos)
                              AND (
                                  ABS(ABS(CAST(pa.monto AS REAL)) - i.saldo_ars
@@ -1534,7 +1537,7 @@ def list_vencimientos() -> list[dict]:
                        WHERE pa.categoria IN ({cat_ph})
                          AND pa.moneda = 'ARS'
                          AND CAST(pa.monto AS REAL) != 0
-                         AND pa.fecha >= date(i.fecha_venc, :dias_neg)
+                         AND pa.fecha >= MAX(date(i.fecha_venc, :dias_neg), COALESCE(i.cierre, ''))
                          AND pa.fecha <= date(i.fecha_venc, :dias_pos)
                          AND (
                              -- (a) coincide con el saldo computado sin RG 5617, o
@@ -1556,7 +1559,7 @@ def list_vencimientos() -> list[dict]:
                            WHERE pu.categoria IN ({cat_ph})
                              AND pu.moneda = 'USD'
                              AND CAST(pu.monto AS REAL) != 0
-                             AND pu.fecha >= date(i.fecha_venc, :dias_neg)
+                             AND pu.fecha >= MAX(date(i.fecha_venc, :dias_neg), COALESCE(i.cierre, ''))
                              AND pu.fecha <= date(i.fecha_venc, :dias_pos)
                              AND (
                                  ABS(ABS(CAST(pu.monto AS REAL)) - i.saldo_usd
