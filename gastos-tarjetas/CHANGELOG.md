@@ -1,3 +1,7 @@
+## 2.9.2
+
+- **Colores de vencimientos:** de fábrica, «Urgente» pasa de 3 a 1 día y «Pronto» de 7 a 4 (Config → Interfaz). Si ya guardaste esa pantalla, se mantienen tus valores.
+
 ## 2.9.1
 
 - **Resumen marcado como pagado sin estarlo:** el pago del mes anterior podía darse por bueno para el resumen nuevo si los montos eran parecidos (según la tolerancia configurada). Ahora solo cuentan los pagos hechos desde el cierre del resumen.

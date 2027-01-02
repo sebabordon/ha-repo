@@ -32,8 +32,8 @@ function _cssVar(name, fallback) {
   return v || fallback;
 }
 const UI_PREF_DEFAULTS = {
-  dias_urgente:          3,
-  dias_pronto:           7,
+  dias_urgente:          1,
+  dias_pronto:           4,
   hoy_margen_ritmo:      10,           // Hoy: puntos de % de gasto por encima del % del mes para avisar "Vas rápido"
   hoy_base:              "presupuesto", // Hoy: la tarjeta compara contra el presupuesto o contra los ingresos
   chart_anim:            false,        // animación de los gráficos
