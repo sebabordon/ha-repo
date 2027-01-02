@@ -1,3 +1,8 @@
+## 2.9.0
+
+- **Tarjetas con el resumen cerrado y sin PDF:** aparecen en «Para pagar» y resaltadas en el widget de Tarjetas, como la de Mercado Pago. La fecha es el próximo vencimiento y el monto, marcado con «≈» y «estimado», es lo consumido entre los dos cierres. Al importar el PDF se reemplaza por el del resumen.
+- **Widget de Tarjetas:** todo resumen por pagar lleva fondo de aviso, aunque falten muchos días para el vencimiento.
+
 ## 2.8.0
 
 - **Presupuesto → Mes:** flechas al costado del selector de mes para pasar al anterior o al siguiente, como en la vista por año.

@@ -1580,7 +1580,80 @@ def list_vencimientos() -> list[dict]:
         tmp = None
     if tmp:
         out.append(tmp)
-        out.sort(key=lambda v: (str(v.get("fecha_venc") or ""), ), reverse=True)
+    try:
+        out.extend(_vencimientos_estimados(out, cfg, cats))
+    except Exception as exc:
+        logger.warning("[vencimientos] estimados: %s", exc)
+    out.sort(key=lambda v: str(v.get("fecha_venc") or ""), reverse=True)
+    return out
+
+
+def _vencimientos_estimados(filas: list[dict], cfg: dict, cats: list[str]) -> list[dict]:
+    """
+    Resumen ya cerrado y todavía sin PDF: cuando el último importado de una tarjeta
+    está pagado y ya pasó el cierre del siguiente, se arma una fila "estimada" con
+    la fecha del próximo vencimiento y lo consumido entre los dos cierres (los
+    movimientos que no son del último resumen). Desaparece al importar el PDF, al
+    detectarse un pago posterior al cierre o 10 días después del vencimiento.
+    Si el resumen no informó el próximo cierre, se supone la misma distancia entre
+    cierre y vencimiento que tuvo ese resumen.
+    """
+    from datetime import date, datetime, timedelta, timezone
+
+    hoy = datetime.now(timezone(timedelta(hours=-3))).date()
+    patrones = [str(p).upper() for p in cfg.get(
+        "tarjeta_consumo_pago_patrones",
+        ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"]) if p]
+    ultimos: dict[str, dict] = {}
+    for v in sorted(filas, key=lambda v: str(v.get("fecha_venc") or ""), reverse=True):
+        ultimos.setdefault(v["fuente"], v)
+
+    out = []
+    with _conn() as conn:
+        for fuente, v in ultimos.items():
+            if v.get("id") is None or not (v.get("pago_confirmado") or v.get("pago_probable")):
+                continue  # sin PDF (MP) o todavía impago: se sigue mostrando ese
+            try:
+                venc = date.fromisoformat(str(v.get("fecha_venc"))[:10])
+                prox = date.fromisoformat(str(v.get("proximo_venc"))[:10])
+                desde = date.fromisoformat(conn.execute(
+                    "SELECT MAX(fecha) FROM gastos WHERE import_id=?", (v["id"],)).fetchone()[0][:10])
+            except (TypeError, ValueError):
+                continue
+            try:
+                cierre = date.fromisoformat(str(v.get("proximo_cierre"))[:10])
+            except ValueError:
+                cierre = prox - (venc - desde)
+            if not (venc < prox and desde < cierre <= hoy <= prox + timedelta(days=10)):
+                continue
+            rows = conn.execute(
+                "SELECT id, monto, moneda, descripcion FROM gastos WHERE fuente=? "
+                "AND (import_id IS NULL OR import_id != ?) AND fecha > ? AND fecha <= ?",
+                (fuente, v["id"], desde.isoformat(), cierre.isoformat())).fetchall()
+            total = {"ARS": 0.0, "USD": 0.0}
+            ids = []
+            for r in rows:
+                monto, desc = float(r["monto"]), (r["descripcion"] or "").upper()
+                if r["moneda"] not in total or (monto < 0 and any(p in desc for p in patrones)):
+                    continue
+                total[r["moneda"]] += monto
+                ids.append(r["id"])
+            ars, usd = round(max(total["ARS"], 0), 2), round(max(total["USD"], 0), 2)
+            if not ars and not usd:
+                continue
+            marcas = ",".join("?" * len(cats))
+            if conn.execute(
+                    f"SELECT 1 FROM gastos WHERE fuente=? AND categoria IN ({marcas}) AND fecha > ?",
+                    (fuente, *cats, cierre.isoformat())).fetchone():
+                continue
+            out.append({
+                "id": None, "fuente": fuente, "archivo": None,
+                "mes_resumen": cierre.strftime("%Y-%m"), "fecha_venc": prox.isoformat(),
+                "total_ars": None, "total_usd": None,
+                "proximo_cierre": None, "proximo_venc": None,
+                "sum_ars": ars, "sum_usd": usd, "net_ars": ars, "net_usd": usd, "rg5617_ars": 0,
+                "ids": ids, "pago_confirmado": 0, "pago_probable": 0, "estimado": 1,
+            })
     return out
 
 
@@ -1695,6 +1768,7 @@ def list_vencimientos_proximos(dias: int = 30) -> list[dict]:
             "tipo": "tarjeta", "fuente": v["fuente"], "fecha": fecha, "dias": d,
             "monto_ars": v["net_ars"] if v.get("net_ars") is not None else v.get("sum_ars", 0),
             "monto_usd": v["net_usd"] if v.get("net_usd") is not None else v.get("sum_usd", 0),
+            "estimado": v.get("estimado", 0),
         })
 
     for p in list_pagos("pendiente"):

@@ -2298,14 +2298,14 @@ tr.esq-tr > td { padding: 0 !important; border: 0 !important; background: transp
 .hs-card .venc-chipwrap:first-child { border-top: 0; }
 .hs-card .venc-chip { width: 100%; border: 0; border-radius: var(--r-md); box-shadow: none; background: transparent; padding: .5rem 2.6rem .5rem .6rem; text-align: left; color: var(--c-text); gap: .2rem; }
 .hs-card .venc-chip.urgente, .hs-card .venc-chip.vencido { background: var(--c-danger-bg); color: var(--c-danger-text); }
-.hs-card .venc-chip.pronto { background: var(--c-warn-bg); color: var(--c-warn-text); }
+.hs-card .venc-chip.pronto, .hs-card .venc-chip.ok { background: var(--c-warn-bg); color: var(--c-warn-text); }
 .hs-card .venc-chip-name { text-transform: none; color: inherit; font-size: var(--fs-sm); }
 .hs-card .venc-chip-badge { color: inherit; }
 .hs-card .venc-chip-badge.paid { color: var(--text-ok); }
 .hs-due { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
 .hs-card .hs-due .venc-chip-monto { font-size: var(--fs-lg); color: inherit; }
 .hs-card-sub { font-size: var(--fs-xs); font-weight: 500; }
-.hs-card .venc-chip.paid .hs-card-sub, .hs-card .venc-chip.ok .hs-card-sub { color: var(--text-muted); }
+.hs-card .venc-chip.paid .hs-card-sub { color: var(--text-muted); }
 .hs-card-sub .ars-val, .hs-card-sub .usd-val { font-weight: 600; }
 .hs-card .venc-chipwrap .saldo-chip-refresh { position: absolute; top: .55rem; right: .25rem; }
 /* Estado del scraper: barra a la derecha de cada fila (verde/amarillo/rojo/azul) */

@@ -6531,6 +6531,7 @@ function renderVencimientos(items) {
       pagoHtml = `<span class="venc-pago-probable" title="Pago probable — hay un Pago de Tarjeta por el mismo monto cerca del vencimiento, pero no está emparejado. Revisá.">✓</span>`;
     }
 
+    const estimadoHtml = v.estimado ? `<div class="venc-proximos">Estimado: falta el resumen PDF</div>` : "";
     const fullCard = `<div class="venc-card ${cls}">
       <div class="${fuenteCls}">${escHtml(label)}${pagoHtml}</div>
       <div class="venc-fecha">${fechaStr}</div>
@@ -6538,6 +6539,7 @@ function renderVencimientos(items) {
       ${montoHtml}
       ${rg5617Html}
       ${pdfHtml}
+      ${estimadoHtml}
       ${proxHtml}
     </div>`;
 
@@ -6547,7 +6549,8 @@ function renderVencimientos(items) {
       arsSum > 0 ? `<span class="ars-val">$ ${_fmtNum(arsSum)}</span>` : "",
       usdSum > 0 ? _saldoChipMonto(usdSum, "USD") : "",
     ].filter(Boolean).join(" · ");
-    vencByFuente[v.fuente] = { label, cls, diasTxt, diasShort, pagada, probable: !v.pago_confirmado && !!v.pago_probable, chipMonto, fullCard,
+    const estimado = !!v.estimado;
+    vencByFuente[v.fuente] = { label, estimado, cls, diasTxt, diasShort, pagada, probable: !v.pago_confirmado && !!v.pago_probable, chipMonto, fullCard,
                                fechaStr, proxVenc: v.proximo_venc, id: v.id, ids: v.ids };
     _resumenTarjeta[v.fuente] = vencByFuente[v.fuente];
   });
@@ -6634,7 +6637,8 @@ function renderVencimientos(items) {
     const consumo = ars > 0 || usd > 0 || (v && v.chipMonto) ? aMovs(montoHtml, !(ars > 0 || usd > 0)) : montoHtml;
     let cuerpo;
     if (impaga && v.chipMonto) {
-      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${aMovs(v.chipMonto, true)}</span><span>${v.fechaStr}</span></span>
+      cuerpo = `<span class="hs-due"><span class="venc-chip-monto">${v.estimado ? "≈ " : ""}${aMovs(v.chipMonto, true)}</span><span>${v.fechaStr}</span></span>
+        ${v.estimado ? `<span class="hs-card-sub">Estimado: falta el resumen PDF</span>` : ""}
         <span class="hs-card-sub">Consumo del período abierto ${consumo}</span>`;
     } else {
       // «Próx. venc.» siempre en su propia línea: antes iba a continuación del consumo y
@@ -10580,9 +10584,10 @@ function _renderHoyPagar(items, horizonte) {
     }
     const monto = [it.monto_ars ? _fmtMoney(it.monto_ars, "ARS") : "", it.monto_usd ? _fmtMoney(it.monto_usd, "USD") : ""]
       .filter(Boolean).join(" · ");
+    if (it.estimado) cuando.textContent += " · estimado";
     const tile = it.tipo === "tarjeta" ? _cuentaTile(it.fuente, nombre)
                : _catTile(it.categoria || nombre);
-    const row = _listRow(nombre, [cuando], monto, tile);
+    const row = _listRow(nombre, [cuando], it.estimado ? `≈ ${monto}` : monto, tile);
     if (it.informado) row.classList.add("hoy-pagar-informado");
     if (it.tipo === "pago") {
       // Tocar un pago abre sus opciones: marcarlo pagado (o "a confirmar") sin ir a Pagos
