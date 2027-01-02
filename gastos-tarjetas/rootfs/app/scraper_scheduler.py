@@ -20,9 +20,11 @@ Integración en main.py:
 """
 
 import asyncio
+import contextvars
 import logging
 import os
 import random
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -326,6 +328,18 @@ def _email_from_data_dir(data_dir: str) -> str | None:
     return None
 
 
+# Lo que sigue al scrape (guardar, conciliar, pasar a Movimientos) es todo
+# sincrónico: corre en un hilo propio para que la app siga respondiendo. Es uno
+# solo, así dos imports no se procesan a la vez.
+_hilo_import = ThreadPoolExecutor(max_workers=1, thread_name_prefix="import")
+
+
+async def _en_hilo_import(fn):
+    """Corre `fn` en el hilo de imports con el usuario (contextvars) de quien llama."""
+    ctx = contextvars.copy_context()
+    return await asyncio.get_running_loop().run_in_executor(_hilo_import, ctx.run, fn)
+
+
 async def _run_instance_job(instance_id: int, data_dir: str) -> None:
     """
     Job que corre una instancia específica de scraper.
@@ -397,125 +411,126 @@ async def _run_instance_job(instance_id: int, data_dir: str) -> None:
                 pass
             return
 
-        # Remap fuente para scrapers single-product (AMEX/Galicia/MP) — BBVA
-        # hace remap interno via product_key.
-        default_fuente = _BANCO_DEFAULT_FUENTE.get(banco)
-        if default_fuente and result.movimientos:
-            result.movimientos = _remap_movimientos_to_cuentas(
-                result.movimientos, cuentas, banco, default_fuente,
-            )
+        def _procesar():
+            # Remap fuente para scrapers single-product (AMEX/Galicia/MP) — BBVA
+            # hace remap interno via product_key.
+            default_fuente = _BANCO_DEFAULT_FUENTE.get(banco)
+            if default_fuente and result.movimientos:
+                result.movimientos = _remap_movimientos_to_cuentas(
+                    result.movimientos, cuentas, banco, default_fuente,
+                )
 
-        emitted_fuentes: set[str] = set()
-        inserted_dicts: list[dict] = []
-        if result.movimientos:
-            dicts = [m.to_dict() for m in result.movimientos]
-            _dedup_log: list[str] = []
-            count = insert_movimientos_raw(dicts, _out_inserted=inserted_dicts,
-                                           _log_fn=_dedup_log.append)
-            result.log_lines.extend(_dedup_log)
-            emitted_fuentes = {d["fuente"] for d in dicts if d.get("fuente")}
-            logger.info(
-                "[scheduler] instancia %d (%s): %d movimientos insertados (fuentes=%s).",
-                instance_id, banco, count, sorted(emitted_fuentes),
-            )
-        else:
-            logger.info(
-                "[scheduler] instancia %d (%s): sin movimientos nuevos.",
-                instance_id, banco,
-            )
+            emitted_fuentes: set[str] = set()
+            inserted_dicts: list[dict] = []
+            if result.movimientos:
+                dicts = [m.to_dict() for m in result.movimientos]
+                _dedup_log: list[str] = []
+                count = insert_movimientos_raw(dicts, _out_inserted=inserted_dicts,
+                                               _log_fn=_dedup_log.append)
+                result.log_lines.extend(_dedup_log)
+                emitted_fuentes = {d["fuente"] for d in dicts if d.get("fuente")}
+                logger.info(
+                    "[scheduler] instancia %d (%s): %d movimientos insertados (fuentes=%s).",
+                    instance_id, banco, count, sorted(emitted_fuentes),
+                )
+            else:
+                logger.info(
+                    "[scheduler] instancia %d (%s): sin movimientos nuevos.",
+                    instance_id, banco,
+                )
 
-        # Conciliar y auto-importar por CADA fuente emitida.
-        for f in (emitted_fuentes or {c["fuente"] for c in cuentas} or {banco}):
-            conc = run_conciliation(fuente=f)
-            logger.info("[scheduler] Conciliación %s: %s", f, conc)
-            imported = auto_import_unmatched(f)
-            # Fusión automática de duplicados PDF↔scraper (config en UI). Corre
-            # siempre: el PDF puede haberse importado en este mismo run.
-            try:
-                import asyncio
-                from db import auto_merge_pdf_scraper_exact
-                fus = await asyncio.to_thread(auto_merge_pdf_scraper_exact)
-                if fus:
-                    logger.info("[scheduler] %s: %d duplicado(s) PDF↔scraper fusionados.", f, fus)
-            except Exception as exc:
-                logger.warning("[scheduler] fusión automática PDF↔scraper falló: %s", exc)
-            if imported:
-                logger.info("[scheduler] %s: %d movimientos auto-importados a gastos.",
-                            f, imported)
-                # IA (Gemini): categoriza los que las reglas no resolvieron.
+            # Conciliar y auto-importar por CADA fuente emitida.
+            for f in (emitted_fuentes or {c["fuente"] for c in cuentas} or {banco}):
+                conc = run_conciliation(fuente=f)
+                logger.info("[scheduler] Conciliación %s: %s", f, conc)
+                imported = auto_import_unmatched(f)
+                # Fusión automática de duplicados PDF↔scraper (config en UI). Corre
+                # siempre: el PDF puede haberse importado en este mismo run.
                 try:
-                    import asyncio
-                    from ai_categorizer import categorize_pending
-                    await asyncio.to_thread(categorize_pending)
+                    from db import auto_merge_pdf_scraper_exact
+                    fus = auto_merge_pdf_scraper_exact()
+                    if fus:
+                        logger.info("[scheduler] %s: %d duplicado(s) PDF↔scraper fusionados.", f, fus)
                 except Exception as exc:
-                    logger.warning("[scheduler] categorización IA falló: %s", exc)
+                    logger.warning("[scheduler] fusión automática PDF↔scraper falló: %s", exc)
+                if imported:
+                    logger.info("[scheduler] %s: %d movimientos auto-importados a gastos.",
+                                f, imported)
+                    # IA (Gemini): categoriza los que las reglas no resolvieron.
+                    try:
+                        from ai_categorizer import categorize_pending
+                        categorize_pending()
+                    except Exception as exc:
+                        logger.warning("[scheduler] categorización IA falló: %s", exc)
 
-        # Para fuentes sin saldo de API: calcular delta neto y ajustar saldo.
-        # Usar solo los movimientos efectivamente insertados en DB (inserted_dicts),
-        # no result.movimientos completo, para evitar descontar movimientos que el
-        # dedup de insert_movimientos_raw rechazó silenciosamente.
-        from scrapers.base import MovimientoRaw as _MRaw
-        inserted_movs = [
-            _MRaw(fuente=d["fuente"], fecha=d["fecha"], descripcion=d["descripcion"],
-                  monto=float(d["monto"]), moneda=d.get("moneda", "ARS"))
-            for d in inserted_dicts
-        ]
-        _cc_fuentes = get_credit_card_fuentes()
-        from user_config import read_user_config as _ruc
-        _pago_patrones = _ruc().get(
-            "tarjeta_consumo_pago_patrones",
-            ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"],
-        )
-        for fuente in emitted_fuentes | set(result.consumos):
-            if fuente in _cc_fuentes and fuente in result.consumos:
-                ars, usd = result.consumos[fuente]
-                set_tarjeta_consumo(fuente, ars, usd, movs=result.consumo_movs.get(fuente))
-                result.log_lines.append(
-                    f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
-                )
-            elif fuente in _cc_fuentes:
-                # Tarjeta: el consumo del período abierto es la suma del snapshot
-                # completo del scraper (result.movimientos), no el delta nuevo.
-                _apply_tarjeta_consumo(
-                    fuente, result.movimientos, result.log_lines, set_tarjeta_consumo,
-                    _pago_patrones,
-                )
-            elif fuente not in result.saldos:
-                for moneda in ("ARS", "USD"):
-                    _apply_saldo_delta(
-                        fuente, moneda, inserted_movs,
-                        result.log_lines, adjust_cuenta_saldo, get_cuenta_saldo,
+            # Para fuentes sin saldo de API: calcular delta neto y ajustar saldo.
+            # Usar solo los movimientos efectivamente insertados en DB (inserted_dicts),
+            # no result.movimientos completo, para evitar descontar movimientos que el
+            # dedup de insert_movimientos_raw rechazó silenciosamente.
+            from scrapers.base import MovimientoRaw as _MRaw
+            inserted_movs = [
+                _MRaw(fuente=d["fuente"], fecha=d["fecha"], descripcion=d["descripcion"],
+                      monto=float(d["monto"]), moneda=d.get("moneda", "ARS"))
+                for d in inserted_dicts
+            ]
+            _cc_fuentes = get_credit_card_fuentes()
+            from user_config import read_user_config as _ruc
+            _pago_patrones = _ruc().get(
+                "tarjeta_consumo_pago_patrones",
+                ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"],
+            )
+            for fuente in emitted_fuentes | set(result.consumos):
+                if fuente in _cc_fuentes and fuente in result.consumos:
+                    ars, usd = result.consumos[fuente]
+                    set_tarjeta_consumo(fuente, ars, usd, movs=result.consumo_movs.get(fuente))
+                    result.log_lines.append(
+                        f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
                     )
+                elif fuente in _cc_fuentes:
+                    # Tarjeta: el consumo del período abierto es la suma del snapshot
+                    # completo del scraper (result.movimientos), no el delta nuevo.
+                    _apply_tarjeta_consumo(
+                        fuente, result.movimientos, result.log_lines, set_tarjeta_consumo,
+                        _pago_patrones,
+                    )
+                elif fuente not in result.saldos:
+                    for moneda in ("ARS", "USD"):
+                        _apply_saldo_delta(
+                            fuente, moneda, inserted_movs,
+                            result.log_lines, adjust_cuenta_saldo, get_cuenta_saldo,
+                        )
 
-        # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
-        if "mercadopago" in emitted_fuentes or banco == "mercadopago":
+            # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
+            if "mercadopago" in emitted_fuentes or banco == "mercadopago":
+                try:
+                    from db import sync_reservas_mp, sync_pagos_tarjeta_mp
+                    sync_reservas_mp(inserted_dicts, result.log_lines.append)
+                    sync_pagos_tarjeta_mp("tarjeta_mp", result.log_lines.append)
+                except Exception as exc:
+                    logger.warning("[scheduler] reservas MP: %s", exc)
+
+            # Actualizar status de la instancia (incluye el log del delta)
+            from datetime import datetime as _dt
+            now_iso = _dt.utcnow().isoformat()
+            _any_saldo = next(iter(result.saldos.values()), {}) if result.saldos else {}
+            update_instance_status(
+                instance_id,
+                ultimo_run=now_iso,
+                ultimo_ok=now_iso,
+                estado="ok",
+                error_msg=None,
+                saldo_ars=_any_saldo.get("saldo_ars"),
+                saldo_usd=_any_saldo.get("saldo_usd"),
+                last_log="\n".join(result.log_lines) if result.log_lines else None,
+            )
+            # Escribir log del run al log unificado
             try:
-                from db import sync_reservas_mp, sync_pagos_tarjeta_mp
-                sync_reservas_mp(inserted_dicts, result.log_lines.append)
-                sync_pagos_tarjeta_mp("tarjeta_mp", result.log_lines.append)
-            except Exception as exc:
-                logger.warning("[scheduler] reservas MP: %s", exc)
+                from app_log import write_scraper_run_log
+                write_scraper_run_log(banco, result.log_lines)
+            except Exception:
+                pass
 
-        # Actualizar status de la instancia (incluye el log del delta)
-        from datetime import datetime as _dt
-        now_iso = _dt.utcnow().isoformat()
-        _any_saldo = next(iter(result.saldos.values()), {}) if result.saldos else {}
-        update_instance_status(
-            instance_id,
-            ultimo_run=now_iso,
-            ultimo_ok=now_iso,
-            estado="ok",
-            error_msg=None,
-            saldo_ars=_any_saldo.get("saldo_ars"),
-            saldo_usd=_any_saldo.get("saldo_usd"),
-            last_log="\n".join(result.log_lines) if result.log_lines else None,
-        )
-        # Escribir log del run al log unificado
-        try:
-            from app_log import write_scraper_run_log
-            write_scraper_run_log(banco, result.log_lines)
-        except Exception:
-            pass
+        return await _en_hilo_import(_procesar)
 
     finally:
         _user_data_dir.reset(token)
@@ -780,114 +795,118 @@ async def run_instance_now(instance_id: int, data_dir: str | None = None) -> dic
             return {"ok": False, "error": result.error,
                     "session_expired": result.session_expired}
 
-        # Remap fuente para single-product scrapers (mismo helper que _run_instance_job)
-        default_fuente = _BANCO_DEFAULT_FUENTE.get(banco)
-        if default_fuente and result.movimientos:
-            result.movimientos = _remap_movimientos_to_cuentas(
-                result.movimientos, cuentas, banco, default_fuente,
-            )
-
-        inserted = 0
-        emitted_fuentes: set[str] = set()
-        inserted_dicts: list[dict] = []
-        if result.movimientos:
-            dicts    = [m.to_dict() for m in result.movimientos]
-            _dedup_log: list[str] = []
-            inserted = insert_movimientos_raw(dicts, _out_inserted=inserted_dicts,
-                                              _log_fn=_dedup_log.append)
-            result.log_lines.extend(_dedup_log)
-            emitted_fuentes = {d["fuente"] for d in dicts if d.get("fuente")}
-
-        conc_agg = {"matched": 0, "unmatched": 0, "errors": 0}
-        auto_imported = 0
-        for f in (emitted_fuentes or {c["fuente"] for c in cuentas} or {banco}):
-            c = run_conciliation(fuente=f)
-            for k in ("matched", "unmatched", "errors"):
-                conc_agg[k] += c.get(k, 0)
-            auto_imported += auto_import_unmatched(f)
-        try:
-            from db import auto_merge_pdf_scraper_exact
-            await asyncio.to_thread(auto_merge_pdf_scraper_exact)
-            if auto_imported:
-                from ai_categorizer import categorize_pending
-                await asyncio.to_thread(categorize_pending)
-        except Exception as exc:
-            logger.warning("[scheduler] fusión o categorización tras ejecutar: %s", exc)
-
-        # Para fuentes sin saldo de API: calcular delta solo sobre movimientos
-        # efectivamente insertados (no todos los detectados por el scraper).
-        from scrapers.base import MovimientoRaw as _MRaw
-        inserted_movs = [
-            _MRaw(fuente=d["fuente"], fecha=d["fecha"], descripcion=d["descripcion"],
-                  monto=float(d["monto"]), moneda=d.get("moneda", "ARS"))
-            for d in inserted_dicts
-        ]
-        _cc_fuentes = get_credit_card_fuentes()
-        from user_config import read_user_config as _ruc
-        _pago_patrones = _ruc().get(
-            "tarjeta_consumo_pago_patrones",
-            ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"],
-        )
-        for fuente in emitted_fuentes | set(result.consumos):
-            if fuente in _cc_fuentes and fuente in result.consumos:
-                ars, usd = result.consumos[fuente]
-                set_tarjeta_consumo(fuente, ars, usd, movs=result.consumo_movs.get(fuente))
-                result.log_lines.append(
-                    f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
+        def _procesar():
+            # Remap fuente para single-product scrapers (mismo helper que _run_instance_job)
+            default_fuente = _BANCO_DEFAULT_FUENTE.get(banco)
+            if default_fuente and result.movimientos:
+                result.movimientos = _remap_movimientos_to_cuentas(
+                    result.movimientos, cuentas, banco, default_fuente,
                 )
-            elif fuente in _cc_fuentes:
-                _apply_tarjeta_consumo(
-                    fuente, result.movimientos, result.log_lines, set_tarjeta_consumo,
-                    _pago_patrones,
-                )
-            elif fuente not in result.saldos:
-                for moneda in ("ARS", "USD"):
-                    _apply_saldo_delta(
-                        fuente, moneda, inserted_movs,
-                        result.log_lines, adjust_cuenta_saldo, get_cuenta_saldo,
-                    )
 
-        # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
-        if "mercadopago" in emitted_fuentes or banco == "mercadopago":
+            inserted = 0
+            emitted_fuentes: set[str] = set()
+            inserted_dicts: list[dict] = []
+            if result.movimientos:
+                dicts    = [m.to_dict() for m in result.movimientos]
+                _dedup_log: list[str] = []
+                inserted = insert_movimientos_raw(dicts, _out_inserted=inserted_dicts,
+                                                  _log_fn=_dedup_log.append)
+                result.log_lines.extend(_dedup_log)
+                emitted_fuentes = {d["fuente"] for d in dicts if d.get("fuente")}
+
+            conc_agg = {"matched": 0, "unmatched": 0, "errors": 0}
+            auto_imported = 0
+            for f in (emitted_fuentes or {c["fuente"] for c in cuentas} or {banco}):
+                c = run_conciliation(fuente=f)
+                for k in ("matched", "unmatched", "errors"):
+                    conc_agg[k] += c.get(k, 0)
+                auto_imported += auto_import_unmatched(f)
             try:
-                from db import sync_reservas_mp, sync_pagos_tarjeta_mp
-                sync_reservas_mp(inserted_dicts, result.log_lines.append)
-                sync_pagos_tarjeta_mp("tarjeta_mp", result.log_lines.append)
+                from db import auto_merge_pdf_scraper_exact
+                auto_merge_pdf_scraper_exact()
+                if auto_imported:
+                    from ai_categorizer import categorize_pending
+                    categorize_pending()
             except Exception as exc:
-                logger.warning("[scheduler] reservas MP: %s", exc)
+                logger.warning("[scheduler] fusión o categorización tras ejecutar: %s", exc)
 
-        # Actualizar status (incluye el log del delta de saldo)
-        from datetime import datetime as _dt
-        now_iso = _dt.utcnow().isoformat()
-        _any_saldo = next(iter(result.saldos.values()), {}) if result.saldos else {}
-        update_instance_status(
-            instance_id,
-            ultimo_run=now_iso,
-            ultimo_ok=now_iso,
-            estado="ok",
-            error_msg=None,
-            saldo_ars=_any_saldo.get("saldo_ars"),
-            saldo_usd=_any_saldo.get("saldo_usd"),
-            movimientos_nuevos=inserted,
-            last_log="\n".join(result.log_lines) if result.log_lines else None,
-        )
-        # Escribir log del run al log unificado
-        try:
-            from app_log import write_scraper_run_log
-            write_scraper_run_log(banco, result.log_lines)
-        except Exception:
-            pass
+            # Para fuentes sin saldo de API: calcular delta solo sobre movimientos
+            # efectivamente insertados (no todos los detectados por el scraper).
+            from scrapers.base import MovimientoRaw as _MRaw
+            inserted_movs = [
+                _MRaw(fuente=d["fuente"], fecha=d["fecha"], descripcion=d["descripcion"],
+                      monto=float(d["monto"]), moneda=d.get("moneda", "ARS"))
+                for d in inserted_dicts
+            ]
+            _cc_fuentes = get_credit_card_fuentes()
+            from user_config import read_user_config as _ruc
+            _pago_patrones = _ruc().get(
+                "tarjeta_consumo_pago_patrones",
+                ["PAGO", "ACREDITAC", "AJUSTE", "PERCEPCION", "RG 5617"],
+            )
+            for fuente in emitted_fuentes | set(result.consumos):
+                if fuente in _cc_fuentes and fuente in result.consumos:
+                    ars, usd = result.consumos[fuente]
+                    set_tarjeta_consumo(fuente, ars, usd, movs=result.consumo_movs.get(fuente))
+                    result.log_lines.append(
+                        f"Consumo tarjeta {fuente}: ARS ${ars:,.2f} · USD ${usd:,.2f} (calculado por el scraper)"
+                    )
+                elif fuente in _cc_fuentes:
+                    _apply_tarjeta_consumo(
+                        fuente, result.movimientos, result.log_lines, set_tarjeta_consumo,
+                        _pago_patrones,
+                    )
+                elif fuente not in result.saldos:
+                    for moneda in ("ARS", "USD"):
+                        _apply_saldo_delta(
+                            fuente, moneda, inserted_movs,
+                            result.log_lines, adjust_cuenta_saldo, get_cuenta_saldo,
+                        )
 
-        return {
-            "ok":            True,
-            "banco":         banco,
-            "instance_id":   instance_id,
-            "movimientos":   inserted,
-            "auto_imported": auto_imported,
-            "conciliacion":  conc_agg,
-            "saldos":        result.saldos,
-            "timestamp":     now_iso,
-        }
+            # Cuentas de las Reservas de MP: se crean solas y siguen sus movimientos.
+            if "mercadopago" in emitted_fuentes or banco == "mercadopago":
+                try:
+                    from db import sync_reservas_mp, sync_pagos_tarjeta_mp
+                    sync_reservas_mp(inserted_dicts, result.log_lines.append)
+                    sync_pagos_tarjeta_mp("tarjeta_mp", result.log_lines.append)
+                except Exception as exc:
+                    logger.warning("[scheduler] reservas MP: %s", exc)
+
+            # Actualizar status (incluye el log del delta de saldo)
+            from datetime import datetime as _dt
+            now_iso = _dt.utcnow().isoformat()
+            _any_saldo = next(iter(result.saldos.values()), {}) if result.saldos else {}
+            update_instance_status(
+                instance_id,
+                ultimo_run=now_iso,
+                ultimo_ok=now_iso,
+                estado="ok",
+                error_msg=None,
+                saldo_ars=_any_saldo.get("saldo_ars"),
+                saldo_usd=_any_saldo.get("saldo_usd"),
+                movimientos_nuevos=inserted,
+                last_log="\n".join(result.log_lines) if result.log_lines else None,
+            )
+            # Escribir log del run al log unificado
+            try:
+                from app_log import write_scraper_run_log
+                write_scraper_run_log(banco, result.log_lines)
+            except Exception:
+                pass
+
+            return {
+                "ok":            True,
+                "banco":         banco,
+                "instance_id":   instance_id,
+                "movimientos":   inserted,
+                "auto_imported": auto_imported,
+                "conciliacion":  conc_agg,
+                "saldos":        result.saldos,
+                "timestamp":     now_iso,
+            }
+
+        return await _en_hilo_import(_procesar)
+
     finally:
         _user_data_dir.reset(token)
 

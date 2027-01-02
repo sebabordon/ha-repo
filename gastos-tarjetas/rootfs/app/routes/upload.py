@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 from collections import Counter
@@ -44,6 +45,13 @@ async def upload_file(
     filename_key = file.filename or effective_fuente
     content = await leer_subida(file, TOPE_RESUMEN)
 
+    # Parsear y guardar en otro hilo, para que la app siga respondiendo.
+    return await asyncio.to_thread(asyncio.run, _importar_resumen(
+        content, file, fuente, effective_fuente, filename_key, include_rg5617_credits))
+
+
+async def _importar_resumen(content, file, fuente, effective_fuente, filename_key,
+                            include_rg5617_credits):
     try:
         gastos = PARSERS[fuente].parse(io.BytesIO(content), file.filename)
     except Exception as e:

@@ -1,3 +1,7 @@
+## 2.10.0
+
+- **La app responde mientras importa:** guardar, conciliar y pasar a Movimientos lo que trae un scraper, y procesar un PDF subido, corren en un hilo aparte. Antes la pantalla esperaba hasta que terminaran.
+
 ## 2.9.4
 
 - **Extracciones que volvían a aparecer:** dos extracciones distintas por el mismo importe, con pocos días de diferencia y el mismo saldo informado por el banco, se tomaban como una sola; la primera se importaba otra vez en una corrida posterior. Ahora, si los números de operación son distintos, son movimientos distintos. Las copias ya importadas se borran a mano.
