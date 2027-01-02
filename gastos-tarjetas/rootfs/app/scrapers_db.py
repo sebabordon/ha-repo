@@ -849,7 +849,13 @@ def insert_movimientos_raw(
                          AND fecha BETWEEN ? AND ?""",
                     (fuente, moneda, monto, _s_from, _s_to),
                 ).fetchall()
+                # El banco puede repetir el saldo entre movimientos distintos: con
+                # números de operación diferentes nunca son el mismo.
+                _num = _numero_de_operacion(desc, _eff_prefixes)[0]
                 for _c in _cands:
+                    _otro = _numero_de_operacion(_c["descripcion"], _eff_prefixes)[0]
+                    if _num and _otro and _num != _otro:
+                        continue
                     try:
                         _c_raw = json.loads(_c["raw_data"]) if _c["raw_data"] else {}
                     except Exception:

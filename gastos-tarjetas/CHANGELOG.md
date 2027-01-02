@@ -1,3 +1,7 @@
+## 2.9.4
+
+- **Extracciones que volvían a aparecer:** dos extracciones distintas por el mismo importe, con pocos días de diferencia y el mismo saldo informado por el banco, se tomaban como una sola; la primera se importaba otra vez en una corrida posterior. Ahora, si los números de operación son distintos, son movimientos distintos. Las copias ya importadas se borran a mano.
+
 ## 2.9.3
 
 - **Widget de Tarjetas:** el fondo de un resumen por pagar sigue «Pronto» (ámbar) y «Urgente» (rojo) de Config → Interfaz. Si faltan más días que «Pronto», va sin fondo.
