@@ -1,0 +1,47 @@
+name: WG Easy version bump
+
+# Chequea diariamente la última release estable de wg-easy/wg-easy y, si es más
+# nueva que la pineada, actualiza wgeasy15plus/ y lo pushea. Con "Auto update"
+# prendido, Home Assistant la instala sola.
+
+on:
+  schedule:
+    - cron: "45 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Actualizar a la última versión estable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$(gh api repos/wg-easy/wg-easy/releases/latest --jq '.tag_name')"
+
+          # La release puede publicarse antes que la imagen: en ese caso se
+          # reintenta en la próxima corrida.
+          if ! docker manifest inspect "ghcr.io/wg-easy/wg-easy:${TAG#v}" >/dev/null; then
+            echo "::warning::La imagen ${TAG#v} todavía no está en ghcr.io."
+            exit 0
+          fi
+
+          NEW="$(python3 .github/scripts/bump_wgeasy.py "$TAG")"
+          if [ -z "$NEW" ]; then
+            echo "Ya estamos al día (última release: $TAG)."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add wgeasy15plus
+          git commit -m "wgeasy15plus: bump a ${NEW} (auto)"
+          git pull --rebase
+          git push
