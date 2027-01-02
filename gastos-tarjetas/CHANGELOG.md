@@ -1,3 +1,7 @@
+## 2.9.3
+
+- **Widget de Tarjetas:** el fondo de un resumen por pagar sigue «Pronto» (ámbar) y «Urgente» (rojo) de Config → Interfaz. Si faltan más días que «Pronto», va sin fondo.
+
 ## 2.9.2
 
 - **Colores de vencimientos:** de fábrica, «Urgente» pasa de 3 a 1 día y «Pronto» de 7 a 4 (Config → Interfaz). Si ya guardaste esa pantalla, se mantienen tus valores.
